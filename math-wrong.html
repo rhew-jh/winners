@@ -4,7 +4,7 @@
 <title>WINNERS 수학 선생님</title>
 <script>window.WINNERS_BRIDGE={mode:"gas",exec:"https://script.google.com/macros/s/AKfycbymRr0dMKGbCob4w9LyNR08N2RbmfyK4xxXrgt2SgcZan9daWbro64jG_NP3GVvpRK3sg/exec"};</script>
 <script src="bridge.js?v=8"></script>
-<script src="photo-upload.js?v=9"></script>
+<script src="photo-upload.js?v=10"></script>
 <script src="ans-img.js?v=3"></script>
 <style>
 :root{
@@ -1194,7 +1194,14 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     var barDate = el('div', 'wb-date', '');
     var barWho = el('div', 'wb-who', '');
     var barStu = btn('wb-mini', '🎒 학생 화면');
-    barStu.onclick = function () { openStudent(''); };
+    barStu.title = '학생이 숙제를 내는 화면을 새 탭으로 엽니다 (학생은 자기 QR로 이름이 열립니다)';
+    /* 2026-11-29: 이 창을 선생님 화면으로 둔 채 학생 화면을 새 탭으로 연다.
+       인엡브라우저에서 새 탭이 막하면 같은 창으로 넘어가고, 위 「열린 탭」으로 돌아온다. */
+    barStu.onclick = function () {
+      var href = 'math-wrong.html?mode=student';
+      tabAdd('student', '🎒 학생 화면', href);
+      if (openNamed(href, 'student')) wSay('학생 화면을 새 탭에서 열었습니다. (탭 이름 = 🎒 학생 화면 · 「선생님 화면」으로 돌아옴)');
+    };
     var barAns = btn('wb-ansbig', '📖 답안지 보기');
     barAns.title = '학생을 고르지 않고 교재 답안지를 새 탭으로 엽니다(오프라인 책 채점용)';
     barAns.onclick = function () { openAnswersTab(); };
@@ -1467,6 +1474,21 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         if (!bk2p || !s) return;
         if (P.book) return;
         bk2p.setGrade(gradeToken(s.grade || ''), false);
+      }
+      /* 다른 화면(잔소리 보드·사진 채점)이 교재를 골라 달라고 할 때 쓰는 연결구 —
+         교재 학년 상자까지 함께 맞춰 준다(2026-11-29). */
+      if (wrap && bk2p) {
+        wrap.__wbSetBook = function (id, title) {
+          var b = (S.books || []).filter(function (x) { return x.bookId === String(id || ''); })[0] || null;
+          if (!b && title) {
+            b = (S.books || []).filter(function (x) { return String(x.title || '').indexOf(String(title)) >= 0; })[0] || null;
+          }
+          if (!b) return false;
+          P.book = b;
+          bk2p.setBook(b.bookId, false);
+          if (opt.onBook) opt.onBook(b);
+          return true;
+        };
       }
       return {
         wrap: wrap, P: P, bookSel: bookSel, bk2: bk2p,
@@ -4431,6 +4453,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 
     function openStudent(preBook) {
       St.on = true;
+      /* 2026-11-29: 화면을 바꿔도 스크롤이 아래에 남아 '아무 일도 안 일어난 것처럼' 보이던 문제 — 맨 위로 */
+      try { global.scrollTo(0, 0); } catch (e) { }
       St.prev = { students: S.students, books: S.books, scope: S.scope };
       app.classList.add('hide');
       loginWrap.classList.add('hide');
@@ -4442,11 +4466,14 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       srv('w62StRoster').then(function (r) {
         if (r && r.needQr) {
           stuPickHost.innerHTML = '';
-          stuBack.classList.add('hide');
+          stuBack.classList.remove('hide');   /* 2026-11-29: 돌아갈 길은 늘 보이게 */
           stuWho.classList.add('hide');
-          stuStatus.textContent = '선생님께 받은 QR을 찍으면 바로 내 이름으로 열립니다.';
+          stuStatus.textContent = '학생은 선생님께 받은 QR을 찍으면 자기 이름으로 이 화면이 열립니다.';
           stuMx.innerHTML = '';
-          stuMx.appendChild(el('div', 'wb-empty', 'QR을 찍으면 교재 선택 → 틀린 문제 번호 저장까지 바로 할 수 있어요.'));
+          stuMx.appendChild(el('div', 'wb-empty', '이 화면은 학생이 QR로 들어와 숙제 사진을 올리고 틀린 번호를 저장하는 곳입니다. 학생 폰으로 QR을 찍게 해 주세요.'));
+          var back2 = btn('wb-btn2', '← 선생님 화면으로');
+          back2.onclick = function () { closeStudent(); };
+          stuMx.appendChild(back2);
           return;
         }
         S.students = r.students || [];
@@ -4573,6 +4600,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     function closeStudent() {
       St.on = false;
       stuWrap.classList.add('hide');
+      try { global.scrollTo(0, 0); } catch (e) { }
       if (St.prev) { S.students = St.prev.students || []; S.books = St.prev.books || []; S.scope = St.prev.scope || ''; }
       if (S.teacher && (S.teacher.pin || S.admin)) {
         boot(S.tab);

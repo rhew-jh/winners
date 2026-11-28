@@ -334,7 +334,12 @@
   }
   W.selectStudent = function (root, o) {
     o = o || {};
-    var pick = root && root.querySelector ? root.querySelector('.wb-pick') : null;
+    /* 2026-11-29: 부르는 쪽이 .wb-pick 상자 자체를 넘기는 일이 많다(교사 화면 wPick.wrap).
+       예전에는 root.querySelector 로만 찾아 자기 자신은 못 찾았고, 그래서 잔소리 보드 카드를 눌러도
+       학생이 골라지지 않았다. */
+    var pick = !root ? null
+      : (root.classList && root.classList.contains('wb-pick') ? root
+        : (root.querySelector ? root.querySelector('.wb-pick') : null));
     if (!pick) return false;
     /* 학년 칩 묶음과 학생 칩 묶음 — 수학은 .wb-chips / .wb-chips.stu,
        영어 교사 화면은 둘 다 .wb-chips 라서 순서로 구분한다(막 칩은 건드리지 않는다). */
@@ -373,7 +378,14 @@
       clickChip(sBtns(), o.name);
     }
 
-    var sel = pick.querySelector('select');
+    /* 2026-11-29: 교재가 「교재의 학년 → 교재」 두 칸이 되었으니 교재 칸을 골라야 한다.
+       화면이 __wbSetBook 을 내주면 그걸로 학년 상자까지 함께 맞춰 고른다. */
+    if (typeof root.__wbSetBook === 'function') {
+      if (!o.bookId && !o.bookTitle) return true;
+      return root.__wbSetBook(o.bookId, o.bookTitle) ? true : 'stu';
+    }
+    var sel = pick.querySelector('select[aria-label="교재 선택"]')
+           || pick.querySelector('.wb-bk2c.wide select') || pick.querySelector('select');
     if (sel && !o.bookId && !o.bookTitle) return true;
     if (sel && (o.bookId || o.bookTitle)) {
       var opt2 = null, j;
