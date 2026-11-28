@@ -687,8 +687,42 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
   function ansIsFig(q) {
     var s = String(q == null ? '' : q).trim();
     if (!s) return false;
-    if (/그림|이미지/.test(s)) return true;
+    if (/그림|이미지|그래프|수직선|도형/.test(s)) return true;
+    if (/(^|[\s(\[])(표|도표)([\s)\]]|$)/.test(s)) return true;   /* '표'는 낱말일 때만 */
     return /풀이\s*\d+\s*쪽|풀이\s*참조/.test(s);
+  }
+  /* manifest 에 그림이 걸린 문항은 정답 글자와 상관없이 눌러 볼 수 있게 바꾼다.
+     (그림·그래프·풀이 N쪽처럼 글자로만 적힌 답도 실제 그림이 있으면 버튼) */
+  function markFigChips(host, bookId, title) {
+    if (!host || !window.WINNERS_ANSIMG || !WINNERS_ANSIMG.loadManifest) return;
+    try {
+      WINNERS_ANSIMG.loadManifest().then(function () {
+        var chips = host.querySelectorAll('.wb-q:not(.img):not(.figchk)');
+        Array.prototype.forEach.call(chips, function (chip) {
+          chip.classList.add('figchk');
+          var pg = chip.getAttribute('data-pg'), no = chip.getAttribute('data-no');
+          if (!pg || !no) return;
+          var r = null;
+          try { r = WINNERS_ANSIMG.resolve(bookId, pg, no, title, chip.getAttribute('data-part') || ''); } catch (e) { r = null; }
+          if (!r || !r.src) return;
+          makeFigChip(chip, pg, no, bookId, title);
+        });
+      }).catch(function () { });
+    } catch (e) { }
+  }
+  function makeFigChip(chip, pg, no, bookId, title) {
+    if (!chip || chip.classList.contains('img')) return;
+    if (chip.tagName !== 'BUTTON') {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = chip.className;
+      while (chip.firstChild) b.appendChild(chip.firstChild);
+      if (chip.parentNode) chip.parentNode.replaceChild(b, chip);
+      chip = b;
+    }
+    chip.classList.add('img');
+    chip.title = pg + 'p ' + no + '번 정답 그림 보기';
+    chip.onclick = function () { WINNERS_ANSIMG.open(bookId, pg, no, title); };
   }
   /* 정답 텍스트를 위첨자까지 살려 붙인다(글자는 이스케이프되어 안전) */
   function appendAns(parent, v) {
@@ -2326,6 +2360,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
           frag.appendChild(pageRow(pg));
         }
         mx.appendChild(frag);
+        /* 2026-11-29: manifest 에 그림이 있는 문항은 글자와 상관없이 눌러 볼 수 있게 */
+        try { markFigChips(mx, W.book && W.book.bookId, W.book && W.book.title); } catch (e) { }
         if (idx < rows.length) {
           W.renderTimer = setTimeout(flush, 16);
         } else {
@@ -2394,6 +2430,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         /* 정답이 그림인 문항은 눌러서 그 그림을 볼 수 있게 버튼으로 만든다(ans-img.js). */
         var fig = !!(window.WINNERS_ANSIMG && ansIsFig(q));
         var chip = el(fig ? 'button' : 'span', 'wb-q' + (q ? '' : ' none') + (fig ? ' img' : ''));
+        chip.setAttribute('data-pg', p.page);
+        chip.setAttribute('data-no', no);
         if (fig) {
           chip.type = 'button';
           chip.title = p.label + ' ' + no + '번 정답 그림·풀이 보기';
@@ -4105,6 +4143,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
             q = q == null ? '' : q;
             var fig = !!(window.WINNERS_ANSIMG && ansIsFig(q));
             var chip = el(fig ? 'button' : 'span', 'wb-q' + (q ? '' : ' none') + (fig ? ' img' : ''));
+            chip.setAttribute('data-pg', p.page);
+            chip.setAttribute('data-no', no);
             if (fig) {
               chip.type = 'button';
               chip.title = p.label + ' ' + no + '번 정답 그림·풀이 보기';
@@ -4150,6 +4190,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
           var cnt = D.pages.reduce(function (a, p) { return a + p.nos.length; }, 0);
           st.textContent = (D.book.title || '') + ' · ' + D.pages.length + '쪽 · ' + cnt + '문항 (답안 조회 전용)';
           render();
+          markFigChips(host, D.book.bookId || id, D.book.title);
           restorePos();   /* 이 교재를 마지막으로 보던 쪽으로 */
         }).catch(function (e) {
           st.className = 'wb-status err';
