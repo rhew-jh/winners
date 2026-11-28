@@ -651,8 +651,23 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     return '<span class="wb-fr"><span class="n">' + supHtml(num) + '</span>'
       + '<span class="d">' + supHtml(den) + '</span></span>';
   }
-  /* 분자·분모 후보: 숫자(소수 포함), 숫자+지수, 한 글자+지수 */
-  var ANS_FRAC = /(-?\d+(?:\.\d+)?(?:\^\{[^{}]{1,24}\}|\^\([^()]{1,24}\)|\^[A-Za-z0-9-]{1,3})?|[A-Za-z](?:\^\{[^{}]{1,24}\}|\^\([^()]{1,24}\)|\^[A-Za-z0-9-]{1,3})?)\s*\/\s*(\d+(?:\.\d+)?)/g;
+  /* 분자·분모 후보 — 분자는 숫자·문자·괄호식(±지수), 분모는 숫자나 괄호식.
+     예) 3/2 · 6/8 · -1/27 · 1과 3/11 · 1/27b^7 · x^2/3 · 3a²/(6a³b²) · (3x)/(x(x+2)) */
+  var ANS_FRAC = /(-?(?:\((?:[^()\s]|\([^()\s]*\)){1,40}\)|[0-9A-Za-z.²³¹⁰⁴⁵⁶⁷⁸⁹⁻√π]+)(?:\^\{[^{}]{1,20}\}|\^\([^()]{1,20}\)|\^[0-9A-Za-z-]{1,3}|[²³¹⁰⁴⁵⁶⁷⁸⁹]{1,3})?)\s*\/\s*(\((?:[^()\s]|\([^()\s]*\)){1,40}\)|\d+(?:\.\d+)?)/g;
+  /* (6a³b²) → 6a³b² 처럼 한 겹만 싸고 있는 괄호는 벗겨 분수 안을 깔끔하게 */
+  function stripParen(s) {
+    s = String(s || '');
+    if (s.charAt(0) !== '(' || s.charAt(s.length - 1) !== ')') return s;
+    var d = 0;
+    for (var i = 0; i < s.length; i++) {
+      if (s.charAt(i) === '(') d++;
+      else if (s.charAt(i) === ')') {
+        d--;
+        if (d === 0) return i === s.length - 1 ? s.slice(1, -1) : s;
+      }
+    }
+    return s;
+  }
   function ansHtml(v) {
     var s = String(v == null ? '' : v).trim();
     if (!s) return '—';
@@ -662,7 +677,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       s = s.replace(ANS_FRAC, function (m, num, den) {
         var sign = '';
         if (num.charAt(0) === '-') { sign = '-'; num = num.slice(1); }
-        return sign + fracHtml(num, den);
+        return sign + fracHtml(stripParen(num), stripParen(den));
       });
     }
     return supHtml(s);
