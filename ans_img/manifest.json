@@ -3,8 +3,8 @@
   "generated": "2026-11-29",
   "pageBasis": "body_page",
   "pageBasisNote": "쪽 값은 교재 본문 인쇄 쪽번호이며 실서버(w62WbPages = WINNERS_수학교재_구조_v1) 페이지 값과 일치합니다. 단원평가·학업성취도평가는 평가편 자체 쪽번호라 parts 에 따로 두었습니다. 키는 실서버 bookId 입니다(예: 초4-2/라이트쎈_초4-2).",
-  "source": "figure_crops_mapping.json(2026-11-27, 247건)을 실서버 27권 페이지·빠른정답과 대조해 2026-11-29 재정렬. 이미지 파일은 기존 ans_img/<교재키>/ 경로 그대로. + 2026-11-29 최상위S 초4-2 신규 크롭 7장 + 2026-11-29 1차 배치(초등 6권 (그림) 크롭)",
-  "images": 396,
+  "source": "figure_crops_mapping.json(2026-11-27, 247건)을 실서버 27권 페이지·빠른정답과 대조해 2026-11-29 재정렬. 이미지 파일은 기존 ans_img/<교재키>/ 경로 그대로. + 2026-11-29 최상위S 초4-2 신규 크롭 7장 + 2026-11-29 1차 배치(초등 6권 (그림) 크롭) + 2026-11-29 초5-2/쎈_초5-2 53장 재크롭([22개정]초등 5-2 쎈.pdf 정답 185~272쪽, ans_img/sen52_v2/). v1 sen52 항목 6건은 그림 문항이 아니어서 교체.",
+  "images": 443,
   "registry": "27권 전부 books 에 등록(그림 없는 교재는 빈 표) — 규칙 경로 추측으로 다른 쪽 그림이 뜨는 현상 방지",
   "booksRegistered": 27,
   "booksWithImages": [
@@ -636,17 +636,124 @@
    }
   },
   "초5-2/쎈_초5-2": {
-   "14": {
-    "24": "ans_img/sen52/sen52_p02_24.png",
-    "25": "ans_img/sen52/sen52_p02_25.png"
+   "8": {
+    "2": "ans_img/sen52_v2/sen52_v2_p008_2.png"
    },
-   "17": {
-    "41": "ans_img/sen52/sen52_p02_41.png",
-    "42": "ans_img/sen52/sen52_p02_42.png",
-    "45": "ans_img/sen52/sen52_p02_45.png"
+   "9": {
+    "4": "ans_img/sen52_v2/sen52_v2_p009_4.png"
    },
-   "19": {
-    "53": "ans_img/sen52/sen52_p02_53.png"
+   "10": {
+    "6": "ans_img/sen52_v2/sen52_v2_p010_6.png"
+   },
+   "18": {
+    "50": "ans_img/sen52_v2/sen52_v2_p018_50.png"
+   },
+   "25": {
+    "73": "ans_img/sen52_v2/sen52_v2_p025_73.png",
+    "78": "ans_img/sen52_v2/sen52_v2_p025_78.png"
+   },
+   "26": {
+    "84": "ans_img/sen52_v2/sen52_v2_p026_84.png"
+   },
+   "28": {
+    "94": "ans_img/sen52_v2/sen52_v2_p028_94.png"
+   },
+   "43": {
+    "149": "ans_img/sen52_v2/sen52_v2_p043_149.png"
+   },
+   "70": {
+    "277": "ans_img/sen52_v2/sen52_v2_p070_277.png"
+   },
+   "73": {
+    "292": "ans_img/sen52_v2/sen52_v2_p073_292.png"
+   },
+   "76": {
+    "305": "ans_img/sen52_v2/sen52_v2_p076_305.png",
+    "306": "ans_img/sen52_v2/sen52_v2_p076_306.png",
+    "307": "ans_img/sen52_v2/sen52_v2_p076_307.png"
+   },
+   "82": {
+    "330": "ans_img/sen52_v2/sen52_v2_p082_330.png"
+   },
+   "84": {
+    "334": "ans_img/sen52_v2/sen52_v2_p084_334.png"
+   },
+   "85": {
+    "339": "ans_img/sen52_v2/sen52_v2_p085_339.png"
+   },
+   "88": {
+    "356": "ans_img/sen52_v2/sen52_v2_p088_356.png",
+    "357": "ans_img/sen52_v2/sen52_v2_p088_357.png"
+   },
+   "90": {
+    "365": "ans_img/sen52_v2/sen52_v2_p090_365.png"
+   },
+   "92": {
+    "375": "ans_img/sen52_v2/sen52_v2_p092_375.png",
+    "376": "ans_img/sen52_v2/sen52_v2_p092_376.png",
+    "377": "ans_img/sen52_v2/sen52_v2_p092_377.png"
+   },
+   "121": {
+    "501": "ans_img/sen52_v2/sen52_v2_p121_501.png"
+   },
+   "131": {
+    "534": "ans_img/sen52_v2/sen52_v2_p131_534.png"
+   },
+   "132": {
+    "535": "ans_img/sen52_v2/sen52_v2_p132_535.png"
+   },
+   "137": {
+    "561": "ans_img/sen52_v2/sen52_v2_p137_561.png",
+    "562": "ans_img/sen52_v2/sen52_v2_p137_562.png",
+    "563": "ans_img/sen52_v2/sen52_v2_p137_563.png"
+   },
+   "143": {
+    "590": "ans_img/sen52_v2/sen52_v2_p143_590.png"
+   },
+   "144": {
+    "592": "ans_img/sen52_v2/sen52_v2_p144_592.png"
+   },
+   "146": {
+    "599": "ans_img/sen52_v2/sen52_v2_p146_599.png"
+   },
+   "147": {
+    "606": "ans_img/sen52_v2/sen52_v2_p147_606.png"
+   },
+   "149": {
+    "612": "ans_img/sen52_v2/sen52_v2_p149_612.png",
+    "613": "ans_img/sen52_v2/sen52_v2_p149_613.png",
+    "614": "ans_img/sen52_v2/sen52_v2_p149_614.png",
+    "615": "ans_img/sen52_v2/sen52_v2_p149_615.png"
+   },
+   "150": {
+    "616": "ans_img/sen52_v2/sen52_v2_p150_616.png",
+    "617": "ans_img/sen52_v2/sen52_v2_p150_617.png",
+    "618": "ans_img/sen52_v2/sen52_v2_p150_618.png",
+    "619": "ans_img/sen52_v2/sen52_v2_p150_619.png"
+   },
+   "152": {
+    "624": "ans_img/sen52_v2/sen52_v2_p152_624.png",
+    "626": "ans_img/sen52_v2/sen52_v2_p152_626.png",
+    "627": "ans_img/sen52_v2/sen52_v2_p152_627.png"
+   },
+   "153": {
+    "628": "ans_img/sen52_v2/sen52_v2_p153_628.png",
+    "629": "ans_img/sen52_v2/sen52_v2_p153_629.png",
+    "630": "ans_img/sen52_v2/sen52_v2_p153_630.png",
+    "631": "ans_img/sen52_v2/sen52_v2_p153_631.png"
+   },
+   "172": {
+    "695": "ans_img/sen52_v2/sen52_v2_p172_695.png"
+   },
+   "173": {
+    "696": "ans_img/sen52_v2/sen52_v2_p173_696.png"
+   },
+   "176": {
+    "712": "ans_img/sen52_v2/sen52_v2_p176_712.png",
+    "713": "ans_img/sen52_v2/sen52_v2_p176_713.png"
+   },
+   "178": {
+    "722": "ans_img/sen52_v2/sen52_v2_p178_722.png"
    }
   },
   "초6-1/라이트쎈_초6-1": {},
