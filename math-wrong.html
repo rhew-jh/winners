@@ -1255,6 +1255,12 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     var barAns = btn('wb-ansbig', '📖 답안지 보기');
     barAns.title = '학생을 고르지 않고 교재 답안지를 새 탭으로 엽니다(오프라인 책 채점용)';
     barAns.onclick = function () { openAnswersTab(); };
+    /* 2026-11-29: 학원에 붙일 공용 QR 1장 — 인쇄용 페이지를 새 탭으로 연다(개별 QR은 그대로). */
+    var barQR = btn('wb-mini', '📱 공용 QR');
+    barQR.title = '학원에 붙일 공용 QR 1장을 새 탭으로 엽니다(이름 고르기 + 알자 출결번호) — 인쇄해서 붙이세요';
+    barQR.onclick = function () {
+      if (openNamed('math-common-qr.html', 'commonqr')) wSay('공용 QR을 새 탭에서 열었습니다. 인쇄해서 학원에 붙여 주세요.');
+    };
     var barOut = btn('wb-mini', '선생님 바꾸기');
     barOut.onclick = function () {
       S.teacher = null;
@@ -1264,7 +1270,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     };
     bar.appendChild(barLogo);
     bar.appendChild(barDate); bar.appendChild(barWho);
-    bar.appendChild(barAns); bar.appendChild(barStu); bar.appendChild(barOut);
+    bar.appendChild(barAns); bar.appendChild(barStu); bar.appendChild(barQR); bar.appendChild(barOut);
 
     var tabs = el('div', 'wb-tabs');
     var tabDefs = [
@@ -4430,7 +4436,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     }
 
     /* ═══════════════ 학생 화면 ═══════════════ */
-    var St = { on: false, grade: null, student: null, book: null, pages: [], saved: {}, marks: {}, busy: false, k: '' };
+    var St = { on: false, grade: null, student: null, book: null, pages: [], saved: {}, marks: {}, busy: false, k: '', common: false };
     /* QR로 들어온 경우: s.html?id=ST0012&k=xxxxxxxx → 이름 선택 없이 그 학생으로 고정 */
     var ST_Q = String(global.location ? global.location.search : '');
     var ST_SID = (function () { var m = /[?&]sid=([^&]+)/.exec(ST_Q); return m ? decodeURIComponent(m[1]) : ''; })();
@@ -4453,6 +4459,18 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     stuBack.style.marginTop = '8px';
     stuBack.onclick = function () { closeStudent(); };
     stuHead.appendChild(stuBack);
+    /* 2026-11-29: 공용 QR로 들어온 학생은 '학생 바꾸기'로 세션을 지우고 이름 고르기로 돌아간다. */
+    var stuSwitch = btn('wb-mini hide', '학생 바꾸기');
+    stuSwitch.style.marginTop = '8px';
+    stuSwitch.title = '다른 학생으로 바꿉니다';
+    stuSwitch.onclick = function () {
+      stuSessClear();
+      St.common = false; St.student = null; St.k = ''; St.book = null;
+      St.pages = []; St.saved = {}; St.marks = {};
+      stuWho.classList.add('hide');
+      openCommonLogin('', '');
+    };
+    stuHead.appendChild(stuSwitch);
     stuWrap.appendChild(stuHead);
     var stuBan = el('div', 'wb-stu-ban hide');
     var stuCheer = el('div', 'wb-cheer hide');
@@ -4592,26 +4610,11 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         }).catch(function (e) { openStudentQr(preBook, e.message); });
         return;
       }
-      srv('w62StRoster').then(function (r) {
-        if (r && r.needQr) { openStudentQr(preBook, ''); return; }
-        S.students = r.students || [];
-        S.books = r.books || [];
-        buildStudentPicker();
-        stuStatus.textContent = S.students.length
-          ? '학년 → 이름 → 교재 순서로 눌러 주세요.'
-          : '학생 명단이 아직 없습니다. 선생님께 말씀해 주세요.';
-        if (preBook) {
-          var b = S.books.filter(function (x) { return x.bookId === preBook; })[0];
-          if (b) {
-            bkRevealPick(stuPick, b);
-            stuPick.P.book = b; St.book = b;
-            stuPick.setBook(b.bookId);
-          }
-        }
-      }).catch(function (e) {
-        stuStatus.textContent = e.message;
-        stuStatus.className = 'wb-status err';
-      });
+      /* 2026-11-29: 학생 폰(교사 세션 없음)은 공용 QR 로그인 — 이름 + 알자 출결번호.
+         한 번 들어온 기기는 세션을 기억해 새로고침해도 같은 학생으로 열린다. */
+      var saved = stuSessGet();
+      if (saved) { openStudentCommon(saved.sid, saved.k, preBook, true); return; }
+      openCommonLogin(preBook, '');
     }
 
     /* QR 안내 — 교사 로그인이 없는 기기(학생 폰)에서 열렸을 때. */
@@ -4626,6 +4629,217 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       var back2 = btn('wb-btn2', '← 선생님 화면으로');
       back2.onclick = function () { closeStudent(); };
       stuMx.appendChild(back2);
+    }
+
+    /* ═══════════ 2026-11-29 공용 QR — 이름 + 알자 출결번호 ═══════════
+       학원에 붙인 QR 한 장(주소에 sid·k 없음)으로 들어온 학생이
+       학년 → 이름 → 출결번호 4~6자리로 자기 화면을 연다.
+       출결번호 대조는 서버(학생관리 I열)에서만 하고, 화면은 입력값을 보내기만 한다. */
+    var LS_STU = 'wmath_stu_common_v1';
+    function stuSessGet() { try { var s = jget(LS_STU); return (s && s.sid && s.k) ? s : null; } catch (e) { return null; } }
+    function stuSessSet(sid, k, name, grade) { jset(LS_STU, { sid: sid, k: k, name: name || '', grade: grade || '', at: Date.now() }); }
+    function stuSessClear() { try { localStorage.removeItem(LS_STU); } catch (e) { } }
+
+    /* 공용 QR 로그인 화면 — 학년 칩 · 이름 칩(검색) · 출결번호 키패드 · 입장하기 */
+    function openCommonLogin(preBook, msg) {
+      St.on = true;
+      app.classList.add('hide');
+      loginWrap.classList.add('hide');
+      stuWrap.classList.remove('hide');
+      stuBack.classList.add('hide');
+      stuSwitch.classList.add('hide');
+      stuWho.classList.add('hide');
+      stuBan.classList.add('hide');
+      stuPhoto.classList.add('hide');
+      stuPickHost.innerHTML = '';
+      stuMx.innerHTML = '';
+      try { global.scrollTo(0, 0); } catch (e) { }
+      stuSub.textContent = '학원 QR로 들어왔습니다. 내 이름을 고르고 알자 출결번호를 넣어 주세요.';
+      stuStatus.className = 'wb-status hide';
+
+      var roster = [], picked = null, grade = '', busy = true;
+      var card = el('div', 'wb-login-card');
+      card.style.margin = '0 auto';
+      card.appendChild(el('div', 'wb-login-tt', '수학 숙제 — 학생 확인'));
+      card.appendChild(el('div', 'wb-login-sub', '① 학년 ② 내 이름 ③ 알자 출결번호 4~6자리 순서로 눌러 주세요.'));
+
+      var gWrap = el('div', 'wb-chips');
+      var srch = document.createElement('input');
+      srch.type = 'search';
+      srch.className = 'wb-pin';
+      srch.style.cssText = 'font-size:16px;letter-spacing:0;text-align:left;padding:10px 12px;margin:10px 0 6px';
+      srch.placeholder = '이름으로 찾기';
+      srch.setAttribute('aria-label', '학생 이름으로 찾기');
+      var nWrap = el('div', 'wb-chips');
+      nWrap.style.cssText = 'max-height:220px;overflow:auto;padding:2px 0 6px';
+      var selLine = el('div', 'wb-status', '이름을 먼저 눌러 주세요.');
+      var codeInput = document.createElement('input');
+      codeInput.type = 'password';
+      codeInput.inputMode = 'numeric';
+      codeInput.autocomplete = 'off';
+      codeInput.className = 'wb-pin';
+      codeInput.maxLength = 6;
+      codeInput.placeholder = '••••';
+      codeInput.setAttribute('aria-label', '알자 출결번호');
+      var eye = btn('wb-mini', '보기');
+      eye.title = '출결번호 보기 / 가리기';
+      eye.onclick = function () {
+        var show = codeInput.type === 'password';
+        codeInput.type = show ? 'text' : 'password';
+        eye.textContent = show ? '가리기' : '보기';
+        try { codeInput.focus(); } catch (e) { }
+      };
+      var codeRow = el('div');
+      codeRow.style.cssText = 'display:flex;align-items:center;gap:6px';
+      codeRow.appendChild(codeInput);
+      codeRow.appendChild(eye);
+      var pad = el('div', 'wb-pad');
+      var go = btn('wb-btn2 wb-enter', '입장하기');
+      var m = el('div', 'wb-status', msg || '');
+      if (msg) m.className = 'wb-status err';
+
+      function fail(t) { m.textContent = t; m.className = 'wb-status err'; }
+      function submit() {
+        if (busy) return;
+        if (!picked) { fail('내 이름을 먼저 눌러 주세요.'); return; }
+        var code = String(codeInput.value || '').replace(/[^0-9]/g, '');
+        if (code.length < 4) { fail('알자 출결번호 4~6자리를 넣어 주세요.'); return; }
+        busy = true;
+        go.disabled = true;
+        m.textContent = '확인 중…';
+        m.className = 'wb-status';
+        srv('w62StCommonLogin', { sid: picked.id, code: code }).then(function (r) {
+          busy = false;
+          go.disabled = false;
+          var st0 = (r && r.student) || {};
+          stuSessSet(picked.id, (r && r.k) || '', st0.name, st0.grade);
+          openStudentCommon(picked.id, (r && r.k) || '', preBook, false, r);
+        }).catch(function (e) {
+          busy = false;
+          go.disabled = false;
+          codeInput.value = '';
+          fail(e.message);
+        });
+      }
+      go.onclick = submit;
+      codeInput.onkeydown = function (e) { if (e.key === 'Enter') submit(); };
+
+      function paintGrades() {
+        gWrap.innerHTML = '';
+        var counts = {}, order = [];
+        roster.forEach(function (s) {
+          var t = s.token || '기타';
+          if (!counts[t]) { counts[t] = 0; order.push(t); }
+          counts[t]++;
+        });
+        order.sort(function (a, b) { return gradeOrder(a) - gradeOrder(b); });
+        var all = [{ t: '', label: '전체', n: roster.length }];
+        order.forEach(function (t) { all.push({ t: t, label: t, n: counts[t] }); });
+        all.forEach(function (g) {
+          var b = btn('wb-chip' + (grade === g.t ? ' on' : ''), g.label);
+          b.appendChild(el('small', '', String(g.n)));
+          b.onclick = function () { grade = g.t; paintGrades(); paintNames(); };
+          gWrap.appendChild(b);
+        });
+      }
+      function paintNames() {
+        nWrap.innerHTML = '';
+        var q = String(srch.value || '').trim();
+        var list = roster.filter(function (s) {
+          if (grade && (s.token || '기타') !== grade) return false;
+          if (q && String(s.name).indexOf(q) < 0) return false;
+          return true;
+        });
+        list.sort(function (a, b) {
+          return gradeOrder(a.token) - gradeOrder(b.token) || String(a.name).localeCompare(String(b.name));
+        });
+        if (!list.length) {
+          nWrap.appendChild(el('span', 'wb-status', '이 이름이 없습니다. 선생님께 말씀해 주세요.'));
+          return;
+        }
+        list.forEach(function (s) {
+          var b = btn('wb-chip' + (picked && picked.id === s.id ? ' on' : ''), s.name);
+          b.onclick = function () {
+            picked = s;
+            selLine.textContent = s.name + ' · ' + (s.grade || '');
+            selLine.className = 'wb-status';
+            paintNames();
+            try { codeInput.focus(); } catch (e) { }
+          };
+          nWrap.appendChild(b);
+        });
+      }
+      srch.oninput = paintNames;
+
+      ['1', '2', '3', '4', '5', '6', '7', '8', '9', '지움', '0', ''].forEach(function (k) {
+        if (!k) { pad.appendChild(el('span')); return; }
+        var b = btn('wb-key' + (k === '지움' ? ' del' : ''), k);
+        b.onclick = function () {
+          if (k === '지움') { codeInput.value = codeInput.value.slice(0, -1); return; }
+          if (codeInput.value.length < 6) codeInput.value += k;
+        };
+        pad.appendChild(b);
+      });
+
+      card.appendChild(gWrap);
+      card.appendChild(srch);
+      card.appendChild(nWrap);
+      card.appendChild(selLine);
+      card.appendChild(codeRow);
+      card.appendChild(pad);
+      card.appendChild(go);
+      card.appendChild(m);
+      stuPickHost.appendChild(card);
+
+      paintGrades();
+      paintNames();
+      srv('w62StCommonRoster').then(function (r) {
+        roster = (r && r.students) || [];
+        busy = false;
+        paintGrades();
+        paintNames();
+        if (!roster.length) fail('학생 명단을 불러오지 못했습니다. 선생님께 말씀해 주세요.');
+      }).catch(function (e) {
+        busy = false;
+        fail(e.message);
+      });
+    }
+
+    /* 공용 QR로 들어온 학생 화면 — 개인 QR과 똑같이 교재 고르기·틀린 번호 저장·사진 자동 채점 */
+    function openStudentCommon(sid, k, preBook, fromSaved, pre) {
+      St.common = true;
+      St.on = true;
+      try { global.scrollTo(0, 0); } catch (e) { }
+      if (!St.prev) St.prev = { students: S.students, books: S.books, scope: S.scope };
+      app.classList.add('hide');
+      loginWrap.classList.add('hide');
+      stuWrap.classList.remove('hide');
+      stuPickHost.innerHTML = '';
+      stuMx.innerHTML = '';
+      stuBack.classList.add('hide');
+      stuSwitch.classList.remove('hide');
+      stuSub.textContent = '페이지마다 틀린 문제 번호를 눌러 저장하세요. 선생님 화면에 바로 보입니다.';
+      function apply(r) {
+        var stu = (r && r.student) || {};
+        St.student = { id: stu.id || sid, name: stu.name || '', grade: stu.grade || '', token: stu.grade || '' };
+        St.k = k;
+        S.books = (r && r.books) || [];
+        if (r && r.today) S.today = r.today;
+        stuSessSet(sid, k, St.student.name, St.student.grade);
+        stuWho.textContent = (St.student.name || '') + ' 학생 · ' + (St.student.grade || '');
+        stuWho.classList.remove('hide');
+        buildLockedPicker();
+        stSay(S.books.length ? '교재를 고르면 페이지가 나옵니다.' : '등록된 교재가 없습니다. 선생님께 말씀해 주세요.');
+        if (preBook) pickBook(preBook);
+        loadStuAssign(St.student);
+      }
+      if (pre && pre.student) { apply(pre); return Promise.resolve(); }
+      stSay('학생 정보를 불러오는 중…');
+      return srv('w62StInfo', { sid: sid, k: k }).then(apply).catch(function (e) {
+        St.common = false;
+        stuSessClear();
+        openCommonLogin(preBook, fromSaved ? '' : e.message);
+      });
     }
 
     /* QR 잠금 화면 — 학생 이름·학년 배지 + 교재 고르기만. 학년·이름 고르기는 없다. */
@@ -4671,7 +4885,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
        서버에 학생용 배정 함수(w62StAssign)가 아직 없으면 조용히 넘어간다(화면을 막지 않는다). */
     function loadStuAssign(stu) {
       if (!stu || !stu.id) return;
-      srv('w62StAssign', { sid: stu.id, k: ST_K }).then(function (r) {
+      srv('w62StAssign', { sid: stu.id, k: stK() }).then(function (r) {
         var a = r && r.assign;
         if (!a) return;
         var parts = ['📌 오늘 숙제: ' + (a.book || a.bookTitle || '')];
