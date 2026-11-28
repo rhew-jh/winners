@@ -705,6 +705,9 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
           var r = null;
           try { r = WINNERS_ANSIMG.resolve(bookId, pg, no, title, chip.getAttribute('data-part') || ''); } catch (e) { r = null; }
           if (!r || !r.src) return;
+          /* 2026-11-29: manifest 에 진짜 매핑이 있는 문항만 자동으로 버튼으로 바꿘다.
+             (등록 안 된 교재는 이름 규칙으로 추측한 경로가 나와 모든 칩이 그림 버튼처럼 되버린다) */
+          if (!/^manifest/.test(String(r.basis || ''))) return;
           makeFigChip(chip, pg, no, bookId, title);
         });
       }).catch(function () { });
