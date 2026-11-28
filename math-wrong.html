@@ -1277,15 +1277,29 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         wSay('학생 명단에서 ' + (it.student || it.sid) + ' 학생을 찾지 못했습니다. 공개 범위를 확인해 주세요.', true);
         return;
       }
+      /* 2026-11-29: 교재를 먼저 골라 둔다 — 학생 탭 주소(?mode=one&book=)에 그 교재가 실려
+         새 탭으로 열든 같은 창으로 열든 바로 그 교재 채점 화면이 뜬다.
+         사진 기록에는 교재 이름만 있는 경우가 많아 이름으로도 찾아 준다. */
+      var wbId = String(it.bookId || '');
+      var wb0 = wbId ? (S.books || []).filter(function (x) { return x.bookId === wbId; })[0] : null;
+      if (!wb0 && it.book) {
+        wb0 = (S.books || []).filter(function (x) { return String(x.title || '').indexOf(String(it.book)) >= 0; })[0] || null;
+      }
+      if (wb0 && wPick) {
+        wPick.P.book = wb0;
+        try { if (wPick.bk2) wPick.bk2.setBook(wb0.bookId, false); } catch (e) { }
+        W.book = wb0;
+        wbId = wb0.bookId;
+      }
       var done = window.WINNERS_PHOTO && window.WINNERS_PHOTO.selectStudent
         ? window.WINNERS_PHOTO.selectStudent(wPick.wrap, {
             grade: s.grade || '미등록', name: s.name,
-            bookId: it.bookId, bookTitle: it.book
+            bookId: wbId, bookTitle: it.book
           }) : false;
       if (done === 'stu') {            /* 학생은 골랐고 교재 목록이 아직 — 잠깐 뒤 교재만 다시 */
         setTimeout(function () {
           window.WINNERS_PHOTO.selectStudent(wPick.wrap, {
-            grade: s.grade || '미등록', name: s.name, bookId: it.bookId, bookTitle: it.book
+            grade: s.grade || '미등록', name: s.name, bookId: wbId, bookTitle: it.book
           });
         }, 600);
       } else if (!done) {
