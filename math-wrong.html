@@ -5,7 +5,7 @@
 <script>window.WINNERS_BRIDGE={mode:"gas",exec:"https://script.google.com/macros/s/AKfycbymRr0dMKGbCob4w9LyNR08N2RbmfyK4xxXrgt2SgcZan9daWbro64jG_NP3GVvpRK3sg/exec"};</script>
 <script src="bridge.js?v=8"></script>
 <script src="photo-upload.js?v=10"></script>
-<script src="ans-img.js?v=3"></script>
+<script src="ans-img.js?v=4"></script>
 <style>
 :root{
   /* 2026-11-28 UI 4번 — 블루 & 오렌지 */
@@ -348,6 +348,9 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .wb-hwq.o.on{background:#1f7a4d;border-color:#1f7a4d;color:#fff}
 .wb-hwq.fp.on{background:#6d28d9;border-color:#6d28d9;color:#fff}
 .wb-ansbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0 10px}
+/* 쪽수 라벨과 입력칸은 한 묶음 — 390px 폰에서 라벨만 줄 끝에 남고 입력칸이 다음 줄로 내려가지 않게 */
+.wb-inline{display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap;white-space:nowrap;flex:0 0 auto}
+@media (max-width:520px){ .wb-inline .wb-lbl{font-size:13px} }
 .wb-ansbar select{min-height:38px;border:1px solid #d3e0ec;border-radius:10px;padding:4px 8px;font-size:13.5px}
 .wb-anspg{display:grid;grid-template-columns:36px 62px 1fr;gap:6px 8px;align-items:start;
   border-bottom:1px solid #eef2f7;padding:7px 2px}
@@ -370,8 +373,9 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .wb-bmchip{flex:0 0 auto;display:inline-flex;align-items:center;gap:3px;min-height:34px;padding:0 7px 0 10px;
   border-radius:999px;border:1px solid #f0c9a8;background:#fff3e4;color:#8a4b00;
   font-weight:900;font-size:13px;white-space:nowrap;font-family:inherit}
-.wb-bmchip i{font-style:normal;color:#bd9469;font-size:15px;line-height:1;padding:0 3px}
-.wb-bmchip i:hover{color:#c2410c}
+.wb-bmchip i{font-style:normal;color:#bd9469;font-size:15px;line-height:1;padding:6px 8px;margin:-6px -5px -6px 0;
+  border-radius:999px;touch-action:manipulation}
+.wb-bmchip i:hover{color:#c2410c;background:#ffe6cd}
 .wb-ansbm .top{flex:0 0 auto;margin-left:auto;min-height:34px;font-size:13px;padding:0 11px}
 @media (max-width:520px){
   .wb-anspg{grid-template-columns:32px 50px 1fr;gap:4px 6px;padding:6px 1px}
@@ -961,6 +965,15 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       apply();
     };
     gradeSel.onchange = function () { api.setGrade(gradeSel.value, true); };
+    /* 2026-11-29: 학년 상자가 「전체」여도 교재를 손으로 고르면 학년 상자가 그 교재 학년으로 따라온다.
+       바깥 화면이 bookSel.onchange 를 따로 붙이므로 .onchange 대신 리스너로 건다. */
+    bookSel.addEventListener('change', function () {
+      var v = bookSel.value;
+      if (!v) return;
+      var g = api.map[v] || '';
+      if (g && hasOpt(gradeSel, g) && gradeSel.value !== g) gradeSel.value = g;
+      apply();
+    });
     api.rebuild(books);
     return api;
   }
@@ -3926,11 +3939,14 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       var ansBk = bk2(S.books);
       var sel = ansBk.bookSel;
       bar2.appendChild(ansBk.row);
-      bar2.appendChild(el('span', 'wb-lbl', '쪽수'));
+      /* 쪽수 라벨+입력칸은 한 묶음으로 묶어 폰에서 라벨만 줄 끝에 남지 않게 한다 */
+      var pgWrap = el('span', 'wb-inline');
+      pgWrap.appendChild(el('span', 'wb-lbl', '쪽수'));
       var inp = document.createElement('input');
       inp.type = 'number'; inp.className = 'wb-num'; inp.placeholder = '67';
       inp.setAttribute('aria-label', '페이지 바로가기');
-      bar2.appendChild(inp);
+      pgWrap.appendChild(inp);
+      bar2.appendChild(pgWrap);
       var go = btn('wb-btn2', '이동');
       bar2.appendChild(go);
       var lastEl = el('span', 'wb-last hide', '');
@@ -4046,10 +4062,28 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         setTimeout(function () { row.classList.remove('flash'); }, 1500);
       }
 
+      /* 2026-11-29: 학년 상자만 바꿔 교재 칸이 비워졌을 때 — 예전 교재의 답안지 본문이 그대로 남아 있으면
+         어느 교재 답안지를 보는지 헷갈리므로 본문을 깨끗이 비운다(위 「열린 탭」의 그 교재 탭은 그대로 둔다). */
+      function clearAns() {
+        if (!D.book && !D.pages.length) return;
+        D.pages = []; D.quick = {}; D.book = null;
+        bid = '';
+        try { global.history.replaceState(null, '', ansHrefOf('')); } catch (e) { }
+        document.title = '교재 답안지';
+        host.innerHTML = '';
+        lastEl.textContent = ''; lastEl.classList.add('hide');
+        render();
+        paintBm();
+        st.className = 'wb-status';
+        st.textContent = '교재를 고르면 답안지가 나옵니다. 교재마다 새 탭으로 열리니 위 「열린 탭」에서 오가세요. (O/X 체크 없이 답만 보는 화면입니다)';
+      }
+
       /* 마지막 보던 쪽 저장 — 스크롤이 멈추면 0.5초 뒤 한 번만 적는다 */
       function curPageByScroll() {
         var rows = host.querySelectorAll('.wb-anspg');
-        var off = stickyH() + barH() + 60, best = '';
+        /* 2026-11-29: jumpTo()와 같은 기준(고정 바 아래 8px)으로 잰다. 예전에는 여유를 60px나 두어
+           행 높이가 그보다 짧은 폰에서 다음 쪽(119p → 120p)이 저장되던 문제 — 반올림 오차만 남긴다. */
+        var off = stickyH() + barH() + 8 + 6, best = '';
         for (var i = 0; i < rows.length; i++) {
           if (rows[i].getBoundingClientRect().top <= off) best = String(rows[i].id || '').replace('ans-', '');
           else break;
@@ -4212,7 +4246,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       sel.onchange = function () {
         var id = sel.value;
         if (id) ansBk.setBook(id, false);   /* 교재를 고르면 학년 상자도 그 교재 학년으로 맞춘다 */
-        if (!id) return;
+        if (!id) { clearAns(); return; }    /* 학년만 바꿔 교재가 비면 보던 답안지 본문도 비운다 */
         if (D.book && String(D.book.bookId) === String(id)) return;  /* 지금 보는 교재면 그대로 */
         if (!D.book) { loadBook(id); return; }   /* 빈 답안지 화면에서 처음 고른 교재는 이 탭에 그대로 */
         openBookAnswers(id);

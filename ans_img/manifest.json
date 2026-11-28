@@ -3,8 +3,8 @@
   "generated": "2026-11-29",
   "pageBasis": "body_page",
   "pageBasisNote": "쪽 값은 교재 본문 인쇄 쪽번호이며 실서버(w62WbPages = WINNERS_수학교재_구조_v1) 페이지 값과 일치합니다. 단원평가·학업성취도평가는 평가편 자체 쪽번호라 parts 에 따로 두었습니다. 키는 실서버 bookId 입니다(예: 초4-2/라이트쎈_초4-2).",
-  "source": "figure_crops_mapping.json(2026-11-27, 247건)을 실서버 27권 페이지·빠른정답과 대조해 2026-11-29 재정렬. 이미지 파일은 기존 ans_img/<교재키>/ 경로 그대로. + 2026-11-29 최상위S 초4-2 신규 크롭 7장",
-  "images": 157,
+  "source": "figure_crops_mapping.json(2026-11-27, 247건)을 실서버 27권 페이지·빠른정답과 대조해 2026-11-29 재정렬. 이미지 파일은 기존 ans_img/<교재키>/ 경로 그대로. + 2026-11-29 최상위S 초4-2 신규 크롭 7장 + 2026-11-29 1차 배치(초등 6권 (그림) 크롭)",
+  "images": 396,
   "registry": "27권 전부 books 에 등록(그림 없는 교재는 빈 표) — 규칙 경로 추측으로 다른 쪽 그림이 뜨는 현상 방지",
   "booksRegistered": 27,
   "booksWithImages": [
@@ -16,7 +16,39 @@
    "초4-2/최상위S_초4-2",
    "초5-2/쎈_초5-2"
   ],
-  "unplaced": 97
+  "unplaced": 97,
+  "phase1": {
+   "lt51": {
+    "bookId": "초5-1/라이트쎈_초5-1",
+    "images": 34,
+    "dir": "ans_img/lt51"
+   },
+   "lt52": {
+    "bookId": "초5-2/라이트쎈_초5-2",
+    "images": 55,
+    "dir": "ans_img/lt52"
+   },
+   "sen61": {
+    "bookId": "초6-1/쎈_초6-1",
+    "images": 44,
+    "dir": "ans_img/sen61"
+   },
+   "sen62": {
+    "bookId": "초6-2/쎈_초6-2",
+    "images": 50,
+    "dir": "ans_img/sen62"
+   },
+   "lt62": {
+    "bookId": "초6-2/라이트쎈_초6-2",
+    "images": 54,
+    "dir": "ans_img/lt62"
+   },
+   "cho42": {
+    "bookId": "초4-2/라이트쎈_초4-2",
+    "images": 2,
+    "dir": "ans_img/cho42"
+   }
+  }
  },
  "titles": {
   "특급기출중12": "중1-2/특급기출_중1-2",
@@ -225,7 +257,8 @@
     "6": "ans_img/cho42/cho42_p05_06.png"
    },
    "66": {
-    "7": "ans_img/cho42/cho42_p05_07-2.png"
+    "7": "ans_img/cho42/cho42_p05_07-2.png",
+    "14": "ans_img/cho42/cho42_p066_14.png"
    },
    "73": {
     "12": "ans_img/cho42/cho42_p06_12.png"
@@ -353,6 +386,9 @@
     "17": "ans_img/cho42/cho42_p11_17.png",
     "18": "ans_img/cho42/cho42_p11_18.png",
     "20": "ans_img/cho42/cho42_p11_20.png"
+   },
+   "156": {
+    "16": "ans_img/cho42/cho42_p156_16.png"
    }
   },
   "초4-2/최상위S_초4-2": {
@@ -372,8 +408,233 @@
     "6": "ans_img/topS42/topS42_p06_06.png"
    }
   },
-  "초5-1/라이트쎈_초5-1": {},
-  "초5-2/라이트쎈_초5-2": {},
+  "초5-1/라이트쎈_초5-1": {
+   "13": {
+    "13": "ans_img/lt51/lt51_p013_13.png"
+   },
+   "19": {
+    "4": "ans_img/lt51/lt51_p019_4.png"
+   },
+   "26": {
+    "2": "ans_img/lt51/lt51_p026_2.png"
+   },
+   "37": {
+    "31": "ans_img/lt51/lt51_p037_31.png"
+   },
+   "48": {
+    "12": "ans_img/lt51/lt51_p048_12.png"
+   },
+   "69": {
+    "7": "ans_img/lt51/lt51_p069_7.png"
+   },
+   "72": {
+    "1": "ans_img/lt51/lt51_p072_1.png"
+   },
+   "74": {
+    "2": "ans_img/lt51/lt51_p074_2.png",
+    "3": "ans_img/lt51/lt51_p074_3.png",
+    "5": "ans_img/lt51/lt51_p074_5.png"
+   },
+   "91": {
+    "19": "ans_img/lt51/lt51_p091_19.png"
+   },
+   "96": {
+    "1": "ans_img/lt51/lt51_p096_1.png"
+   },
+   "97": {
+    "8": "ans_img/lt51/lt51_p097_8.png"
+   },
+   "100": {
+    "1": "ans_img/lt51/lt51_p100_1.png",
+    "2": "ans_img/lt51/lt51_p100_2.png"
+   },
+   "101": {
+    "3": "ans_img/lt51/lt51_p101_3.png"
+   },
+   "108": {
+    "1": "ans_img/lt51/lt51_p108_1.png"
+   },
+   "109": {
+    "4": "ans_img/lt51/lt51_p109_4.png",
+    "5": "ans_img/lt51/lt51_p109_5.png"
+   },
+   "119": {
+    "9": "ans_img/lt51/lt51_p119_9.png"
+   },
+   "125": {
+    "9": "ans_img/lt51/lt51_p125_9.png"
+   },
+   "126": {
+    "19": "ans_img/lt51/lt51_p126_19.png"
+   },
+   "133": {
+    "6": "ans_img/lt51/lt51_p133_6.png"
+   },
+   "142": {
+    "1": "ans_img/lt51/lt51_p142_1.png"
+   },
+   "143": {
+    "8": "ans_img/lt51/lt51_p143_8.png"
+   },
+   "144": {
+    "17": "ans_img/lt51/lt51_p144_17.png"
+   },
+   "145": {
+    "18": "ans_img/lt51/lt51_p145_18.png"
+   },
+   "147": {
+    "34": "ans_img/lt51/lt51_p147_34.png"
+   },
+   "148": {
+    "1": "ans_img/lt51/lt51_p148_1.png",
+    "2": "ans_img/lt51/lt51_p148_2.png"
+   },
+   "150": {
+    "6": "ans_img/lt51/lt51_p150_6.png"
+   },
+   "152": {
+    "13": "ans_img/lt51/lt51_p152_13.png"
+   },
+   "154": {
+    "29": "ans_img/lt51/lt51_p154_29.png"
+   },
+   "158": {
+    "6": "ans_img/lt51/lt51_p158_6.png"
+   }
+  },
+  "초5-2/라이트쎈_초5-2": {
+   "10": {
+    "14": "ans_img/lt52/lt52_p010_14.png"
+   },
+   "12": {
+    "24": "ans_img/lt52/lt52_p012_24.png",
+    "25": "ans_img/lt52/lt52_p012_25.png"
+   },
+   "14": {
+    "35": "ans_img/lt52/lt52_p014_35.png",
+    "39": "ans_img/lt52/lt52_p014_39.png"
+   },
+   "15": {
+    "44": "ans_img/lt52/lt52_p015_44.png"
+   },
+   "21": {
+    "69": "ans_img/lt52/lt52_p021_69.png"
+   },
+   "22": {
+    "75": "ans_img/lt52/lt52_p022_75.png"
+   },
+   "27": {
+    "94": "ans_img/lt52/lt52_p027_94.png"
+   },
+   "32": {
+    "121": "ans_img/lt52/lt52_p032_121.png"
+   },
+   "40": {
+    "157": "ans_img/lt52/lt52_p040_157.png"
+   },
+   "52": {
+    "213": "ans_img/lt52/lt52_p052_213.png"
+   },
+   "61": {
+    "265": "ans_img/lt52/lt52_p061_265.png"
+   },
+   "66": {
+    "280": "ans_img/lt52/lt52_p066_280.png",
+    "281": "ans_img/lt52/lt52_p066_281.png"
+   },
+   "67": {
+    "283": "ans_img/lt52/lt52_p067_283.png"
+   },
+   "73": {
+    "311": "ans_img/lt52/lt52_p073_311.png"
+   },
+   "74": {
+    "315": "ans_img/lt52/lt52_p074_315.png"
+   },
+   "75": {
+    "318": "ans_img/lt52/lt52_p075_318.png"
+   },
+   "77": {
+    "330": "ans_img/lt52/lt52_p077_330.png",
+    "331": "ans_img/lt52/lt52_p077_331.png",
+    "332": "ans_img/lt52/lt52_p077_332.png"
+   },
+   "81": {
+    "347": "ans_img/lt52/lt52_p081_347.png"
+   },
+   "83": {
+    "354": "ans_img/lt52/lt52_p083_354.png",
+    "356": "ans_img/lt52/lt52_p083_356.png"
+   },
+   "85": {
+    "367": "ans_img/lt52/lt52_p085_367.png",
+    "368": "ans_img/lt52/lt52_p085_368.png",
+    "369": "ans_img/lt52/lt52_p085_369.png"
+   },
+   "89": {
+    "393": "ans_img/lt52/lt52_p089_393.png"
+   },
+   "90": {
+    "396": "ans_img/lt52/lt52_p090_396.png"
+   },
+   "98": {
+    "430": "ans_img/lt52/lt52_p098_430.png"
+   },
+   "108": {
+    "478": "ans_img/lt52/lt52_p108_478.png"
+   },
+   "117": {
+    "522": "ans_img/lt52/lt52_p117_522.png"
+   },
+   "122": {
+    "548": "ans_img/lt52/lt52_p122_548.png"
+   },
+   "123": {
+    "549": "ans_img/lt52/lt52_p123_549.png"
+   },
+   "125": {
+    "557": "ans_img/lt52/lt52_p125_557.png",
+    "558": "ans_img/lt52/lt52_p125_558.png",
+    "559": "ans_img/lt52/lt52_p125_559.png",
+    "561": "ans_img/lt52/lt52_p125_561.png"
+   },
+   "131": {
+    "590": "ans_img/lt52/lt52_p131_590.png"
+   },
+   "136": {
+    "605": "ans_img/lt52/lt52_p136_605.png",
+    "606": "ans_img/lt52/lt52_p136_606.png",
+    "608": "ans_img/lt52/lt52_p136_608.png"
+   },
+   "137": {
+    "609": "ans_img/lt52/lt52_p137_609.png",
+    "611": "ans_img/lt52/lt52_p137_611.png",
+    "612": "ans_img/lt52/lt52_p137_612.png"
+   },
+   "138": {
+    "619": "ans_img/lt52/lt52_p138_619.png"
+   },
+   "140": {
+    "632": "ans_img/lt52/lt52_p140_632.png"
+   },
+   "142": {
+    "633": "ans_img/lt52/lt52_p142_633.png"
+   },
+   "153": {
+    "671": "ans_img/lt52/lt52_p153_671.png"
+   },
+   "157": {
+    "687": "ans_img/lt52/lt52_p157_687.png",
+    "689": "ans_img/lt52/lt52_p157_689.png",
+    "690": "ans_img/lt52/lt52_p157_690.png"
+   },
+   "159": {
+    "704": "ans_img/lt52/lt52_p159_704.png"
+   },
+   "160": {
+    "707": "ans_img/lt52/lt52_p160_707.png"
+   }
+  },
   "초5-2/쎈_초5-2": {
    "14": {
     "24": "ans_img/sen52/sen52_p02_24.png",
@@ -389,9 +650,348 @@
    }
   },
   "초6-1/라이트쎈_초6-1": {},
-  "초6-1/쎈_초6-1": {},
-  "초6-2/라이트쎈_초6-2": {},
-  "초6-2/쎈_초6-2": {}
+  "초6-1/쎈_초6-1": {
+   "32": {
+    "106": "ans_img/sen61/sen61_p032_106.png"
+   },
+   "34": {
+    "109": "ans_img/sen61/sen61_p034_109.png"
+   },
+   "35": {
+    "111": "ans_img/sen61/sen61_p035_111.png"
+   },
+   "36": {
+    "114": "ans_img/sen61/sen61_p036_114.png"
+   },
+   "39": {
+    "129": "ans_img/sen61/sen61_p039_129.png"
+   },
+   "42": {
+    "151": "ans_img/sen61/sen61_p042_151.png"
+   },
+   "43": {
+    "152": "ans_img/sen61/sen61_p043_152.png",
+    "153": "ans_img/sen61/sen61_p043_153.png",
+    "154": "ans_img/sen61/sen61_p043_154.png",
+    "155": "ans_img/sen61/sen61_p043_155.png",
+    "156": "ans_img/sen61/sen61_p043_156.png"
+   },
+   "48": {
+    "179": "ans_img/sen61/sen61_p048_179.png"
+   },
+   "49": {
+    "181": "ans_img/sen61/sen61_p049_181.png"
+   },
+   "53": {
+    "195": "ans_img/sen61/sen61_p053_195.png"
+   },
+   "59": {
+    "227": "ans_img/sen61/sen61_p059_227.png"
+   },
+   "101": {
+    "388": "ans_img/sen61/sen61_p101_388.png"
+   },
+   "103": {
+    "399": "ans_img/sen61/sen61_p103_399.png"
+   },
+   "104": {
+    "406": "ans_img/sen61/sen61_p104_406.png"
+   },
+   "114": {
+    "455": "ans_img/sen61/sen61_p114_455.png",
+    "456": "ans_img/sen61/sen61_p114_456.png"
+   },
+   "141": {
+    "563": "ans_img/sen61/sen61_p141_563.png"
+   },
+   "142": {
+    "566": "ans_img/sen61/sen61_p142_566.png"
+   },
+   "143": {
+    "567": "ans_img/sen61/sen61_p143_567.png",
+    "568": "ans_img/sen61/sen61_p143_568.png"
+   },
+   "144": {
+    "571": "ans_img/sen61/sen61_p144_571.png",
+    "572": "ans_img/sen61/sen61_p144_572.png",
+    "573": "ans_img/sen61/sen61_p144_573.png"
+   },
+   "145": {
+    "575": "ans_img/sen61/sen61_p145_575.png",
+    "577": "ans_img/sen61/sen61_p145_577.png",
+    "578": "ans_img/sen61/sen61_p145_578.png"
+   },
+   "146": {
+    "581": "ans_img/sen61/sen61_p146_581.png",
+    "582": "ans_img/sen61/sen61_p146_582.png"
+   },
+   "147": {
+    "586": "ans_img/sen61/sen61_p147_586.png",
+    "587": "ans_img/sen61/sen61_p147_587.png"
+   },
+   "148": {
+    "590": "ans_img/sen61/sen61_p148_590.png",
+    "592": "ans_img/sen61/sen61_p148_592.png",
+    "593": "ans_img/sen61/sen61_p148_593.png"
+   },
+   "149": {
+    "594": "ans_img/sen61/sen61_p149_594.png",
+    "595": "ans_img/sen61/sen61_p149_595.png",
+    "596": "ans_img/sen61/sen61_p149_596.png"
+   },
+   "158": {
+    "618": "ans_img/sen61/sen61_p158_618.png"
+   },
+   "160": {
+    "628": "ans_img/sen61/sen61_p160_628.png"
+   },
+   "171": {
+    "680": "ans_img/sen61/sen61_p171_680.png"
+   },
+   "172": {
+    "682": "ans_img/sen61/sen61_p172_682.png"
+   }
+  },
+  "초6-2/라이트쎈_초6-2": {
+   "13": {
+    "23": "ans_img/lt62/lt62_p013_23.png"
+   },
+   "35": {
+    "14": "ans_img/lt62/lt62_p035_14.png"
+   },
+   "38": {
+    "1": "ans_img/lt62/lt62_p038_1.png"
+   },
+   "41": {
+    "6": "ans_img/lt62/lt62_p041_6.png"
+   },
+   "48": {
+    "5": "ans_img/lt62/lt62_p048_5.png"
+   },
+   "71": {
+    "5": "ans_img/lt62/lt62_p071_5.png",
+    "7": "ans_img/lt62/lt62_p071_7.png"
+   },
+   "76": {
+    "2": "ans_img/lt62/lt62_p076_2.png",
+    "3": "ans_img/lt62/lt62_p076_3.png"
+   },
+   "78": {
+    "11": "ans_img/lt62/lt62_p078_11.png",
+    "12": "ans_img/lt62/lt62_p078_12.png",
+    "14": "ans_img/lt62/lt62_p078_14.png"
+   },
+   "79": {
+    "17": "ans_img/lt62/lt62_p079_17.png",
+    "18": "ans_img/lt62/lt62_p079_18.png"
+   },
+   "80": {
+    "20": "ans_img/lt62/lt62_p080_20.png",
+    "21": "ans_img/lt62/lt62_p080_21.png"
+   },
+   "81": {
+    "25": "ans_img/lt62/lt62_p081_25.png",
+    "26": "ans_img/lt62/lt62_p081_26.png"
+   },
+   "84": {
+    "1": "ans_img/lt62/lt62_p084_1.png"
+   },
+   "85": {
+    "5": "ans_img/lt62/lt62_p085_5.png",
+    "8": "ans_img/lt62/lt62_p085_8.png",
+    "9": "ans_img/lt62/lt62_p085_9.png"
+   },
+   "86": {
+    "10": "ans_img/lt62/lt62_p086_10.png",
+    "11": "ans_img/lt62/lt62_p086_11.png",
+    "13": "ans_img/lt62/lt62_p086_13.png"
+   },
+   "87": {
+    "14": "ans_img/lt62/lt62_p087_14.png",
+    "18": "ans_img/lt62/lt62_p087_18.png"
+   },
+   "88": {
+    "21": "ans_img/lt62/lt62_p088_21.png"
+   },
+   "89": {
+    "24": "ans_img/lt62/lt62_p089_24.png"
+   },
+   "90": {
+    "6": "ans_img/lt62/lt62_p090_6.png"
+   },
+   "91": {
+    "8": "ans_img/lt62/lt62_p091_8.png",
+    "10": "ans_img/lt62/lt62_p091_10.png",
+    "12": "ans_img/lt62/lt62_p091_12.png"
+   },
+   "92": {
+    "14": "ans_img/lt62/lt62_p092_14.png",
+    "15": "ans_img/lt62/lt62_p092_15.png",
+    "17": "ans_img/lt62/lt62_p092_17.png"
+   },
+   "94": {
+    "1": "ans_img/lt62/lt62_p094_1.png",
+    "2": "ans_img/lt62/lt62_p094_2.png"
+   },
+   "96": {
+    "5": "ans_img/lt62/lt62_p096_5.png"
+   },
+   "104": {
+    "5": "ans_img/lt62/lt62_p104_5.png"
+   },
+   "106": {
+    "13": "ans_img/lt62/lt62_p106_13.png"
+   },
+   "120": {
+    "16": "ans_img/lt62/lt62_p120_16.png"
+   },
+   "125": {
+    "3": "ans_img/lt62/lt62_p125_3.png"
+   },
+   "149": {
+    "4": "ans_img/lt62/lt62_p149_4.png"
+   },
+   "150": {
+    "2": "ans_img/lt62/lt62_p150_2.png"
+   },
+   "151": {
+    "5": "ans_img/lt62/lt62_p151_5.png",
+    "6": "ans_img/lt62/lt62_p151_6.png"
+   },
+   "153": {
+    "20": "ans_img/lt62/lt62_p153_20.png"
+   },
+   "158": {
+    "1": "ans_img/lt62/lt62_p158_1.png"
+   },
+   "160": {
+    "16": "ans_img/lt62/lt62_p160_16.png"
+   },
+   "161": {
+    "18": "ans_img/lt62/lt62_p161_18.png",
+    "23": "ans_img/lt62/lt62_p161_23.png"
+   },
+   "166": {
+    "10": "ans_img/lt62/lt62_p166_10.png"
+   },
+   "167": {
+    "11": "ans_img/lt62/lt62_p167_11.png"
+   }
+  },
+  "초6-2/쎈_초6-2": {
+   "21": {
+    "57": "ans_img/sen62/sen62_p021_57.png"
+   },
+   "24": {
+    "75": "ans_img/sen62/sen62_p024_75.png"
+   },
+   "39": {
+    "130": "ans_img/sen62/sen62_p039_130.png"
+   },
+   "53": {
+    "200": "ans_img/sen62/sen62_p053_200.png"
+   },
+   "68": {
+    "252": "ans_img/sen62/sen62_p068_252.png"
+   },
+   "71": {
+    "260": "ans_img/sen62/sen62_p071_260.png"
+   },
+   "75": {
+    "280": "ans_img/sen62/sen62_p075_280.png"
+   },
+   "76": {
+    "284": "ans_img/sen62/sen62_p076_284.png",
+    "285": "ans_img/sen62/sen62_p076_285.png"
+   },
+   "77": {
+    "286": "ans_img/sen62/sen62_p077_286.png",
+    "287": "ans_img/sen62/sen62_p077_287.png",
+    "288": "ans_img/sen62/sen62_p077_288.png",
+    "289": "ans_img/sen62/sen62_p077_289.png"
+   },
+   "80": {
+    "298": "ans_img/sen62/sen62_p080_298.png"
+   },
+   "81": {
+    "300": "ans_img/sen62/sen62_p081_300.png"
+   },
+   "83": {
+    "305": "ans_img/sen62/sen62_p083_305.png"
+   },
+   "84": {
+    "311": "ans_img/sen62/sen62_p084_311.png",
+    "313": "ans_img/sen62/sen62_p084_313.png"
+   },
+   "85": {
+    "316": "ans_img/sen62/sen62_p085_316.png"
+   },
+   "86": {
+    "320": "ans_img/sen62/sen62_p086_320.png",
+    "321": "ans_img/sen62/sen62_p086_321.png"
+   },
+   "87": {
+    "324": "ans_img/sen62/sen62_p087_324.png",
+    "325": "ans_img/sen62/sen62_p087_325.png"
+   },
+   "88": {
+    "327": "ans_img/sen62/sen62_p088_327.png",
+    "328": "ans_img/sen62/sen62_p088_328.png",
+    "329": "ans_img/sen62/sen62_p088_329.png",
+    "330": "ans_img/sen62/sen62_p088_330.png",
+    "331": "ans_img/sen62/sen62_p088_331.png"
+   },
+   "89": {
+    "333": "ans_img/sen62/sen62_p089_333.png",
+    "334": "ans_img/sen62/sen62_p089_334.png"
+   },
+   "90": {
+    "336": "ans_img/sen62/sen62_p090_336.png",
+    "337": "ans_img/sen62/sen62_p090_337.png",
+    "339": "ans_img/sen62/sen62_p090_339.png"
+   },
+   "91": {
+    "341": "ans_img/sen62/sen62_p091_341.png",
+    "344": "ans_img/sen62/sen62_p091_344.png"
+   },
+   "92": {
+    "348": "ans_img/sen62/sen62_p092_348.png",
+    "349": "ans_img/sen62/sen62_p092_349.png"
+   },
+   "93": {
+    "350": "ans_img/sen62/sen62_p093_350.png"
+   },
+   "94": {
+    "354": "ans_img/sen62/sen62_p094_354.png",
+    "356": "ans_img/sen62/sen62_p094_356.png"
+   },
+   "100": {
+    "370": "ans_img/sen62/sen62_p100_370.png"
+   },
+   "157": {
+    "606": "ans_img/sen62/sen62_p157_606.png"
+   },
+   "158": {
+    "610": "ans_img/sen62/sen62_p158_610.png"
+   },
+   "160": {
+    "621": "ans_img/sen62/sen62_p160_621.png"
+   },
+   "161": {
+    "625": "ans_img/sen62/sen62_p161_625.png"
+   },
+   "169": {
+    "657": "ans_img/sen62/sen62_p169_657.png",
+    "658": "ans_img/sen62/sen62_p169_658.png",
+    "659": "ans_img/sen62/sen62_p169_659.png"
+   },
+   "173": {
+    "678": "ans_img/sen62/sen62_p173_678.png"
+   },
+   "179": {
+    "706": "ans_img/sen62/sen62_p179_706.png"
+   }
+  }
  },
  "parts": {
   "초4-2/라이트쎈_초4-2": {
