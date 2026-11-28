@@ -667,6 +667,14 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     }
     return supHtml(s);
   }
+  /* 2026-11-29: 정답이 그림인 문항 — (그림) 뿐 아니라 「풀이 15쪽」·「풀이 참조」도
+     같은 그림 팝업(ans-img.js)으로 연다. 그림이 아직 없으면 팝업에서 「그림 준비 중」 안내가 뜼다. */
+  function ansIsFig(q) {
+    var s = String(q == null ? '' : q).trim();
+    if (!s) return false;
+    if (/그림|이미지/.test(s)) return true;
+    return /풀이\s*\d+\s*쪽|풀이\s*참조/.test(s);
+  }
   /* 정답 텍스트를 위첨자까지 살려 붙인다(글자는 이스케이프되어 안전) */
   function appendAns(parent, v) {
     parent.appendChild(document.createTextNode(' '));
@@ -2333,11 +2341,11 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       (nosArr || p.nos).forEach(function (no) {
         var q = quickOf(p.page, no);
         /* 정답이 그림인 문항은 눌러서 그 그림을 볼 수 있게 버튼으로 만든다(ans-img.js). */
-        var fig = !!(window.WINNERS_ANSIMG && WINNERS_ANSIMG.isFigure(q));
+        var fig = !!(window.WINNERS_ANSIMG && ansIsFig(q));
         var chip = el(fig ? 'button' : 'span', 'wb-q' + (q ? '' : ' none') + (fig ? ' img' : ''));
         if (fig) {
           chip.type = 'button';
-          chip.title = p.label + ' ' + no + '번 정답 그림 보기';
+          chip.title = p.label + ' ' + no + '번 정답 그림·풀이 보기';
           chip.onclick = (function (pg, num) {
             return function () { WINNERS_ANSIMG.open(W.book && W.book.bookId, pg, num, W.book && W.book.title); };
           })(p.page, no);
@@ -4044,11 +4052,11 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
             var q = (D.quick[p.page] || {})[no];
             if ((q === undefined || q === '') && /^\d+$/.test(no)) q = (D.quick[p.page] || {})[String(parseInt(no, 10))];
             q = q == null ? '' : q;
-            var fig = !!(window.WINNERS_ANSIMG && WINNERS_ANSIMG.isFigure(q));
+            var fig = !!(window.WINNERS_ANSIMG && ansIsFig(q));
             var chip = el(fig ? 'button' : 'span', 'wb-q' + (q ? '' : ' none') + (fig ? ' img' : ''));
             if (fig) {
               chip.type = 'button';
-              chip.title = p.label + ' ' + no + '번 정답 그림 보기';
+              chip.title = p.label + ' ' + no + '번 정답 그림·풀이 보기';
               chip.onclick = (function (pg, num) {
                 return function () { WINNERS_ANSIMG.open(D.book.bookId, pg, num, D.book.title); };
               })(p.page, no);
