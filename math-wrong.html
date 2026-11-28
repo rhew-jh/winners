@@ -131,7 +131,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .wb-o.on .n{color:var(--amber)}
 .wb-o.on .c{border-color:var(--red);color:var(--red);background:#fdecea}
 .wb-att{flex:0 0 auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;min-width:158px}
-.wb-att button{font-family:inherit;min-height:36px;font-size:12.5px;font-weight:900;padding:4px 6px;border-radius:9px;
+.wb-att button{font-family:inherit;min-height:44px;font-size:12.5px;font-weight:900;padding:4px 6px;border-radius:9px;
   border:1px solid #d8e2ec;background:#fff;color:#5b7c96;line-height:1.1}
 .wb-att button.on{background:#fff3e8;border-color:#f0c9a8;color:#b45309}
 .wb-att button[data-k="check"].on{background:#fdecea;border-color:#f0b4ab;color:#b3261e}
@@ -226,7 +226,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
   .wb-o .c{width:32px;height:32px;font-size:16px;border-width:2.5px}
   .wb-o .n{font-size:12px}
   .wb-att{min-width:132px}
-  .wb-att button{min-height:34px;font-size:12px}
+  .wb-att button{min-height:44px;font-size:12px}
   .wb-pg{flex:0 0 52px;font-size:15px}
   .wb-save{min-width:66px;font-size:13px}
   .wb-sc{flex:0 0 46px;font-size:13px}
@@ -270,7 +270,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
   .wb-o .c{width:32px;height:32px;font-size:16px;border-width:2.5px}
   /* 둘째 줄: 태도(2×2) · 점수 · 저장 */
   .wb-att{flex:1 1 0;grid-template-columns:repeat(2,1fr);gap:6px;max-width:180px;min-width:132px}
-  .wb-att button{min-height:34px;font-size:11.5px;border-radius:8px;padding:0 3px}
+  .wb-att button{min-height:44px;font-size:11.5px;border-radius:8px;padding:0 3px}
   .wb-sc{flex:0 0 44px;font-size:13px}
   .wb-sv{flex:0 0 auto}
   .wb-save{min-height:42px;font-size:13px;padding:0 8px;border-radius:9px}
@@ -440,6 +440,15 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .wb-week .bar i{display:block;height:100%;background:#2f7fd1}
 .wb-week .row.zero .bar i{background:#d97706}
 .wb-week .pct{font-weight:900;color:#125f8c;min-width:46px;text-align:right}
+/* ── 2026-11-29 (유성·민정 비서 QA v4): 잔소리 보드·오늘 반 요약 기본 접기 — 첫 문항까지 거리 줄이기 ── */
+.wb-wbfold .ph-warnboard > div:not(.ph-wb-h){display:none}
+.wb-wbfold.open .ph-warnboard > div:not(.ph-wb-h){display:block}
+.wb-wbfold .ph-wb-h{cursor:pointer}
+.wb-wbfold .ph-wb-h::before{content:'▸ ';font-size:11px;color:#8a6a4a;font-weight:800}
+.wb-wbfold.open .ph-wb-h::before{content:'▾ '}
+.wb-wbfold:not(.open) .ph-warnboard{padding:7px 11px;margin-bottom:8px}
+.wb-csum.wb-fold .hd{padding:1px 0;min-height:26px}
+.wb-csum .wb-foldbody .wb-chips{margin-top:8px}
 </style>
 </head><body>
 <div class="wb-nav">
@@ -549,6 +558,14 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     keys.slice(19).forEach(function (x) { delete a[x]; });
     a[k] = cur;
     jset(LS_SEL, a);
+  }
+  /* 2026-11-29(유성 비서 QA 5-6): 교재 select 의 '· 134p' 는 시트 행 수라 표의 '102쪽' 과 달랐다.
+     전권 검증이 끝난 선언 문항수로 통일해 상태줄과 같은 숫자가 보이게 한다. */
+  function bookLabel(b) {
+    if (!b) return '';
+    var n = Number(b.items) || 0;
+    if (n) return b.title + ' · ' + n + '문항';
+    return b.title + (b.pages ? ' · ' + b.pages + 'p' : '');
   }
 
   /* 2026-11-28: 숫자 답 1~5를 원문자 ①~⑤로 무조건 바꾸지 않는다.
@@ -989,7 +1006,18 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         subject: 'math',
         onPick: function (it) { openWarnStudent(it); }
       });
-      app.appendChild(warnBoard.el);
+      /* 2026-11-29(QA v4 5-4): 잔소리 보드는 머리말 한 줄로 접어 두고 눌렀을 때만 편다.
+         사진 스크립트가 다시 그리며 자기 class 를 새로 써도 접힘 상태가 유지되게 바깥 상자로 감싼다. */
+      warnBoard.el.classList.add('ph-warnboard');
+      var wbWarnWrap = el('div', 'wb-wbfold');
+      wbWarnWrap.appendChild(warnBoard.el);
+      wbWarnWrap.addEventListener('click', function (ev) {
+        var t = ev.target;
+        if (!t || !t.closest || !t.closest('.ph-wb-h')) return;   /* 머리말을 눌렀을 때만 */
+        if (t.tagName === 'BUTTON') return;                        /* 새로고침 버튼은 그대로 */
+        wbWarnWrap.classList.toggle('open');
+      });
+      app.appendChild(wbWarnWrap);
     }
 
     /* 잔소리 예약 행 → ① 숙제 오답체크에서 그 학생·교재를 바로 고른다. */
@@ -1173,7 +1201,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         S.books.forEach(function (b) {
           var o = document.createElement('option');
           o.value = b.bookId;
-          o.textContent = b.title + (b.pages ? ' · ' + b.pages + 'p' : '');
+          o.textContent = bookLabel(b);
           bookSel.appendChild(o);
         });
         bkFilter(bookSel, S.books);
@@ -1399,14 +1427,26 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       return true;
     }
     /* ── 2026-11-29: 수업 전 「오늘 반 요약」 카드 (지희 님 요청 ④) ── */
-    var csum = el('div', 'wb-csum hide');
-    var csumHd = el('div', 'hd');
+    /* 2026-11-29(유성 비서 QA 5-3·5-4): 반 칩은 14개 제한 없이 전부 보여 주고,
+       카드는 머리말 한 줄로 접어 둔다(첫 문항까지 거리). 누르면 칩과 상세가 펼쳐진다. */
+    var csum = el('div', 'wb-csum wb-fold hide');
+    var csumHd = el('div', 'hd wb-foldhd');
     csumHd.appendChild(el('b', '', '오늘 반 요약'));
-    var csumChips = el('div', 'wb-chips');
-    csumHd.appendChild(csumChips);
+    var csumSum = el('span', 'sum', '반별 요약 보기');
+    var csumAr = el('span', 'ar', '▸');
+    csumHd.appendChild(csumSum);
+    csumHd.appendChild(csumAr);
+    csumHd.onclick = function () {
+      csum.classList.toggle('open');
+      csumAr.textContent = csum.classList.contains('open') ? '▾' : '▸';
+    };
     csum.appendChild(csumHd);
+    var csumFold = el('div', 'wb-foldbody');
+    var csumChips = el('div', 'wb-chips');
+    csumFold.appendChild(csumChips);
     var csumBody = el('div', 'body', '반을 누르면 오늘 숙제 미제출·많이 틀린 문제를 모아 보여 줍니다.');
-    csum.appendChild(csumBody);
+    csumFold.appendChild(csumBody);
+    csum.appendChild(csumFold);
     wHost.appendChild(csum);
     var CSUM = { cls: '', auto: false };
     /* '중1 A(월,수,금), 중1A(화,목,금)' 처럼 섞여 적힌 반 이름을 '중1 A' 하나로 묶는다 */
@@ -1431,7 +1471,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       csum.classList.remove('hide');
       csumChips.innerHTML = '';
       var cur = CSUM.cls;
-      list.slice(0, 14).forEach(function (c) {
+      list.forEach(function (c) {
         var b = btn('wb-chip cls' + (cur === c ? ' on' : ''), c);
         b.onclick = function () { CSUM.cls = c; paintCsum(); loadClassToday(c); };
         csumChips.appendChild(b);
@@ -1468,7 +1508,10 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
               + t.students + '명'));
           });
           csumBody.appendChild(box);
+          csumSum.textContent = (cls || '전체') + ' ' + (r.students || 0) + '명 · 미제출 '
+            + (r.hwMissing || 0) + '명' + (top.length ? ' · TOP' + top.length : '');
         }).catch(function (e) {
+          csumSum.textContent = '요약을 불러오지 못했습니다';
           csumBody.textContent = '반 요약을 불러오지 못했습니다: ' + ((e && e.message) || '연결 오류');
         });
     }
@@ -1784,11 +1827,24 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     /* 탭별 선택을 바로 저장한다(교재·범위·코너·숙제여부·또답·완료숨기기) */
     function saveSelNow() {
       try {
-        var patch = { from: inFrom.value, to: inTo.value, units: Object.keys(W.units || {}),
-                      hw: W.hw || '', perf: W.perf, again: !!W.again, hideDone: !!W.hideDone };
+        /* 2026-11-29(유성·민정 비서 QA P2-1): 부팅 중 onStudent/onBook → saveSelNow 가
+           w62WbPages 응답 전에 빈 units·'' 범위를 저장해 탭 기억(LS_SEL)을 덮어썼다.
+           페이지 정보가 아직 없고 같은 교재라면 쪽범위·코너는 저장해 둔 값을 그대로 둔다. */
+        var key = curTabKey();
+        var old = selGet(key) || {};
+        var sameBook = !W.book || String(old.bookId || '') === String(W.book.bookId);
+        var ready = !!(W.pages && W.pages.length);
+        var patch = { hw: W.hw || '', perf: W.perf, again: !!W.again, hideDone: !!W.hideDone };
         if (W.student) patch.sid = W.student.id;
         if (W.book) patch.bookId = W.book.bookId;
-        selPut(curTabKey(), patch);
+        if (ready) {
+          patch.from = inFrom.value; patch.to = inTo.value;
+          patch.units = Object.keys(W.units || {});
+        } else if (!sameBook) {
+          /* 교재를 막 바꿔 페이지 정보가 없는 상태 — 앞 교재의 범위·코너를 물려주지 않는다 */
+          patch.from = ''; patch.to = ''; patch.units = [];
+        }
+        selPut(key, patch);
       } catch (e) { }
     }
     function buildCornerChips() {
@@ -1982,8 +2038,14 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     /* 코너 이름이 길면 괄호 설명을 떼어 한 줄에 담는다(원래 이름은 title 로 보여 준다) */
     function cornerLabel(u) {
       var s = String(u || '').trim();
-      var m = /^(.*?)\s*\([^)]*\)\s*(\d+)?\s*$/.exec(s);
-      if (m && m[1]) return m[1].trim() + (m[2] ? ' ' + m[2] : '');
+      var m = /^(.*?)\s*\(([^)]*)\)\s*(\d+)?\s*$/.exec(s);
+      if (m && m[1]) {
+        /* 2026-11-29(유성 비서 QA 5-5): 괄호 안이 단원 번호·쪽 표기일 때만 뺐다.
+           '(Ⅶ)/(Ⅷ)' 처럼 이름을 구분해 주는 괄호는 남겨 취약 단원 줄이 겹쳐 보이지 않게 한다. */
+        var inner = String(m[2] || '').trim();
+        var drop = !inner || /^\d+\s*[.．]/.test(inner) || /^\d+\s*단원/.test(inner) || /^(p\.?|쪽)\s*\d+/.test(inner);
+        return m[1].trim() + (drop ? '' : ' (' + inner + ')') + (m[3] ? ' ' + m[3] : '');
+      }
       return s;
     }
     function shortUnit(u) {
@@ -3146,7 +3208,13 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       srv('w62WeekSum', { pin: pinArg(), admin: S.admin || '', token: S.admin || '', days: 7 })
         .then(function (r) {
           weekBody.innerHTML = '';
-          var cls = r.classes || [];
+          /* 2026-11-29(민정 비서 QA P3-3): 0% 미체크 반이 먼저 나와 값 있는 반이 아래로 밀리던 순서를 바꿔
+             오답을 남긴 반을 위에, 미체크 반은 뒤에 모아 보여 준다. */
+          var cls = (r.classes || []).slice().sort(function (a, b) {
+            var az = (a.zero || !a.entered) ? 1 : 0, bz = (b.zero || !b.entered) ? 1 : 0;
+            if (az !== bz) return az - bz;
+            return (a.rate || 0) - (b.rate || 0) || String(a.className).localeCompare(String(b.className));
+          });
           weekMsg.textContent = (r.from || '') + ' ~ ' + (r.to || '') + ' · 학생 ' + (r.totalStudents || 0)
             + '명 중 ' + (r.totalEntered || 0) + '명이 오답을 남겼습니다'
             + ((r.zeroClasses || []).length ? ' · 미체크 반: ' + r.zeroClasses.join(', ') : ' · 미체크 반 없음');
@@ -3625,7 +3693,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         sel.appendChild(ph);
         S.books.forEach(function (b) {
           var o = document.createElement('option');
-          o.value = b.bookId; o.textContent = b.title + (b.pages ? ' · ' + b.pages + 'p' : '');
+          o.value = b.bookId; o.textContent = bookLabel(b);
           sel.appendChild(o);
         });
         if (bid) { sel.value = bid; loadBook(bid); }
@@ -3903,7 +3971,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         S.books.forEach(function (b) {
           var o = document.createElement('option');
           o.value = b.bookId;
-          o.textContent = b.title + (b.pages ? ' · ' + b.pages + 'p' : '');
+          o.textContent = bookLabel(b);
           bookSel.appendChild(o);
         });
         bkFilter(bookSel, S.books);
@@ -4054,7 +4122,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         S.books.forEach(function (b) {
           var o = document.createElement('option');
           o.value = b.bookId;
-          o.textContent = b.title + (b.pages ? ' · ' + b.pages + 'p' : '');
+          o.textContent = bookLabel(b);
           bookSel.appendChild(o);
         });
         bkFilter(bookSel, S.books, (St.student && St.student.grade) || '');

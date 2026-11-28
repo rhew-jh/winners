@@ -198,6 +198,23 @@
 
   function nums(a) { return (a || []).join(', '); }
 
+  /* 2026-11-29(민정 비서 QA P3-1): 같은 학생·교재가 제출 여러 건으로 두 줄씩 보이던 것을
+     최신 1건만 남기고 묶는다(보드가 길어지지 않게). 묶인 수는 more 에 남겨 행에 적어 준다. */
+  function groupWarns(items) {
+    var seen = {}, out = [];
+    (items || []).forEach(function (it) {
+      var k = String(it.subject || '') + '|' + String(it.sid || '') + '|'
+        + String(it.bookId || it.book || '');
+      if (seen[k]) { seen[k].more = (seen[k].more || 0) + 1; return; }
+      var o = {};
+      Object.keys(it).forEach(function (x) { o[x] = it[x]; });
+      o.more = 0;
+      seen[k] = o;
+      out.push(o);
+    });
+    return out;
+  }
+
   /* ── 선생님·원장 화면: 📢 잔소리 예약 학생 모아보기 ──
      GAS op:'warns' 로 최근 완료 제출 중 경고가 있는 것만 받아 온다(토큰 노출 없음).
      opt: { subject:'math'|'eng'|'all', onPick:function(item) }  →  { el, reload() } */
@@ -251,9 +268,10 @@
         if (kind === 'pass') {
           rowEl.appendChild(el('span', 'hist', '1차 경고 → 다시 찍어 통과'));
         } else if (kind === 'err') {
-          /* 2026-11-29: 채점 실패(오류)도 바로 보이게 — 학생·교재와 실패 사유(비고) */
+          /* 2026-11-29: 채점 실패(오류)도 바로 보이게 — 학생·교재와 실패 사유(비고)
+             서버 원문([사진인식실패] …)보다 학생 화면과 같은 사람 말 사유(errReason)를 먼저 쓴다. */
           var why = el('span', 'ln');
-          why.appendChild(el('span', 'w2', '사유: ' + (it.reason || errReason(it) || '사진을 읽지 못했어요')));
+          why.appendChild(el('span', 'w2', '사유: ' + (errReason(it, it.book) || it.reason || '사진을 읽지 못했어요')));
           rowEl.appendChild(why);
         } else {
           var bits = [];
@@ -268,7 +286,8 @@
           rowEl.appendChild(numLine);
           if (kind === 'warn2') rowEl.appendChild(el('span', 'hist', '2차까지 마감 — 선생님이 직접 확인'));
         }
-        rowEl.appendChild(el('span', 'go', '눌러서 이 학생 채점 화면 열기 →'));
+        rowEl.appendChild(el('span', 'go', '눌러서 이 학생 채점 화면 열기 →'
+          + (it.more ? ' (같은 학생·교재 ' + (it.more + 1) + '건 중 최근 1건)' : '')));
         rowEl.onclick = function () { pickWarn(it); };
         list.appendChild(rowEl);
       });
@@ -288,7 +307,7 @@
       }).then(function (r) { return r.json(); }).then(function (j) {
         loading = false;
         if (!j || j.ok !== true) return;
-        items = j.items || [];
+        items = groupWarns(j.items || []);
         paint();
       }).catch(function () { loading = false; });
     }

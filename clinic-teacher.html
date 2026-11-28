@@ -430,17 +430,22 @@ function tab(t){
   if(t==='wrong'){ loadStatus(); loadWrongOpen(); }
 }
 
+/* 2026-11-29(민정 비서 QA P2-2): toISOString() 은 UTC 기준이라 KST 00:00~08:59 에는 날짜가 하루 앞당겨졌다.
+   화면에 보이는 날짜(한국 날짜) 그대로 돌려준다. */
+function ymdLocal(d){
+  return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
+}
 function mondayOf(s){
   var d = s ? new Date(s+'T12:00:00') : new Date();
   var wd = (d.getDay()+6)%7;
   d.setDate(d.getDate()-wd);
-  return d.toISOString().slice(0,10);
+  return ymdLocal(d);
 }
 function nextMonday(){
   var d = new Date(Date.now()+7*864e5);
   var wd = (d.getDay()+6)%7;
   d.setDate(d.getDate()-wd);
-  return d.toISOString().slice(0,10);
+  return ymdLocal(d);
 }
 
 function boot(){
