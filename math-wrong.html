@@ -1642,7 +1642,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       var list = WEAK[sid] || [];
       if (!list.length) { vulLine.classList.add('hide'); return; }
       vulLine.textContent = '취약 단원(최근 30일): ' + list.map(function (x) {
-        return shortUnit(x.unit) + ' ' + x.n + '문항';
+        return weakLabel(x.unit) + ' ' + x.n + '문항';
       }).join(' · ');
       vulLine.classList.remove('hide');
     }
@@ -2038,15 +2038,17 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     /* 코너 이름이 길면 괄호 설명을 떼어 한 줄에 담는다(원래 이름은 title 로 보여 준다) */
     function cornerLabel(u) {
       var s = String(u || '').trim();
-      var m = /^(.*?)\s*\(([^)]*)\)\s*(\d+)?\s*$/.exec(s);
-      if (m && m[1]) {
-        /* 2026-11-29(유성 비서 QA 5-5): 괄호 안이 단원 번호·쪽 표기일 때만 뺐다.
-           '(Ⅶ)/(Ⅷ)' 처럼 이름을 구분해 주는 괄호는 남겨 취약 단원 줄이 겹쳐 보이지 않게 한다. */
-        var inner = String(m[2] || '').trim();
-        var drop = !inner || /^\d+\s*[.．]/.test(inner) || /^\d+\s*단원/.test(inner) || /^(p\.?|쪽)\s*\d+/.test(inner);
-        return m[1].trim() + (drop ? '' : ' (' + inner + ')') + (m[3] ? ' ' + m[3] : '');
-      }
+      var m = /^(.*?)\s*\([^)]*\)\s*(\d+)?\s*$/.exec(s);
+      if (m && m[1]) return m[1].trim() + (m[2] ? ' ' + m[2] : '');
       return s;
+    }
+    /* 취약 단원 줄 — (Ⅶ)/(Ⅷ) 처럼 단원을 구분해 주는 괄호는 남긴다(유성 비서 QA 5-5) */
+    function weakLabel(u) {
+      var s = String(u || '').trim();
+      var t = unitTag(s);
+      var left = 34 - t.length;
+      if (left > 8 && s.length > left) s = s.slice(0, left - 1) + '…';
+      return t + s;
     }
     function shortUnit(u) {
       var s = cornerLabel(u);
