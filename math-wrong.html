@@ -1244,7 +1244,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     var barDate = el('div', 'wb-date', '');
     var barWho = el('div', 'wb-who', '');
     var barStu = btn('wb-mini', '🎒 학생 화면');
-    barStu.title = '학생이 숙제를 내는 화면을 새 탭으로 엽니다 (학생은 자기 QR로 이름이 열립니다)';
+    barStu.title = '학생이 숙제를 내는 화면을 새 탭으로 엽니다 (선생님·원장은 학생을 골라 대리 입력, 학생은 자기 QR로 이름이 열립니다)';
     /* 2026-11-29: 이 창을 선생님 화면으로 둔 채 학생 화면을 새 탭으로 연다.
        인엡브라우저에서 새 탭이 막하면 같은 창으로 넘어가고, 위 「열린 탭」으로 돌아온다. */
     barStu.onclick = function () {
@@ -4430,11 +4430,16 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     }
 
     /* ═══════════════ 학생 화면 ═══════════════ */
-    var St = { on: false, grade: null, student: null, book: null, pages: [], saved: {}, marks: {}, busy: false };
+    var St = { on: false, grade: null, student: null, book: null, pages: [], saved: {}, marks: {}, busy: false, k: '' };
     /* QR로 들어온 경우: s.html?id=ST0012&k=xxxxxxxx → 이름 선택 없이 그 학생으로 고정 */
     var ST_Q = String(global.location ? global.location.search : '');
     var ST_SID = (function () { var m = /[?&]sid=([^&]+)/.exec(ST_Q); return m ? decodeURIComponent(m[1]) : ''; })();
     var ST_K = (function () { var m = /[?&]k=([^&]+)/.exec(ST_Q); return m ? decodeURIComponent(m[1]) : ''; })();
+    /* 2026-11-29: 교사·원장이 🎒 학생 화면을 열면 학생 QR 없이 학생을 골라 대리 제출한다(sid+k 없음).
+       학생별 QR 열쇠(k)는 w62StOpen 이 교사 핀·원장 토큰을 확인한 뒤에만 준다 — 학생 폰에서는 늘 QR 그대로다. */
+    function proxyOn() { return !ST_K && !!(S.teacher && (S.teacher.pin || S.admin)); }
+    function stSid() { return (St.student && St.student.id) || ST_SID; }
+    function stK() { return ST_K || St.k || ''; }
     var stuWrap = el('div', 'wb-stu hide');
     root.appendChild(stuWrap);
     var stuHead = el('div', 'wb-stu-hd');
@@ -4466,14 +4471,14 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     /* 📸 사진으로 자동 채점 — 교재를 고르면 카드가 뜬다. */
     function paintStuPhoto() {
       if (!window.WINNERS_PHOTO || !window.WINNERS_PHOTO.build) { stuPhoto.classList.add('hide'); return; }
-      if (!ST_SID || !ST_K) { stuPhoto.classList.add('hide'); return; }
+      if (!stSid() || !stK()) { stuPhoto.classList.add('hide'); return; }
       if (!St.book) { stuPhoto.classList.add('hide'); return; }
       stuPhoto.classList.remove('hide');
       if (stuPhoto.getAttribute('data-book') === St.book.bookId) return;
       stuPhoto.setAttribute('data-book', St.book.bookId);
       stuPhoto.innerHTML = '';
       stuPhoto.appendChild(window.WINNERS_PHOTO.build({
-        subject: 'math', sid: ST_SID, k: ST_K,
+        subject: 'math', sid: stSid(), k: stK(),
         bookId: function () { return St.book ? St.book.bookId : ''; },
         bookTitle: function () { return St.book ? St.book.title : ''; },
         onDone: function () { stSay('사진을 올렸습니다. 잠시 뒤 자동 채점되어 선생님 화면에 뜹니다.'); }
@@ -4521,9 +4526,23 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
           b.onclick = function () {
             P.student = s;
             St.student = s;
+            St.k = '';
             stuPick.paintStudents();
             /* 2026-11-29: 교재를 아직 안 골랐으면 교재 학년 상자를 학생 학년으로 */
             if (!P.book) bk2p.setGrade(gradeToken(s.grade || ''), false);
+            if (proxyOn()) {
+              /* 교사 대리 — 고른 학생의 QR 열쇠(k)를 받아 두면 사진 올리기·저장이 학생 폰과 똑같이 된다. */
+              stSay('학생 정보를 불러오는 중…');
+              srv('w62StOpen', { sid: s.id, pin: pinArg(), admin: S.admin }).then(function (r) {
+                St.k = (r && r.k) || '';
+                var st0 = (r && r.student) || {};
+                stuWho.textContent = (st0.name || s.name || '') + ' 학생 · ' + (st0.grade || gradeToken(s.grade || '') || '');
+                stuWho.classList.remove('hide');
+                stSay('교재를 고르면 페이지가 나옵니다. (선생님 대리 입력)');
+                stLoadState();
+              }).catch(function (e) { stSay(e.message, true); });
+              return;
+            }
             stLoadState();
           };
           sc.appendChild(b);
@@ -4555,19 +4574,26 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       stuStatus.textContent = '불러오는 중…';
       if (ST_SID) { openStudentLocked(preBook); return; }
       stuBack.classList.remove('hide');
-      srv('w62StRoster').then(function (r) {
-        if (r && r.needQr) {
-          stuPickHost.innerHTML = '';
-          stuBack.classList.remove('hide');   /* 2026-11-29: 돌아갈 길은 늘 보이게 */
+      /* 2026-11-29: 교사·원장 로그인이 있으면 학생 QR 없이 명단을 받아 학생을 고른다(대리 제출). */
+      var proxy = proxyOn();
+      if (proxy) {
+        srv('w62StOpen', { pin: pinArg(), admin: S.admin }).then(function (r) {
+          S.students = (r && r.students) || [];
+          S.books = (r && r.books) || [];
+          buildStudentPicker();
           stuWho.classList.add('hide');
-          stuStatus.textContent = '학생은 선생님께 받은 QR을 찍으면 자기 이름으로 이 화면이 열립니다.';
-          stuMx.innerHTML = '';
-          stuMx.appendChild(el('div', 'wb-empty', '이 화면은 학생이 QR로 들어와 숙제 사진을 올리고 틀린 번호를 저장하는 곳입니다. 학생 폰으로 QR을 찍게 해 주세요.'));
-          var back2 = btn('wb-btn2', '← 선생님 화면으로');
-          back2.onclick = function () { closeStudent(); };
-          stuMx.appendChild(back2);
-          return;
-        }
+          stuStatus.textContent = S.students.length
+            ? '선생님 대리 입력 — 학년 → 이름 → 교재 순서로 눌러 주세요. (학생 QR 없이 저장됩니다)'
+            : '학생 명단이 아직 없습니다. 선생님께 말씀해 주세요.';
+          if (preBook) {
+            var b0 = S.books.filter(function (x) { return x.bookId === preBook; })[0];
+            if (b0) { bkRevealPick(stuPick, b0); stuPick.P.book = b0; St.book = b0; stuPick.setBook(b0.bookId); }
+          }
+        }).catch(function (e) { openStudentQr(preBook, e.message); });
+        return;
+      }
+      srv('w62StRoster').then(function (r) {
+        if (r && r.needQr) { openStudentQr(preBook, ''); return; }
         S.students = r.students || [];
         S.books = r.books || [];
         buildStudentPicker();
@@ -4586,6 +4612,20 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         stuStatus.textContent = e.message;
         stuStatus.className = 'wb-status err';
       });
+    }
+
+    /* QR 안내 — 교사 로그인이 없는 기기(학생 폰)에서 열렸을 때. */
+    function openStudentQr(preBook, msg) {
+      stuPickHost.innerHTML = '';
+      stuBack.classList.remove('hide');   /* 2026-11-29: 돌아갈 길은 늘 보이게 */
+      stuWho.classList.add('hide');
+      stuStatus.className = msg ? 'wb-status err' : 'wb-status';
+      stuStatus.textContent = msg || '학생은 선생님께 받은 QR을 찍으면 자기 이름으로 이 화면이 열립니다.';
+      stuMx.innerHTML = '';
+      stuMx.appendChild(el('div', 'wb-empty', '이 화면은 학생이 QR로 들어와 숙제 사진을 올리고 틀린 번호를 저장하는 곳입니다. 학생 폰으로 QR을 찍게 해 주세요.'));
+      var back2 = btn('wb-btn2', '← 선생님 화면으로');
+      back2.onclick = function () { closeStudent(); };
+      stuMx.appendChild(back2);
     }
 
     /* QR 잠금 화면 — 학생 이름·학년 배지 + 교재 고르기만. 학년·이름 고르기는 없다. */
@@ -4722,7 +4762,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     }
     function stLoadState() {
       if (!St.student || !St.book) { stRender(); return Promise.resolve(); }
-      return srv('w62StState', { sid: St.student.id, k: ST_K, bookId: St.book.bookId }).then(function (r) {
+      return srv('w62StState', { sid: St.student.id, k: stK(), bookId: St.book.bookId }).then(function (r) {
         St.saved = r.pages || {};
         St.marks = {};
         Object.keys(St.saved).forEach(function (pg) {
@@ -4786,7 +4826,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       btnEl.textContent = '저장중';
       var nos = nosOf(St.marks[p.page]);
       srv('w62StSavePage', {
-        sid: St.student.id, k: ST_K,
+        sid: St.student.id, k: stK(),
         bookId: St.book.bookId, bookTitle: St.book.title,
         page: p.page, nos: nos, date: S.today
       }).then(function (r) {
