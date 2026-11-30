@@ -39,6 +39,7 @@
   .btn:active{transform:scale(.99)}
   .btn.ghost{background:#eef2fa;color:var(--navy)}
   .btn.orange{background:var(--orange)}
+  .btn.red{background:var(--red)}
   .btn.sm{padding:8px 11px;font-size:12.5px;border-radius:9px}
   .btn:disabled{opacity:.55}
   .chip{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;
@@ -237,6 +238,13 @@
     <div class="card">
       <h3>📊 범주별 지출</h3>
       <div id="catList"></div>
+    </div>
+
+    <!-- 알림 수신 로그 -->
+    <div class="card" id="notifCard" hidden>
+      <h3>📩 알림 수신 로그 <span class="small muted">최근 기록</span></h3>
+      <div id="notifList"></div>
+      <p class="small muted" style="margin:8px 0 0">폰 알림으로 자동 들어온 내역입니다. 제외·중복은 가계부에 넣지 않았습니다.</p>
     </div>
 
     <!-- 최근 내역 -->
@@ -482,6 +490,7 @@ function render(){
 
   /* 최근 */
   renderRecent();
+  renderNotif();
 
   /* 지출 추가 버튼 */
   $('btnAdd').hidden = !admin;
@@ -507,7 +516,15 @@ function unCardHtml(x, admin){
   return '<div class="un"><div class="top"><b>' + esc(x.detail || '(상세 없음)') + '</b>' +
     '<span class="a num">' + won(x.amount) + '</span></div>' +
     '<div class="meta">' + esc(x.date || '일자 없음') + ' · ' + esc(x.method || '결제수단 없음') +
-    ' · 행 ' + x.row + (x.slot === 'R' ? ' 오른쪽' : '') + '</div>' + chips + '</div>';
+    ' · 행 ' + x.row + (x.slot === 'R' ? ' 오른쪽' : '') + '</div>' + chips +
+    (admin ? '<div style="margin-top:8px;text-align:right">' + delBtn(x) + '</div>' : '') + '</div>';
+}
+
+/* 제외 버튼 — 관리자만: 이번만 / 다음부터 안 넣기 */
+function delBtn(x) {
+  var r = ' data-row="' + x.row + '" data-slot="' + esc(x.slot || 'L') + '"';
+  return '<button class="btn ghost sm" data-del="1"' + r + '>이번만 제외</button> ' +
+         '<button class="btn red sm" data-exrule="1"' + r + '>다음부터 안 넣기</button>';
 }
 
 function renderRecent(){
@@ -517,11 +534,17 @@ function renderRecent(){
     if (!q) return true;
     return (String(x.detail) + ' ' + String(x.category) + ' ' + String(x.method) + ' ' + String(x.date)).toLowerCase().indexOf(q) >= 0;
   });
+  var admin = S.role === 'admin';
   $('recentList').innerHTML = list.length ? list.slice(0, 25).map(function(x){
     return '<div class="row"><div class="d">' + esc(x.date || '-') + '</div>' +
       '<div class="t"><b>' + esc(x.detail || '(상세 없음)') + '</b>' +
       '<span>' + esc(x.category || '미분류') + ' · ' + esc(x.method || '-') + '</span></div>' +
-      '<div class="a num">' + won(x.amount) + '</div></div>';
+      '<div class="a num">' + won(x.amount) + '</div>' +
+      (admin ? '<div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end;margin-left:4px">' +
+        '<button class="btn ghost sm" data-del="1" data-row="' + x.row + '" data-slot="' + esc(x.slot || 'L') + '">이번만</button>' +
+        '<button class="btn red sm" data-exrule="1" data-row="' + x.row + '" data-slot="' + esc(x.slot || 'L') + '">다음부터</button>' +
+        '</div>' : '') +
+      '</div>';
   }).join('') : '<p class="small muted" style="margin:6px 0 0">' + (q ? '찾는 내역이 없습니다.' : '내역이 없습니다.') + '</p>';
   if (list.length > 25) $('recentList').innerHTML += '<p class="small muted" style="margin:8px 0 0">최근 25건만 보여요 (검색으로 좁혀 보세요)</p>';
 }
@@ -541,6 +564,73 @@ $('btnLock').addEventListener('click', function(){
 
 $('unList').addEventListener('click', function(ev){ classify(ev); });
 $('blankList').addEventListener('click', function(ev){ classify(ev); });
+$('unList').addEventListener('click', delRow);
+$('blankList').addEventListener('click', delRow);
+$('recentList').addEventListener('click', delRow);
+$('unList').addEventListener('click', delRule);
+$('blankList').addEventListener('click', delRule);
+$('recentList').addEventListener('click', delRule);
+
+function delRule(ev){
+  var b = ev.target.closest ? ev.target.closest('[data-exrule]') : null;
+  if (!b) return;
+  if (S.role !== 'admin') { toast('보기 전용이라 바꿀 수 없어요'); return; }
+  var row = Number(b.dataset.row), slot = b.dataset.slot || 'L';
+  if (!confirm('이 내역을 지우고, 앞으로 같은 내역은 알림이 와도 자동으로 넣지 않을까요?\n(상세 키워드가 제외규칙에 등록됩니다)')) return;
+  b.disabled = true;
+  busy(true);
+  api('addExcludeRule', { month: S.month, row: row, slot: slot }).then(function(r){
+    busy(false);
+    if (r && r.ok) { toast('앞으로 «' + r.keyword + '»는 넣지 않아요'); load(S.month, true); }
+    else { toast((r && r.error) || '등록하지 못했어요'); b.disabled = false; }
+  }).catch(function(e){ busy(false); toast(e.message || '등록하지 못했어요'); b.disabled = false; });
+}
+
+function delRow(ev){
+  var b = ev.target.closest ? ev.target.closest('[data-del]') : null;
+  if (!b) return;
+  if (S.role !== 'admin') { toast('보기 전용이라 바꿀 수 없어요'); return; }
+  var row = Number(b.dataset.row), slot = b.dataset.slot || 'L';
+  if (!confirm('이 내역을 가계부에서 뺄까요?\n(시트의 일자·범주·상세·결제수단·금액이 지워집니다)')) return;
+  b.disabled = true;
+  busy(true);
+  api('removeExpense', { month: S.month, row: row, slot: slot }).then(function(r){
+    busy(false);
+    if (r && r.ok) { toast('뺐어요 · ' + r.row + '행'); load(S.month, true); }
+    else { toast((r && r.error) || '빼지 못했어요'); b.disabled = false; }
+  }).catch(function(e){ busy(false); toast(e.message || '빼지 못했어요'); b.disabled = false; });
+}
+
+function renderNotif(){
+  var log = (S.data && S.data.notifLog) || [];
+  var card = $('notifCard');
+  if (!card) return;
+  card.hidden = !log.length;
+  if (!log.length) return;
+  var label = { added:'추가', income:'수입', ignored:'제외', '중복':'중복', logged_only:'로그만', 기타:'기타' };
+  $('notifList').innerHTML = log.slice(0, 12).map(function(n){
+    var st = String(n.state || '');
+    var cls = (st === 'added' || st === 'income') ? 'badge' : 'badge view';
+    return '<div class="row" style="align-items:flex-start">' +
+      '<div class="t"><b>' + esc(n.title || n.app || '(제목 없음)') + '</b>' +
+      '<span>' + esc(String(n.text || '').slice(0, 70)) + '</span>' +
+      '<span class="small muted">' + esc(String(n.result || '').slice(0, 90)) + '</span></div>' +
+      '<div style="text-align:right;white-space:nowrap"><span class="' + cls + '">' + esc(label[st] || st || '-') + '</span>' +
+      '<div class="small muted" style="margin-top:4px">' + esc(String(n.time || '').slice(5, 16)) + '</div></div>' +
+      '</div>';
+  }).join('') + excludesHtml();
+}
+
+function excludesHtml(){
+  var ex = (S.data && S.data.excludes) || [];
+  if (!ex.length) return '';
+  var chips = ex.map(function(e){
+    return '<span class="chip" style="cursor:default;font-size:11.5px">' + esc(e.keyword) + '</span>';
+  }).join('');
+  return '<details style="margin-top:10px"><summary>다음부터 안 넣는 내역 ' + ex.length + '개 보기</summary>' +
+    '<div class="chips" style="flex-wrap:wrap;margin-top:8px">' + chips + '</div>' +
+    '<p class="small muted" style="margin:8px 0 0">이 키워드가 들어온 알림·이체는 가계부에 넣지 않습니다.</p></details>';
+}
 
 function classify(ev){
   var b = ev.target.closest('.chip'); if (!b) return;
