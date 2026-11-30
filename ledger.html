@@ -1,0 +1,615 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#16306b">
+<title>우리집 가계부</title>
+<style>
+  :root{
+    --navy:#16306b; --navy2:#1f3f88; --orange:#f26b21; --ink:#1b2440; --muted:#6b7785;
+    --line:#e3e8f1; --bg:#f2f5fb; --card:#fff; --green:#1f6f4a; --mint:#e8f5ee;
+    --amber:#b26a00; --amber-bg:#fff4e0; --red:#c0362c; --red-bg:#fdeceb;
+    --radius:16px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;
+    font-size:15px; line-height:1.45; padding:0 0 40px;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:430px;margin:0 auto;padding:0 14px}
+  @media (min-width:820px){ .wrap{max-width:760px} }
+
+  /* ---------- 공통 ---------- */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+        padding:14px 15px;margin:10px 0;box-shadow:0 1px 2px rgba(20,40,80,.04)}
+  .card h3{margin:0 0 10px;font-size:13.5px;color:var(--navy);letter-spacing:-.01em;display:flex;align-items:center;gap:6px}
+  .muted{color:var(--muted)}
+  .small{font-size:12px}
+  .right{text-align:right}
+  .num{font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+  button{font-family:inherit}
+  .btn{border:0;border-radius:11px;padding:11px 14px;font-size:14.5px;font-weight:800;cursor:pointer;
+       background:var(--navy);color:#fff}
+  .btn:active{transform:scale(.99)}
+  .btn.ghost{background:#eef2fa;color:var(--navy)}
+  .btn.orange{background:var(--orange)}
+  .btn.sm{padding:8px 11px;font-size:12.5px;border-radius:9px}
+  .btn:disabled{opacity:.55}
+  .chip{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;
+        padding:8px 12px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+  .chip:active{background:#eef2fa}
+  .chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .badge{font-size:10.5px;font-weight:800;border-radius:999px;padding:3px 8px;background:var(--mint);color:var(--green)}
+  .badge.view{background:var(--amber-bg);color:var(--amber)}
+
+  /* ---------- 잠금 화면 ---------- */
+  #lock{min-height:100dvh;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px}
+  .lockbox{width:100%;max-width:330px;text-align:center}
+  .logo{width:56px;height:56px;border-radius:16px;background:var(--navy);color:#fff;display:flex;
+        align-items:center;justify-content:center;font-size:26px;margin:0 auto 14px}
+  #lock h1{font-size:20px;margin:0 0 4px;letter-spacing:-.02em}
+  #lock p{color:var(--muted);font-size:13px;margin:0 0 22px}
+  .pindots{display:flex;gap:12px;justify-content:center;margin:0 0 18px}
+  .dot{width:14px;height:14px;border-radius:50%;background:#dfe5f0;transition:.12s}
+  .dot.on{background:var(--navy);transform:scale(1.08)}
+  .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .key{height:56px;border-radius:14px;border:1px solid var(--line);background:#fff;font-size:20px;
+       font-weight:800;color:var(--ink);cursor:pointer}
+  .key:active{background:#eef2fa}
+  .key.fn{font-size:14px;color:var(--muted);background:transparent;border-color:transparent}
+  .lockmsg{min-height:18px;font-size:12.5px;color:var(--red);margin-top:12px}
+  .lockfoot{font-size:11.5px;color:var(--muted);margin-top:26px;line-height:1.6}
+
+  /* ---------- 헤더 ---------- */
+  header{background:var(--navy);color:#fff;padding:14px 0 16px;border-radius:0 0 22px 22px;
+         box-shadow:0 2px 10px rgba(20,40,80,.12)}
+  .hrow{display:flex;align-items:center;gap:10px}
+  .htitle{font-size:16.5px;font-weight:800;letter-spacing:-.02em;flex:1}
+  .hbtn{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:10px;padding:8px 10px;font-size:12px;font-weight:700;cursor:pointer}
+  .months{display:flex;gap:6px;overflow-x:auto;margin-top:12px;padding-bottom:2px;scrollbar-width:none}
+  .months::-webkit-scrollbar{display:none}
+  .mbtn{border:1px solid rgba(255,255,255,.28);background:transparent;color:#dfe6f6;border-radius:999px;
+        padding:7px 13px;font-size:13px;font-weight:800;white-space:nowrap;cursor:pointer}
+  .mbtn.on{background:#fff;color:var(--navy);border-color:#fff}
+
+  /* ---------- 게이지 ---------- */
+  .gauge-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px}
+  .gauge-amount{font-size:21px;font-weight:900;letter-spacing:-.03em}
+  .gauge-amount span{font-size:12.5px;font-weight:700;color:var(--muted);margin-left:3px}
+  .bar{height:12px;border-radius:999px;background:#eaeefa;overflow:hidden}
+  .bar > i{display:block;height:100%;border-radius:999px;background:var(--green);transition:width .35s ease}
+  .bar.warn > i{background:var(--orange)}
+  .bar.over > i{background:var(--red)}
+  .gauge-foot{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:7px}
+  .warnline{margin-top:9px;font-size:12.5px;font-weight:800;padding:8px 10px;border-radius:10px}
+  .warnline.warn{color:var(--amber);background:var(--amber-bg)}
+  .warnline.over{color:var(--red);background:var(--red-bg)}
+
+  /* ---------- 요약 ---------- */
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  @media (min-width:520px){ .grid{grid-template-columns:repeat(3,1fr)} }
+  .sum{background:#fff;border:1px solid var(--line);border-radius:14px;padding:11px 12px}
+  .sum .k{font-size:11.5px;color:var(--muted);font-weight:700}
+  .sum .v{font-size:16px;font-weight:900;letter-spacing:-.03em;margin-top:3px}
+  .sum .v.minus{color:var(--red)}
+  .sum .v.plus{color:var(--green)}
+  .sum .s{font-size:10.5px;color:var(--muted);margin-top:2px}
+
+  /* ---------- 목록 ---------- */
+  .row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #f0f3f9}
+  .row:last-child{border-bottom:0}
+  .row .d{font-size:11.5px;color:var(--muted);min-width:34px}
+  .row .t{flex:1;min-width:0}
+  .row .t b{display:block;font-size:13.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row .t span{font-size:11px;color:var(--muted)}
+  .row .a{font-size:13.5px;font-weight:800;white-space:nowrap}
+  .cat-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--navy);margin-right:5px;vertical-align:1px}
+
+  /* 미분류 카드 */
+  .un{background:#fff8f2;border:1px solid #ffe0c8;border-radius:14px;padding:11px 12px;margin:8px 0}
+  .un .top{display:flex;align-items:baseline;gap:8px}
+  .un .top b{flex:1;font-size:14px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .un .top .a{font-weight:900;font-size:14px}
+  .un .meta{font-size:11px;color:var(--muted);margin:2px 0 8px}
+
+  /* 적립 */
+  .sv{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid #f0f3f9}
+  .sv:last-child{border-bottom:0}
+  .sv .n{flex:1;min-width:0}
+  .sv .n b{display:block;font-size:13.5px}
+  .sv .n span{font-size:11px;color:var(--muted)}
+  .sv .money{text-align:right}
+  .sv .money b{display:block;font-size:14px;font-weight:900}
+  .sv .money span{font-size:11px;color:var(--muted)}
+  .sv form{display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap}
+  .sv input{width:88px;border:1px solid var(--line);border-radius:9px;padding:7px 8px;font-size:13px;font-family:inherit}
+
+  /* 입력 */
+  input[type=text],input[type=number],input[type=search],select{
+    font-family:inherit;font-size:14px;color:var(--ink);background:#fff;
+    border:1px solid var(--line);border-radius:10px;padding:10px 11px;width:100%;
+  }
+  .frm{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .frm .full{grid-column:1/-1}
+  label.f{display:block;font-size:11.5px;font-weight:800;color:var(--muted);margin:0 0 4px}
+
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);
+    background:rgba(22,48,107,.95);color:#fff;font-size:13px;font-weight:700;padding:11px 16px;border-radius:12px;
+    opacity:0;pointer-events:none;transition:.22s;max-width:88vw;text-align:center;z-index:50}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  .loading{position:fixed;inset:0;background:rgba(242,245,251,.72);display:flex;align-items:center;justify-content:center;z-index:40}
+  .spin{width:30px;height:30px;border:3px solid #cdd7ea;border-top-color:var(--navy);border-radius:50%;animation:sp .8s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .foot{font-size:11px;color:var(--muted);text-align:center;margin-top:18px;line-height:1.7}
+  details summary{cursor:pointer;font-size:12.5px;color:var(--navy);font-weight:800;outline:none}
+</style>
+</head>
+<body>
+
+<!-- ================= 잠금 ================= -->
+<section id="lock">
+  <div class="lockbox">
+    <div class="logo">₩</div>
+    <h1>우리집 가계부</h1>
+    <p>비밀번호 4자리를 눌러 주세요</p>
+    <div class="pindots" id="dots"><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i></div>
+    <div class="keys" id="keys">
+      <button class="key" data-k="1">1</button>
+      <button class="key" data-k="2">2</button>
+      <button class="key" data-k="3">3</button>
+      <button class="key" data-k="4">4</button>
+      <button class="key" data-k="5">5</button>
+      <button class="key" data-k="6">6</button>
+      <button class="key" data-k="7">7</button>
+      <button class="key" data-k="8">8</button>
+      <button class="key" data-k="9">9</button>
+      <button class="key fn" data-k="clear">지움</button>
+      <button class="key" data-k="0">0</button>
+      <button class="key fn" data-k="back">⌫</button>
+    </div>
+    <div class="lockmsg" id="lockmsg"></div>
+    <div class="lockfoot">이 화면은 지희 님 가계부 시트하고만 연결됩니다.<br>비밀번호는 다른 사람에게 알려 주지 마세요.</div>
+  </div>
+</section>
+
+<!-- ================= 본문 ================= -->
+<div id="main" hidden>
+  <header>
+    <div class="wrap">
+      <div class="hrow">
+        <div class="htitle">우리집 가계부 <span class="badge" id="roleBadge"></span></div>
+        <button class="hbtn" id="btnRefresh">새로고침</button>
+        <button class="hbtn" id="btnLock">잠금</button>
+      </div>
+      <div class="months" id="months"></div>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <!-- 생활비 게이지 -->
+    <div class="card" id="gaugeCard">
+      <h3>🍚 생활비 게이지 <span class="small muted" id="gaugeMonth"></span></h3>
+      <div class="gauge-head">
+        <div class="gauge-amount num" id="gaugeSpent">-</div>
+        <div class="small muted" id="gaugeOf">/ -</div>
+      </div>
+      <div class="bar" id="gaugeBar"><i style="width:0%"></i></div>
+      <div class="gauge-foot">
+        <span id="gaugePct">-</span>
+        <span id="gaugeRemain">-</span>
+      </div>
+      <div class="warnline" id="gaugeWarn" hidden></div>
+    </div>
+
+    <!-- 요약 -->
+    <div class="card">
+      <h3>한눈에 보는 요약</h3>
+      <div class="grid" id="sumGrid"></div>
+    </div>
+
+    <!-- 미분류 -->
+    <div class="card" id="unCard">
+      <h3>🧾 미분류 내역 <span class="small muted" id="unCount"></span></h3>
+      <div id="unList"></div>
+      <div id="blankWrap" hidden>
+        <details>
+          <summary id="blankSummary">범주가 비어 있는 내역</summary>
+          <div id="blankList"></div>
+        </details>
+      </div>
+    </div>
+
+    <!-- 적립 -->
+    <div class="card">
+      <h3 id="svTitle">🏦 적립·모으기 현황</h3>
+      <div id="svList"></div>
+      <p class="small muted" style="margin:8px 0 0">※ 적립·모으기 금액은 지출 합계에 넣지 않는 별도 관리표입니다.</p>
+    </div>
+
+    <!-- 카테고리 -->
+    <div class="card">
+      <h3>📊 범주별 지출</h3>
+      <div id="catList"></div>
+    </div>
+
+    <!-- 최근 내역 -->
+    <div class="card">
+      <h3>📋 최근 내역</h3>
+      <div style="display:flex;gap:8px;margin-bottom:6px">
+        <input type="search" id="q" placeholder="상세·범주로 찾기 (예: 쿠팡, 주유)">
+        <button class="btn ghost sm" id="btnAdd" hidden>+ 지출</button>
+      </div>
+      <div id="recentList"></div>
+    </div>
+
+    <div class="foot" id="foot"></div>
+  </div>
+</div>
+
+<!-- 지출 추가 폼 -->
+<div id="addSheet" hidden style="position:fixed;inset:0;background:rgba(20,30,60,.38);z-index:45;display:flex;align-items:flex-end">
+  <div style="background:#fff;width:100%;max-width:430px;margin:0 auto;border-radius:18px 18px 0 0;padding:16px 15px 22px">
+    <h3 style="margin:0 0 12px;font-size:15px;color:var(--navy)">지출 추가</h3>
+    <div class="frm">
+      <div><label class="f">일자</label><input type="text" id="aDate" placeholder="예: 3일" inputmode="numeric"></div>
+      <div><label class="f">금액</label><input type="number" id="aAmount" placeholder="0" inputmode="numeric"></div>
+      <div class="full"><label class="f">상세</label><input type="text" id="aDetail" placeholder="예: 편의점(CU김포S클래스)"></div>
+      <div><label class="f">범주</label><select id="aCat"></select></div>
+      <div><label class="f">결제수단</label><input type="text" id="aMethod" placeholder="예: 현대카드"></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:14px">
+      <button class="btn ghost" id="aCancel" style="flex:1">취소</button>
+      <button class="btn orange" id="aSave" style="flex:2">저장</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="loading" id="loading" hidden><div class="spin"></div></div>
+
+<script>
+/* ------------------------------------------------------------------
+   우리집 가계부 — 화면 (GitHub Pages 정적 화면 + Google Apps Script API)
+   · 금액·내역은 이 파일에 없습니다. 서버에서 PIN 확인 후 받아서 그립니다.
+   ------------------------------------------------------------------ */
+var EXEC = 'https://script.google.com/macros/s/AKfycbxlexvElhVCnfP7ToRGHruQ96cL6814XEz2y4RG4e5ULttH7zmE76sNZ98mZ5U8ThmNJg/exec';
+
+var S = {
+  pin: '', role: '', month: '', months: [], data: null, busy: false
+};
+
+function $(id){ return document.getElementById(id); }
+function won(n){
+  n = Number(n || 0);
+  var s = Math.abs(Math.round(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return (n < 0 ? '-' : '') + s + '원';
+}
+function esc(s){
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+var toastTimer = null;
+function toast(msg){
+  var t = $('toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.classList.remove('on'); }, 2200);
+}
+function busy(on){ $('loading').hidden = !on; S.busy = !!on; }
+
+function api(fn, arg, timeout){
+  var body = { bridge: 1, fn: fn, pin: S.pin, args: arg === undefined ? [] : [arg] };
+  var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, timeout || 30000) : null;
+  var opt = { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(body), redirect:'follow' };
+  if (ctrl) opt.signal = ctrl.signal;
+  return fetch(EXEC, opt).then(function(r){
+    if (timer) clearTimeout(timer);
+    if (!r.ok) throw new Error('서버 응답 ' + r.status);
+    return r.text();
+  }).then(function(t){
+    try { return JSON.parse(t); } catch (e) { throw new Error('서버 응답을 읽지 못했어요'); }
+  }, function(e){
+    if (timer) clearTimeout(timer);
+    throw new Error('연결이 잠깐 끊겼어요. 다시 시도해 주세요.');
+  });
+}
+
+/* ---------- 잠금 화면 ---------- */
+var pinBuf = '';
+function drawDots(){
+  var ds = $('dots').children;
+  for (var i = 0; i < ds.length; i++) ds[i].classList.toggle('on', i < pinBuf.length);
+}
+function keyPress(k){
+  if (k === 'clear') { pinBuf = ''; }
+  else if (k === 'back') { pinBuf = pinBuf.slice(0, -1); }
+  else if (pinBuf.length < 4) { pinBuf += k; }
+  drawDots();
+  $('lockmsg').textContent = '';
+  if (pinBuf.length === 4) setTimeout(tryLogin, 120);
+}
+function tryLogin(){
+  var p = pinBuf;
+  busy(true);
+  api('data', { month: '' }, 40000).then(function(d){
+    busy(false);
+    if (!d || !d.ok) {
+      $('lockmsg').textContent = d && d.error ? d.error : '비밀번호가 맞지 않습니다.';
+      pinBuf = ''; drawDots();
+      return;
+    }
+    S.pin = p; S.role = d.role || 'viewer';
+    try { sessionStorage.setItem('ledger_pin', p); } catch (e) {}
+    enterApp();
+  }).catch(function(e){
+    busy(false);
+    $('lockmsg').textContent = e.message || '연결하지 못했어요.';
+    pinBuf = ''; drawDots();
+  });
+}
+$('keys').addEventListener('click', function(ev){
+  var b = ev.target.closest ? ev.target.closest('.key') : null;
+  if (b && b.dataset.k) keyPress(b.dataset.k);
+});
+document.addEventListener('keydown', function(ev){
+  if ($('lock').hidden) return;
+  if (/^[0-9]$/.test(ev.key)) keyPress(ev.key);
+  else if (ev.key === 'Backspace') keyPress('back');
+});
+
+/* ---------- 앱 ---------- */
+function enterApp(){
+  $('lock').hidden = true;
+  $('main').hidden = false;
+  if (!S.month) {
+    var now = new Date().getMonth() + 1;
+    S.month = (S.data && S.data.months && S.data.months.indexOf(now + '월') >= 0)
+      ? now + '월'
+      : ((S.data && S.data.months && S.data.months.slice(-1)[0]) || '12월');
+  }
+  load(S.month);
+}
+function load(month, keep){
+  if (S.busy) return;
+  busy(true);
+  api('data', { month: month }).then(function(d){
+    busy(false);
+    if (!d || !d.ok) { toast(d && d.error ? d.error : '불러오지 못했어요'); return; }
+    S.data = d; S.month = d.month; S.role = d.role;
+    if (!keep) window.scrollTo({ top: 0, behavior: 'smooth' });
+    render();
+  }).catch(function(e){
+    busy(false);
+    toast(e.message || '불러오지 못했어요');
+  });
+}
+
+function render(){
+  var d = S.data;
+  var admin = d.role === 'admin';
+  var rb = $('roleBadge');
+  rb.textContent = admin ? '관리자' : '보기 전용';
+  rb.className = 'badge' + (admin ? '' : ' view');
+
+  /* 월 탭 */
+  var mh = '';
+  (d.months || []).forEach(function(m){
+    mh += '<button class="mbtn' + (m === d.month ? ' on' : '') + '" data-m="' + esc(m) + '">' + esc(m) + '</button>';
+  });
+  $('months').innerHTML = mh;
+  $('gaugeMonth').textContent = d.month;
+
+  /* 게이지 */
+  var L = d.living || { spent:0, budget:0, remain:0, pct:0 };
+  $('gaugeSpent').innerHTML = won(L.spent) + '<span>썼어요</span>';
+  $('gaugeOf').textContent = '예산 ' + won(L.budget);
+  var pct = Math.max(0, Math.min(100, L.pct));
+  var bar = $('gaugeBar');
+  bar.className = 'bar' + (L.pct >= 100 ? ' over' : (L.pct >= 80 ? ' warn' : ''));
+  bar.firstElementChild.style.width = pct + '%';
+  $('gaugePct').textContent = '예산의 ' + (Math.round(L.pct * 10) / 10) + '%';
+  $('gaugeRemain').textContent = L.remain >= 0 ? ('남은 금액 ' + won(L.remain)) : ('초과 ' + won(-L.remain));
+  var w = $('gaugeWarn');
+  if (L.pct >= 100) { w.hidden = false; w.className = 'warnline over'; w.textContent = '⚠️ 생활비 예산을 넘었어요 (' + won(L.remain) + ')'; }
+  else if (L.pct >= 80) { w.hidden = false; w.className = 'warnline warn'; w.textContent = '주의! 예산의 ' + (Math.round(L.pct)) + '%를 썼어요'; }
+  else { w.hidden = true; }
+
+  /* 요약 */
+  var s = d.summary || {};
+  var tiles = [
+    { k:'총지출', v: won(s.expense) },
+    { k:'총수입', v: won(s.income) },
+    { k:'학원매출', v: won(s.academy) },
+    { k:'여유 잔금', v: won(s.free), minus: s.free < 0 },
+    { k:'1,900만 원 기준 예상', v: won(s.expect1900), minus: s.expect1900 < 0, s: '학원매출을 ' + won(s.base1900) + '으로 볼 때' },
+    { k:'쓴 비율', v: (Math.round((s.expenseRatio || 0) * 1000) / 10) + '%', s: '수입 대비' }
+  ];
+  $('sumGrid').innerHTML = tiles.map(function(t){
+    return '<div class="sum"><div class="k">' + t.k + '</div>' +
+           '<div class="v num' + (t.minus ? ' minus' : '') + '">' + t.v + '</div>' +
+           (t.s ? '<div class="s">' + t.s + '</div>' : '') + '</div>';
+  }).join('');
+
+  /* 미분류 */
+  var un = d.unclassified || [];
+  $('unCount').textContent = un.length ? (un.length + '건 · 눌러서 바로 분류') : '없어요 👍';
+  $('unList').innerHTML = un.length ? un.map(function(x){ return unCardHtml(x, admin); }).join('')
+    : '<p class="small muted" style="margin:0">미분류로 남은 내역이 없습니다.</p>';
+
+  var bl = d.blank || [];
+  $('blankWrap').hidden = !bl.length;
+  $('blankSummary').textContent = '범주가 비어 있는 내역 ' + bl.length + '건';
+  $('blankList').innerHTML = bl.map(function(x){ return unCardHtml(x, admin); }).join('');
+
+  /* 적립 */
+  var sv = d.savings || { rows: [] };
+  $('svTitle').textContent = '🏦 ' + (sv.title || '적립·모으기 현황');
+  $('svList').innerHTML = (sv.rows || []).map(function(r, i){
+    var html = '<div class="sv"><div class="n"><b>' + esc(r.name) + '</b><span>' + esc(r.account) + '</span>' +
+      '<div class="money" style="text-align:left;margin-top:2px"><span>이번 달 적립 ' + won(r.saved) + '</span></div></div>' +
+      '<div class="money"><b class="num">' + won(r.balance) + '</b><span>현재 잔액</span></div>' +
+      (admin ? '<button class="btn ghost sm" data-sv="' + i + '">수정</button>' : '') + '</div>';
+    if (admin) {
+      html += '<div id="svform' + i + '" hidden style="padding:0 0 10px"><form data-svform="' + i + '">' +
+        '<input type="number" name="balance" value="' + Number(r.balance) + '" placeholder="현재 잔액">' +
+        '<input type="number" name="saved" value="' + Number(r.saved) + '" placeholder="이번 달 적립">' +
+        '<button class="btn sm" type="submit">저장</button></form></div>';
+    }
+    return html;
+  }).join('') + '<div class="sv" style="border-top:1px solid var(--line);margin-top:4px"><div class="n"><b>합계</b></div><div class="money"><b class="num">' +
+    won(((sv.totals && sv.totals.balance) || 0)) + '</b><span>이번 달 적립 ' + won(((sv.totals && sv.totals.saved) || 0)) + '</span></div></div>';
+
+  /* 범주별 */
+  var cats = (d.categories || []).filter(function(c){ return c.amount; });
+  var max = cats.reduce(function(a, c){ return Math.max(a, c.amount); }, 1);
+  $('catList').innerHTML = cats.length ? cats.map(function(c){
+    var w2 = Math.max(3, Math.round(c.amount / max * 100));
+    return '<div style="margin:7px 0"><div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700">' +
+      '<span><span class="cat-dot"></span>' + esc(c.name) + '</span><span class="num">' + won(c.amount) + '</span></div>' +
+      '<div class="bar" style="height:6px;margin-top:4px"><i style="width:' + w2 + '%;background:#9aa9c9"></i></div></div>';
+  }).join('') : '<p class="small muted" style="margin:0">아직 지출이 없습니다.</p>';
+
+  /* 최근 */
+  renderRecent();
+
+  /* 지출 추가 버튼 */
+  $('btnAdd').hidden = !admin;
+  var opts = (d.categories || []).map(function(c){ return c.name; });
+  $('aCat').innerHTML = '<option value="">(나중에)</option>' + opts.map(function(n){
+    return '<option value="' + esc(n) + '">' + esc(n) + '</option>';
+  }).join('');
+
+  $('foot').innerHTML = '시트: 2026년 가계부 · ' + esc(d.month) + ' 탭<br>서버 갱신 ' + esc(d.generatedAt || '') +
+    '<br>비밀번호는 앱을 닫으면 풀립니다.';
+}
+
+function unCardHtml(x, admin){
+  var chips = '';
+  if (admin) {
+    var names = (S.data.categories || []).map(function(c){ return c.name; });
+    chips = '<div class="chips">' + names.map(function(n){
+      return '<button class="chip" data-row="' + x.row + '" data-slot="' + x.slot + '" data-cat="' + esc(n) + '">' + esc(n) + '</button>';
+    }).join('') + '</div>';
+  } else {
+    chips = '<div class="small muted">보기 전용 — 분류는 지희 님만 바꿀 수 있어요</div>';
+  }
+  return '<div class="un"><div class="top"><b>' + esc(x.detail || '(상세 없음)') + '</b>' +
+    '<span class="a num">' + won(x.amount) + '</span></div>' +
+    '<div class="meta">' + esc(x.date || '일자 없음') + ' · ' + esc(x.method || '결제수단 없음') +
+    ' · 행 ' + x.row + (x.slot === 'R' ? ' 오른쪽' : '') + '</div>' + chips + '</div>';
+}
+
+function renderRecent(){
+  var d = S.data; if (!d) return;
+  var q = ($('q').value || '').trim().toLowerCase();
+  var list = (d.recent || []).filter(function(x){
+    if (!q) return true;
+    return (String(x.detail) + ' ' + String(x.category) + ' ' + String(x.method) + ' ' + String(x.date)).toLowerCase().indexOf(q) >= 0;
+  });
+  $('recentList').innerHTML = list.length ? list.slice(0, 25).map(function(x){
+    return '<div class="row"><div class="d">' + esc(x.date || '-') + '</div>' +
+      '<div class="t"><b>' + esc(x.detail || '(상세 없음)') + '</b>' +
+      '<span>' + esc(x.category || '미분류') + ' · ' + esc(x.method || '-') + '</span></div>' +
+      '<div class="a num">' + won(x.amount) + '</div></div>';
+  }).join('') : '<p class="small muted" style="margin:6px 0 0">' + (q ? '찾는 내역이 없습니다.' : '내역이 없습니다.') + '</p>';
+  if (list.length > 25) $('recentList').innerHTML += '<p class="small muted" style="margin:8px 0 0">최근 25건만 보여요 (검색으로 좁혀 보세요)</p>';
+}
+
+/* ---------- 이벤트 ---------- */
+$('months').addEventListener('click', function(ev){
+  var b = ev.target.closest('.mbtn'); if (!b) return;
+  if (b.dataset.m === S.month) return;
+  load(b.dataset.m);
+});
+$('btnRefresh').addEventListener('click', function(){ load(S.month, true); });
+$('btnLock').addEventListener('click', function(){
+  try { sessionStorage.removeItem('ledger_pin'); } catch (e) {}
+  S.pin = ''; S.data = null; pinBuf = ''; drawDots();
+  $('main').hidden = true; $('lock').hidden = false;
+});
+
+$('unList').addEventListener('click', function(ev){ classify(ev); });
+$('blankList').addEventListener('click', function(ev){ classify(ev); });
+
+function classify(ev){
+  var b = ev.target.closest('.chip'); if (!b) return;
+  if (S.role !== 'admin') { toast('보기 전용이라 바꿀 수 없어요'); return; }
+  var row = Number(b.dataset.row), slot = b.dataset.slot, cat = b.dataset.cat;
+  b.disabled = true;
+  api('setCategory', { month: S.month, row: row, slot: slot, category: cat }).then(function(r){
+    if (r && r.ok) { toast((cat) + '로 저장했어요'); load(S.month, true); }
+    else { toast((r && r.error) || '저장하지 못했어요'); b.disabled = false; }
+  }).catch(function(e){ toast(e.message); b.disabled = false; });
+}
+
+$('svList').addEventListener('click', function(ev){
+  var b = ev.target.closest('[data-sv]'); if (!b) return;
+  var f = $('svform' + b.dataset.sv);
+  if (f) f.hidden = !f.hidden;
+});
+$('svList').addEventListener('submit', function(ev){
+  var f = ev.target.closest('form[data-svform]'); if (!f) return;
+  ev.preventDefault();
+  var rows = (S.data.savings || {}).rows || [];
+  var r = rows[Number(f.dataset.svform)]; if (!r) return;
+  var bal = f.elements.balance.value, saved = f.elements.saved.value;
+  api('setSavings', { month: S.month, name: r.name, balance: bal, saved: saved }).then(function(res){
+    if (res && res.ok) { toast('적립 금액을 저장했어요'); load(S.month, true); }
+    else toast((res && res.error) || '저장하지 못했어요');
+  }).catch(function(e){ toast(e.message); });
+});
+
+$('q').addEventListener('input', renderRecent);
+
+$('btnAdd').addEventListener('click', function(){
+  var d = new Date();
+  $('aDate').value = d.getDate() + '일';
+  $('aAmount').value = ''; $('aDetail').value = ''; $('aMethod').value = ''; $('aCat').value = '';
+  $('addSheet').hidden = false;
+});
+$('aCancel').addEventListener('click', function(){ $('addSheet').hidden = true; });
+$('aSave').addEventListener('click', function(){
+  var body = {
+    month: S.month,
+    date: $('aDate').value.trim(),
+    category: $('aCat').value,
+    detail: $('aDetail').value.trim(),
+    method: $('aMethod').value.trim(),
+    amount: $('aAmount').value
+  };
+  if (!body.detail || !body.amount) { toast('상세와 금액을 적어 주세요'); return; }
+  var btn = this; btn.disabled = true;
+  api('addExpense', body).then(function(r){
+    btn.disabled = false;
+    if (r && r.ok) {
+      $('addSheet').hidden = true;
+      toast('저장했어요 · ' + r.row + '행');
+      load(S.month, true);
+    } else toast((r && r.error) || '저장하지 못했어요');
+  }).catch(function(e){ btn.disabled = false; toast(e.message); });
+});
+
+/* 시작 */
+(function boot(){
+  var saved = '';
+  try { saved = sessionStorage.getItem('ledger_pin') || ''; } catch (e) {}
+  if (saved) {
+    pinBuf = saved;
+    busy(true);
+    api('data', { month: '' }, 40000).then(function(d){
+      busy(false);
+      if (d && d.ok) { S.pin = saved; S.role = d.role; S.data = d; enterApp(); }
+      else { pinBuf = ''; drawDots(); }
+    }).catch(function(){ busy(false); pinBuf = ''; drawDots(); });
+  }
+  drawDots();
+})();
+</script>
+</body>
+</html>
