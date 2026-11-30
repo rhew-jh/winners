@@ -603,10 +603,11 @@ function delRow(ev){
 
 function renderNotif(){
   var log = (S.data && S.data.notifLog) || [];
+  var ex = (S.data && S.data.excludes) || [];
   var card = $('notifCard');
   if (!card) return;
-  card.hidden = !log.length;
-  if (!log.length) return;
+  card.hidden = !(log.length || ex.length);
+  if (card.hidden) return;
   var label = { added:'추가', income:'수입', ignored:'제외', '중복':'중복', logged_only:'로그만', 기타:'기타' };
   $('notifList').innerHTML = log.slice(0, 12).map(function(n){
     var st = String(n.state || '');
