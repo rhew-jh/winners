@@ -50,6 +50,20 @@
   .badge{font-size:10.5px;font-weight:800;border-radius:999px;padding:3px 8px;background:var(--mint);color:var(--green)}
   .badge.view{background:var(--amber-bg);color:var(--amber)}
 
+  /* 고정비 · 투자 및 저축 · 가계부채 */
+  .fx{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #f0f3f9}
+  .fx:last-child{border-bottom:0}
+  .fx .fd{font-size:11.5px;color:var(--muted);min-width:36px}
+  .fx .n{flex:1;min-width:0}
+  .fx .n b{display:block;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fx .n span{font-size:11px;color:var(--muted)}
+  .fx .money{text-align:right;white-space:nowrap}
+  .fx .money b{display:block;font-size:13.5px;font-weight:900}
+  .fx .money span{font-size:11px;color:var(--muted)}
+  .fx.done .n b{color:var(--green)}
+  .ivform{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:0 0 10px}
+  .ivform input{width:96px;border:1px solid var(--line);border-radius:9px;padding:7px 8px;font-size:13px;font-family:inherit}
+
   /* ---------- 잠금 화면 ---------- */
   #lock{min-height:100dvh;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px}
   .lockbox{width:100%;max-width:330px;text-align:center}
@@ -232,6 +246,25 @@
       <h3 id="svTitle">🏦 적립·모으기 현황</h3>
       <div id="svList"></div>
       <p class="small muted" style="margin:8px 0 0">※ 적립·모으기 금액은 지출 합계에 넣지 않는 별도 관리표입니다.</p>
+    </div>
+
+    <!-- 고정비 -->
+    <div class="card">
+      <h3>📌 고정비 <span class="small muted" id="fxSub"></span></h3>
+      <div id="fxList"></div>
+      <p class="small muted" style="margin:8px 0 0">폰 알림으로 실제 출금이 확인된 항목은 ✅ 지불완료로 표시되고, 변동비 지출 표에는 다시 넣지 않습니다.</p>
+    </div>
+
+    <!-- 투자 및 저축 -->
+    <div class="card">
+      <h3>📈 투자 및 저축 <span class="small muted" id="ivSub"></span></h3>
+      <div id="ivList"></div>
+    </div>
+
+    <!-- 가계부채 -->
+    <div class="card">
+      <h3>🏦 가계부채 <span class="small muted" id="dbSub"></span></h3>
+      <div id="dbList"></div>
     </div>
 
     <!-- 카테고리 -->
@@ -478,6 +511,10 @@ function render(){
   }).join('') + '<div class="sv" style="border-top:1px solid var(--line);margin-top:4px"><div class="n"><b>합계</b></div><div class="money"><b class="num">' +
     won(((sv.totals && sv.totals.balance) || 0)) + '</b><span>이번 달 적립 ' + won(((sv.totals && sv.totals.saved) || 0)) + '</span></div></div>';
 
+  renderFixed();
+  renderInvest();
+  renderDebt();
+
   /* 범주별 */
   var cats = (d.categories || []).filter(function(c){ return c.amount; });
   var max = cats.reduce(function(a, c){ return Math.max(a, c.amount); }, 1);
@@ -525,6 +562,103 @@ function delBtn(x) {
   var r = ' data-row="' + x.row + '" data-slot="' + esc(x.slot || 'L') + '"';
   return '<button class="btn ghost sm" data-del="1"' + r + '>이번만 제외</button> ' +
          '<button class="btn red sm" data-exrule="1"' + r + '>다음부터 안 넣기</button>';
+}
+
+function renderFixed(){
+  var f = (S.data && S.data.fixedExpenses) || { rows: [], total: 0 };
+  var rows = f.rows || [];
+  var paid = 0;
+  for (var i = 0; i < rows.length; i++) if (rows[i].paid) paid++;
+  $('fxSub').textContent = rows.length ? ('✅ ' + paid + '/' + rows.length + ' · 합계 ' + won(f.total)) : '';
+  var admin = S.role === 'admin';
+  if (!rows.length) {
+    $('fxList').innerHTML = '<p class="small muted" style="margin:0">이 달 고정비 표에 적힌 항목이 없습니다.</p>';
+    return;
+  }
+  $('fxList').innerHTML = rows.map(function(r){
+    var h = '<div class="fx' + (r.paid ? ' done' : '') + '">' +
+      '<div class="fd">' + esc(r.date || '-') + '</div>' +
+      '<div class="n"><b>' + esc(r.detail || r.category || '(이름 없음)') + '</b>' +
+        '<span>' + esc(r.category || '') + '</span></div>' +
+      '<div class="money"><b class="num">' + won(r.amount) + '</b>' +
+        '<span>' + (r.paid ? '✅ 지불완료' : '아직') + '</span></div>';
+    if (admin) {
+      h += '<div style="display:flex;flex-direction:column;gap:4px">' +
+        '<button class="btn ' + (r.paid ? 'ghost' : '') + ' sm" data-fx="' + r.row + '" data-paid="' + (r.paid ? '1' : '0') + '" style="padding:5px 9px">' +
+        (r.paid ? '되돌리기' : '✅') + '</button>' +
+        '<button class="btn ghost sm" data-fxe="' + r.row + '" style="padding:5px 9px">수정</button></div>';
+    }
+    h += '</div>';
+    if (admin) {
+      h += '<div id="fxform' + r.row + '" hidden class="ivform"><form data-fxform="' + r.row + '" class="ivform" style="padding:0">' +
+        '<input type="number" name="amount" value="' + Number(r.amount) + '" placeholder="금액">' +
+        '<input type="text" name="detail" value="' + esc(r.detail || '') + '" placeholder="상세" style="width:150px">' +
+        '<button class="btn sm" type="submit">저장</button></form></div>';
+    }
+    return h;
+  }).join('');
+}
+
+function renderInvest(){
+  var v = (S.data && S.data.investments) || { rows: [], totalValue: 0, totalMonthly: 0 };
+  var rows = v.rows || [];
+  $('ivSub').textContent = rows.length ? ('잔액·평가 ' + won(v.totalValue) + ' · 월 ' + won(v.totalMonthly)) : '';
+  if (!rows.length) {
+    $('ivList').innerHTML = '<p class="small muted" style="margin:0">투자 및 저축 표를 읽지 못했습니다.</p>';
+    return;
+  }
+  var admin = S.role === 'admin';
+  var html = rows.map(function(r){
+    var h = '<div class="fx"><div class="n"><b>' + esc(r.label || r.category || '(이름 없음)') + '</b>' +
+      '<span>잔액·평가 ' + won(r.value) + (r.monthly ? ' · 월 ' + won(r.monthly) : '') + '</span></div>' +
+      '<div class="money"><b class="num">' + (r.monthly ? won(r.monthly) : '—') + '</b>' +
+      '<span>' + (r.monthly ? '월 납입' : '이번 달 없음') + '</span></div>' +
+      (admin ? '<button class="btn ghost sm" data-iv="' + r.row + '">수정</button>' : '') + '</div>';
+    if (admin) {
+      h += '<div id="ivform' + r.row + '" hidden class="ivform"><form data-ivform="' + r.row + '" class="ivform" style="padding:0">' +
+        '<input type="number" name="value" value="' + Number(r.value) + '" placeholder="잔액·평가">' +
+        '<input type="number" name="monthly" value="' + Number(r.monthly) + '" placeholder="월 납입">' +
+        '<button class="btn sm" type="submit">저장</button></form></div>';
+    }
+    return h;
+  }).join('');
+  html += '<div class="fx" style="border-top:1px solid var(--line);margin-top:4px"><div class="n"><b>합계</b></div>' +
+    '<div class="money"><b class="num">' + won(v.totalValue) + '</b><span>월 납입 ' + won(v.totalMonthly) + '</span></div></div>';
+  $('ivList').innerHTML = html;
+}
+
+function renderDebt(){
+  var d = (S.data && S.data.debts) || { rows: [], totals: {} };
+  var rows = d.rows || [];
+  var t = d.totals || { prev: 0, cur: 0, diff: 0 };
+  $('dbSub').textContent = rows.length ? ('합계 ' + won(t.cur)) : '';
+  if (!rows.length) {
+    $('dbList').innerHTML = '<p class="small muted" style="margin:0">가계부채 표를 읽지 못했습니다.</p>';
+    return;
+  }
+  var admin = S.role === 'admin';
+  function diffHtml(v){
+    v = Number(v || 0);
+    if (!v) return '<b class="num" style="color:var(--muted)">—</b>';
+    var color = v > 0 ? 'var(--green)' : 'var(--red)';
+    var txt = v > 0 ? ('−' + won(Math.abs(v))) : ('+' + won(Math.abs(v)));
+    return '<b class="num" style="color:' + color + '">' + txt + '</b>';
+  }
+  $('dbList').innerHTML = rows.map(function(r){
+    var h = '<div class="fx"><div class="n"><b>' + esc(r.name) + '</b>' +
+      '<span>' + won(r.prev) + ' → ' + won(r.cur) + '</span></div>' +
+      '<div class="money">' + diffHtml(r.diff) + '<span>이달 차액</span></div>' +
+      (admin ? '<button class="btn ghost sm" data-dbe="' + r.row + '">수정</button>' : '') + '</div>';
+    if (admin) {
+      h += '<div id="dbform' + r.row + '" hidden class="ivform"><form data-dbform="' + r.row + '" class="ivform" style="padding:0">' +
+        '<input type="number" name="prev" value="' + Number(r.prev) + '" placeholder="전월">' +
+        '<input type="number" name="cur" value="' + Number(r.cur) + '" placeholder="당월">' +
+        '<button class="btn sm" type="submit">저장</button></form></div>';
+    }
+    return h;
+  }).join('') +
+  '<div class="fx" style="border-top:1px solid var(--line);margin-top:4px"><div class="n"><b>합계</b></div>' +
+    '<div class="money">' + diffHtml(t.diff) + '<span>당월 ' + won(t.cur) + '</span></div></div>';
 }
 
 function renderRecent(){
@@ -608,7 +742,8 @@ function renderNotif(){
   if (!card) return;
   card.hidden = !(log.length || ex.length);
   if (card.hidden) return;
-  var label = { added:'추가', income:'수입', ignored:'제외', '중복':'중복', logged_only:'로그만', 기타:'기타' };
+  var label = { added:'추가', income:'수입', ignored:'제외', '중복':'중복', logged_only:'로그만', 기타:'기타',
+    fixed:'고정비✅', debt:'부채차감', debt_dup:'차감됨' };
   $('notifList').innerHTML = log.slice(0, 12).map(function(n){
     var st = String(n.state || '');
     var cls = (st === 'added' || st === 'income') ? 'badge' : 'badge view';
@@ -662,6 +797,83 @@ $('svList').addEventListener('submit', function(ev){
 });
 
 $('q').addEventListener('input', renderRecent);
+
+/* 고정비 ✅ 지불완료 토글 (관리자) */
+$('fxList').addEventListener('click', function(ev){
+  var b = ev.target.closest ? ev.target.closest('[data-fx]') : null;
+  if (!b) return;
+  if (S.role !== 'admin') { toast('보기 전용이라 바꿀 수 없어요'); return; }
+  var row = Number(b.dataset.fx);
+  var want = b.dataset.paid !== '1';
+  b.disabled = true;
+  api('setFixedPaid', { month: S.month, row: row, paid: want }).then(function(r){
+    if (r && r.ok) { toast(want ? '✅ 지불완료로 표시했어요' : '표시를 지웠어요'); load(S.month, true); }
+    else { toast((r && r.error) || '저장하지 못했어요'); b.disabled = false; }
+  }).catch(function(e){ toast(e.message || '저장하지 못했어요'); b.disabled = false; });
+});
+
+/* 투자 및 저축 금액 수정 (관리자) */
+$('ivList').addEventListener('click', function(ev){
+  var b = ev.target.closest ? ev.target.closest('[data-iv]') : null;
+  if (!b) return;
+  if (S.role !== 'admin') { toast('보기 전용이라 바꿀 수 없어요'); return; }
+  var f = $('ivform' + b.dataset.iv);
+  if (f) f.hidden = !f.hidden;
+});
+$('ivList').addEventListener('submit', function(ev){
+  var f = ev.target.closest ? ev.target.closest('form[data-ivform]') : null;
+  if (!f) return;
+  ev.preventDefault();
+  var btn = f.querySelector('button');
+  if (btn) btn.disabled = true;
+  api('updateInvestment', { month: S.month, row: Number(f.dataset.ivform), value: f.elements.value.value, monthly: f.elements.monthly.value }).then(function(r){
+    if (btn) btn.disabled = false;
+    if (r && r.ok) { toast((r.label || '금액') + ' 저장했어요'); load(S.month, true); }
+    else toast((r && r.error) || '저장하지 못했어요');
+  }).catch(function(e){ if (btn) btn.disabled = false; toast(e.message || '저장하지 못했어요'); });
+});
+
+/* 고정비 금액·상세 수정 (관리자) */
+$('fxList').addEventListener('click', function(ev){
+  var b = ev.target.closest ? ev.target.closest('[data-fxe]') : null;
+  if (!b) return;
+  if (S.role !== 'admin') { toast('보기 전용이라 바꿀 수 없어요'); return; }
+  var f = $('fxform' + b.dataset.fxe);
+  if (f) f.hidden = !f.hidden;
+});
+$('fxList').addEventListener('submit', function(ev){
+  var f = ev.target.closest ? ev.target.closest('form[data-fxform]') : null;
+  if (!f) return;
+  ev.preventDefault();
+  var btn = f.querySelector('button');
+  if (btn) btn.disabled = true;
+  api('updateFixed', { month: S.month, row: Number(f.dataset.fxform), amount: f.elements.amount.value, detail: f.elements.detail.value }).then(function(r){
+    if (btn) btn.disabled = false;
+    if (r && r.ok) { toast((r.detail || '고정비') + ' 저장했어요'); load(S.month, true); }
+    else toast((r && r.error) || '저장하지 못했어요');
+  }).catch(function(e){ if (btn) btn.disabled = false; toast(e.message || '저장하지 못했어요'); });
+});
+
+/* 가계부채 전월·당월 수정 (관리자) */
+$('dbList').addEventListener('click', function(ev){
+  var b = ev.target.closest ? ev.target.closest('[data-dbe]') : null;
+  if (!b) return;
+  if (S.role !== 'admin') { toast('보기 전용이라 바꿀 수 없어요'); return; }
+  var f = $('dbform' + b.dataset.dbe);
+  if (f) f.hidden = !f.hidden;
+});
+$('dbList').addEventListener('submit', function(ev){
+  var f = ev.target.closest ? ev.target.closest('form[data-dbform]') : null;
+  if (!f) return;
+  ev.preventDefault();
+  var btn = f.querySelector('button');
+  if (btn) btn.disabled = true;
+  api('updateDebt', { month: S.month, row: Number(f.dataset.dbform), prev: f.elements.prev.value, cur: f.elements.cur.value }).then(function(r){
+    if (btn) btn.disabled = false;
+    if (r && r.ok) { toast((r.name || '가계부채') + ' 저장했어요'); load(S.month, true); }
+    else toast((r && r.error) || '저장하지 못했어요');
+  }).catch(function(e){ if (btn) btn.disabled = false; toast(e.message || '저장하지 못했어요'); });
+});
 
 $('btnAdd').addEventListener('click', function(){
   var d = new Date();
