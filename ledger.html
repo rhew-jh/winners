@@ -444,6 +444,9 @@ function load(month, keep){
     busy(false);
     if (!d || !d.ok) { toast(d && d.error ? d.error : '불러오지 못했어요'); return; }
     S.data = d; S.month = d.month; S.role = d.role;
+    S.year = null;                          // 월 자료가 바뀌면 연간 합계는 다시 받는다
+    var yc = $('yearCard');
+    if (yc) yc.hidden = true;
     if (!keep) window.scrollTo({ top: 0, behavior: 'smooth' });
     render();
   }).catch(function(e){
