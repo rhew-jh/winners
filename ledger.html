@@ -348,6 +348,7 @@ function tryLogin(){
       return;
     }
     S.role = d.role || 'viewer';
+    S.data = d; S.month = '';
     try { sessionStorage.setItem('ledger_pin', p); } catch (e) {}
     enterApp();
   }).catch(function(e){
