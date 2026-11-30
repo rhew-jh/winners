@@ -4254,14 +4254,16 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
           var firstPg = (sh.pages && sh.pages.length) ? String(sh.pages[0]) : '';
           row.id = firstPg ? ('ans-' + firstPg) : ('ans-img-' + (i + 1));
           var bmb = btn('wb-bmb', '');
-          setBmBtn(bmb, !!(firstPg && bmNow.indexOf(firstPg) >= 0), firstPg || (i + 1));
+          setBmBtn(bmb, !!(firstPg && bmNow.indexOf(firstPg) >= 0), firstPg);
           if (firstPg) {
             bmb.onclick = (function (pg) {
               return function () { bmToggle(pg); paintBm(); syncBmBtn(pg); };
             })(firstPg);
           } else {
+            /* 쪽 표시가 없는 지면은 책갈피를 꽂을 쪽이 없다 → 별을 감춘다 */
             bmb.disabled = true;
-            bmb.title = '쪽 표시가 없는 지면은 책갈피를 꽂지 않습니다';
+            bmb.style.visibility = 'hidden';
+            bmb.setAttribute('aria-label', '쪽 표시가 없는 지면');
           }
           row.appendChild(bmb);
           var lb = el('b', '', sh.label || '정답 지면 · 쪽 표시 없음');
