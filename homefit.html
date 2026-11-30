@@ -1172,7 +1172,7 @@ function renderBody(){
     '<div class="diffgrid">'+
       '<div><b class="'+(dPrev==null?'':(dPrev>0?'up':(dPrev<0?'down':'')))+'">'+(dPrev==null?'—':(dPrev>0?'+':'')+fmtKg(dPrev)+'kg')+'</b><span>전일 대비</span></div>'+
       '<div><b class="'+(dStart==null?'':(dStart>0?'up':'down'))+'">'+(dStart==null?'—':(dStart>0?'+':'')+fmtKg(dStart)+'kg')+'</b><span>시작('+fmtKg(S.profile.startWeight)+') 대비</span></div>'+
-      '<div><b class="'+(left==null?'':(left>0?'good':''))+'">'+(left==null?'—':fmtKg(Math.max(0,left))+'kg')+'</b><span>목표 49.0까지</span></div>'+
+      '<div><b class="'+(left==null?'':(left>0?'good':''))+'">'+(left==null?'—':fmtKg(Math.max(0,left))+'kg')+'</b><span>목표 '+fmtKg(S.profile.targetWeight)+'까지</span></div>'+
     '</div>'+
     chart+
     '<p class="tiny muted" style="margin:6px 0 0">아침에 화장실 다녀온 뒤 재면 가장 정확해요. 하루 수치는 물·염분으로도 1kg 넘게 움직입니다.</p>'+
