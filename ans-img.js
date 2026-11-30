@@ -91,7 +91,8 @@
           books: b,
           parts: (j && j.parts) || {},
           titles: (j && j.titles) || {},
-          answerBooks: (j && j.answerBooks) || []
+          answerBooks: (j && j.answerBooks) || [],
+          answerUnmapped: (j && j.answerUnmapped) || {}
         };
         return man;
       })
@@ -234,6 +235,9 @@
       if (!by[p.src]) { by[p.src] = { src: p.src, pages: [] }; order.push(p.src); }
       by[p.src].pages.push(p.page);
     });
+    /* 쪽 매핑에 안 걸린 스캔 장(같은 쪽 재촬영·쪽 표시 없음)도 스캔 순서에 넣어 빠뜨리지 않는다 */
+    var extra = ((man && man.answerUnmapped) || {})[id] || [];
+    extra.forEach(function (src) { if (!by[src]) { by[src] = { src: src, pages: [] }; order.push(src); } });
     order.sort(function (x, y) {
       var a = /(\d+)(?!.*\d)/.exec(x), c = /(\d+)(?!.*\d)/.exec(y);
       var an = a ? parseInt(a[1], 10) : 0, cn = c ? parseInt(c[1], 10) : 0;
@@ -242,7 +246,12 @@
     });
     return order.map(function (src) {
       var g = by[src];
-      return { src: src, pages: g.pages.sort(function (x, y) { return parseInt(x, 10) - parseInt(y, 10); }), label: rangeLabel(g.pages) };
+      return {
+        src: src,
+        pages: g.pages.sort(function (x, y) { return parseInt(x, 10) - parseInt(y, 10); }),
+        label: rangeLabel(g.pages),
+        noPage: !g.pages.length
+      };
     });
   }
 

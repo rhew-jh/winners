@@ -129,7 +129,8 @@
   "booksWithImagesCount": 22,
   "mergedNote": "2차 배치 병합 시 초5-2/쎈_초5-2 는 라이브 sen52_v2 항목을 그대로 두고 병합 대상에서 제외(중복·판본 혼입 방지).",
   "answerPages": 407,
-  "answerImages": 83
+  "answerImages": 83,
+  "answerSheets": 88
  },
  "titles": {
   "특급기출중12": "중1-2/특급기출_중1-2",
@@ -2997,7 +2998,9 @@
    "pages": 158,
    "images": 10,
    "pageMin": 6,
-   "pageMax": 172
+   "pageMax": 172,
+   "sheets": 10,
+   "noPageSheets": 0
   },
   {
    "bookId": "초5-1/우등생_초5-1_평가",
@@ -3007,7 +3010,9 @@
    "pages": 48,
    "images": 3,
    "pageMin": 4,
-   "pageMax": 51
+   "pageMax": 51,
+   "sheets": 3,
+   "noPageSheets": 0
   },
   {
    "bookId": "초6-2/우등생_초6-2",
@@ -3017,7 +3022,9 @@
    "pages": 156,
    "images": 49,
    "pageMin": 8,
-   "pageMax": 167
+   "pageMax": 167,
+   "sheets": 54,
+   "noPageSheets": 5
   },
   {
    "bookId": "초6-2/우등생_초6-2_평가",
@@ -3027,7 +3034,18 @@
    "pages": 45,
    "images": 21,
    "pageMin": 1,
-   "pageMax": 47
+   "pageMax": 47,
+   "sheets": 21,
+   "noPageSheets": 0
   }
- ]
+ ],
+ "answerUnmapped": {
+  "초6-2/우등생_초6-2": [
+   "ans_img/ud62/ud62_p006.jpg",
+   "ans_img/ud62/ud62_p042.jpg",
+   "ans_img/ud62/ud62_p046.jpg",
+   "ans_img/ud62/ud62_p052.jpg",
+   "ans_img/ud62/ud62_p053.jpg"
+  ]
+ }
 }

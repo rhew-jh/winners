@@ -4264,7 +4264,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
             bmb.title = '쪽 표시가 없는 지면은 책갈피를 꽂지 않습니다';
           }
           row.appendChild(bmb);
-          var lb = el('b', '', sh.label || '정답 지면');
+          var lb = el('b', '', sh.label || '정답 지면 · 쪽 표시 없음');
           lb.appendChild(el('i', 'wb-ansnote', '지면 ' + (i + 1) + '/' + sheets.length));
           /* 이 지면이 덮는 나머지 쪽으로도 바로 올 수 있게 보이지 않는 닻을 걸어 둔다 */
           (sh.pages || []).slice(1).forEach(function (pg) {
