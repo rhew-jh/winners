@@ -20,7 +20,8 @@
   html,body{margin:0;padding:0}
   body{background:var(--bg);color:var(--ink);
     font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;
-    font-size:15px;line-height:1.5;padding:0 0 46px;-webkit-font-smoothing:antialiased}
+    font-size:15px;line-height:1.5;padding:0 0 46px;-webkit-font-smoothing:antialiased;
+    overflow-wrap:anywhere;word-break:break-word}
   .wrap{max-width:460px;margin:0 auto;padding:0 13px}
   @media (min-width:820px){ .wrap{max-width:720px} }
 
@@ -81,8 +82,8 @@
   nav.tabs{position:sticky;top:0;z-index:20;background:rgba(251,247,249,.97);backdrop-filter:blur(6px);
     display:flex;gap:4px;padding:9px 10px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
   nav.tabs::-webkit-scrollbar{display:none}
-  nav.tabs button{border:0;background:transparent;color:var(--muted);font-size:13px;font-weight:800;
-    padding:8px 11px;border-radius:10px;white-space:nowrap;cursor:pointer;font-family:inherit}
+  nav.tabs button{border:0;background:transparent;color:var(--muted);font-size:12.5px;font-weight:800;
+    padding:8px 9px;border-radius:10px;white-space:nowrap;cursor:pointer;font-family:inherit}
   nav.tabs button.on{background:var(--rose-l);color:var(--rose-d)}
 
   /* 오늘 */
@@ -112,8 +113,8 @@
   .donebar{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
   .donebar .btn{flex:1 1 140px}
   .minwrap{display:flex;gap:6px;align-items:center;margin-top:9px}
-  .minwrap input{width:74px}
-  .minwrap label{font-size:12px;color:var(--muted);font-weight:700}
+  .minwrap input{width:74px;flex:0 0 74px}
+  .minwrap label{font-size:12px;color:var(--muted);font-weight:700;white-space:nowrap}
   input[type=text],input[type=number],input[type=password],input[type=date],textarea,select{
     font-family:inherit;font-size:15px;color:var(--ink);background:#fff;border:1px solid var(--line);
     border-radius:10px;padding:10px 11px;width:100%}
@@ -250,7 +251,7 @@
     <button data-tab="body">몸무게·식단</button>
     <button data-tab="next">내일 추천</button>
     <button data-tab="road">16주 로드맵</button>
-    <button data-tab="set">연동 설정</button>
+    <button data-tab="set">설정</button>
   </nav>
 
   <div class="wrap">
@@ -829,8 +830,8 @@ function recFor(dateISO){
 
   var out = { date:next, base:base, mode:'기본 유지', mcls:'m-keep', headline:'', reasons:[], plan:[], extras:[] };
 
-  function planBase(note){
-    out.plan.push({ tag:'기본', title:base.title, text:(note||base.time+' · '+base.focus), min:base.timeMin, video:(base.videos[0]||{}).id });
+  function planBase(note, minOverride){
+    out.plan.push({ tag:'기본', title:base.title, text:(note||base.focus), min:(minOverride||base.timeMin), video:(base.videos[0]||{}).id });
   }
 
   /* 1) 회복 모드 — 가장 먼저 */
@@ -840,10 +841,11 @@ function recFor(dateISO){
     if(tired) out.reasons.push('<b>오늘 컨디션이 "피곤"</b>으로 기록됐어요. 몸이 쉬고 싶다는 신호이니 강도를 낮춥니다.');
     if(streak>=3) out.reasons.push('<b>'+streak+'일 연속 운동</b>을 했어요. 이어서 계속 가면 부상·피로가 쌓이기 쉬워요.');
     if(d3!==null && d3<=-0.9) out.reasons.push('<b>최근 3일간 '+fmtKg(d3)+'kg</b> 빠졌어요. 너무 빨리 빠지면 근육이 먼저 줄 수 있어요.');
-    planBase('강도 60% · 시간은 ' + Math.max(8, Math.round(base.timeMin*0.6)) + '분만');
+    var lightMin = Math.max(8, Math.round(base.timeMin*0.6));
+    planBase('강도 60%로 가볍게', lightMin);
     out.extras.push({ label:'회복', title:'누워서 전신 요가 스트레칭 15분', min:15, video:'WaxeVOtWCkQ',
       text:'코어는 자극을 줄이고, 스트레칭으로 피로를 풀어 주세요.' });
-    out.plan.push({ tag:'회복', title:'누워서 전신 요가 스트레칭', text:'15분 · 일요일 루틴과 같은 영상', min:15, video:'WaxeVOtWCkQ' });
+    out.plan.push({ tag:'회복', title:'누워서 전신 요가 스트레칭', text:'일요일 루틴과 같은 영상', min:15, video:'WaxeVOtWCkQ' });
   }
   else {
     /* 2) 기본 루틴 */
@@ -975,7 +977,7 @@ function renderToday(){
     '</div>'+
     '<div class="minwrap"><label>수행 시간</label>'+
       '<input type="number" id="inMin" inputmode="numeric" min="0" max="300" placeholder="분" value="'+esc(rec.workout&&rec.workout.minutes!=null?rec.workout.minutes:'')+'">'+
-      '<span class="small muted">분</span></div>'+
+      '</div>'+
     '<label class="f">오늘 컨디션 (내일 추천에 반영)</label>'+
     '<div class="chips" id="condChips">'+
       [['good','좋아요'],['ok','보통'],['tired','피곤해요']].map(function(c){
@@ -1299,7 +1301,8 @@ function renderSet(){
   '</div>'+
 
   '<div class="card"><h3>구글 시트 만들기 (처음 한 번)</h3>'+
-    '<p class="small" style="margin:0 0 6px">시트는 이미 만들어 두었어요: <b>유지희_홈트_기록</b><br><span class="tiny muted">docs.google.com/spreadsheets/d/1vdtmtug4y0PEmYrlQsDzay30bbAA_O1VcorDjWSfXoQ</span></p>'+
+    '<p class="small" style="margin:0 0 6px">시트는 이미 만들어 두었어요: <b>유지희_홈트_기록</b><br>'+
+      '<a class="tiny" style="color:var(--blue)" href="https://docs.google.com/spreadsheets/d/1vdtmtug4y0PEmYrlQsDzay30bbAA_O1VcorDjWSfXoQ/edit" target="_blank" rel="noopener">시트 열기 →</a></p>'+
     '<ol class="guide">'+
       '<li>그 시트를 열고 <b>확장 프로그램 → Apps Script</b>를 누릅니다.</li>'+
       '<li>기본 코드를 모두 지우고 아래 코드를 통째로 붙여넣고 <b>저장</b>합니다.</li>'+
