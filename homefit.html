@@ -405,6 +405,8 @@ function ensureSheets_(book) {
     rec.setFrozenRows(1);
     try { rec.setColumnWidth(1, 92); rec.setColumnWidth(11, 150); rec.setColumnWidth(12, 170); } catch (e) {}
   }
+  // 날짜 칸은 글자로 고정 (2026-11-30 이 날짜 서식으로 바뀌지 않게)
+  try { rec.getRange(2, 1, Math.max(1, rec.getMaxRows() - 1), 1).setNumberFormat('@'); } catch (e) {}
 
   var cfg = book.getSheetByName(CONFIG_SHEET);
   if (!cfg) {
