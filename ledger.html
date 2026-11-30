@@ -338,18 +338,21 @@ function keyPress(k){
 function tryLogin(){
   var p = pinBuf;
   busy(true);
+  S.pin = p;
   api('data', { month: '' }, 40000).then(function(d){
     busy(false);
     if (!d || !d.ok) {
+      S.pin = '';
       $('lockmsg').textContent = d && d.error ? d.error : '비밀번호가 맞지 않습니다.';
       pinBuf = ''; drawDots();
       return;
     }
-    S.pin = p; S.role = d.role || 'viewer';
+    S.role = d.role || 'viewer';
     try { sessionStorage.setItem('ledger_pin', p); } catch (e) {}
     enterApp();
   }).catch(function(e){
     busy(false);
+    S.pin = '';
     $('lockmsg').textContent = e.message || '연결하지 못했어요.';
     pinBuf = ''; drawDots();
   });
