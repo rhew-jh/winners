@@ -274,27 +274,37 @@
  * 홈트 웹앱(https://rhew-jh.github.io/winners/homefit.html)의
  * 기록을 구글 시트에 저장하고 다시 불러옵니다.
  *
- * [설치 순서]
- * 1. 시트(유지희_홈트_기록)를 연 상태에서 확장 프로그램 → Apps Script
- * 2. 기본 코드를 지우고 이 파일 내용을 통째로 붙여넣기 → 저장
+ * ★ 이 스크립트는 howhy0manage@gmail.com 계정에서 실행하는 것을 기준으로 만들었습니다.
+ *   · 첫 실행 때 howhy0manage 님 드라이브에 '유지희_홈트_기록' 시트를 자동으로 만들고
+ *     '기록'·'설정' 탭과 머리글까지 채웁니다.
+ *   · 만든 시트 ID는 PropertiesService 에 저장되어 다음부터 그 시트를 계속 씁니다.
+ *   · 시트에 붙어서 만든(컨테이너 바인딩) 프로젝트라면 그 시트를 그대로 씁니다.
+ *
+ * [설치 순서 — howhy0manage@gmail.com 으로 로그인한 상태에서]
+ * 1. https://script.google.com → 새 프로젝트
+ * 2. 기본 코드를 지우고 이 파일 내용을 통째로 붙여넣기 → 저장(디스크 아이콘)
  * 3. 오른쪽 위 [배포] → [새 배포]
  *      - 유형: 웹 앱
  *      - 설명: homefit
- *      - 다음 사용자로 실행: 나(rhew0625@gmail.com)
+ *      - 다음 사용자로 실행: 나 (howhy0manage@gmail.com)
  *      - 액세스 권한: 모든 사용자
- * 4. [배포] → 나온 웹 앱 URL(https://script.google.com/macros/s/..../exec)을 복사
- * 5. 홈트 웹앱 → [연동 설정] → '구글 시트 주소'에 붙여넣고 [저장] → [연결 확인]
+ *    → [배포] → 권한 승인 → 나온 웹 앱 주소(.../exec) 복사
+ * 4. 홈트 웹앱 → [설정] → 'Apps Script 웹 앱 주소'에 붙여넣고 [저장] → [연결 확인]
  *
  * [비밀번호]
- * 아래 PIN 을 웹앱에서 쓰는 비밀번호와 같은 값으로 맞춰 주세요.
- * (처음 값은 0625 입니다. 웹앱에서 비밀번호를 바꾸면 여기도 같이 바꿔 주세요.)
+ * 아래 PIN 을 웹앱 비밀번호와 같은 값으로 맞춰 주세요. (처음 값 0625)
+ * 웹앱에서 비밀번호를 바꾸면 여기도 같이 바꾸고 [배포 관리]에서 새 버전으로 배포하세요.
  ************************************************************/
 
-var SHEET_ID    = '1vdtmtug4y0PEmYrlQsDzay30bbAA_O1VcorDjWSfXoQ';  // 유지희_홈트_기록
-var RECORD_SHEET = '기록';
-var CONFIG_SHEET = '설정';
-var PIN          = '0625';                 // 웹앱 비밀번호와 같은 값
-var TZ           = 'Asia/Seoul';
+/* 특정 시트를 꼭 쓰고 싶을 때만 시트 ID를 넣으세요. 비워 두면 자동으로 찾거나 만듭니다. */
+var SHEET_ID_OVERRIDE = '';
+
+var SHEET_NAME     = '유지희_홈트_기록';
+var RECORD_SHEET   = '기록';
+var CONFIG_SHEET   = '설정';
+var PROP_KEY       = 'HOMEFIT_SHEET_ID';
+var PIN            = '0625';
+var TZ             = 'Asia/Seoul';
 
 var HEADERS = ['날짜', '몸무게(kg)', '아침', '점심', '저녁', '간식',
                '식단태그', '운동루틴', '운동완료', '운동시간(분)', '운동메모',
@@ -327,11 +337,11 @@ function doPost(e) {
 
   var lock = LockService.getScriptLock();
   try {
-    lock.waitLock(20000);
+    lock.waitLock(25000);
     var op = String(body.op || '');
-    if (op === 'ping')  return out(ping());
-    if (op === 'load')  return out({ ok: true, rows: loadRows(), profile: loadProfile(), serverTime: now() });
-    if (op === 'save')  return out(saveRows(body.rows || [], body.profile || null));
+    if (op === 'ping') return out(ping());
+    if (op === 'load') return out({ ok: true, rows: loadRows(), profile: loadProfile(), serverTime: now() });
+    if (op === 'save') return out(saveRows(body.rows || [], body.profile || null));
     return out({ ok: false, error: '알 수 없는 요청입니다: ' + op });
   } catch (err) {
     return out({ ok: false, error: String((err && err.message) || err) });
@@ -341,22 +351,110 @@ function doPost(e) {
 }
 
 /* ------------------------------------------------------------
+ * 시트 준비 — 처음 호출되면 자동으로 만들고 ID를 기억합니다
+ * ---------------------------------------------------------- */
+function book_() {
+  var props = PropertiesService.getScriptProperties();
+
+  if (SHEET_ID_OVERRIDE) {
+    var fixed = SpreadsheetApp.openById(SHEET_ID_OVERRIDE);
+    ensureSheets_(fixed);
+    return fixed;
+  }
+
+  var saved = props.getProperty(PROP_KEY);
+  if (saved) {
+    try {
+      var ss0 = SpreadsheetApp.openById(saved);
+      ensureSheets_(ss0);
+      return ss0;
+    } catch (err) {
+      props.deleteProperty(PROP_KEY);
+    }
+  }
+
+  // 시트에 붙어서 만든 프로젝트면 그 시트를 그대로 씁니다.
+  var active = null;
+  try { active = SpreadsheetApp.getActiveSpreadsheet(); } catch (err2) { active = null; }
+  if (active) {
+    props.setProperty(PROP_KEY, active.getId());
+    ensureSheets_(active);
+    return active;
+  }
+
+  // 없으면 이 계정(howhy0manage@gmail.com) 드라이브에 새로 만듭니다.
+  var book = SpreadsheetApp.create(SHEET_NAME);
+  props.setProperty(PROP_KEY, book.getId());
+  ensureSheets_(book);
+  writeProfile(book, { height: 161, startWeight: 58, targetWeight: 49, startDate: '' });
+  return book;
+}
+
+function ensureSheets_(book) {
+  var rec = book.getSheetByName(RECORD_SHEET);
+  if (!rec) {
+    var sheets = book.getSheets();
+    if (sheets.length === 1 && (rec = sheets[0])) {
+      rec.setName(RECORD_SHEET);
+    } else {
+      rec = book.insertSheet(RECORD_SHEET);
+    }
+  }
+  if (rec.getLastRow() === 0) {
+    rec.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]).setFontWeight('bold');
+    rec.setFrozenRows(1);
+    try { rec.setColumnWidth(1, 92); rec.setColumnWidth(11, 150); rec.setColumnWidth(12, 170); } catch (e) {}
+  }
+
+  var cfg = book.getSheetByName(CONFIG_SHEET);
+  if (!cfg) {
+    cfg = book.insertSheet(CONFIG_SHEET);
+  }
+  if (cfg.getLastRow() === 0) {
+    cfg.getRange(1, 1, 1, 2).setValues([['항목', '값']]).setFontWeight('bold');
+    cfg.appendRow(['시작몸무게(kg)', 58]);
+    cfg.appendRow(['목표몸무게(kg)', 49]);
+    cfg.appendRow(['키(cm)', 161]);
+    cfg.appendRow(['로드맵시작일', '']);
+    cfg.appendRow(['앱주소', 'https://rhew-jh.github.io/winners/homefit.html']);
+    cfg.appendRow(['시트용도', '홈트 운동·몸무게·식단 기록 (앱에서 자동 저장)']);
+  }
+  return book;
+}
+
+/* 처음 한 번 수동으로 시트를 만들고 확인하고 싶을 때 실행 */
+function setup() {
+  var book = book_();
+  var id = book.getId();
+  Logger.log('시트: ' + book.getName() + ' / ' + book.getUrl());
+  return id;
+}
+
+/* 시트를 하나로 다시 묶고 싶을 때: 시트 ID를 넣고 실행 */
+function setSheetId(id) {
+  if (!id) throw new Error('시트 ID를 넣어 주세요.');
+  PropertiesService.getScriptProperties().setProperty(PROP_KEY, id);
+  return SpreadsheetApp.openById(id).getUrl();
+}
+
+/* ------------------------------------------------------------
  * 동작
  * ---------------------------------------------------------- */
 function ping() {
-  var sh = recordSheet_();
-  var last = sh.getLastRow();
+  var book = book_();
+  var sh = book.getSheetByName(RECORD_SHEET);
   return {
     ok: true,
-    sheet: sh.getName(),
-    book: SpreadsheetApp.openById(SHEET_ID).getName(),
-    rows: Math.max(0, last - 1),
+    book: book.getName(),
+    sheet: RECORD_SHEET,
+    rows: Math.max(0, sh.getLastRow() - 1),
+    url: book.getUrl(),
     time: now()
   };
 }
 
 function loadRows() {
-  var sh = recordSheet_();
+  var sh = book_().getSheetByName(RECORD_SHEET);
   var last = sh.getLastRow();
   if (last < 2) return [];
   var values = sh.getRange(2, 1, last - 1, HEADERS.length).getDisplayValues();
@@ -381,10 +479,9 @@ function loadRows() {
 }
 
 function saveRows(rows, profile) {
-  var sh = recordSheet_();
-  var lock = LockService.getScriptLock();  // 이미 잡혀 있음
+  var sh = book_().getSheetByName(RECORD_SHEET);
   var last = sh.getLastRow();
-  var map = {};            // 날짜 → 행 번호
+  var map = {};
   if (last >= 2) {
     var dates = sh.getRange(2, 1, last - 1, 1).getDisplayValues();
     for (var i = 0; i < dates.length; i++) {
@@ -399,18 +496,17 @@ function saveRows(rows, profile) {
     var r = rows[j];
     if (!r || !r.date) continue;
     var diet = r.diet || {};
-    var tags = (r.tags || []).join(', ');
     var values = [[
       String(r.date),
-      (r.weight === null || r.weight === undefined || r.weight === '') ? '' : Number(r.weight),
+      blankOr_(r.weight),
       diet.breakfast || '',
       diet.lunch || '',
       diet.dinner || '',
       diet.snack || '',
-      tags,
+      (r.tags || []).join(', '),
       r.routine || '',
       r.done ? '완료' : '미완료',
-      (r.minutes === null || r.minutes === undefined || r.minutes === '') ? '' : Number(r.minutes),
+      blankOr_(r.minutes),
       r.memo || '',
       r.recommend || '',
       stamp
@@ -425,15 +521,15 @@ function saveRows(rows, profile) {
     written++;
   }
 
-  if (profile) saveProfile(profile);
+  if (profile) writeProfile(book_(), profile);
   return { ok: true, saved: written, serverTime: stamp };
 }
 
 function loadProfile() {
-  var sh = configSheet_();
-  var out = {};
+  var sh = book_().getSheetByName(CONFIG_SHEET);
+  var outObj = {};
   var last = sh.getLastRow();
-  if (last < 2) return out;
+  if (last < 2) return outObj;
   var values = sh.getRange(2, 1, last - 1, 2).getDisplayValues();
   var back = {};
   for (var k in PROFILE_LABELS) back[PROFILE_LABELS[k]] = k;
@@ -441,13 +537,14 @@ function loadProfile() {
     var key = back[String(values[i][0]).trim()];
     if (!key) continue;
     var v = values[i][1];
-    out[key] = (key === 'startDate') ? String(v || '') : numOrNull_(v);
+    outObj[key] = (key === 'startDate') ? String(v || '') : numOrNull_(v);
   }
-  return out;
+  return outObj;
 }
 
-function saveProfile(profile) {
-  var sh = configSheet_();
+function writeProfile(book, profile) {
+  var sh = book.getSheetByName(CONFIG_SHEET);
+  if (!sh) return;
   var last = Math.max(sh.getLastRow(), 1);
   var values = (last >= 2) ? sh.getRange(2, 1, last - 1, 2).getDisplayValues() : [];
   var rowOf = {};
@@ -468,38 +565,10 @@ function saveProfile(profile) {
 }
 
 /* ------------------------------------------------------------
- * 시트 준비 / 도우미
+ * 도우미
  * ---------------------------------------------------------- */
-function setup() {
-  var ss = SpreadsheetApp.openById(SHEET_ID);
-  var rec = ss.getSheetByName(RECORD_SHEET) || ss.insertSheet(RECORD_SHEET);
-  if (rec.getLastRow() === 0) {
-    rec.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]).setFontWeight('bold');
-    rec.setFrozenRows(1);
-  }
-  var cfg = ss.getSheetByName(CONFIG_SHEET) || ss.insertSheet(CONFIG_SHEET);
-  if (cfg.getLastRow() === 0) {
-    cfg.getRange(1, 1, 1, 2).setValues([['항목', '값']]).setFontWeight('bold');
-  }
-  return '준비 완료';
-}
-
-function recordSheet_() {
-  var ss = SpreadsheetApp.openById(SHEET_ID);
-  var sh = ss.getSheetByName(RECORD_SHEET);
-  if (!sh) { setup(); sh = ss.getSheetByName(RECORD_SHEET); }
-  if (sh.getLastRow() === 0) {
-    sh.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]).setFontWeight('bold');
-    sh.setFrozenRows(1);
-  }
-  return sh;
-}
-
-function configSheet_() {
-  var ss = SpreadsheetApp.openById(SHEET_ID);
-  var sh = ss.getSheetByName(CONFIG_SHEET);
-  if (!sh) { setup(); sh = ss.getSheetByName(CONFIG_SHEET); }
-  return sh;
+function blankOr_(v) {
+  return (v === null || v === undefined || v === '') ? '' : Number(v);
 }
 
 function numOrNull_(v) {
@@ -1301,15 +1370,14 @@ function renderSet(){
     '<div class="kv"><span>저장된 날짜</span><b>'+Object.keys(S.days).filter(function(d){return hasData(dayRec(d,false));}).length+'일</b></div>'+
   '</div>'+
 
-  '<div class="card"><h3>구글 시트 만들기 (처음 한 번)</h3>'+
-    '<p class="small" style="margin:0 0 6px">시트는 이미 만들어 두었어요: <b>유지희_홈트_기록</b><br>'+
-      '<a class="tiny" style="color:var(--blue)" href="https://docs.google.com/spreadsheets/d/1vdtmtug4y0PEmYrlQsDzay30bbAA_O1VcorDjWSfXoQ/edit" target="_blank" rel="noopener">시트 열기 →</a></p>'+
+  '<div class="card"><h3>구글 시트 연결 (처음 한 번)</h3>'+
+    '<p class="small" style="margin:0 0 8px">기록은 <b>howhy0manage@gmail.com</b> 계정 드라이브의 <b>유지희_홈트_기록</b> 시트에 저장됩니다. 그 계정으로 로그인해 아래 3단계를 한 번만 해 주세요.</p>'+
     '<ol class="guide">'+
-      '<li>그 시트를 열고 <b>확장 프로그램 → Apps Script</b>를 누릅니다.</li>'+
-      '<li>기본 코드를 모두 지우고 아래 코드를 통째로 붙여넣고 <b>저장</b>합니다.</li>'+
-      '<li>오른쪽 위 <b>배포 → 새 배포</b> → 유형 <b>웹 앱</b>, 실행 <b>나</b>, 액세스 <b>모든 사용자</b>로 배포합니다.</li>'+
-      '<li>나온 주소(.../exec)를 위 칸에 붙여넣고 <b>저장 → 연결 확인</b>을 누릅니다.</li>'+
+      '<li><b>howhy0manage@gmail.com</b>으로 로그인하고 <a style="color:var(--blue)" href="https://script.google.com" target="_blank" rel="noopener">script.google.com</a>에서 <b>새 프로젝트</b>를 만듭니다.</li>'+
+      '<li>기본 코드를 모두 지우고 <b>아래 코드를 통째로 붙여넣고 저장</b>합니다.</li>'+
+      '<li><b>배포 → 새 배포 → 웹 앱</b> (실행: <b>나</b>, 액세스: <b>모든 사용자</b>)으로 배포한 뒤, 나온 주소(.../exec)를 위 칸에 붙여넣고 <b>저장 → 연결 확인</b>을 누릅니다.</li>'+
     '</ol>'+
+    '<p class="tiny muted" style="margin:0 0 8px">처음 연결될 때 howhy0manage 드라이브에 시트와 <b>기록·설정</b> 탭이 자동으로 만들어집니다. 이미 만든 시트에 붙여서(확장 프로그램 → Apps Script) 배포했다면 그 시트를 그대로 씁니다.<br>참고로 rhew0625 계정에 먼저 만들어 둔 시트는 보기용으로만 남겨 두었습니다.</p>'+
     '<div class="chips" style="margin-bottom:8px"><button class="btn ghost sm" id="btnCopyGas">코드 복사</button>'+
       '<button class="btn ghost sm" id="btnShowGas">코드 보기</button></div>'+
     '<pre class="code" id="preGas" hidden>'+esc(gas)+'</pre>'+
