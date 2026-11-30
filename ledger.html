@@ -62,6 +62,14 @@
   .fx .money span{font-size:11px;color:var(--muted)}
   .fx.done .n b{color:var(--green)}
   .ivform{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:0 0 10px}
+  .sum.tap{cursor:pointer}
+  .sum.tap:active{transform:scale(.99)}
+  .incrow{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #f0f3f9}
+  .incrow:last-child{border-bottom:0}
+  .incrow .n{flex:1;min-width:0}
+  .incrow .n b{display:block;font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .incrow .n span{font-size:11px;color:var(--muted)}
+  .incrow .money{text-align:right;white-space:nowrap;font-size:13px;font-weight:800}
   .ivform input{width:96px;border:1px solid var(--line);border-radius:9px;padding:7px 8px;font-size:13px;font-family:inherit}
 
   /* ---------- 잠금 화면 ---------- */
@@ -200,6 +208,7 @@
     <div class="wrap">
       <div class="hrow">
         <div class="htitle">우리집 가계부 <span class="badge" id="roleBadge"></span></div>
+        <button class="hbtn" id="btnYear">연간</button>
         <button class="hbtn" id="btnRefresh">새로고침</button>
         <button class="hbtn" id="btnLock">잠금</button>
       </div>
@@ -225,8 +234,9 @@
 
     <!-- 요약 -->
     <div class="card">
-      <h3>한눈에 보는 요약</h3>
+      <h3>한눈에 보는 요약 <span class="small muted">(수입 카드를 누르면 내역)</span></h3>
       <div class="grid" id="sumGrid"></div>
+      <div id="incomeBox" hidden style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px"></div>
     </div>
 
     <!-- 미분류 -->
@@ -246,6 +256,12 @@
       <h3 id="svTitle">🏦 적립·모으기 현황</h3>
       <div id="svList"></div>
       <p class="small muted" style="margin:8px 0 0">※ 적립·모으기 금액은 지출 합계에 넣지 않는 별도 관리표입니다.</p>
+    </div>
+
+    <!-- 연간 합계 -->
+    <div class="card" id="yearCard" hidden>
+      <h3>📅 2026년 1~12월 합계 <span class="small muted" id="yearSub"></span></h3>
+      <div id="yearList"></div>
     </div>
 
     <!-- 고정비 -->
@@ -323,7 +339,7 @@
 var EXEC = 'https://script.google.com/macros/s/AKfycbxlexvElhVCnfP7ToRGHruQ96cL6814XEz2y4RG4e5ULttH7zmE76sNZ98mZ5U8ThmNJg/exec';
 
 var S = {
-  pin: '', role: '', month: '', months: [], data: null, busy: false
+  pin: '', role: '', month: '', months: [], data: null, busy: false, year: null
 };
 
 function $(id){ return document.getElementById(id); }
@@ -470,17 +486,19 @@ function render(){
   var s = d.summary || {};
   var tiles = [
     { k:'총지출', v: won(s.expense) },
-    { k:'총수입', v: won(s.income) },
+    { k:'총수입', v: won(s.income), open:'income' },
     { k:'학원매출', v: won(s.academy) },
     { k:'여유 잔금', v: won(s.free), minus: s.free < 0 },
     { k:'1,900만 원 기준 예상', v: won(s.expect1900), minus: s.expect1900 < 0, s: '학원매출을 ' + won(s.base1900) + '으로 볼 때' },
     { k:'쓴 비율', v: (Math.round((s.expenseRatio || 0) * 1000) / 10) + '%', s: '수입 대비' }
   ];
   $('sumGrid').innerHTML = tiles.map(function(t){
-    return '<div class="sum"><div class="k">' + t.k + '</div>' +
+    return '<div class="sum' + (t.open ? ' tap' : '') + '"' + (t.open ? ' data-open="' + t.open + '"' : '') + '><div class="k">' + t.k + '</div>' +
            '<div class="v num' + (t.minus ? ' minus' : '') + '">' + t.v + '</div>' +
            (t.s ? '<div class="s">' + t.s + '</div>' : '') + '</div>';
   }).join('');
+
+  renderIncome();
 
   /* 미분류 */
   var un = d.unclassified || [];
@@ -616,6 +634,7 @@ function renderInvest(){
       (admin ? '<button class="btn ghost sm" data-iv="' + r.row + '">수정</button>' : '') + '</div>';
     if (admin) {
       h += '<div id="ivform' + r.row + '" hidden class="ivform"><form data-ivform="' + r.row + '" class="ivform" style="padding:0">' +
+        '<input type="text" name="name" value="' + esc(r.name || '') + '" placeholder="이름" style="width:110px">' +
         '<input type="number" name="value" value="' + Number(r.value) + '" placeholder="잔액·평가">' +
         '<input type="number" name="monthly" value="' + Number(r.monthly) + '" placeholder="월 납입">' +
         '<button class="btn sm" type="submit">저장</button></form></div>';
@@ -651,6 +670,7 @@ function renderDebt(){
       (admin ? '<button class="btn ghost sm" data-dbe="' + r.row + '">수정</button>' : '') + '</div>';
     if (admin) {
       h += '<div id="dbform' + r.row + '" hidden class="ivform"><form data-dbform="' + r.row + '" class="ivform" style="padding:0">' +
+        '<input type="text" name="name" value="' + esc(r.name || '') + '" placeholder="이름" style="width:110px">' +
         '<input type="number" name="prev" value="' + Number(r.prev) + '" placeholder="전월">' +
         '<input type="number" name="cur" value="' + Number(r.cur) + '" placeholder="당월">' +
         '<button class="btn sm" type="submit">저장</button></form></div>';
@@ -659,6 +679,60 @@ function renderDebt(){
   }).join('') +
   '<div class="fx" style="border-top:1px solid var(--line);margin-top:4px"><div class="n"><b>합계</b></div>' +
     '<div class="money">' + diffHtml(t.diff) + '<span>당월 ' + won(t.cur) + '</span></div></div>';
+}
+
+function renderIncome(){
+  var inc = (S.data && S.data.income) || { academyTotal: 0, others: [] };
+  var box = $('incomeBox');
+  if (!box) return;
+  var html = '';
+  if (inc.academyTotal) {
+    html += '<div class="incrow"><div class="n"><b>원비 총합</b><span>학원 원비 입금 합계</span></div>' +
+      '<div class="money num">' + won(inc.academyTotal) + '</div></div>';
+  }
+  (inc.others || []).forEach(function(r){
+    var label = r.detail || r.category || '(내용 없음)';
+    html += '<div class="incrow"><div class="n"><b>' + esc(label) + '</b><span>' + esc(r.category || '') + '</span></div>' +
+      '<div class="money num">' + won(r.amount) + '</div></div>';
+  });
+  html += '<div class="incrow" style="border-top:1px solid var(--line);margin-top:4px"><div class="n"><b>합계</b></div>' +
+    '<div class="money num">' + won(inc.total) + '</div></div>';
+  box.innerHTML = html;
+}
+
+function renderYearly(){
+  var y = S.year;
+  if (!y || !y.ok) { $('yearList').innerHTML = '<p class="small muted" style="margin:0">연간 합계를 불러오지 못했어요.</p>'; return; }
+  var t = y.totals || {};
+  $('yearSub').textContent = '총수입 ' + won(t.income) + ' · 총지출 ' + won(t.expense) + ' · 순수지 ' + won(t.net);
+  var tiles = [
+    { k: '총수입', v: won(t.income) },
+    { k: '총지출', v: won(t.expense) },
+    { k: '순수지', v: won(t.net), minus: t.net < 0 },
+    { k: '생활비 합계', v: won(t.living) }
+  ];
+  var html = '<div class="grid" style="margin-bottom:10px">' + tiles.map(function(x){
+    return '<div class="sum"><div class="k">' + x.k + '</div><div class="v num' + (x.minus ? ' minus' : '') + '">' + x.v + '</div></div>';
+  }).join('') + '</div>';
+
+  html += (y.months || []).map(function(m){
+    var netCls = m.net < 0 ? ' style="color:var(--red)"' : ' style="color:var(--green)"';
+    return '<div class="incrow"><div class="n"><b>' + esc(m.month) + '</b>' +
+      '<span>수입 ' + won(m.income) + ' · 지출 ' + won(m.expense) + '</span></div>' +
+      '<div class="money num"' + netCls + '>' + won(m.net) + '</div></div>';
+  }).join('');
+
+  var cats = (y.categories || []).slice(0, 12);
+  if (cats.length) {
+    var max = cats.reduce(function(a, c){ return Math.max(a, c.amount); }, 1);
+    html += '<div style="margin-top:12px"><h3 style="margin:0 0 6px">범주별 연간 지출</h3>' + cats.map(function(c){
+      var w2 = Math.max(3, Math.round(c.amount / max * 100));
+      return '<div style="margin:6px 0"><div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700">' +
+        '<span>' + esc(c.name) + '</span><span class="num">' + won(c.amount) + '</span></div>' +
+        '<div class="bar" style="height:6px;margin-top:4px"><i style="width:' + w2 + '%;background:#9aa9c9"></i></div></div>';
+    }).join('') + '</div>';
+  }
+  $('yearList').innerHTML = html;
 }
 
 function renderRecent(){
@@ -670,15 +744,31 @@ function renderRecent(){
   });
   var admin = S.role === 'admin';
   $('recentList').innerHTML = list.length ? list.slice(0, 25).map(function(x){
-    return '<div class="row"><div class="d">' + esc(x.date || '-') + '</div>' +
+    var key = x.row + (x.slot === 'R' ? 'R' : 'L');
+    var h = '<div class="row"><div class="d">' + esc(x.date || '-') + '</div>' +
       '<div class="t"><b>' + esc(x.detail || '(상세 없음)') + '</b>' +
       '<span>' + esc(x.category || '미분류') + ' · ' + esc(x.method || '-') + '</span></div>' +
       '<div class="a num">' + won(x.amount) + '</div>' +
       (admin ? '<div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end;margin-left:4px">' +
+        '<button class="btn sm" data-re="' + key + '">수정</button>' +
         '<button class="btn ghost sm" data-del="1" data-row="' + x.row + '" data-slot="' + esc(x.slot || 'L') + '">이번만</button>' +
         '<button class="btn red sm" data-exrule="1" data-row="' + x.row + '" data-slot="' + esc(x.slot || 'L') + '">다음부터</button>' +
         '</div>' : '') +
       '</div>';
+    if (admin) {
+      var catOpts = '<option value="">(나중에)</option>' + (S.data.categories || []).map(function(c){
+        return '<option value="' + esc(c.name) + '"' + (c.name === x.category ? ' selected' : '') + '>' + esc(c.name) + '</option>';
+      }).join('');
+      h += '<div id="reform' + key + '" hidden class="ivform" style="flex-direction:column;align-items:stretch">' +
+        '<form data-reform="' + key + '" style="display:flex;flex-direction:column;gap:6px">' +
+        '<input type="text" name="detail" value="' + esc(x.detail || '') + '" placeholder="상세 내용" style="width:100%">' +
+        '<select name="category" style="width:100%">' + catOpts + '</select>' +
+        '<div style="display:flex;gap:6px;align-items:center">' +
+        '<input type="number" name="amount" value="' + Number(x.amount) + '" placeholder="금액" style="width:120px">' +
+        '<input type="text" name="method" value="' + esc(x.method || '') + '" placeholder="결제수단" style="width:100px">' +
+        '<button class="btn sm" type="submit">저장</button></div></form></div>';
+    }
+    return h;
   }).join('') : '<p class="small muted" style="margin:6px 0 0">' + (q ? '찾는 내역이 없습니다.' : '내역이 없습니다.') + '</p>';
   if (list.length > 25) $('recentList').innerHTML += '<p class="small muted" style="margin:8px 0 0">최근 25건만 보여요 (검색으로 좁혀 보세요)</p>';
 }
@@ -690,6 +780,59 @@ $('months').addEventListener('click', function(ev){
   load(b.dataset.m);
 });
 $('btnRefresh').addEventListener('click', function(){ load(S.month, true); });
+
+/* 수입 카드 → 수입 내역 펼치기 */
+$('sumGrid').addEventListener('click', function(ev){
+  var b = ev.target.closest ? ev.target.closest('[data-open]') : null;
+  if (!b) return;
+  var box = $('incomeBox');
+  box.hidden = !box.hidden;
+  if (!box.hidden) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+});
+
+/* 연간(1~12월) 합계 */
+$('btnYear').addEventListener('click', function(){
+  var card = $('yearCard');
+  if (!card.hidden) { card.hidden = true; return; }
+  if (S.year) { card.hidden = false; renderYearly(); card.scrollIntoView({ block: 'start', behavior: 'smooth' }); return; }
+  busy(true);
+  api('yearly', {}, 60000).then(function(y){
+    busy(false);
+    if (!y || !y.ok) { toast((y && y.error) || '연간 합계를 불러오지 못했어요'); return; }
+    S.year = y;
+    card.hidden = false;
+    renderYearly();
+    card.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }).catch(function(e){ busy(false); toast(e.message || '연간 합계를 불러오지 못했어요'); });
+});
+
+/* 최근 내역 수정 (관리자) */
+$('recentList').addEventListener('click', function(ev){
+  var b = ev.target.closest ? ev.target.closest('[data-re]') : null;
+  if (!b) return;
+  if (S.role !== 'admin') { toast('보기 전용이라 바꿀 수 없어요'); return; }
+  var f = $('reform' + b.dataset.re);
+  if (f) f.hidden = !f.hidden;
+});
+$('recentList').addEventListener('submit', function(ev){
+  var f = ev.target.closest ? ev.target.closest('form[data-reform]') : null;
+  if (!f) return;
+  ev.preventDefault();
+  var key = f.dataset.reform;
+  var row = Number(key.replace(/[^0-9]/g, ''));
+  var slot = /R$/.test(key) ? 'R' : 'L';
+  var btn = f.querySelector('button');
+  if (btn) btn.disabled = true;
+  api('updateExpense', {
+    month: S.month, row: row, slot: slot,
+    detail: f.elements.detail.value, category: f.elements.category.value,
+    amount: f.elements.amount.value, method: f.elements.method.value
+  }).then(function(r){
+    if (btn) btn.disabled = false;
+    if (r && r.ok) { toast('저장했어요'); load(S.month, true); }
+    else toast((r && r.error) || '저장하지 못했어요');
+  }).catch(function(e){ if (btn) btn.disabled = false; toast(e.message || '저장하지 못했어요'); });
+});
 $('btnLock').addEventListener('click', function(){
   try { sessionStorage.removeItem('ledger_pin'); } catch (e) {}
   S.pin = ''; S.data = null; pinBuf = ''; drawDots();
@@ -826,7 +969,7 @@ $('ivList').addEventListener('submit', function(ev){
   ev.preventDefault();
   var btn = f.querySelector('button');
   if (btn) btn.disabled = true;
-  api('updateInvestment', { month: S.month, row: Number(f.dataset.ivform), value: f.elements.value.value, monthly: f.elements.monthly.value }).then(function(r){
+  api('updateInvestment', { month: S.month, row: Number(f.dataset.ivform), name: f.elements.name.value, value: f.elements.value.value, monthly: f.elements.monthly.value }).then(function(r){
     if (btn) btn.disabled = false;
     if (r && r.ok) { toast((r.label || '금액') + ' 저장했어요'); load(S.month, true); }
     else toast((r && r.error) || '저장하지 못했어요');
@@ -868,7 +1011,7 @@ $('dbList').addEventListener('submit', function(ev){
   ev.preventDefault();
   var btn = f.querySelector('button');
   if (btn) btn.disabled = true;
-  api('updateDebt', { month: S.month, row: Number(f.dataset.dbform), prev: f.elements.prev.value, cur: f.elements.cur.value }).then(function(r){
+  api('updateDebt', { month: S.month, row: Number(f.dataset.dbform), name: f.elements.name.value, prev: f.elements.prev.value, cur: f.elements.cur.value }).then(function(r){
     if (btn) btn.disabled = false;
     if (r && r.ok) { toast((r.name || '가계부채') + ' 저장했어요'); load(S.month, true); }
     else toast((r && r.error) || '저장하지 못했어요');
