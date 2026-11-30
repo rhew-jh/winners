@@ -3544,7 +3544,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
        · O/X 저장 → 상태 「채점완료」 = 화면 「O·X 저장됨」, 목록에 그대로 남는다.
        · 「오답완료」를 눌렀을 때만 목록에서 정리된다(시트 기록은 남는다).
        · GAS 캐시를 타지 않는다 — 민정 비서가 시트에 적재하면 새로고침만으로 바로 보인다. */
-    var HY = { loaded: false, papers: [], counts: {}, classes: [], cls: '', showDone: true, busy: false };
+    var HY = { loaded: false, papers: [], counts: {}, classes: [], cls: '', showDone: false, busy: false };
     var HY_SC_COLOR = {
       '미채점': 'background:#eef2f7;color:#5b6b7c',
       '채점완료': 'background:#eaf7ee;color:#125c33',
@@ -3598,7 +3598,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     var hyTools = el('div', 'wb-chips');
     hyTools.style.marginTop = '9px';
     var hyReload = btn('wb-chip', '🔄 새로 불러오기');
-    var hyDoneChip = btn('wb-chip on', '오답완료 포함 보기');
+    var hyDoneChip = btn('wb-chip', '오답완료 포함 보기');
     hyTools.appendChild(hyReload);
     hyTools.appendChild(hyDoneChip);
     hyCard.appendChild(hyTools);
