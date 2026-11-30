@@ -756,8 +756,10 @@ var TAGS = ['적정','과식/야식','단백질 충분','물 1.5L+'];
 
 /* ---------------- 상태 ---------------- */
 var LS_KEY = 'homefit_v1';
+/* 홈트 기록 저장용 Apps Script 웹 앱 (howhy0manage@gmail.com / WINNERS_유지희_홈트) */
+var GAS_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbyL-2sKxs5EvB0aI9qFHi7HOi4FSOt5p0gr4j9Mowf_3hBJeTEWwcuWdG1WCzJM9dNm/exec';
 var S = {
-  pin:'0625', gasUrl:'', lastSync:'',
+  pin:'0625', gasUrl:GAS_URL_DEFAULT, lastSync:'',
   profile:{ height:161, startWeight:58.0, targetWeight:49.0, startDate:'' },
   days:{},
   selected:'', view:'today', unlocked:false, syncing:false
@@ -1373,13 +1375,13 @@ function renderSet(){
   '</div>'+
 
   '<div class="card"><h3>구글 시트 연결 (처음 한 번)</h3>'+
-    '<p class="small" style="margin:0 0 8px">기록은 <b>howhy0manage@gmail.com</b> 계정 드라이브의 <b>유지희_홈트_기록</b> 시트에 저장됩니다. 그 계정으로 로그인해 아래 3단계를 한 번만 해 주세요.</p>'+
+    '<p class="small" style="margin:0 0 8px">기록은 <b>howhy0manage@gmail.com</b> 계정 드라이브의 <b>유지희_홈트_기록</b> 시트에 저장됩니다. <b>이미 연결되어 있어서 따로 하실 일은 없습니다.</b> 새로 배포해야 할 때만 아래 3단계를 하시면 됩니다.</p>'+
     '<ol class="guide">'+
       '<li><b>howhy0manage@gmail.com</b>으로 로그인하고 <a style="color:var(--blue)" href="https://script.google.com" target="_blank" rel="noopener">script.google.com</a>에서 <b>새 프로젝트</b>를 만듭니다.</li>'+
       '<li>기본 코드를 모두 지우고 <b>아래 코드를 통째로 붙여넣고 저장</b>합니다.</li>'+
       '<li><b>배포 → 새 배포 → 웹 앱</b> (실행: <b>나</b>, 액세스: <b>모든 사용자</b>)으로 배포한 뒤, 나온 주소(.../exec)를 위 칸에 붙여넣고 <b>저장 → 연결 확인</b>을 누릅니다.</li>'+
     '</ol>'+
-    '<p class="tiny muted" style="margin:0 0 8px">처음 연결될 때 howhy0manage 드라이브에 시트와 <b>기록·설정</b> 탭이 자동으로 만들어집니다. 이미 만든 시트에 붙여서(확장 프로그램 → Apps Script) 배포했다면 그 시트를 그대로 씁니다.<br>참고로 rhew0625 계정에 먼저 만들어 둔 시트는 보기용으로만 남겨 두었습니다.</p>'+
+    '<p class="tiny muted" style="margin:0 0 8px">처음 연결될 때 howhy0manage 드라이브에 시트와 <b>기록·설정</b> 탭이 자동으로 만들어집니다. 이미 만든 시트에 붙여서(확장 프로그램 → Apps Script) 배포했다면 그 시트를 그대로 씁니다.</p>'+
     '<div class="chips" style="margin-bottom:8px"><button class="btn ghost sm" id="btnCopyGas">코드 복사</button>'+
       '<button class="btn ghost sm" id="btnShowGas">코드 보기</button></div>'+
     '<pre class="code" id="preGas" hidden>'+esc(gas)+'</pre>'+
