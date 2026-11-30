@@ -3,10 +3,10 @@
   "generated": "2026-11-29",
   "pageBasis": "body_page",
   "pageBasisNote": "쪽 값은 교재 본문 인쇄 쪽번호이며 실서버(w62WbPages = WINNERS_수학교재_구조_v1) 페이지 값과 일치합니다. 단원평가·학업성취도평가는 평가편 자체 쪽번호라 parts 에 따로 두었습니다. 키는 실서버 bookId 입니다(예: 초4-2/라이트쎈_초4-2).",
-  "source": "figure_crops_mapping.json(2026-11-27, 247건)을 실서버 27권 페이지·빠른정답과 대조해 2026-11-29 재정렬. 이미지 파일은 기존 ans_img/<교재키>/ 경로 그대로. + 2026-11-29 최상위S 초4-2 신규 크롭 7장 + 2026-11-29 1차 배치(초등 6권 (그림) 크롭) + 2026-11-29 초5-2/쎈_초5-2 53장 재크롭([22개정]초등 5-2 쎈.pdf 정답 185~272쪽, ans_img/sen52_v2/). v1 sen52 항목 6건은 그림 문항이 아니어서 교체. + 2026-11-29 2차 배치(중등·고등 `풀이 참조`·`풀이 N쪽`·미보유 `(그림)` 226장, 12권) 병합 — 라이브 443장(sen52_v2 53장 포함) 위에 신규 226건만 추가.",
-  "images": 669,
+  "source": "figure_crops_mapping.json(2026-11-27, 247건)을 실서버 27권 페이지·빠른정답과 대조해 2026-11-29 재정렬. 이미지 파일은 기존 ans_img/<교재키>/ 경로 그대로. + 2026-11-29 최상위S 초4-2 신규 크롭 7장 + 2026-11-29 1차 배치(초등 6권 (그림) 크롭) + 2026-11-29 초5-2/쎈_초5-2 53장 재크롭([22개정]초등 5-2 쎈.pdf 정답 185~272쪽, ans_img/sen52_v2/). v1 sen52 항목 6건은 그림 문항이 아니어서 교체. + 2026-11-29 2차 배치(중등·고등 `풀이 참조`·`풀이 N쪽`·미보유 `(그림)` 226장, 12권) 병합 — 라이브 443장(sen52_v2 53장 포함) 위에 신규 226건만 추가. + 2026-11-30 우등생 수학실력 5-1(13장)·6-2(54장)·6-2 평가자료집(21장) 정답 지면 88장(본문 쪽 단위 \"*\" 키, ans_img/ud51·ud62·ud62e) 병합 — 기존 27권 항목은 그대로.",
+  "images": 803,
   "registry": "27권 전부 books 에 등록(그림 없는 교재는 빈 표) — 규칙 경로 추측으로 다른 쪽 그림이 뜨는 현상 방지",
-  "booksRegistered": 27,
+  "booksRegistered": 31,
   "booksWithImages": [
    "공통수학1/개념원리_공통수학1",
    "공통수학2/개념원리_공통수학2",
@@ -127,7 +127,9 @@
    }
   },
   "booksWithImagesCount": 22,
-  "mergedNote": "2차 배치 병합 시 초5-2/쎈_초5-2 는 라이브 sen52_v2 항목을 그대로 두고 병합 대상에서 제외(중복·판본 혼입 방지)."
+  "mergedNote": "2차 배치 병합 시 초5-2/쎈_초5-2 는 라이브 sen52_v2 항목을 그대로 두고 병합 대상에서 제외(중복·판본 혼입 방지).",
+  "answerPages": 407,
+  "answerImages": 83
  },
  "titles": {
   "특급기출중12": "중1-2/특급기출_중1-2",
@@ -192,7 +194,15 @@
   "수학만중12기말": "중1-2/수학만_중1-2_기말",
   "중12수학만중12기말": "중1-2/수학만_중1-2_기말",
   "쎈중11": "중1-1/쎈_중1-1",
-  "중11쎈중11": "중1-1/쎈_중1-1"
+  "중11쎈중11": "중1-1/쎈_중1-1",
+  "초51우등생초51": "초5-1/우등생_초5-1",
+  "초51우등생초51평가": "초5-1/우등생_초5-1_평가",
+  "초62우등생초62": "초6-2/우등생_초6-2",
+  "초62우등생초62평가": "초6-2/우등생_초6-2_평가",
+  "우등생수학실력51": "초5-1/우등생_초5-1",
+  "우등생수학실력51평가자료집": "초5-1/우등생_초5-1_평가",
+  "우등생수학실력62": "초6-2/우등생_초6-2",
+  "우등생수학실력62평가자료집": "초6-2/우등생_초6-2_평가"
  },
  "books": {
   "공통수학1/개념원리_공통수학1": {
@@ -1678,6 +1688,1235 @@
    "179": {
     "706": "ans_img/sen62/sen62_p179_706.png"
    }
+  },
+  "초5-1/우등생_초5-1": {
+   "6": {
+    "*": "ans_img/ud51/ud51_p001.jpg"
+   },
+   "7": {
+    "*": "ans_img/ud51/ud51_p001.jpg"
+   },
+   "8": {
+    "*": "ans_img/ud51/ud51_p001.jpg"
+   },
+   "9": {
+    "*": "ans_img/ud51/ud51_p001.jpg"
+   },
+   "10": {
+    "*": "ans_img/ud51/ud51_p001.jpg"
+   },
+   "11": {
+    "*": "ans_img/ud51/ud51_p001.jpg"
+   },
+   "12": {
+    "*": "ans_img/ud51/ud51_p001.jpg"
+   },
+   "13": {
+    "*": "ans_img/ud51/ud51_p001.jpg"
+   },
+   "14": {
+    "*": "ans_img/ud51/ud51_p001.jpg"
+   },
+   "15": {
+    "*": "ans_img/ud51/ud51_p001.jpg"
+   },
+   "16": {
+    "*": "ans_img/ud51/ud51_p001.jpg"
+   },
+   "17": {
+    "*": "ans_img/ud51/ud51_p001.jpg"
+   },
+   "18": {
+    "*": "ans_img/ud51/ud51_p002.jpg"
+   },
+   "19": {
+    "*": "ans_img/ud51/ud51_p002.jpg"
+   },
+   "20": {
+    "*": "ans_img/ud51/ud51_p002.jpg"
+   },
+   "21": {
+    "*": "ans_img/ud51/ud51_p002.jpg"
+   },
+   "22": {
+    "*": "ans_img/ud51/ud51_p002.jpg"
+   },
+   "23": {
+    "*": "ans_img/ud51/ud51_p002.jpg"
+   },
+   "24": {
+    "*": "ans_img/ud51/ud51_p002.jpg"
+   },
+   "25": {
+    "*": "ans_img/ud51/ud51_p002.jpg"
+   },
+   "26": {
+    "*": "ans_img/ud51/ud51_p002.jpg"
+   },
+   "27": {
+    "*": "ans_img/ud51/ud51_p002.jpg"
+   },
+   "28": {
+    "*": "ans_img/ud51/ud51_p002.jpg"
+   },
+   "29": {
+    "*": "ans_img/ud51/ud51_p002.jpg"
+   },
+   "30": {
+    "*": "ans_img/ud51/ud51_p002.jpg"
+   },
+   "31": {
+    "*": "ans_img/ud51/ud51_p002.jpg"
+   },
+   "32": {
+    "*": "ans_img/ud51/ud51_p002.jpg"
+   },
+   "34": {
+    "*": "ans_img/ud51/ud51_p002.jpg"
+   },
+   "35": {
+    "*": "ans_img/ud51/ud51_p002.jpg"
+   },
+   "36": {
+    "*": "ans_img/ud51/ud51_p003.jpg"
+   },
+   "37": {
+    "*": "ans_img/ud51/ud51_p003.jpg"
+   },
+   "38": {
+    "*": "ans_img/ud51/ud51_p003.jpg"
+   },
+   "39": {
+    "*": "ans_img/ud51/ud51_p003.jpg"
+   },
+   "40": {
+    "*": "ans_img/ud51/ud51_p003.jpg"
+   },
+   "41": {
+    "*": "ans_img/ud51/ud51_p003.jpg"
+   },
+   "42": {
+    "*": "ans_img/ud51/ud51_p003.jpg"
+   },
+   "43": {
+    "*": "ans_img/ud51/ud51_p003.jpg"
+   },
+   "44": {
+    "*": "ans_img/ud51/ud51_p003.jpg"
+   },
+   "45": {
+    "*": "ans_img/ud51/ud51_p003.jpg"
+   },
+   "46": {
+    "*": "ans_img/ud51/ud51_p003.jpg"
+   },
+   "47": {
+    "*": "ans_img/ud51/ud51_p003.jpg"
+   },
+   "48": {
+    "*": "ans_img/ud51/ud51_p003.jpg"
+   },
+   "49": {
+    "*": "ans_img/ud51/ud51_p003.jpg"
+   },
+   "50": {
+    "*": "ans_img/ud51/ud51_p003.jpg"
+   },
+   "51": {
+    "*": "ans_img/ud51/ud51_p003.jpg"
+   },
+   "52": {
+    "*": "ans_img/ud51/ud51_p004.jpg"
+   },
+   "53": {
+    "*": "ans_img/ud51/ud51_p004.jpg"
+   },
+   "54": {
+    "*": "ans_img/ud51/ud51_p004.jpg"
+   },
+   "55": {
+    "*": "ans_img/ud51/ud51_p004.jpg"
+   },
+   "56": {
+    "*": "ans_img/ud51/ud51_p004.jpg"
+   },
+   "57": {
+    "*": "ans_img/ud51/ud51_p004.jpg"
+   },
+   "58": {
+    "*": "ans_img/ud51/ud51_p004.jpg"
+   },
+   "59": {
+    "*": "ans_img/ud51/ud51_p004.jpg"
+   },
+   "60": {
+    "*": "ans_img/ud51/ud51_p004.jpg"
+   },
+   "62": {
+    "*": "ans_img/ud51/ud51_p004.jpg"
+   },
+   "63": {
+    "*": "ans_img/ud51/ud51_p004.jpg"
+   },
+   "64": {
+    "*": "ans_img/ud51/ud51_p004.jpg"
+   },
+   "65": {
+    "*": "ans_img/ud51/ud51_p004.jpg"
+   },
+   "66": {
+    "*": "ans_img/ud51/ud51_p004.jpg"
+   },
+   "67": {
+    "*": "ans_img/ud51/ud51_p004.jpg"
+   },
+   "68": {
+    "*": "ans_img/ud51/ud51_p004.jpg"
+   },
+   "69": {
+    "*": "ans_img/ud51/ud51_p004.jpg"
+   },
+   "70": {
+    "*": "ans_img/ud51/ud51_p005.jpg"
+   },
+   "71": {
+    "*": "ans_img/ud51/ud51_p005.jpg"
+   },
+   "72": {
+    "*": "ans_img/ud51/ud51_p005.jpg"
+   },
+   "73": {
+    "*": "ans_img/ud51/ud51_p005.jpg"
+   },
+   "74": {
+    "*": "ans_img/ud51/ud51_p005.jpg"
+   },
+   "75": {
+    "*": "ans_img/ud51/ud51_p005.jpg"
+   },
+   "76": {
+    "*": "ans_img/ud51/ud51_p005.jpg"
+   },
+   "77": {
+    "*": "ans_img/ud51/ud51_p005.jpg"
+   },
+   "78": {
+    "*": "ans_img/ud51/ud51_p005.jpg"
+   },
+   "79": {
+    "*": "ans_img/ud51/ud51_p005.jpg"
+   },
+   "80": {
+    "*": "ans_img/ud51/ud51_p005.jpg"
+   },
+   "81": {
+    "*": "ans_img/ud51/ud51_p005.jpg"
+   },
+   "82": {
+    "*": "ans_img/ud51/ud51_p005.jpg"
+   },
+   "84": {
+    "*": "ans_img/ud51/ud51_p005.jpg"
+   },
+   "85": {
+    "*": "ans_img/ud51/ud51_p005.jpg"
+   },
+   "90": {
+    "*": "ans_img/ud51/ud51_p006.jpg"
+   },
+   "91": {
+    "*": "ans_img/ud51/ud51_p006.jpg"
+   },
+   "92": {
+    "*": "ans_img/ud51/ud51_p006.jpg"
+   },
+   "93": {
+    "*": "ans_img/ud51/ud51_p006.jpg"
+   },
+   "94": {
+    "*": "ans_img/ud51/ud51_p006.jpg"
+   },
+   "95": {
+    "*": "ans_img/ud51/ud51_p006.jpg"
+   },
+   "96": {
+    "*": "ans_img/ud51/ud51_p006.jpg"
+   },
+   "97": {
+    "*": "ans_img/ud51/ud51_p006.jpg"
+   },
+   "98": {
+    "*": "ans_img/ud51/ud51_p006.jpg"
+   },
+   "99": {
+    "*": "ans_img/ud51/ud51_p006.jpg"
+   },
+   "100": {
+    "*": "ans_img/ud51/ud51_p006.jpg"
+   },
+   "101": {
+    "*": "ans_img/ud51/ud51_p006.jpg"
+   },
+   "102": {
+    "*": "ans_img/ud51/ud51_p006.jpg"
+   },
+   "103": {
+    "*": "ans_img/ud51/ud51_p006.jpg"
+   },
+   "104": {
+    "*": "ans_img/ud51/ud51_p006.jpg"
+   },
+   "105": {
+    "*": "ans_img/ud51/ud51_p006.jpg"
+   },
+   "106": {
+    "*": "ans_img/ud51/ud51_p006.jpg"
+   },
+   "107": {
+    "*": "ans_img/ud51/ud51_p006.jpg"
+   },
+   "108": {
+    "*": "ans_img/ud51/ud51_p006.jpg"
+   },
+   "109": {
+    "*": "ans_img/ud51/ud51_p007.jpg"
+   },
+   "110": {
+    "*": "ans_img/ud51/ud51_p007.jpg"
+   },
+   "112": {
+    "*": "ans_img/ud51/ud51_p007.jpg"
+   },
+   "113": {
+    "*": "ans_img/ud51/ud51_p007.jpg"
+   },
+   "114": {
+    "*": "ans_img/ud51/ud51_p007.jpg"
+   },
+   "115": {
+    "*": "ans_img/ud51/ud51_p007.jpg"
+   },
+   "116": {
+    "*": "ans_img/ud51/ud51_p007.jpg"
+   },
+   "117": {
+    "*": "ans_img/ud51/ud51_p007.jpg"
+   },
+   "118": {
+    "*": "ans_img/ud51/ud51_p007.jpg"
+   },
+   "119": {
+    "*": "ans_img/ud51/ud51_p007.jpg"
+   },
+   "120": {
+    "*": "ans_img/ud51/ud51_p008.jpg"
+   },
+   "121": {
+    "*": "ans_img/ud51/ud51_p008.jpg"
+   },
+   "122": {
+    "*": "ans_img/ud51/ud51_p008.jpg"
+   },
+   "123": {
+    "*": "ans_img/ud51/ud51_p008.jpg"
+   },
+   "124": {
+    "*": "ans_img/ud51/ud51_p008.jpg"
+   },
+   "125": {
+    "*": "ans_img/ud51/ud51_p008.jpg"
+   },
+   "126": {
+    "*": "ans_img/ud51/ud51_p008.jpg"
+   },
+   "127": {
+    "*": "ans_img/ud51/ud51_p008.jpg"
+   },
+   "128": {
+    "*": "ans_img/ud51/ud51_p008.jpg"
+   },
+   "129": {
+    "*": "ans_img/ud51/ud51_p008.jpg"
+   },
+   "130": {
+    "*": "ans_img/ud51/ud51_p008.jpg"
+   },
+   "131": {
+    "*": "ans_img/ud51/ud51_p008.jpg"
+   },
+   "132": {
+    "*": "ans_img/ud51/ud51_p008.jpg"
+   },
+   "133": {
+    "*": "ans_img/ud51/ud51_p008.jpg"
+   },
+   "134": {
+    "*": "ans_img/ud51/ud51_p008.jpg"
+   },
+   "135": {
+    "*": "ans_img/ud51/ud51_p009.jpg"
+   },
+   "136": {
+    "*": "ans_img/ud51/ud51_p009.jpg"
+   },
+   "138": {
+    "*": "ans_img/ud51/ud51_p009.jpg"
+   },
+   "139": {
+    "*": "ans_img/ud51/ud51_p009.jpg"
+   },
+   "140": {
+    "*": "ans_img/ud51/ud51_p009.jpg"
+   },
+   "141": {
+    "*": "ans_img/ud51/ud51_p009.jpg"
+   },
+   "142": {
+    "*": "ans_img/ud51/ud51_p009.jpg"
+   },
+   "143": {
+    "*": "ans_img/ud51/ud51_p009.jpg"
+   },
+   "144": {
+    "*": "ans_img/ud51/ud51_p009.jpg"
+   },
+   "145": {
+    "*": "ans_img/ud51/ud51_p009.jpg"
+   },
+   "146": {
+    "*": "ans_img/ud51/ud51_p009.jpg"
+   },
+   "147": {
+    "*": "ans_img/ud51/ud51_p009.jpg"
+   },
+   "148": {
+    "*": "ans_img/ud51/ud51_p009.jpg"
+   },
+   "149": {
+    "*": "ans_img/ud51/ud51_p009.jpg"
+   },
+   "150": {
+    "*": "ans_img/ud51/ud51_p009.jpg"
+   },
+   "151": {
+    "*": "ans_img/ud51/ud51_p009.jpg"
+   },
+   "152": {
+    "*": "ans_img/ud51/ud51_p010.jpg"
+   },
+   "153": {
+    "*": "ans_img/ud51/ud51_p010.jpg"
+   },
+   "154": {
+    "*": "ans_img/ud51/ud51_p010.jpg"
+   },
+   "155": {
+    "*": "ans_img/ud51/ud51_p010.jpg"
+   },
+   "156": {
+    "*": "ans_img/ud51/ud51_p010.jpg"
+   },
+   "157": {
+    "*": "ans_img/ud51/ud51_p010.jpg"
+   },
+   "158": {
+    "*": "ans_img/ud51/ud51_p010.jpg"
+   },
+   "159": {
+    "*": "ans_img/ud51/ud51_p010.jpg"
+   },
+   "160": {
+    "*": "ans_img/ud51/ud51_p010.jpg"
+   },
+   "161": {
+    "*": "ans_img/ud51/ud51_p010.jpg"
+   },
+   "162": {
+    "*": "ans_img/ud51/ud51_p010.jpg"
+   },
+   "163": {
+    "*": "ans_img/ud51/ud51_p010.jpg"
+   },
+   "164": {
+    "*": "ans_img/ud51/ud51_p010.jpg"
+   },
+   "165": {
+    "*": "ans_img/ud51/ud51_p010.jpg"
+   },
+   "166": {
+    "*": "ans_img/ud51/ud51_p010.jpg"
+   },
+   "167": {
+    "*": "ans_img/ud51/ud51_p010.jpg"
+   },
+   "168": {
+    "*": "ans_img/ud51/ud51_p010.jpg"
+   },
+   "169": {
+    "*": "ans_img/ud51/ud51_p010.jpg"
+   },
+   "170": {
+    "*": "ans_img/ud51/ud51_p010.jpg"
+   },
+   "171": {
+    "*": "ans_img/ud51/ud51_p010.jpg"
+   },
+   "172": {
+    "*": "ans_img/ud51/ud51_p010.jpg"
+   }
+  },
+  "초5-1/우등생_초5-1_평가": {
+   "4": {
+    "*": "ans_img/ud51/ud51_p011.jpg"
+   },
+   "5": {
+    "*": "ans_img/ud51/ud51_p011.jpg"
+   },
+   "6": {
+    "*": "ans_img/ud51/ud51_p011.jpg"
+   },
+   "7": {
+    "*": "ans_img/ud51/ud51_p011.jpg"
+   },
+   "8": {
+    "*": "ans_img/ud51/ud51_p011.jpg"
+   },
+   "9": {
+    "*": "ans_img/ud51/ud51_p011.jpg"
+   },
+   "10": {
+    "*": "ans_img/ud51/ud51_p011.jpg"
+   },
+   "11": {
+    "*": "ans_img/ud51/ud51_p011.jpg"
+   },
+   "12": {
+    "*": "ans_img/ud51/ud51_p011.jpg"
+   },
+   "13": {
+    "*": "ans_img/ud51/ud51_p011.jpg"
+   },
+   "14": {
+    "*": "ans_img/ud51/ud51_p011.jpg"
+   },
+   "15": {
+    "*": "ans_img/ud51/ud51_p011.jpg"
+   },
+   "16": {
+    "*": "ans_img/ud51/ud51_p011.jpg"
+   },
+   "17": {
+    "*": "ans_img/ud51/ud51_p011.jpg"
+   },
+   "18": {
+    "*": "ans_img/ud51/ud51_p011.jpg"
+   },
+   "19": {
+    "*": "ans_img/ud51/ud51_p011.jpg"
+   },
+   "20": {
+    "*": "ans_img/ud51/ud51_p011.jpg"
+   },
+   "21": {
+    "*": "ans_img/ud51/ud51_p011.jpg"
+   },
+   "22": {
+    "*": "ans_img/ud51/ud51_p011.jpg"
+   },
+   "23": {
+    "*": "ans_img/ud51/ud51_p011.jpg"
+   },
+   "24": {
+    "*": "ans_img/ud51/ud51_p012.jpg"
+   },
+   "25": {
+    "*": "ans_img/ud51/ud51_p012.jpg"
+   },
+   "26": {
+    "*": "ans_img/ud51/ud51_p012.jpg"
+   },
+   "27": {
+    "*": "ans_img/ud51/ud51_p012.jpg"
+   },
+   "28": {
+    "*": "ans_img/ud51/ud51_p012.jpg"
+   },
+   "29": {
+    "*": "ans_img/ud51/ud51_p012.jpg"
+   },
+   "30": {
+    "*": "ans_img/ud51/ud51_p012.jpg"
+   },
+   "31": {
+    "*": "ans_img/ud51/ud51_p012.jpg"
+   },
+   "32": {
+    "*": "ans_img/ud51/ud51_p012.jpg"
+   },
+   "33": {
+    "*": "ans_img/ud51/ud51_p012.jpg"
+   },
+   "34": {
+    "*": "ans_img/ud51/ud51_p012.jpg"
+   },
+   "35": {
+    "*": "ans_img/ud51/ud51_p012.jpg"
+   },
+   "36": {
+    "*": "ans_img/ud51/ud51_p012.jpg"
+   },
+   "37": {
+    "*": "ans_img/ud51/ud51_p012.jpg"
+   },
+   "38": {
+    "*": "ans_img/ud51/ud51_p012.jpg"
+   },
+   "39": {
+    "*": "ans_img/ud51/ud51_p012.jpg"
+   },
+   "40": {
+    "*": "ans_img/ud51/ud51_p013.jpg"
+   },
+   "41": {
+    "*": "ans_img/ud51/ud51_p013.jpg"
+   },
+   "42": {
+    "*": "ans_img/ud51/ud51_p013.jpg"
+   },
+   "43": {
+    "*": "ans_img/ud51/ud51_p013.jpg"
+   },
+   "44": {
+    "*": "ans_img/ud51/ud51_p013.jpg"
+   },
+   "45": {
+    "*": "ans_img/ud51/ud51_p013.jpg"
+   },
+   "46": {
+    "*": "ans_img/ud51/ud51_p013.jpg"
+   },
+   "47": {
+    "*": "ans_img/ud51/ud51_p013.jpg"
+   },
+   "48": {
+    "*": "ans_img/ud51/ud51_p013.jpg"
+   },
+   "49": {
+    "*": "ans_img/ud51/ud51_p013.jpg"
+   },
+   "50": {
+    "*": "ans_img/ud51/ud51_p013.jpg"
+   },
+   "51": {
+    "*": "ans_img/ud51/ud51_p013.jpg"
+   }
+  },
+  "초6-2/우등생_초6-2": {
+   "8": {
+    "*": "ans_img/ud62/ud62_p000.jpg"
+   },
+   "9": {
+    "*": "ans_img/ud62/ud62_p000.jpg"
+   },
+   "10": {
+    "*": "ans_img/ud62/ud62_p000.jpg"
+   },
+   "11": {
+    "*": "ans_img/ud62/ud62_p000.jpg"
+   },
+   "12": {
+    "*": "ans_img/ud62/ud62_p001.jpg"
+   },
+   "13": {
+    "*": "ans_img/ud62/ud62_p001.jpg"
+   },
+   "14": {
+    "*": "ans_img/ud62/ud62_p002.jpg"
+   },
+   "15": {
+    "*": "ans_img/ud62/ud62_p002.jpg"
+   },
+   "16": {
+    "*": "ans_img/ud62/ud62_p002.jpg"
+   },
+   "17": {
+    "*": "ans_img/ud62/ud62_p002.jpg"
+   },
+   "18": {
+    "*": "ans_img/ud62/ud62_p003.jpg"
+   },
+   "19": {
+    "*": "ans_img/ud62/ud62_p003.jpg"
+   },
+   "20": {
+    "*": "ans_img/ud62/ud62_p003.jpg"
+   },
+   "21": {
+    "*": "ans_img/ud62/ud62_p003.jpg"
+   },
+   "22": {
+    "*": "ans_img/ud62/ud62_p004.jpg"
+   },
+   "23": {
+    "*": "ans_img/ud62/ud62_p004.jpg"
+   },
+   "24": {
+    "*": "ans_img/ud62/ud62_p005.jpg"
+   },
+   "25": {
+    "*": "ans_img/ud62/ud62_p005.jpg"
+   },
+   "26": {
+    "*": "ans_img/ud62/ud62_p005.jpg"
+   },
+   "27": {
+    "*": "ans_img/ud62/ud62_p005.jpg"
+   },
+   "28": {
+    "*": "ans_img/ud62/ud62_p007.jpg"
+   },
+   "29": {
+    "*": "ans_img/ud62/ud62_p007.jpg"
+   },
+   "30": {
+    "*": "ans_img/ud62/ud62_p008.jpg"
+   },
+   "31": {
+    "*": "ans_img/ud62/ud62_p008.jpg"
+   },
+   "32": {
+    "*": "ans_img/ud62/ud62_p008.jpg"
+   },
+   "33": {
+    "*": "ans_img/ud62/ud62_p008.jpg"
+   },
+   "36": {
+    "*": "ans_img/ud62/ud62_p010.jpg"
+   },
+   "37": {
+    "*": "ans_img/ud62/ud62_p010.jpg"
+   },
+   "38": {
+    "*": "ans_img/ud62/ud62_p011.jpg"
+   },
+   "39": {
+    "*": "ans_img/ud62/ud62_p011.jpg"
+   },
+   "40": {
+    "*": "ans_img/ud62/ud62_p012.jpg"
+   },
+   "41": {
+    "*": "ans_img/ud62/ud62_p012.jpg"
+   },
+   "42": {
+    "*": "ans_img/ud62/ud62_p012.jpg"
+   },
+   "43": {
+    "*": "ans_img/ud62/ud62_p012.jpg"
+   },
+   "46": {
+    "*": "ans_img/ud62/ud62_p013.jpg"
+   },
+   "47": {
+    "*": "ans_img/ud62/ud62_p013.jpg"
+   },
+   "50": {
+    "*": "ans_img/ud62/ud62_p015.jpg"
+   },
+   "51": {
+    "*": "ans_img/ud62/ud62_p015.jpg"
+   },
+   "52": {
+    "*": "ans_img/ud62/ud62_p015.jpg"
+   },
+   "53": {
+    "*": "ans_img/ud62/ud62_p015.jpg"
+   },
+   "54": {
+    "*": "ans_img/ud62/ud62_p016.jpg"
+   },
+   "55": {
+    "*": "ans_img/ud62/ud62_p016.jpg"
+   },
+   "56": {
+    "*": "ans_img/ud62/ud62_p017.jpg"
+   },
+   "57": {
+    "*": "ans_img/ud62/ud62_p017.jpg"
+   },
+   "58": {
+    "*": "ans_img/ud62/ud62_p017.jpg"
+   },
+   "59": {
+    "*": "ans_img/ud62/ud62_p017.jpg"
+   },
+   "62": {
+    "*": "ans_img/ud62/ud62_p019.jpg"
+   },
+   "63": {
+    "*": "ans_img/ud62/ud62_p019.jpg"
+   },
+   "64": {
+    "*": "ans_img/ud62/ud62_p020.jpg"
+   },
+   "65": {
+    "*": "ans_img/ud62/ud62_p020.jpg"
+   },
+   "66": {
+    "*": "ans_img/ud62/ud62_p020.jpg"
+   },
+   "67": {
+    "*": "ans_img/ud62/ud62_p020.jpg"
+   },
+   "68": {
+    "*": "ans_img/ud62/ud62_p021.jpg"
+   },
+   "69": {
+    "*": "ans_img/ud62/ud62_p021.jpg"
+   },
+   "70": {
+    "*": "ans_img/ud62/ud62_p022.jpg"
+   },
+   "71": {
+    "*": "ans_img/ud62/ud62_p022.jpg"
+   },
+   "72": {
+    "*": "ans_img/ud62/ud62_p023.jpg"
+   },
+   "73": {
+    "*": "ans_img/ud62/ud62_p023.jpg"
+   },
+   "74": {
+    "*": "ans_img/ud62/ud62_p023.jpg"
+   },
+   "75": {
+    "*": "ans_img/ud62/ud62_p023.jpg"
+   },
+   "76": {
+    "*": "ans_img/ud62/ud62_p024.jpg"
+   },
+   "77": {
+    "*": "ans_img/ud62/ud62_p024.jpg"
+   },
+   "78": {
+    "*": "ans_img/ud62/ud62_p024.jpg"
+   },
+   "79": {
+    "*": "ans_img/ud62/ud62_p024.jpg"
+   },
+   "80": {
+    "*": "ans_img/ud62/ud62_p026.jpg"
+   },
+   "81": {
+    "*": "ans_img/ud62/ud62_p026.jpg"
+   },
+   "82": {
+    "*": "ans_img/ud62/ud62_p027.jpg"
+   },
+   "83": {
+    "*": "ans_img/ud62/ud62_p027.jpg"
+   },
+   "84": {
+    "*": "ans_img/ud62/ud62_p027.jpg"
+   },
+   "85": {
+    "*": "ans_img/ud62/ud62_p027.jpg"
+   },
+   "88": {
+    "*": "ans_img/ud62/ud62_p028.jpg"
+   },
+   "89": {
+    "*": "ans_img/ud62/ud62_p028.jpg"
+   },
+   "90": {
+    "*": "ans_img/ud62/ud62_p029.jpg"
+   },
+   "91": {
+    "*": "ans_img/ud62/ud62_p029.jpg"
+   },
+   "92": {
+    "*": "ans_img/ud62/ud62_p029.jpg"
+   },
+   "93": {
+    "*": "ans_img/ud62/ud62_p029.jpg"
+   },
+   "94": {
+    "*": "ans_img/ud62/ud62_p030.jpg"
+   },
+   "95": {
+    "*": "ans_img/ud62/ud62_p030.jpg"
+   },
+   "96": {
+    "*": "ans_img/ud62/ud62_p031.jpg"
+   },
+   "97": {
+    "*": "ans_img/ud62/ud62_p031.jpg"
+   },
+   "98": {
+    "*": "ans_img/ud62/ud62_p031.jpg"
+   },
+   "99": {
+    "*": "ans_img/ud62/ud62_p031.jpg"
+   },
+   "100": {
+    "*": "ans_img/ud62/ud62_p032.jpg"
+   },
+   "101": {
+    "*": "ans_img/ud62/ud62_p032.jpg"
+   },
+   "102": {
+    "*": "ans_img/ud62/ud62_p033.jpg"
+   },
+   "103": {
+    "*": "ans_img/ud62/ud62_p033.jpg"
+   },
+   "104": {
+    "*": "ans_img/ud62/ud62_p033.jpg"
+   },
+   "105": {
+    "*": "ans_img/ud62/ud62_p033.jpg"
+   },
+   "106": {
+    "*": "ans_img/ud62/ud62_p034.jpg"
+   },
+   "107": {
+    "*": "ans_img/ud62/ud62_p034.jpg"
+   },
+   "108": {
+    "*": "ans_img/ud62/ud62_p034.jpg"
+   },
+   "109": {
+    "*": "ans_img/ud62/ud62_p034.jpg"
+   },
+   "110": {
+    "*": "ans_img/ud62/ud62_p035.jpg"
+   },
+   "111": {
+    "*": "ans_img/ud62/ud62_p035.jpg"
+   },
+   "112": {
+    "*": "ans_img/ud62/ud62_p036.jpg"
+   },
+   "113": {
+    "*": "ans_img/ud62/ud62_p036.jpg"
+   },
+   "114": {
+    "*": "ans_img/ud62/ud62_p036.jpg"
+   },
+   "115": {
+    "*": "ans_img/ud62/ud62_p036.jpg"
+   },
+   "118": {
+    "*": "ans_img/ud62/ud62_p037.jpg"
+   },
+   "119": {
+    "*": "ans_img/ud62/ud62_p037.jpg"
+   },
+   "120": {
+    "*": "ans_img/ud62/ud62_p037.jpg"
+   },
+   "121": {
+    "*": "ans_img/ud62/ud62_p037.jpg"
+   },
+   "122": {
+    "*": "ans_img/ud62/ud62_p037.jpg"
+   },
+   "123": {
+    "*": "ans_img/ud62/ud62_p037.jpg"
+   },
+   "124": {
+    "*": "ans_img/ud62/ud62_p038.jpg"
+   },
+   "125": {
+    "*": "ans_img/ud62/ud62_p038.jpg"
+   },
+   "126": {
+    "*": "ans_img/ud62/ud62_p038.jpg"
+   },
+   "127": {
+    "*": "ans_img/ud62/ud62_p038.jpg"
+   },
+   "128": {
+    "*": "ans_img/ud62/ud62_p038.jpg"
+   },
+   "129": {
+    "*": "ans_img/ud62/ud62_p038.jpg"
+   },
+   "130": {
+    "*": "ans_img/ud62/ud62_p039.jpg"
+   },
+   "131": {
+    "*": "ans_img/ud62/ud62_p039.jpg"
+   },
+   "132": {
+    "*": "ans_img/ud62/ud62_p039.jpg"
+   },
+   "133": {
+    "*": "ans_img/ud62/ud62_p039.jpg"
+   },
+   "134": {
+    "*": "ans_img/ud62/ud62_p040.jpg"
+   },
+   "135": {
+    "*": "ans_img/ud62/ud62_p040.jpg"
+   },
+   "136": {
+    "*": "ans_img/ud62/ud62_p041.jpg"
+   },
+   "137": {
+    "*": "ans_img/ud62/ud62_p041.jpg"
+   },
+   "138": {
+    "*": "ans_img/ud62/ud62_p041.jpg"
+   },
+   "139": {
+    "*": "ans_img/ud62/ud62_p041.jpg"
+   },
+   "140": {
+    "*": "ans_img/ud62/ud62_p043.jpg"
+   },
+   "141": {
+    "*": "ans_img/ud62/ud62_p043.jpg"
+   },
+   "142": {
+    "*": "ans_img/ud62/ud62_p044.jpg"
+   },
+   "143": {
+    "*": "ans_img/ud62/ud62_p044.jpg"
+   },
+   "144": {
+    "*": "ans_img/ud62/ud62_p044.jpg"
+   },
+   "145": {
+    "*": "ans_img/ud62/ud62_p044.jpg"
+   },
+   "148": {
+    "*": "ans_img/ud62/ud62_p047.jpg"
+   },
+   "149": {
+    "*": "ans_img/ud62/ud62_p047.jpg"
+   },
+   "150": {
+    "*": "ans_img/ud62/ud62_p047.jpg"
+   },
+   "151": {
+    "*": "ans_img/ud62/ud62_p047.jpg"
+   },
+   "152": {
+    "*": "ans_img/ud62/ud62_p048.jpg"
+   },
+   "153": {
+    "*": "ans_img/ud62/ud62_p048.jpg"
+   },
+   "154": {
+    "*": "ans_img/ud62/ud62_p048.jpg"
+   },
+   "155": {
+    "*": "ans_img/ud62/ud62_p048.jpg"
+   },
+   "156": {
+    "*": "ans_img/ud62/ud62_p048.jpg"
+   },
+   "157": {
+    "*": "ans_img/ud62/ud62_p048.jpg"
+   },
+   "158": {
+    "*": "ans_img/ud62/ud62_p049.jpg"
+   },
+   "159": {
+    "*": "ans_img/ud62/ud62_p049.jpg"
+   },
+   "160": {
+    "*": "ans_img/ud62/ud62_p049.jpg"
+   },
+   "161": {
+    "*": "ans_img/ud62/ud62_p049.jpg"
+   },
+   "162": {
+    "*": "ans_img/ud62/ud62_p050.jpg"
+   },
+   "163": {
+    "*": "ans_img/ud62/ud62_p050.jpg"
+   },
+   "164": {
+    "*": "ans_img/ud62/ud62_p051.jpg"
+   },
+   "165": {
+    "*": "ans_img/ud62/ud62_p051.jpg"
+   },
+   "166": {
+    "*": "ans_img/ud62/ud62_p051.jpg"
+   },
+   "167": {
+    "*": "ans_img/ud62/ud62_p051.jpg"
+   },
+   "34": {
+    "*": "ans_img/ud62/ud62_p009.jpg"
+   },
+   "35": {
+    "*": "ans_img/ud62/ud62_p009.jpg"
+   },
+   "48": {
+    "*": "ans_img/ud62/ud62_p014.jpg"
+   },
+   "49": {
+    "*": "ans_img/ud62/ud62_p014.jpg"
+   },
+   "60": {
+    "*": "ans_img/ud62/ud62_p018.jpg"
+   },
+   "61": {
+    "*": "ans_img/ud62/ud62_p018.jpg"
+   },
+   "86": {
+    "*": "ans_img/ud62/ud62_p025.jpg"
+   },
+   "87": {
+    "*": "ans_img/ud62/ud62_p025.jpg"
+   },
+   "146": {
+    "*": "ans_img/ud62/ud62_p045.jpg"
+   },
+   "147": {
+    "*": "ans_img/ud62/ud62_p045.jpg"
+   }
+  },
+  "초6-2/우등생_초6-2_평가": {
+   "1": {
+    "*": "ans_img/ud62e/ud62e_p000.jpg"
+   },
+   "2": {
+    "*": "ans_img/ud62e/ud62e_p000.jpg"
+   },
+   "3": {
+    "*": "ans_img/ud62e/ud62e_p000.jpg"
+   },
+   "4": {
+    "*": "ans_img/ud62e/ud62e_p001.jpg"
+   },
+   "5": {
+    "*": "ans_img/ud62e/ud62e_p001.jpg"
+   },
+   "6": {
+    "*": "ans_img/ud62e/ud62e_p002.jpg"
+   },
+   "7": {
+    "*": "ans_img/ud62e/ud62e_p002.jpg"
+   },
+   "9": {
+    "*": "ans_img/ud62e/ud62e_p004.jpg"
+   },
+   "10": {
+    "*": "ans_img/ud62e/ud62e_p004.jpg"
+   },
+   "11": {
+    "*": "ans_img/ud62e/ud62e_p004.jpg"
+   },
+   "12": {
+    "*": "ans_img/ud62e/ud62e_p005.jpg"
+   },
+   "13": {
+    "*": "ans_img/ud62e/ud62e_p005.jpg"
+   },
+   "14": {
+    "*": "ans_img/ud62e/ud62e_p006.jpg"
+   },
+   "15": {
+    "*": "ans_img/ud62e/ud62e_p006.jpg"
+   },
+   "17": {
+    "*": "ans_img/ud62e/ud62e_p007.jpg"
+   },
+   "18": {
+    "*": "ans_img/ud62e/ud62e_p007.jpg"
+   },
+   "19": {
+    "*": "ans_img/ud62e/ud62e_p007.jpg"
+   },
+   "20": {
+    "*": "ans_img/ud62e/ud62e_p008.jpg"
+   },
+   "21": {
+    "*": "ans_img/ud62e/ud62e_p008.jpg"
+   },
+   "22": {
+    "*": "ans_img/ud62e/ud62e_p009.jpg"
+   },
+   "23": {
+    "*": "ans_img/ud62e/ud62e_p009.jpg"
+   },
+   "25": {
+    "*": "ans_img/ud62e/ud62e_p011.jpg"
+   },
+   "26": {
+    "*": "ans_img/ud62e/ud62e_p011.jpg"
+   },
+   "27": {
+    "*": "ans_img/ud62e/ud62e_p011.jpg"
+   },
+   "28": {
+    "*": "ans_img/ud62e/ud62e_p012.jpg"
+   },
+   "29": {
+    "*": "ans_img/ud62e/ud62e_p012.jpg"
+   },
+   "30": {
+    "*": "ans_img/ud62e/ud62e_p013.jpg"
+   },
+   "31": {
+    "*": "ans_img/ud62e/ud62e_p013.jpg"
+   },
+   "33": {
+    "*": "ans_img/ud62e/ud62e_p015.jpg"
+   },
+   "34": {
+    "*": "ans_img/ud62e/ud62e_p015.jpg"
+   },
+   "35": {
+    "*": "ans_img/ud62e/ud62e_p015.jpg"
+   },
+   "36": {
+    "*": "ans_img/ud62e/ud62e_p016.jpg"
+   },
+   "37": {
+    "*": "ans_img/ud62e/ud62e_p016.jpg"
+   },
+   "38": {
+    "*": "ans_img/ud62e/ud62e_p017.jpg"
+   },
+   "39": {
+    "*": "ans_img/ud62e/ud62e_p017.jpg"
+   },
+   "41": {
+    "*": "ans_img/ud62e/ud62e_p018.jpg"
+   },
+   "42": {
+    "*": "ans_img/ud62e/ud62e_p018.jpg"
+   },
+   "43": {
+    "*": "ans_img/ud62e/ud62e_p018.jpg"
+   },
+   "44": {
+    "*": "ans_img/ud62e/ud62e_p019.jpg"
+   },
+   "45": {
+    "*": "ans_img/ud62e/ud62e_p019.jpg"
+   },
+   "46": {
+    "*": "ans_img/ud62e/ud62e_p020.jpg"
+   },
+   "47": {
+    "*": "ans_img/ud62e/ud62e_p020.jpg"
+   },
+   "8": {
+    "*": "ans_img/ud62e/ud62e_p003.jpg"
+   },
+   "24": {
+    "*": "ans_img/ud62e/ud62e_p010.jpg"
+   },
+   "32": {
+    "*": "ans_img/ud62e/ud62e_p014.jpg"
+   }
   }
  },
  "parts": {
@@ -1748,5 +2987,47 @@
     }
    }
   }
- }
+ },
+ "answerBooks": [
+  {
+   "bookId": "초5-1/우등생_초5-1",
+   "title": "우등생 수학실력 5-1",
+   "grade": "초5-1",
+   "kind": "본문",
+   "pages": 158,
+   "images": 10,
+   "pageMin": 6,
+   "pageMax": 172
+  },
+  {
+   "bookId": "초5-1/우등생_초5-1_평가",
+   "title": "우등생 수학실력 5-1 평가자료집",
+   "grade": "초5-1",
+   "kind": "평가",
+   "pages": 48,
+   "images": 3,
+   "pageMin": 4,
+   "pageMax": 51
+  },
+  {
+   "bookId": "초6-2/우등생_초6-2",
+   "title": "우등생 수학실력 6-2",
+   "grade": "초6-2",
+   "kind": "본문",
+   "pages": 156,
+   "images": 49,
+   "pageMin": 8,
+   "pageMax": 167
+  },
+  {
+   "bookId": "초6-2/우등생_초6-2_평가",
+   "title": "우등생 수학실력 6-2 평가자료집",
+   "grade": "초6-2",
+   "kind": "평가",
+   "pages": 45,
+   "images": 21,
+   "pageMin": 1,
+   "pageMax": 47
+  }
+ ]
 }

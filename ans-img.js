@@ -16,6 +16,10 @@
    · manifest 에 한 번이라도 등록된 교재는, 없는 (쪽,문항)을 파일 이름 규칙으로 추측하지 않는다.
      (파일 이름이 정답지 PDF 쪽을 담고 있어 규칙으로 찾으면 다른 쪽 그림이 뜰 수 있다 → "그림 준비 중")
    · 그림이 아직 없으면 깨진 이미지 대신 "그림 준비 중" 안내만 보여 준다(수업 중 화면이 깨지지 않게).
+   · 2026-11-30: 쪽 단위 기본값('*') — 정답이 문항별 크롭이 아니라 '정답 지면 한 장'인 교재
+     (우등생 수학실력 5-1·6-2 등)는 books[bookId][본문쪽]["*"] 에 그 쪽 지면 경로를 둔다.
+     문항 번호 그림이 없으면 '*' 를 먼저 본다. 그런 교재는 manifest.answerBooks 에 적어 두면
+     앱이 「답안지 보기」 교재 칸에 넣고 지면을 그대로 보여 준다(answerBookList/answerSheets).
    사용법: <script src="ans-img.js?v=4"></script>  →  WINNERS_ANSIMG.open(bookId, page, no [, bookTitle [, partHint]])
    ------------------------------------------------------------------ */
 (function () {
@@ -86,7 +90,8 @@
         man = {
           books: b,
           parts: (j && j.parts) || {},
-          titles: (j && j.titles) || {}
+          titles: (j && j.titles) || {},
+          answerBooks: (j && j.answerBooks) || []
         };
         return man;
       })
@@ -143,9 +148,11 @@
         if (e) return { src: e, alias: alias, basis: 'manifest-part', part: partKey };
         return { src: '', alias: alias, basis: 'none', part: partKey };
       }
-      /* ② 본문 쪽 기준 표 */
+      /* ② 본문 쪽 기준 표 — 문항 번호 그림이 없으면 쪽 단위 기본값('*') 지면을 연다 */
       var hit = get(get(byBook, pg), n);
       if (hit) return { src: hit, alias: alias, basis: 'manifest', part: '' };
+      var whole = get(get(byBook, pg), '*');
+      if (whole) return { src: whole, alias: alias, basis: 'manifest-page', part: '' };
       /* ③ 등록된 교재인데 이 쪽·문항이 없다 → 이름 규칙으로 다른 쪽 그림을 집어오지 않는다 */
       return { src: '', alias: alias, basis: 'none', part: partKey };
     }
@@ -158,6 +165,91 @@
   function pathFor(bookId, page, no, title, partHint) {
     lastResolve = resolve(bookId, page, no, title, partHint);
     return lastResolve.src;
+  }
+
+  /* ── 2026-11-30: 답안지 전용(쪽 단위 지면) 교재 ─────────────────────
+     manifest.answerBooks = [{bookId, title, grade, kind}] 안내가 있으면 그 목록을,
+     없으면 books 안에서 '*' 지면이 있는 교재를 스스로 찾아 목록을 만든다. */
+  function hasStar(e) {
+    return !!(e && typeof e === 'object' && Object.prototype.hasOwnProperty.call(e, '*') && e['*']);
+  }
+  function answerBookList() {
+    var m = man || { books: {} };
+    var books = m.books || {}, guide = m.answerBooks || [];
+    var ids = [];
+    if (guide && guide.length) {
+      guide.forEach(function (x) { if (x && x.bookId) ids.push(String(x.bookId)); });
+    } else {
+      Object.keys(books).forEach(function (id) {
+        var tb = books[id] || {};
+        var any = Object.keys(tb).some(function (pg) { return hasStar(tb[pg]); });
+        if (any) ids.push(id);
+      });
+    }
+    var out = [];
+    ids.forEach(function (id) {
+      var tb = books[id];
+      if (!tb) return;
+      var pages = [];
+      Object.keys(tb).forEach(function (pg) {
+        if (hasStar(tb[pg])) pages.push({ page: String(pg), src: tb[pg]['*'] });
+      });
+      if (!pages.length) return;
+      pages.sort(function (a, b) { return parseInt(a.page, 10) - parseInt(b.page, 10); });
+      var g = null;
+      (guide || []).forEach(function (x) { if (x && String(x.bookId) === id) g = x; });
+      var title = g && g.title ? String(g.title) : String(id).split('/').pop().replace(/_/g, ' ');
+      out.push({
+        bookId: id, title: title,
+        grade: g && g.grade ? String(g.grade) : String(id).split('/')[0],
+        kind: g && g.kind ? String(g.kind) : '',
+        pages: pages
+      });
+    });
+    return out;
+  }
+
+  /* 쪽 목록 → "8~11쪽" / "24, 26쪽" */
+  function rangeLabel(nums) {
+    var a = (nums || []).map(function (x) { return parseInt(x, 10); })
+      .filter(function (n) { return !isNaN(n); }).sort(function (x, y) { return x - y; });
+    if (!a.length) return '';
+    var out = [], i = 0;
+    while (i < a.length) {
+      var s = a[i], e = s;
+      while (i + 1 < a.length && a[i + 1] === e + 1) { i++; e = a[i]; }
+      out.push(s === e ? String(s) : s + '~' + e);
+      i++;
+    }
+    return out.join(', ') + '쪽';
+  }
+
+  /* 한 교재의 정답 지면을 파일(스캔) 순서로 묶어 준다 → [{src, pages:[쪽], label}] */
+  function answerSheets(bookId) {
+    var list = answerBookList(), b = null, id = String(bookId == null ? '' : bookId).trim();
+    for (var i = 0; i < list.length; i++) if (list[i].bookId === id) { b = list[i]; break; }
+    if (!b) return null;
+    var by = {}, order = [];
+    b.pages.forEach(function (p) {
+      if (!by[p.src]) { by[p.src] = { src: p.src, pages: [] }; order.push(p.src); }
+      by[p.src].pages.push(p.page);
+    });
+    order.sort(function (x, y) {
+      var a = /(\d+)(?!.*\d)/.exec(x), c = /(\d+)(?!.*\d)/.exec(y);
+      var an = a ? parseInt(a[1], 10) : 0, cn = c ? parseInt(c[1], 10) : 0;
+      if (an !== cn) return an - cn;
+      return String(x).localeCompare(String(y));
+    });
+    return order.map(function (src) {
+      var g = by[src];
+      return { src: src, pages: g.pages.sort(function (x, y) { return parseInt(x, 10) - parseInt(y, 10); }), label: rangeLabel(g.pages) };
+    });
+  }
+
+  function isAnswerOnly(bookId) {
+    var id = String(bookId == null ? '' : bookId).trim();
+    if (!id) return false;
+    return answerBookList().some(function (b) { return b.bookId === id; });
   }
 
   function ensureStyle() {
@@ -260,6 +352,10 @@
 
   window.WINNERS_ANSIMG = {
     isFigure: isFigure,
+    answerBookList: answerBookList,
+    answerSheets: answerSheets,
+    isAnswerOnly: isAnswerOnly,
+    rangeLabel: rangeLabel,
     key: key,
     norm: norm,
     partName: partName,

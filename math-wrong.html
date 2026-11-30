@@ -5,7 +5,7 @@
 <script>window.WINNERS_BRIDGE={mode:"gas",exec:"https://script.google.com/macros/s/AKfycbymRr0dMKGbCob4w9LyNR08N2RbmfyK4xxXrgt2SgcZan9daWbro64jG_NP3GVvpRK3sg/exec"};</script>
 <script src="bridge.js?v=8"></script>
 <script src="photo-upload.js?v=10"></script>
-<script src="ans-img.js?v=5"></script>
+<script src="ans-img.js?v=6"></script>
 <style>
 :root{
   /* 2026-11-28 UI 4번 — 블루 & 오렌지 */
@@ -358,6 +358,14 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .wb-anspg .wb-q-nos{display:flex;flex-wrap:wrap;gap:4px}
 /* ── 2026-11-29: 답안지 🔖 책갈피 · 마지막 보던 페이지 ── */
 .wb-anspg.flash{background:#fff6cf;box-shadow:inset 0 0 0 2px #eab308;transition:background .25s}
+/* ── 2026-11-30: 답안지 전용 교재(우등생 5-1·6-2) — 쪽마다 정답 지면 한 장을 그대로 보여 준다 ── */
+.wb-anspg.imgpg{grid-template-columns:36px 1fr}
+.wb-anspg.imgpg>b{grid-column:2}
+.wb-anspg.imgpg .wb-ansimg{grid-column:1 / -1;display:block;width:100%;height:auto;margin-top:5px;
+  border:1px solid #e6ecf3;border-radius:10px;background:#fff;cursor:zoom-in}
+.wb-anspg.imgpg .wb-ansnote{font-size:11.5px;color:#9aa9b8;font-weight:500;margin-left:6px}
+.wb-ansanc{display:block;width:0;height:0;overflow:hidden}
+.wb-ansmiss{grid-column:1 / -1;font-size:12.5px;color:#c2410c;padding:8px 4px}
 .wb-bmb{width:32px;min-height:32px;border-radius:9px;border:1px solid #e6ecf3;background:#fbfdff;
   color:#b6c2ce;font-size:16px;line-height:1;padding:0;font-family:inherit}
 .wb-bmb.on{background:#fff2dc;border-color:#eab308;color:#a16207;box-shadow:inset 0 0 0 1px #fde68a}
@@ -3900,9 +3908,35 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     }
 
     /* ═══════════════ 교사용 답안지 탭 (?mode=answers) ═══════════════ */
+    /* 2026-11-30: 답안지 전용 교재(우등생 수학실력 5-1·6-2)
+       — 실서버 교재표(WINNERS_수학교재_구조_v1 / w62WbRoster·w62WbPages)에 넣지 않고
+         ans_img/manifest.json 의 answerBooks · books[쪽]["*"] 만으로 「답안지 보기」에서 연다.
+         (문항·빠른정답이 없는 정답 지면 스캔이라 시트에 넣으면 다른 27권 목록·문항 수·사진채점에
+          영향이 갈 수 있어서, 이 탭에서만 보이는 교재로 둔다) */
+    var ANS_ONLY = { list: [], map: {}, ready: null };
+    function ansOnlyLoad() {
+      if (ANS_ONLY.ready) return ANS_ONLY.ready;
+      ANS_ONLY.ready = new Promise(function (res) {
+        try {
+          if (!window.WINNERS_ANSIMG || !WINNERS_ANSIMG.answerBookList) { res([]); return; }
+          WINNERS_ANSIMG.loadManifest().then(function () {
+            var list = [];
+            try { list = WINNERS_ANSIMG.answerBookList() || []; } catch (e) { list = []; }
+            ANS_ONLY.list = list;
+            list.forEach(function (b) { ANS_ONLY.map[b.bookId] = b; });
+            res(list);
+          }).catch(function () { res([]); });
+        } catch (e) { res([]); }
+      });
+      return ANS_ONLY.ready;
+    }
+    function ansOnlyBook(id) { return ANS_ONLY.map[String(id || '')] || null; }
+
     function bookTitleOf(id) {
       var b = (S.books || []).filter(function (x) { return String(x.bookId) === String(id); })[0];
       if (b && b.title) return b.title;
+      var ao = ansOnlyBook(id);
+      if (ao) return ao.title;
       /* 명단·교재 목록을 받기 전에는 교재 ID('중2-2/올백_중2-2_기말')에서 이름을 먼저 만든다 */
       var s = String(id || '').split('/').pop().replace(/_/g, ' ').trim();
       return s || '답안지';
@@ -3959,11 +3993,11 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       bar2.appendChild(lastEl);
       root.appendChild(bar2);
       root.appendChild(bmBar);
-      var st = el('div', 'wb-status', '교재를 고르면 답안지가 나옵니다. 교재마다 새 탭으로 열리니 위 「열린 탭」에서 오가세요. (O/X 체크 없이 답만 보는 화면입니다)');
+      var st = el('div', 'wb-status', '교재를 고르면 답안지가 나옵니다. 교재마다 새 탭으로 열리니 위 「열린 탭」에서 오가세요. (O/X 체크 없이 답만 보는 화면입니다 · 우등생 5-1·6-2는 정답 지면만 보는 교재입니다)');
       root.appendChild(st);
       var host = el('div', 'wb-mx');
       root.appendChild(host);
-      var D = { pages: [], quick: {}, book: null };
+      var D = { pages: [], quick: {}, book: null, sheets: [], ansOnly: null };
 
       /* ═══════════ 🔖 책갈피 · 마지막 보던 페이지 (2026-11-29) ═══════════
          교재(bid)마다 브라우저(localStorage)에 남겨 두어, 다른 학생·다른 교재 탭을 보다가
@@ -4010,6 +4044,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       }
       function syncBmBtn(pg) {
         var row = document.getElementById('ans-' + pg);
+        if (row && row.closest) { try { row = row.closest('.wb-anspg') || row; } catch (e) { } }
         var b = row ? row.querySelector('.wb-bmb') : null;
         if (b) setBmBtn(b, bmHas(pg), pg);
       }
@@ -4031,7 +4066,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       }
       function paintBm() {
         var list = bmList();
-        if (!bidNow() || !D.pages.length) { bmBar.classList.add('hide'); setBmNote(''); return; }
+        if (!bidNow() || (!D.pages.length && !(D.sheets && D.sheets.length))) { bmBar.classList.add('hide'); setBmNote(''); return; }
         bmBar.classList.remove('hide');
         bmChips.innerHTML = '';
         list.forEach(function (pg) {
@@ -4064,6 +4099,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       function flashRow(pg) {
         var row = document.getElementById('ans-' + pg);
         if (!row) return;
+        /* 지면 행은 쪽 앵커(span) 안에 있으니 그 행을 칠한다 */
+        if (row.closest) { try { row = row.closest('.wb-anspg') || row; } catch (e) { } }
         row.classList.add('flash');
         setTimeout(function () { row.classList.remove('flash'); }, 1500);
       }
@@ -4072,7 +4109,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
          어느 교재 답안지를 보는지 헷갈리므로 본문을 깨끗이 비운다(위 「열린 탭」의 그 교재 탭은 그대로 둔다). */
       function clearAns() {
         if (!D.book && !D.pages.length) return;
-        D.pages = []; D.quick = {}; D.book = null;
+        D.pages = []; D.quick = {}; D.book = null; D.sheets = []; D.ansOnly = null;
         bid = '';
         try { global.history.replaceState(null, '', ansHrefOf('')); } catch (e) { }
         document.title = '교재 답안지';
@@ -4081,7 +4118,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         render();
         paintBm();
         st.className = 'wb-status';
-        st.textContent = '교재를 고르면 답안지가 나옵니다. 교재마다 새 탭으로 열리니 위 「열린 탭」에서 오가세요. (O/X 체크 없이 답만 보는 화면입니다)';
+        st.textContent = '교재를 고르면 답안지가 나옵니다. 교재마다 새 탭으로 열리니 위 「열린 탭」에서 오가세요. (O/X 체크 없이 답만 보는 화면입니다 · 우등생 5-1·6-2는 정답 지면만 보는 교재입니다)';
       }
 
       /* 마지막 보던 쪽 저장 — 스크롤이 멈추면 0.5초 뒤 한 번만 적는다 */
@@ -4097,7 +4134,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         return best;
       }
       function savePos() {
-        if (restoreLock || !bidNow() || !D.pages.length) return;
+        if (restoreLock || !bidNow() || (!D.pages.length && !(D.sheets && D.sheets.length))) return;
         var pg = curPageByScroll();
         if (!pg) return;
         var m = jmap(LS_ANPOS);
@@ -4203,8 +4240,82 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
           host.appendChild(row);
         });
       }
+      /* ── 2026-11-30: 답안지 전용 교재 — 쪽마다 정답 지면(스캔) 한 장 ── */
+      function renderAnsOnly(b) {
+        host.innerHTML = '';
+        var sheets = D.sheets || [];
+        if (!sheets.length) {
+          host.appendChild(el('div', 'wb-empty', '정답 지면이 아직 등록되지 않았습니다.'));
+          return;
+        }
+        var bmNow = bmList();
+        sheets.forEach(function (sh, i) {
+          var row = el('div', 'wb-anspg imgpg');
+          var firstPg = (sh.pages && sh.pages.length) ? String(sh.pages[0]) : '';
+          row.id = firstPg ? ('ans-' + firstPg) : ('ans-img-' + (i + 1));
+          var bmb = btn('wb-bmb', '');
+          setBmBtn(bmb, !!(firstPg && bmNow.indexOf(firstPg) >= 0), firstPg || (i + 1));
+          if (firstPg) {
+            bmb.onclick = (function (pg) {
+              return function () { bmToggle(pg); paintBm(); syncBmBtn(pg); };
+            })(firstPg);
+          } else {
+            bmb.disabled = true;
+            bmb.title = '쪽 표시가 없는 지면은 책갈피를 꽂지 않습니다';
+          }
+          row.appendChild(bmb);
+          var lb = el('b', '', sh.label || '정답 지면');
+          lb.appendChild(el('i', 'wb-ansnote', '지면 ' + (i + 1) + '/' + sheets.length));
+          /* 이 지면이 덮는 나머지 쪽으로도 바로 올 수 있게 보이지 않는 닻을 걸어 둔다 */
+          (sh.pages || []).slice(1).forEach(function (pg) {
+            var a = el('span', 'wb-ansanc', '');
+            a.id = 'ans-' + pg;
+            lb.appendChild(a);
+          });
+          row.appendChild(lb);
+          var img = document.createElement('img');
+          img.className = 'wb-ansimg';
+          img.loading = 'lazy';
+          img.alt = b.title + ' ' + (sh.label || '정답 지면');
+          img.title = '눌러서 원본 크기로 보기';
+          img.onclick = function () { try { global.open(sh.src, '_blank'); } catch (e) { } };
+          img.onerror = function () {
+            if (img.parentNode) img.parentNode.removeChild(img);
+            var m = el('div', 'wb-ansmiss', '이 지면 그림을 불러오지 못했습니다 — ' + sh.src);
+            row.appendChild(m);
+          };
+          img.src = sh.src;
+          row.appendChild(img);
+          host.appendChild(row);
+        });
+      }
+      function loadAnsOnly(b) {
+        var sheets = [];
+        try { sheets = (window.WINNERS_ANSIMG && WINNERS_ANSIMG.answerSheets) ? (WINNERS_ANSIMG.answerSheets(b.bookId) || []) : []; }
+        catch (e) { sheets = []; }
+        D.pages = []; D.quick = {}; D.sheets = sheets; D.ansOnly = b;
+        D.book = { bookId: b.bookId, title: b.title, grade: b.grade || '' };
+        ansBk.setBook(b.bookId, false);
+        document.title = b.title;
+        tabAdd('ans:' + b.bookId, '📖 ' + b.title, ansHrefOf(b.bookId));
+        try { global.name = tabName('ans:' + b.bookId); } catch (e) { }
+        try { global.history.replaceState(null, '', ansHrefOf(b.bookId)); } catch (e) { }
+        paintTabs();
+        var pgs = (b.pages || []).map(function (p) { return parseInt(p.page, 10); }).filter(function (n) { return !isNaN(n); });
+        lastEl.textContent = pgs.length ? ('마지막 ' + Math.max.apply(null, pgs) + '쪽') : '';
+        lastEl.classList.toggle('hide', !pgs.length);
+        st.className = 'wb-status';
+        st.textContent = b.title + ' · 정답 지면 ' + sheets.length + '장 · 본문 ' + (b.pages || []).length + '쪽'
+          + ' (정답 지면만 보는 교재 — 문항·빠른정답은 없습니다)';
+        renderAnsOnly(b);
+        paintBm();
+        restorePos();
+      }
       function loadBook(id) {
         if (!id) return;
+        var ao = ansOnlyBook(id);
+        if (ao) { loadAnsOnly(ao); return; }
+        D.sheets = []; D.ansOnly = null;   /* 서버 교재로 넘어갈 때 지면 목록은 비운다 */
         st.className = 'wb-status';
         st.textContent = '답안지를 불러오는 중…';
         srv('w62WbPages', { bookId: id, pin: pinArg(), admin: S.admin }).then(function (r) {
@@ -4242,7 +4353,25 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       }
       go.onclick = function () {
         var n = String(parseInt(inp.value, 10) || '');
-        if (!n || !document.getElementById('ans-' + n)) { st.className = 'wb-status err'; st.textContent = '그 쪽이 없습니다.'; return; }
+        if (!n || !document.getElementById('ans-' + n)) {
+          /* 답안지 전용 교재는 스캔이 빠진 쪽이 있다 → 그 앞 지면으로 대신 데려간다 */
+          if (D.ansOnly && n) {
+            var best = '';
+            (D.sheets || []).forEach(function (sh) {
+              (sh.pages || []).forEach(function (pg) {
+                if (parseInt(pg, 10) <= parseInt(n, 10) && (!best || parseInt(pg, 10) > parseInt(best, 10))) best = String(pg);
+              });
+            });
+            if (best) {
+              setBmNote(n + '쪽 정답 지면은 없고, ' + best + '쪽 지면을 보여 줍니다');
+              jumpTo(best, true); flashRow(best);
+              return;
+            }
+          }
+          st.className = 'wb-status err';
+          st.textContent = D.ansOnly ? '그 쪽의 정답 지면이 등록되어 있지 않습니다.' : '그 쪽이 없습니다.';
+          return;
+        }
         setBmNote('');
         jumpTo(n, true);
         flashRow(n);
@@ -4258,14 +4387,23 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         openBookAnswers(id);
       };
 
-      ensureRoster().then(function (ok) {
-        if (!ok) {
+      Promise.all([ensureRoster(), ansOnlyLoad()]).then(function (rr) {
+        var ok = !!rr[0];
+        /* 답안지 전용 교재(우등생 5-1·6-2)는 실서버 교재표에 없어도 이 탭의 교재 칸에 넣는다 */
+        var extra = ANS_ONLY.list.map(function (b) {
+          return { bookId: b.bookId, title: b.title + ' (정답 지면)', grade: b.grade || '', ansOnly: true };
+        });
+        ansBk.rebuild((S.books || []).concat(extra));
+        if (!ok && !extra.length) {
           st.className = 'wb-status err';
           st.textContent = '선생님 화면에서 핀으로 먼저 들어와 주세요(같은 브라우저에서 한 번만).';
           return;
         }
-        ansBk.rebuild(S.books);
         if (bid) { ansBk.setBook(bid, false); loadBook(bid); }
+        else if (!ok) {
+          st.className = 'wb-status';
+          st.textContent = '핀을 넣지 않아 학생·문항 목록은 비었습니다. 우등생 정답 지면(답안지 전용 교재)은 핀 없이도 볼 수 있습니다.';
+        }
         paintTabs();
       });
     }
