@@ -3614,6 +3614,12 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     var hyList = el('div', 'wb-list');
     hyCard.appendChild(hyList);
     hyHost.appendChild(hyCard);
+    hyReload.onclick = function () { hyLoad(true); };
+    hyDoneChip.onclick = function () {
+      HY.showDone = !HY.showDone;
+      hyDoneChip.classList.toggle('on', HY.showDone);
+      hyLoad(true);
+    };
 
     function hySay(msg, cls) {
       hyMsg.textContent = msg;
