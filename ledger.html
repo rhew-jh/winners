@@ -606,12 +606,13 @@ $('aSave').addEventListener('click', function(){
   try { saved = sessionStorage.getItem('ledger_pin') || ''; } catch (e) {}
   if (saved) {
     pinBuf = saved;
+    S.pin = saved;
     busy(true);
     api('data', { month: '' }, 40000).then(function(d){
       busy(false);
-      if (d && d.ok) { S.pin = saved; S.role = d.role; S.data = d; enterApp(); }
-      else { pinBuf = ''; drawDots(); }
-    }).catch(function(){ busy(false); pinBuf = ''; drawDots(); });
+      if (d && d.ok) { S.role = d.role; S.data = d; S.month = ''; enterApp(); }
+      else { S.pin = ''; pinBuf = ''; drawDots(); }
+    }).catch(function(){ busy(false); S.pin = ''; pinBuf = ''; drawDots(); });
   }
   drawDots();
 })();
