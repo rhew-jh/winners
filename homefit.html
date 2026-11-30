@@ -843,9 +843,9 @@ function recFor(dateISO){
     if(d3!==null && d3<=-0.9) out.reasons.push('<b>최근 3일간 '+fmtKg(d3)+'kg</b> 빠졌어요. 너무 빨리 빠지면 근육이 먼저 줄 수 있어요.');
     var lightMin = Math.max(8, Math.round(base.timeMin*0.6));
     planBase('강도 60%로 가볍게', lightMin);
-    out.extras.push({ label:'회복', title:'누워서 전신 요가 스트레칭 15분', min:15, video:'WaxeVOtWCkQ',
-      text:'코어는 자극을 줄이고, 스트레칭으로 피로를 풀어 주세요.' });
-    out.plan.push({ tag:'회복', title:'누워서 전신 요가 스트레칭', text:'일요일 루틴과 같은 영상', min:15, video:'WaxeVOtWCkQ' });
+    out.extras.push({ label:'회복', title:'누워서 전신 요가 스트레칭', min:15, video:'WaxeVOtWCkQ',
+      text:'15분 · 코어는 자극을 줄이고 피로를 풀어 주세요' });
+    out.plan.push({ tag:'회복', title:'누워서 전신 요가 스트레칭', text:'15분 · 일요일 루틴과 같은 영상', min:15, video:'WaxeVOtWCkQ' });
   }
   else {
     /* 2) 기본 루틴 */
@@ -856,8 +856,8 @@ function recFor(dateISO){
       out.mode='보충 필요'; out.mcls='m-bonus';
       out.reasons.push('<b>오늘 운동을 완료하지 않았어요.</b> 내일은 기본 루틴에 10분 보충을 붙입니다.');
       var bonus = (base.key==='sun')
-        ? {title:'제자리 걷기 + 가벼운 유산소 10분', min:10, video:'nvLfw-11tr0', text:'10분 · 뛰지 않는 유산소'}
-        : {title:'누워서 전신 요가 스트레칭 10분', min:10, video:'WaxeVOtWCkQ', text:'10분 · 운동 뒤 몸 정리'};
+        ? {title:'제자리 걷기 + 가벼운 유산소', min:10, video:'nvLfw-11tr0', text:'10분 · 뛰지 않는 유산소'}
+        : {title:'누워서 전신 요가 스트레칭', min:10, video:'WaxeVOtWCkQ', text:'10분 · 운동 뒤 몸 정리'};
       out.extras.push({ label:'보충', title:bonus.title, min:bonus.min, video:bonus.video, text:bonus.text });
       out.plan.push({ tag:'보충', title:bonus.title, text:bonus.text, min:bonus.min, video:bonus.video });
     }
@@ -868,8 +868,8 @@ function recFor(dateISO){
       if(overeat) out.reasons.push('<b>오늘 식단에 "과식/야식"</b>이 기록됐어요. 다음 날 가볍게라도 더 움직여 주면 회복이 빨라요.');
       if(dPrev!==null && dPrev>=0.3) out.reasons.push('<b>전일보다 '+fmtKg(dPrev)+'kg 늘었어요</b> ('+fmtKg(pv.w)+' → '+fmtKg(w)+'kg). 하루 수치는 물·염분 때문에도 오르니, 유산소로 붓기를 빼 줍니다.');
       var add = (base.key==='mon' || base.key==='fri')
-        ? {title:'스텝박스 10분 추가 (기본 루틴 뒤)', min:10, video:'efDUK1GRqpg', text:'10분 · 무릎 부담 없는 계단 유산소'}
-        : {title:'층간소음 NO 유산소 10분 추가', min:10, video:'nvLfw-11tr0', text:'10분 · 뛰지 않는 전신 유산소'};
+        ? {title:'스텝박스 유산소 추가', min:10, video:'efDUK1GRqpg', text:'10분 · 무릎 부담 없는 계단 유산소'}
+        : {title:'층간소음 NO 유산소 추가', min:10, video:'nvLfw-11tr0', text:'10분 · 뛰지 않는 전신 유산소'};
       out.extras.push({ label:'강화', title:add.title, min:add.min, video:add.video, text:add.text });
       out.plan.push({ tag:'강화', title:add.title, text:add.text, min:add.min, video:add.video });
     }
@@ -899,7 +899,8 @@ function recFor(dateISO){
 
   if(!out.headline){
     var extraMin = out.plan.filter(function(p){ return p.tag!=='기본'; }).reduce(function(a,p){ return a+(p.min||0); },0);
-    out.headline = base.day + '은 ' + base.title + (extraMin? (' + ' + extraMin + '분 보충') : '');
+    if(out.mode==='순조롭게 진행 중') out.headline = base.day+'은 '+base.title+' — 이대로 유지';
+    else out.headline = base.day + '은 ' + base.title + (extraMin? (' + ' + extraMin + '분 보충') : '');
   }
   out.totalMin = out.plan.reduce(function(a,p){ return a+(p.min||0); },0);
   if(!out.reasons.length) out.reasons.push('오늘 기록이 아직 없어요. 몸무게·식단·운동 체크를 하면 내일 추천이 더 정확해집니다.');
