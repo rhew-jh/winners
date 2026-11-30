@@ -3732,34 +3732,263 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       s = s.replace(/(,\s*){2,}/g, ', ');
       s = s.replace(/\s+(?=[\u00B9\u00B2\u00B3\u2070-\u209F])/g, '');   /* cm ² → cm² */
       s = s.replace(/\s{2,}/g, ' ').trim();
+      s = s.replace(/(=\s*-?\d+\s*\/\s*\d+)(?=[A-Za-z])/g, '$1 ');        /* y = 2/3x → y = 2/3 x */
+      s = s.replace(/\s+(?=[\u2474-\u247D])/g, function (m, off, str) {    /* ⑴ > ⑵ < → ⑴ >, ⑵ < */
+        return str.charAt(off - 1) === ',' ? ' ' : ', ';
+      });
       s = s.replace(/^[,;]\s*/, '').replace(/[,;]$/, '');
       return s;
     }
 
-    /* 화면용: $$수식$$ 구간만 변환하고 바깥 글은 그대로 (엔티티·태그만 정리) */
-    function hyMath(src) {
-      var s = String(src == null ? '' : src);
-      if (!s) return '';
-      s = s.replace(/<br\s*\/?>/gi, ' ');
-      s = s.replace(/<[^>]*>/g, '');
-      s = s.replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
-        .replace(/&#39;/g, "'").replace(/&amp;/g, '&');
-      if (s.indexOf('$$') < 0) return hyTexMath(s.replace(/\$/g, ' '));
-      var out = [], re = /\$\$([\s\S]*?)\$\$/g, last = 0, m, matched = false;
+    /* ── 표·여러 줄 정답까지 읽는 변환기 (2026-12-01 v2) ─────────────────────
+       v1은 HTML 태그를 전부 지워 「x -3 -2 -1 0 1 2 3 해 × × × ○ × × × x = 3」처럼
+       표가 한 줄로 뭉개졌다. v2는 태그를 지우기 전에 표의 칸·행과 문단 줄바뀜을
+       자리표시(HY_CELL·HY_ROW·HY_LN)로 바꿔 두고, 아래 세 가지로 되살린다.
+         ① <table><tr><td> 가 있던 정답 → 행마다 한 줄, 칸은 「 | 」
+         ② 정답이 <span> 칸으로만 늘어선 함수표(예: 39691 13~20번) → 칸을 표 구조로
+            돌려주고, 화면에서는 미니 표로 그린다
+         ③ 문단 두 개가 붙어 내려온 정답 → 줄을 나눈다
+       일반 문항은 v1과 똑같이 한 줄로 두고, 수식 바깥 글의 띄어쓰기만 원문대로
+       살린다(「15대」「3(개)」「5월 26일」). 결과는 늘 순수 텍스트이고,
+       화면 요소는 createElement·textContent 로만 만든다(innerHTML 쓰지 않음). */
+
+    var HY_LN = '\u0003';    /* 문단·줄바꿈 자리 */
+    var HY_CELL = '\u0001';  /* 표의 칸 경계 */
+    var HY_ROW = '\u0002';   /* 표의 행 경계 */
+
+    /* 태그를 지우기 전에 표 구조를 자리표시로 옮긴다 */
+    function hyTagStruct(s) {
+      s = s.replace(/<\s*br\s*\/?\s*>/gi, HY_LN);
+      s = s.replace(/<\s*\/\s*td\s*>/gi, HY_CELL).replace(/<\s*\/\s*th\s*>/gi, HY_CELL);
+      s = s.replace(/<\s*\/\s*tr\s*>/gi, HY_ROW);
+      s = s.replace(/<\s*\/\s*(p|div|li|h1|h2|h3|h4|h5|h6)\s*>/gi, HY_LN);
+      return s;
+    }
+
+    /* 수식 바깥 글 — 원문 띄어쓰기를 살린다(15대 · 3(개) · 5월 26일). 빈 글은 '' */
+    function hyPlainRun(t) {
+      t = String(t == null ? '' : t).replace(/[\u0001\u0002]/g, ' ');
+      t = t.replace(/\$/g, '');
+      t = t.replace(/[ \t\r\n\u00a0]+/g, ' ');
+      return t.trim() ? t : '';
+    }
+
+    /* $$수식$$ 과 바깥 글로 나눈다. 글이 없이 곧바로 붙은 수식은 br(줄 경계) 표시 */
+    function hyTokenize(s) {
+      var raw = [], re = /\$\$([\s\S]*?)\$\$/g, last = 0, m;
       while ((m = re.exec(s))) {
-        matched = true;
-        var plain = s.slice(last, m.index);
-        if (plain.trim()) out.push(plain.replace(/\$\s*/g, ' ').replace(/\s+/g, ' ').trim());
-        var body = hyTexMath(m[1]);
-        if (body) out.push(body);
+        raw.push({ m: false, t: s.slice(last, m.index) });
+        raw.push({ m: true, t: hyTexMath(m[1]) });
         last = re.lastIndex;
       }
-      if (!matched) return hyTexMath(s.replace(/\$/g, ' '));
-      var tail = s.slice(last);
-      if (tail.trim()) out.push(tail.replace(/\$\s*/g, ' ').replace(/\s+/g, ' ').trim());
-      var line = out.join(' ').replace(/\s+/g, ' ').trim();
-      line = line.replace(/\s+([,;.])/g, '$1').replace(/\s*,\s*/g, ', ').trim();
-      return line || hyTexMath(s);
+      raw.push({ m: false, t: s.slice(last) });
+      var atoms = [], lastMath = false, gapRaw = '', i;
+      for (i = 0; i < raw.length; i++) {
+        var a = raw[i];
+        if (a.m) {
+          if (!a.t) continue;
+          atoms.push({ m: true, t: a.t, br: lastMath && gapRaw === '' });
+          lastMath = true;
+          gapRaw = '';
+        } else {
+          gapRaw = a.t;
+          var txt = hyPlainRun(a.t);
+          if (txt) { atoms.push({ m: false, t: txt }); lastMath = false; }
+        }
+      }
+      return atoms;
+    }
+
+    /* 한 줄 정리(쉼표·마침표 앞 공백 등) */
+    function hyMathLine(s) {
+      s = String(s == null ? '' : s).replace(/[ \t]{2,}/g, ' ');
+      s = s.replace(/\s+([,;.])/g, '$1').replace(/\s*,\s*/g, ', ');
+      s = s.replace(/(,\s*){2,}/g, ', ');
+      s = s.trim();
+      return s.replace(/^[,;]\s*/, '').replace(/[,;]$/, '');
+    }
+
+    /* 토막들을 줄 단위로 모아 정리한다 */
+    function hyAssemble(atoms) {
+      var lines = [], cur = '', i, k;
+      for (i = 0; i < atoms.length; i++) {
+        var a = atoms[i];
+        if (a.m) {
+          if (a.br) { lines.push(cur); cur = a.t; continue; }
+          cur += a.t;
+          continue;
+        }
+        if (a.t.indexOf(HY_LN) >= 0) {
+          var parts = a.t.split(HY_LN);
+          cur += parts[0];
+          for (k = 1; k < parts.length; k++) { lines.push(cur); cur = parts[k]; }
+          continue;
+        }
+        cur += a.t;
+      }
+      lines.push(cur);
+      var out = [];
+      for (i = 0; i < lines.length; i++) {
+        var L = hyMathLine(lines[i]);
+        if (L) out.push(L);
+      }
+      return out;
+    }
+
+    /* 「x = 3」처럼 답을 확정하는 토막인가 */
+    function hyIsConcl(t) {
+      return /^[A-Za-z]\s*=\s*[-0-9(]/.test(String(t || '').trim());
+    }
+
+    /* ② <span> 칸으로만 늘어선 함수표 → { concl:'x = 3', rows:[['x','-3',…],['해','×',…]] } */
+    function hySpanTable(atoms) {
+      var mid = -1, i;
+      for (i = 0; i < atoms.length; i++) {
+        if (!atoms[i].m && atoms[i].t.replace(/\s+/g, '') === '해') { mid = i; break; }
+      }
+      if (mid < 0) return null;
+      var head = [], body = [], concl = '';
+      for (i = 0; i < mid; i++) if (atoms[i].m) head.push(atoms[i].t);
+      for (i = mid + 1; i < atoms.length; i++) if (atoms[i].m) body.push(atoms[i].t);
+      if (head.length < 3 || body.length < 3) return null;
+      if (hyIsConcl(head[0])) concl = head.shift();
+      if (hyIsConcl(body[body.length - 1])) concl = body.pop();
+      if (!head.length || !body.length) return null;
+      var label = (head.length === body.length + 1) ? head.shift() : '';
+      var row1 = label ? [label].concat(head) : head;
+      return { concl: concl, rows: [row1, ['해'].concat(body)] };
+    }
+
+    /* 표 구조 → 문서용 글(칸은 「 | 」, 결론은 마지막 줄) */
+    function hyTableToText(tb) {
+      if (!tb) return '';
+      var lines = [], i;
+      for (i = 0; i < tb.rows.length; i++) lines.push(tb.rows[i].join(' | '));
+      if (tb.concl) lines.push('→ ' + tb.concl);
+      return lines.join('\n');
+    }
+
+    /* 표 한 칸의 글 */
+    function hyCellText(c) {
+      var atoms = hyTokenize(c);
+      if (!atoms.length) return hyMathLine(hyPlainRun(c));
+      return hyAssemble(atoms).join(' ');
+    }
+
+    /* ① <table><tr><td> 표 → { concl:'', rows:[[…],[…]] } */
+    function hyHtmlTable(s) {
+      var rows = String(s).split(HY_ROW), out = [], concl = '';
+      for (var i = 0; i < rows.length; i++) {
+        var cells = rows[i].split(HY_CELL), vals = [];
+        for (var j = 0; j < cells.length; j++) {
+          var v = hyCellText(cells[j]);
+          if (v) vals.push(v);
+        }
+        if (!vals.length) continue;
+        if (vals.length === 1 && !out.length && hyIsConcl(vals[0])) { concl = vals[0]; continue; }
+        out.push(vals);
+      }
+      if (!out.length) return null;
+      if (out.length < 2 && out[0].length < 2) return null;
+      return { concl: concl, rows: out };
+    }
+
+    /* 화면용 정보: { text: 한 줄·여러 줄 글, table: 표 구조 또는 null } */
+    function hyMathInfo(src) {
+      var s = String(src == null ? '' : src);
+      if (!s) return { text: '', table: null };
+      s = hyTagStruct(s);
+      s = s.replace(/<[^>]*>/g, '');
+      s = s.replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+      var atoms = hyTokenize(s), mathN = 0, i;
+      for (i = 0; i < atoms.length; i++) if (atoms[i].m) mathN++;
+      if (mathN && (s.indexOf(HY_CELL) >= 0 || s.indexOf(HY_ROW) >= 0)) {
+        var ht = hyHtmlTable(s);
+        if (ht) return { text: hyTableToText(ht), table: ht };
+      }
+      if (mathN >= 6) {
+        var st = hySpanTable(atoms);
+        if (st) return { text: hyTableToText(st), table: st };
+      }
+      if (!mathN) {
+        var plain = s.split(HY_LN), po = [];
+        for (i = 0; i < plain.length; i++) {
+          var pv = hyMathLine(hyTexMath(plain[i].replace(/\$/g, ' ')));
+          if (pv) po.push(pv);
+        }
+        return { text: po.join('\n'), table: null };
+      }
+      var text = hyAssemble(atoms).join('\n') || hyTexMath(s.replace(/[$\u0001-\u0003]/g, ' '));
+      return { text: text, table: null };
+    }
+
+    /* 화면용: 표·문단 구조를 살려 $$수식$$ 을 기호로 바꾼다 */
+    function hyMath(src) {
+      return hyMathInfo(src).text;
+    }
+
+    /* ── 빠른정답 칸 표시 (2026-12-01 v2) ─────────────────────────────────────
+       문항마다 작은 카드(칩)로 나누고, 번호는 작고 흐리게·정답은 굵게.
+       표 정답은 createElement 로 만든 미니 표로 그리고, 최종 답(x = 3)을 맨 위에
+       굵게 강조한다. 값은 전부 textContent 로만 넣는다(HTML 생성 없음). */
+    function hyMiniTable(tb) {
+      var wrap = el('div');
+      wrap.style.cssText = 'margin-top:4px;max-width:100%;overflow-x:auto';
+      var t = document.createElement('table');
+      t.style.cssText = 'border-collapse:collapse;font-size:12px;line-height:1.25;font-variant-numeric:tabular-nums';
+      for (var i = 0; i < tb.rows.length; i++) {
+        var tr = document.createElement('tr');
+        for (var j = 0; j < tb.rows[i].length; j++) {
+          var v = tb.rows[i][j];
+          var td = document.createElement(i === 0 ? 'th' : 'td');
+          td.textContent = v;
+          var css = 'border:1px solid #d5e0ea;padding:2px 6px;text-align:center;font-weight:700;' +
+            'color:#33506b;background:#fff;white-space:nowrap';
+          if (i === 0) css += ';background:#eef4fa;color:#41607c';
+          else if (j === 0) css += ';background:#f6f9fc;color:#5c7590';
+          else if (v === '○') css += ';background:#eaf7ee;color:#125c33;font-weight:900';
+          else if (v === '×') css += ';color:#8494a5';
+          td.style.cssText = css;
+          tr.appendChild(td);
+        }
+        t.appendChild(tr);
+      }
+      wrap.appendChild(t);
+      return wrap;
+    }
+
+    /* 문항 하나 → 칩 */
+    function hyAnsChip(q) {
+      var info = hyAnsInfo(q), a = info.text || '—', tb = info.table;
+      var multi = !tb && a.indexOf('\n') >= 0;
+      var chip = document.createElement('span');
+      var css = 'display:inline-flex;align-items:baseline;gap:5px;box-sizing:border-box;' +
+        'padding:3px 9px;border:1px solid #e3eaf2;border-radius:9px;background:#fff;' +
+        'font-size:12.5px;color:#16232f;min-width:0;';
+      css += (tb || multi || a.length > 20) ? 'flex:1 1 100%;' : 'flex:0 0 auto;';
+      if (tb) css += 'flex-wrap:wrap;';
+      chip.style.cssText = css;
+      var n = el('span', '', (q.seq || '') + '.');
+      n.style.cssText = 'flex:none;color:#93a1b0;font-size:11px;font-weight:700';
+      chip.appendChild(n);
+      if (tb) {
+        if (tb.concl) {
+          var c = el('span', '', tb.concl);
+          c.style.cssText = 'flex:none;font-weight:900;color:#125c33;font-size:13.5px;letter-spacing:.2px';
+          chip.appendChild(c);
+        }
+        var box = el('div');
+        box.style.cssText = 'flex:1 1 100%;min-width:0';
+        box.appendChild(hyMiniTable(tb));
+        chip.appendChild(box);
+        return chip;
+      }
+      var v = el('span', '', a);
+      v.style.cssText = 'font-weight:800;color:#16232f;' +
+        (multi ? 'white-space:pre;overflow-x:auto;max-width:100%;line-height:1.45' : 'white-space:nowrap');
+      chip.appendChild(v);
+      return chip;
     }
 
     function hyPlain(s) {
@@ -3767,14 +3996,20 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
         .replace(/\$\$/g, '').replace(/\$/g, '').replace(/\s+/g, ' ').trim();
     }
-    /* 빠른정답 한 칸 표시 — 원문(HTML+LaTeX)을 먼저 쓰고, 없으면 평문 열을 쓴다.
-       (혹시 서버가 문제 지문 HTML을 ans로 내려보내면 평문 열로 넘어가게 한다) */
+    /* 빠른정답 한 칸 — 원문(HTML+LaTeX)을 먼저 쓰고, 없으면 평문 열을 쓴다.
+       (혹시 서버가 문제 지문 HTML을 ans로 내려보내면 평문 열로 넘어가게 한다)
+       표 정답이면 { text, table } 중 table에 행·칸 구조가 함께 담긴다. */
+    function hyAnsInfo(q) {
+      if (!q) return { text: '—', table: null };
+      var src = '';
+      if (q.ans && !/question_box|cdml_question/i.test(q.ans)) src = q.ans;
+      var info = hyMathInfo(src);
+      if (!info.text) info = hyMathInfo(q.ansPlain);
+      if (!info.text) info = { text: '—', table: null };
+      return info;
+    }
     function hyAnsText(q) {
-      if (!q) return '—';
-      var a = q.ans, t = '';
-      if (a && !/question_box|cdml_question/i.test(a)) t = hyMath(a);
-      if (!t) t = hyMath(q.ansPlain);
-      return t || '—';
+      return hyAnsInfo(q).text;
     }
 
     function hyHowhyHref(p) {
@@ -3964,11 +4199,11 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       });
 
       var ansLine = el('div', 'wb-note');
-      ansLine.appendChild(el('b', '', '빠른정답 '));
-      ansLine.appendChild(document.createTextNode(questions.map(function (q) {
-        var a = hyAnsText(q);
-        return (q.seq || '') + '.' + a;
-      }).join('   ')));
+      ansLine.appendChild(el('b', '', '빠른정답'));
+      var ansGrid = el('div');
+      ansGrid.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start;margin-top:6px';
+      questions.forEach(function (q) { ansGrid.appendChild(hyAnsChip(q)); });
+      ansLine.appendChild(ansGrid);
       card.appendChild(ansLine);
 
       var row = el('div', 'wb-mr');
@@ -4029,7 +4264,11 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
           } else {
             cell.appendChild(el('div', 'mut', '이미지 없음'));
           }
-          if (kind === 'a') cell.appendChild(el('div', 'mut', '정답 ' + hyAnsText(q)));
+          if (kind === 'a') {
+            var aTxt = hyAnsText(q), aDiv = el('div', 'mut', '정답 ' + aTxt);
+            if (aTxt.indexOf('\n') >= 0) aDiv.style.whiteSpace = 'pre';
+            cell.appendChild(aDiv);
+          }
           imgBox.appendChild(cell);
         });
       }
