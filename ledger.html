@@ -538,7 +538,7 @@ function render(){
   renderNotif(admin);
 
   $('btnAdd').hidden = !admin;
-  $('btnStock').hidden = !admin;
+  $('btnStock').hidden = true;   // 시세는 매일 아침·요청 시 서버가 갱신합니다(외부 요청 권한 필요)
   var opts = (d.categories || []).map(function(c){ return c.name; });
   $('aCat').innerHTML = '<option value="">(나중에)</option>' + opts.map(function(n){
     return '<option value="' + esc(n) + '">' + esc(n) + '</option>';
@@ -556,7 +556,7 @@ function renderTwo(){
   function cls(v){ return v < 0 ? 'neg' : ''; }
   var html = '';
   html += '<div class="tw plan"><h4>고정비 포함</h4>' +
-    ln('수입', won(plan.income)) + ln('지출', won(plan.expense)) + ln('고정비', won(plan.fixed)) +
+    ln('수입(이월 포함)', won(plan.income)) + ln('지출', won(plan.expense)) + ln('고정비', won(plan.fixed)) +
     ln('이번 달 수지', won(plan.net), 'hi ' + cls(plan.net)) + '</div>';
   html += '<div class="tw act"><h4>실제 입출금</h4>' +
     ln('실수입', won(act.income)) + ln('실지출', won(act.expense)) +
