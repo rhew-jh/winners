@@ -57,7 +57,11 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .wb-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:9px}
 .wb-tab{min-height:44px;padding:0 15px;border-radius:12px;border:1px solid #d3e0ec;background:#fff;color:#2d5470;
   font-weight:900;font-size:14px}
-.wb-tab.on{background:#174777;border-color:#174777;color:#fff}
+/* 2026-12-02 (피드백 ②): 지금 보고 있는 탭을 흰 바탕 + 남색 글씨 + 주황 밑줄로 분명히 */
+.wb-tab.on{background:#fff;border-color:#174777;color:#174777;
+  box-shadow:0 0 0 2px rgba(23,71,119,.16),0 2px 6px rgba(20,40,70,.12);
+  border-bottom:3px solid var(--teal)}
+.wb-tab.on small{opacity:1;color:#3d668f}
 .wb-tab small{display:block;font-size:10.5px;font-weight:700;opacity:.75;margin-top:-2px}
 .wb-tab.admin{border-color:#f0c9a8;background:#fff7ef;color:#b45309}
 .wb-tab.admin.on{background:#b45309;border-color:#b45309;color:#fff}
@@ -358,7 +362,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .wb-anspg .wb-q-nos{display:flex;flex-wrap:wrap;gap:4px}
 /* ── 2026-11-29: 답안지 🔖 책갈피 · 마지막 보던 페이지 ── */
 .wb-anspg.flash{background:#fff6cf;box-shadow:inset 0 0 0 2px #eab308;transition:background .25s}
-/* ── 2026-11-30: 답안지 전용 교재(우등생 5-1·6-2) — 쪽마다 정답 지면 한 장을 그대로 보여 준다 ── */
+/* ── 2026-11-30: 답안지 전용 교재(우등생 5-1·6-1·6-2) — 쪽마다 정답 지면 한 장을 그대로 보여 준다 ── */
 .wb-anspg.imgpg{grid-template-columns:36px 1fr}
 .wb-anspg.imgpg>b{grid-column:2}
 .wb-anspg.imgpg .wb-ansimg{grid-column:1 / -1;display:block;width:100%;height:auto;margin-top:5px;
@@ -454,7 +458,9 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .wb-tabb{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;min-height:38px;padding:0 8px 0 12px;
   border-radius:9px;border:1px solid #2c5a8c;background:#173f6b;color:#dbe9f8;font-size:13.5px;
   font-weight:900;max-width:220px;cursor:pointer;text-decoration:none;white-space:nowrap}
-.wb-tabb.cur{background:#fff;border-color:#fff;color:#0f355f}
+.wb-tabb.cur{background:#fff;border-color:#fff;color:#0f355f;
+  box-shadow:0 0 0 2px #ffd0a8,0 2px 8px rgba(0,0,0,.28)}
+.wb-tabb.cur span{font-weight:900}
 .wb-tabb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wb-tabb i{font-style:normal;font-size:15px;color:#8fb4d8;padding:0 2px;line-height:1}
 .wb-tabb.cur i{color:#7a93ad}
@@ -1087,13 +1093,69 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       var name = tabName(k);
       var w = null;
       try { w = global.open(href, name); } catch (e) { }
-      if (w) { try { w.focus(); } catch (e) { } return true; }
-      /* 새 창이 막힌 브라우저(네이버 인앱 등)는 같은 창에서 연다 — 위 탭바로 돌아올 수 있다. */
-      var dirty = 0;
-      try { dirty = Object.keys(W.dirty || {}).length; } catch (e) { }
-      if (dirty && !global.confirm('이 브라우저는 새 탭이 막혀 있어 같은 창에서 엽니다.\n저장하지 않은 체크가 있으면 [변경된 쪽 한 번에 저장]을 먼저 눌러 주세요.\n이동할까요?')) return false;
+      if (w && !w.closed) { try { w.focus(); } catch (e) { } return true; }
+      /* 2026-12-02 (피드백 ②): 새 창이 막힌 브라우저(인앱)에서는 같은 창에서 연다.
+         예전에는 저장 안 한 체크가 있으면 확인창을 띄워 [취소]를 누르면 아무 일도 일어나지 않았고,
+         [확인]을 눌러도 그 체크가 사라졌다. 지금은 체크를 창에 보관해 두고 묻지 않고 바로 넘어간다. */
+      var outside = !/^math-wrong\.html/.test(String(href || ''));
+      if (outside) {   /* 하와이매쓰 홈페이지 같은 바깥 주소는 이 창을 띠날 수 있으니 한 번 묻는다 */
+        if (!global.confirm('새 탭이 막혀 있어 이 창에서 엽니다.\n지금 보던 화면이 바뀝니다.\n이동할까요?')) return false;
+      }
+      try { stashUnsaved(); } catch (e) { }
       global.location.href = href;
       return true;
+    }
+    /* ── 저장 안 한 체크 보관소 (2026-12-02 피드백 ②③) ─────────────────
+       새 탭이 막힌 브라우저에서는 탭을 누를 때마다 이 창이 그 화면으로 넘어간다.
+       그때 아직 저장하지 않은 O/X 를 창(탭 키)별로 localStorage 에 잠깐 맡겨 두고,
+       같은 화면으로 돌아오면 그대로 되살린다(서버에 쓰지 않는다 — 선생님이 [저장]을 눌러야 저장). */
+    var LS_UND = 'wmath_wb_unsaved_v1';
+    function stashUnsaved() {
+      try {
+        var keys = Object.keys(W.dirty || {});
+        if (!keys.length || !W.student || !W.book) return 0;
+        var all = load(LS_UND) || {};
+        var pages = {}, n = 0;
+        keys.forEach(function (k) {
+          var p = W.pages.filter(function (x) { return x.key === k; })[0];
+          if (!p || pages[p.page]) return;
+          pages[p.page] = { nos: pageNosUnion(p.page), att: attText(pageAttUnion(p.page)) };
+          n++;
+        });
+        if (!n) return 0;
+        all[curTabKey()] = { sid: String(W.student.id), bookId: String(W.book.bookId),
+                            at: Date.now(), pages: pages };
+        store(LS_UND, all);
+        return n;
+      } catch (e) { return 0; }
+    }
+    function unstashUnsaved() {
+      try {
+        var all = load(LS_UND) || {};
+        var v = all[curTabKey()];
+        if (!v || !W.student || !W.book) return 0;
+        if (String(v.sid) !== String(W.student.id) || String(v.bookId) !== String(W.book.bookId)) return 0;
+        delete all[curTabKey()];
+        store(LS_UND, all);
+        var n = 0;
+        Object.keys(v.pages || {}).forEach(function (pg) {
+          var rec = v.pages[pg] || {}, set = {};
+          (rec.nos || []).forEach(function (no) { set[String(no)] = true; });
+          pageRows(pg).forEach(function (p) {
+            var m = {};
+            p.nos.forEach(function (no) { if (set[String(no)]) m[no] = true; });
+            W.marks[p.key] = m;
+            W.att[p.key] = attLoad(rec.att || '');
+            W.dirty[p.key] = 1;
+            n++;
+          });
+        });
+        if (!n) return 0;
+        updateBatch();
+        renderMatrix();
+        wSay('저장하지 않고 넘어왔던 ' + Object.keys(v.pages).length + '쪽 체크를 그대로 되살렸습니다 — 확인하고 [저장]을 눌러 주세요.');
+        return n;
+      } catch (e) { return 0; }
     }
     /* 3차(2026-11-28): 「선생님 화면」은 탭바의 첫 칸으로 늘 붙박이 —
        답안지·채점·오답지 화면에서도 한 번에 선생님 화면으로 돌아올 수 있다. */
@@ -1144,6 +1206,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         if (ev && (!ev.key || ev.key === TABK)) { try { paintTabs(); } catch (e) { } }
       });
     } catch (e) { }
+    /* 2026-12-02 (피드백 ②): 창을 닫거나 뒤로 가도 저장 전 체크를 잃지 않게 잠깐 맡겨 둔다 */
+    try { global.addEventListener('pagehide', function () { try { stashUnsaved(); } catch (e) { } }); } catch (e) { }
 
     /* ═══════════════ 로그인 ═══════════════ */
     var loginWrap = el('div', 'wb-login');
@@ -1771,6 +1835,23 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 
     var wHost = panelEls.wrong;
     var LS_LAST = 'wmath_wb_last_v1';   /* 마지막으로 보던 학생·교재 (재로드·탭 복귀 시 복원) */
+    /* 2026-12-02 (피드백 ③): 학생마다 마지막에 본 교재를 따로 기억한다.
+       예전에는 김소은 학생의 교재가 임하린 학생 화면에 그대로 남아 엉뚱한 교재로 채점됐다. */
+    var LS_STUBK = 'wmath_wb_stubook_v1';
+    function stuBookGet(sid) {
+      if (!sid) return '';
+      var a = load(LS_STUBK) || {};
+      return String(a[String(sid)] || '');
+    }
+    function stuBookPut(sid, bid) {
+      if (!sid) return;
+      var a = load(LS_STUBK) || {};
+      if (bid) a[String(sid)] = String(bid); else delete a[String(sid)];
+      store(LS_STUBK, a);
+    }
+    function bookById(id) {
+      return (S.books || []).filter(function (x) { return String(x.bookId) === String(id || ''); })[0] || null;
+    }
     function saveLast() {
       if (!W.student) return;
       try { store(LS_LAST, { sid: W.student.id, bookId: W.book ? W.book.bookId : '', at: Date.now() }); } catch (e) { }
@@ -1896,7 +1977,24 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       hint: '학년 → 학생 → 교재 순서로 눌러 주세요.',
       hw: true,
       newTab: true,
-      onStudent: function (s) { paintMeta(s); saveLast(); saveSelNow(); if (W.book) loadPages(); else renderMatrix(); },
+      onStudent: function (s) {
+        /* 2026-12-02 (피드백 ③): 학생을 바꾸면 그 학생이 마지막에 보던 교재로 맞춘다.
+           (학생이 그대로면 지금 고른 교재를 그대로 둔다 — 같은 학생을 다시 누를 때 초기화되지 않게)
+           예전에는 앞 학생의 교재가 그대로 남아, 김소은(쎈 중1-1) 뒤에 누른 임하린도 쎈 중1-1 로 떴다. */
+        var prevId = W.student ? String(W.student.id) : '';
+        if (prevId && String(s.id) !== prevId) {
+          try { stashUnsaved(); } catch (e) { }
+          var wantBid = stuBookGet(s.id) || String((selGet('one:' + s.id) || {}).bookId || '');
+          var nb = bookById(wantBid);
+          W.book = nb || null;
+          try { if (wPick) wPick.setBook(nb ? nb.bookId : '', false); } catch (e2) { }
+          if (!nb) { W.pages = []; W.quick = {}; W.units = {}; W.from = ''; W.to = ''; }
+        }
+        paintMeta(s);
+        if (s && W.book) stuBookPut(s.id, W.book.bookId);
+        saveLast(); saveSelNow();
+        if (W.book) loadPages(); else renderMatrix();
+      },
       onGrade: function () {
         /* P1-1: 학년을 바꾸면 이전 학생의 오답·교재·표를 바로 지운다
            2차(2026-11-28): 교재 선택까지 초기화한다(이전 학년 교재·표가 남든 문제) */
@@ -1917,6 +2015,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       },
       onBook: function (b) {
         W.book = b || null;
+        if (W.student) stuBookPut(W.student.id, b ? b.bookId : '');
         W.seq++;
         W.marks = {}; W.saved = {}; W.att = {}; W.quick = {}; W.pages = []; W.units = {};
         W.rep = {}; W.tags = {};
@@ -2305,6 +2404,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         });
       });
       renderMatrix();
+      /* 2026-12-02 (피드백 ②): 탭을 넘길 때 맡겨 둔 저장 전 체크가 있으면 되살린다(서버 응답 뒤 한 번만) */
+      if (!fromCache) { try { unstashUnsaved(); } catch (e) { } }
     }
     function quickOf(page, no) {
       var q = W.quick[String(page)];
@@ -3549,7 +3650,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
        · O/X 저장 → 상태 「채점완료」 = 화면 「O·X 저장됨」, 목록에 그대로 남는다.
        · 「오답완료」를 눌렀을 때만 목록에서 정리된다(시트 기록은 남는다).
        · GAS 캐시를 타지 않는다 — 민정 비서가 시트에 적재하면 새로고침만으로 바로 보인다. */
-    var HY = { loaded: false, papers: [], counts: {}, classes: [], cls: '', showDone: false, busy: false };
+    var HY = { loaded: false, papers: [], counts: {}, classes: [], cls: '', grade: '', showDone: false, busy: false };
     var HY_SC_COLOR = {
       '미채점': 'background:#eef2f7;color:#5b6b7c',
       '채점완료': 'background:#eaf7ee;color:#125c33',
@@ -4184,7 +4285,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     hyTools.appendChild(hyReload);
     hyTools.appendChild(hyDoneChip);
     hyCard.appendChild(hyTools);
-    var hyClsChips = el('div', 'wb-chips');
+    var hyClsChips = el('div', 'wb-chips hy-grades');
     hyClsChips.style.marginTop = '6px';
     hyCard.appendChild(hyClsChips);
     var hySum = el('div', 'wb-status', '불러오는 중…');
@@ -4215,7 +4316,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       hySum.className = 'wb-status';
       hySum.textContent = '불러오는 중…';
       srv('w62HyList', {
-        pin: pinArg(), admin: S.admin, cls: HY.cls || '',
+        pin: pinArg(), admin: S.admin, cls: '',
         includeDone: HY.showDone ? 'Y' : 'N'
       }).then(function (r) {
         HY.busy = false;
@@ -4223,7 +4324,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         HY.papers = r.papers || [];
         HY.counts = r.counts || {};
         HY.classes = r.classes || [];
-        if (HY.cls && HY.classes.indexOf(HY.cls) < 0) HY.cls = '';
+        if (HY.cls && HY.classes.indexOf(HY.cls) < 0) HY.cls = '';   /* 2026-12-02: 학년 칩으로 바뀌어 cls 서버 필터는 쓰지 않는다 */
         hyPaint();
       }).catch(function (e) {
         HY.busy = false;
@@ -4231,32 +4332,68 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         hySum.textContent = e.message;
       });
     }
+    /* 2026-12-02 (피드백 ④): 하와이매쓰도 반 이름 대신 학년으로 나눈다(숙제오답체크와 같게).
+       문제지의 학생 이름을 선생님 화면 명단(S.students)과 맞춰 학년을 얻고,
+       명단에 없으면 반 이름('중2B(907)')에서 학년만 읽는다. */
+    function hyGradeOf(p) {
+      var nm = String((p && p.student) || '');
+      var hit = null;
+      (S.students || []).forEach(function (s) { if (!hit && String(s.name) === nm) hit = s; });
+      if (hit) return gradeToken(hit.grade || '') || '';
+      var m = /(초|중|고)\s*([1-6])/.exec(String((p && p.cls) || ''));
+      return m ? m[1] + m[2] : '';
+    }
     function hyPaint() {
       hyClsChips.innerHTML = '';
-      var bAll = btn('wb-chip' + (HY.cls ? '' : ' on'), '전체');
-      bAll.onclick = function () { HY.cls = ''; hyLoad(true); };
+      hyClsChips.appendChild(el('span', 'wb-lbl', '학년'));
+      var all = HY.papers || [];
+      var list = [], seen = {};
+      all.forEach(function (p) {
+        var g = hyGradeOf(p) || '학년 미등록';
+        if (!seen[g]) { seen[g] = 0; list.push(g); }
+        seen[g]++;
+      });
+      list.sort(function (a, b) { return gradeOrder(a) - gradeOrder(b) || a.localeCompare(b); });
+      var bAll = btn('wb-chip' + (HY.grade ? '' : ' on'), '전체');
+      bAll.onclick = function () { HY.grade = ''; hyPaint(); };
       hyClsChips.appendChild(bAll);
-      HY.classes.forEach(function (c) {
-        var b = btn('wb-chip' + (HY.cls === c ? ' on' : ''), c);
-        b.onclick = function () { HY.cls = c; hyLoad(true); };
+      list.forEach(function (g) {
+        var b = btn('wb-chip' + (HY.grade === g ? ' on' : ''), g);
+        b.appendChild(el('small', '', String(seen[g])));
+        b.onclick = function () { HY.grade = (HY.grade === g ? '' : g); hyPaint(); };
         hyClsChips.appendChild(b);
+      });
+      var rows = HY.grade
+        ? all.filter(function (p) { return (hyGradeOf(p) || '학년 미등록') === HY.grade; })
+        : all;
+      /* 학년 → 이름 순서로 보여 준다(같은 학생의 문제지 여러 장은 나란히) */
+      rows = rows.slice().sort(function (a, b) {
+        var ga = gradeOrder(hyGradeOf(a) || ''), gb = gradeOrder(hyGradeOf(b) || '');
+        if (ga !== gb) return ga - gb;
+        var c = String(a.student || '').localeCompare(String(b.student || ''), 'ko');
+        return c || String(a.card).localeCompare(String(b.card));
       });
       var c = HY.counts || {};
       hySum.className = 'wb-status';
       hySum.textContent = '미채점 ' + (c['미채점'] || 0) + ' · O·X 저장됨 ' + (c['채점완료'] || 0) +
-        ' · 오답완료 ' + (c['오답완료'] || 0) + (HY.showDone ? '' : ' (오답완료는 숨김)');
+        ' · 오답완료 ' + (c['오답완료'] || 0) + (HY.showDone ? '' : ' (오답완료는 숨김)') +
+        (HY.grade ? ' · ' + HY.grade + ' ' + rows.length + '장' : '');
       hyList.innerHTML = '';
-      if (!HY.papers.length) {
-        hyList.appendChild(el('div', 'wb-empty',
-          '아직 하와이매쓰 출제가 없습니다.\n민정 비서가 시트 「하와이매쓰_출제_v1」에 적재하면 [🔄 새로 불러오기]로 바로 보입니다.'));
+      if (!rows.length) {
+        hyList.appendChild(el('div', 'wb-empty', HY.papers.length
+          ? '이 학년에 남은 문제지가 없습니다. 위 학년 칩에서 [전체]를 누르면 모두 보입니다.'
+          : '아직 하와이매쓰 출제가 없습니다.\n민정 비서가 시트 「하와이매쓰_출제_v1」에 적재하면 [🔄 새로 불러오기]로 바로 보입니다.'));
         return;
       }
-      HY.papers.forEach(function (p) { hyList.appendChild(hyRow(p)); });
+      rows.forEach(function (p) { hyList.appendChild(hyRow(p)); });
     }
     function hyRow(p) {
       var it = el('div', 'wb-item');
       var top = el('div');
-      top.appendChild(el('b', '', p.cls + ' · ' + p.student));
+      var g = hyGradeOf(p);
+      /* 2026-12-02 (피드백 ④): 반 이름 대신 학년으로 표기(반 이름은 마우스를 올리면 보인다) */
+      top.appendChild(el('b', '', (g ? g + ' · ' : '') + p.student));
+      top.title = '반 ' + (p.cls || '') + (g ? ' · 학년 ' + g : '');
       top.appendChild(document.createTextNode(' ' + (p.title || '')));
       it.appendChild(top);
       var meta = el('div');
@@ -4331,7 +4468,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       card.style.borderTop = '3px solid var(--teal)';
       card.appendChild(el('div', 'wb-h2', paper.student + ' · ' + paper.title));
       var meta = el('div');
-      meta.appendChild(hyPill(paper.cls, 'background:#f4f7fb;color:#41607c'));
+      var gA = hyGradeOf(paper);
+      meta.appendChild(hyPill(gA || paper.cls, 'background:#f4f7fb;color:#41607c'));
       meta.appendChild(hyPill(hyTypeName(paper.type), 'background:#f4f7fb;color:#41607c'));
       meta.appendChild(hyPill(questions.length + '문항', 'background:#f4f7fb;color:#41607c'));
       var stPill = hyPill(hyStatusText(paper.status), HY_SC_COLOR[paper.status] || '');
@@ -4341,9 +4479,14 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       meta.appendChild(el('span', 'mut', 'study_card ' + paper.card));
       card.appendChild(meta);
 
+      /* 2026-12-02 (피드백 ①): 채점 기본값을 「전부 맞음(○)」으로 둔다 — 선생님은 틀린 문항만 ✕로 누른다.
+         이미 저장된 O/X 가 있는 문제지는 저장된 값을 그대로 살려 덮어쓰지 않는다. */
+      var savedOx = (paper.ox || []).map(function (v) { return String(v == null ? '' : v).toLowerCase(); });
+      var hasSavedOx = savedOx.some(function (v) { return v === 'o' || v === 'x'; });
       var marks = questions.map(function (q, i) {
-        var v = paper.ox && paper.ox[i] ? String(paper.ox[i]).toLowerCase() : '';
-        return (v === 'o' || v === 'x') ? v : '';
+        var v = savedOx[i] || '';
+        if (v === 'o' || v === 'x') return v;
+        return hasSavedOx ? '' : 'o';
       });
 
       var ansLine = el('div', 'wb-note');
@@ -4357,6 +4500,13 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       var row = el('div', 'wb-mr');
       row.style.borderBottom = '0';
       row.style.padding = '10px 2px';
+      /* 2026-12-02 (피드백 ①): 이 판이 어떻게 채워져 있는지 한 줄로 알려 준다 */
+      var oxNote = el('div', 'wb-note');
+      oxNote.textContent = hasSavedOx
+        ? '저장된 O/X를 그대로 불러왔습니다 — 고친 뒤 [O/X 저장]을 누를 때만 덮어씁니다.'
+        : '기본은 모두 맞음(○)입니다 — 틀린 문항만 ✕로 눌러 주세요.';
+      oxNote.style.cssText = 'padding:0 2px 8px;font-weight:800;color:' + (hasSavedOx ? '#12508f' : '#1d7d70');
+      row.appendChild(oxNote);
       var list = el('div', 'wb-nos');
       var bEls = [];
       questions.forEach(function (q, idx) {
@@ -4368,8 +4518,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         b.appendChild(n);
         b.appendChild(c);
         b.onclick = function () {
-          var cur = marks[idx];
-          marks[idx] = cur === '' ? 'o' : (cur === 'o' ? 'x' : '');
+          /* 틀림(✕) ↔ 맞음(○) 두 상태만 오간다 */
+          marks[idx] = marks[idx] === 'x' ? 'o' : 'x';
           paintMark(idx);
         };
         bEls.push(b);
@@ -4432,15 +4582,13 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 
       var bar = el('div', 'wb-chips');
       bar.style.marginTop = '8px';
-      var bAllO = btn('wb-btn2', '전체 ○');
-      bAllO.onclick = function () { marks = marks.map(function () { return 'o'; }); questions.forEach(function (q, i) { paintMark(i); }); };
-      var bAllX = btn('wb-btn2', '전체 ✕');
-      bAllX.onclick = function () { marks = marks.map(function () { return 'x'; }); questions.forEach(function (q, i) { paintMark(i); }); };
-      var bClear = btn('wb-btn2 ghost', '비우기');
-      bClear.onclick = function () { marks = marks.map(function () { return ''; }); questions.forEach(function (q, i) { paintMark(i); }); };
+      var bAllO = btn('wb-btn2', '전체 맞음 ○');
+      bAllO.onclick = function () { questions.forEach(function (q, i) { marks[i] = 'o'; paintMark(i); }); };
+      var bAllX = btn('wb-btn2', '전체 틀림 ✕');
+      bAllX.onclick = function () { questions.forEach(function (q, i) { marks[i] = 'x'; paintMark(i); }); };
       var bSave = btn('wb-save', 'O/X 저장');
       var bDone = btn('wb-btn2 ghost', paper.status === '오답완료' ? '오답완료됨' : '오답완료');
-      bar.appendChild(bAllO); bar.appendChild(bAllX); bar.appendChild(bClear);
+      bar.appendChild(bAllO); bar.appendChild(bAllX);
       bar.appendChild(bSave); bar.appendChild(bDone);
       if (!opt.hideBig) {
         var bBig = btn('wb-mini', '↗ 새 탭에서 크게');
@@ -4483,6 +4631,11 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
             fillPill.style.cssText = 'display:inline-block;border-radius:20px;padding:2px 9px;font-size:11.5px;font-weight:900;margin:0 4px 2px 0;' + (HY_FILL_COLOR[paper.fill] || '');
           }
           say(r.message || 'O/X 저장 완료', 'ok');
+          try {
+            oxNote.textContent = '저장했습니다 — 고친 뒤 다시 [O/X 저장]을 누르면 덮어씁니다.';
+            oxNote.style.color = '#12508f';
+            oxNote.style.fontWeight = '800';
+          } catch (e) { }
           if (opt.onSaved) { try { opt.onSaved(paper); } catch (e) { } }
         }).catch(function (e) {
           bSave.disabled = false;
@@ -4891,8 +5044,10 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       var id = W.book ? W.book.bookId : '';
       var href = ansHrefOf(id);
       var k = 'ans:' + id;
-      /* 교재를 아직 안 골랐으면 빈 답안지 화면만 연다 — 교재를 고를 때 그 교재 탭이 생긴다 */
-      if (id) tabAdd(k, '📖 ' + W.book.title, href);
+      /* 2026-12-02 (피드백 ②): 교재를 아직 안 골랐어도 「열린 탭」에 답안지 칸을 만들어 둔다.
+         예전에는 빈 답안지 창이 탭 목록에 없어서 지금 보는 화면이 흰색으로 표시되지 않고,
+         다른 창에서 다시 찾아갈 길도 없었다. */
+      tabAdd(k, id ? ('📖 ' + W.book.title) : '📖 답안지', href);
       if (openNamed(href, k)) wSay('답안지를 새 탭에서 열었습니다. (탭 이름 = 교재명 · 위 「열린 탭」으로 복귀)');
     }
     function openPaperTab(it, s) {
@@ -4918,7 +5073,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     }
 
     /* ═══════════════ 교사용 답안지 탭 (?mode=answers) ═══════════════ */
-    /* 2026-11-30: 답안지 전용 교재(우등생 수학실력 5-1·6-2)
+    /* 2026-11-30: 답안지 전용 교재(우등생 수학실력 5-1·6-1·6-2)
        — 실서버 교재표(WINNERS_수학교재_구조_v1 / w62WbRoster·w62WbPages)에 넣지 않고
          ans_img/manifest.json 의 answerBooks · books[쪽]["*"] 만으로 「답안지 보기」에서 연다.
          (문항·빠른정답이 없는 정답 지면 스캔이라 시트에 넣으면 다른 27권 목록·문항 수·사진채점에
@@ -4959,7 +5114,9 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       root.innerHTML = '';
       /* 3차(2026-11-28): 답안지 화면에서도 맨 위 「열린 탭」 바가 사라지지 않도록 먼저 되붙인다.
          (예전에는 root.innerHTML='' 로 탭바가 같이 지워져 돌아갈 길이 없었다) */
+      /* 2026-12-02 (피드백 ②): 교재를 아직 안 골랐어도 탭 칸을 만들어 둔다(현재 탭 흰색 표시·돌아올 길). */
       if (bid) tabAdd('ans:' + bid, '📖 ' + bookTitleOf(bid), ansHrefOf(bid));
+      else tabAdd('ans:', '📖 답안지', ansHrefOf(''));
       /* 2026-11-29: 이 창의 이름을 답안지 탭 키로 맞춘다 — 빈 답안지 창에서 교재를 고르면 아래 loadBook 이 다시 맞춘다 */
       try { global.name = tabName('ans:' + (bid || '')); } catch (e) { }
       paintTabs();
@@ -5003,7 +5160,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       bar2.appendChild(lastEl);
       root.appendChild(bar2);
       root.appendChild(bmBar);
-      var st = el('div', 'wb-status', '교재를 고르면 답안지가 나옵니다. 교재마다 새 탭으로 열리니 위 「열린 탭」에서 오가세요. (O/X 체크 없이 답만 보는 화면입니다 · 우등생 5-1·6-2는 정답 지면만 보는 교재입니다)');
+      var st = el('div', 'wb-status', '교재를 고르면 답안지가 나옵니다. 교재마다 새 탭으로 열리니 위 「열린 탭」에서 오가세요. (O/X 체크 없이 답만 보는 화면입니다 · 우등생 5-1·6-1·6-2는 정답 지면만 보는 교재입니다)');
       root.appendChild(st);
       var host = el('div', 'wb-mx');
       root.appendChild(host);
@@ -5128,7 +5285,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         render();
         paintBm();
         st.className = 'wb-status';
-        st.textContent = '교재를 고르면 답안지가 나옵니다. 교재마다 새 탭으로 열리니 위 「열린 탭」에서 오가세요. (O/X 체크 없이 답만 보는 화면입니다 · 우등생 5-1·6-2는 정답 지면만 보는 교재입니다)';
+        st.textContent = '교재를 고르면 답안지가 나옵니다. 교재마다 새 탭으로 열리니 위 「열린 탭」에서 오가세요. (O/X 체크 없이 답만 보는 화면입니다 · 우등생 5-1·6-1·6-2는 정답 지면만 보는 교재입니다)';
       }
 
       /* 마지막 보던 쪽 저장 — 스크롤이 멈추면 0.5초 뒤 한 번만 적는다 */
@@ -5310,6 +5467,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         ansBk.setBook(b.bookId, false);
         document.title = b.title;
         tabAdd('ans:' + b.bookId, '📖 ' + b.title, ansHrefOf(b.bookId));
+        tabDel('ans:');   /* 빈 답안지 칸은 지운다(같은 화면 두 칸 방지) */
         try { global.name = tabName('ans:' + b.bookId); } catch (e) { }
         try { global.history.replaceState(null, '', ansHrefOf(b.bookId)); } catch (e) { }
         paintTabs();
@@ -5341,6 +5499,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
           document.title = (D.book.title || '답안지');
           tabAdd('ans:' + (D.book.bookId || id), '📖 ' + (D.book.title || '답안지'),
                  ansHrefOf(D.book.bookId || id));
+          tabDel('ans:');   /* 빈 답안지 칸은 지운다(같은 화면 두 칸 방지) */
           /* 빈 답안지 창에서 교재를 골랐으면 창 이름도 그 교재 탭으로 바꿔 둔다(중복 창 방지) */
           try { global.name = tabName('ans:' + (D.book.bookId || id)); } catch (e) { }
           /* 빈 답안지 화면에서 교재를 골랐으면 주소에도 교재를 적어 둔다(새로고쳐도 그 교재, 탭 표시도 맞음) */
@@ -5401,7 +5560,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 
       Promise.all([ensureRoster(), ansOnlyLoad()]).then(function (rr) {
         var ok = !!rr[0];
-        /* 답안지 전용 교재(우등생 5-1·6-2)는 실서버 교재표에 없어도 이 탭의 교재 칸에 넣는다 */
+        /* 답안지 전용 교재(우등생 5-1·6-1·6-2)는 실서버 교재표에 없어도 이 탭의 교재 칸에 넣는다 */
         var extra = ANS_ONLY.list.map(function (b) {
           return { bookId: b.bookId, title: b.title + ' (정답 지면)', grade: b.grade || '', ansOnly: true };
         });
