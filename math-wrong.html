@@ -694,14 +694,19 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     }
     return supHtml(s);
   }
-  /* 2026-11-29: 정답이 그림인 문항 — (그림) 뿐 아니라 「풀이 15쪽」·「풀이 참조」도
-     같은 그림 팝업(ans-img.js)으로 연다. 그림이 아직 없으면 팝업에서 「그림 준비 중」 안내가 뜼다. */
+  /* 2026-12-01: 그림 버튼은 두 경우에만 만든다.
+     ① ans_img/manifest.json 에 실제 그림이 등록된 문항 — markFigChips() 가 맡는다.
+     ② 답이 그림을 가리키는 표시일 때 — (그림)·[그림]·(그래프)·[그래프]·(수직선)·(도형),
+        또는 「풀이 15쪽」·「풀이 참조」처럼 풀이 쪽을 가리키는 답.
+     「그림그래프」·「띠그래프」·「막대그래프」·「꺾은선그래프」·「도형」·「표」처럼 낱말 안에
+     들어 있기만 한 순수 텍스트 답은 글자 그대로 보여 준다(그림이 없어 「그림 준비 중」이 뜨던 원인). */
   function ansIsFig(q) {
     var s = String(q == null ? '' : q).trim();
     if (!s) return false;
-    if (/그림|이미지|그래프|수직선|도형/.test(s)) return true;
-    if (/(^|[\s(\[])(표|도표)([\s)\]]|$)/.test(s)) return true;   /* '표'는 낱말일 때만 */
-    return /풀이\s*\d+\s*쪽|풀이\s*참조/.test(s);
+    /* 괄호로 감싼 그림 표시 — 답 자체가 그림·그래프라는 명시적 지시 */
+    if (/[(\[]\s*(그림|그래프|이미지|도형|수직선)\s*[)\]]/.test(s)) return true;
+    /* 「풀이 15쪽」·「풀이 참조」처럼 답 대신 풀이 쪽을 가리키는 경우 */
+    return /풀이\s*\d+\s*쪽|풀이\s*참조|그림\s*참조|그래프\s*참조/.test(s);
   }
   /* manifest 에 그림이 걸린 문항은 정답 글자와 상관없이 눌러 볼 수 있게 바꾼다.
      (그림·그래프·풀이 N쪽처럼 글자로만 적힌 답도 실제 그림이 있으면 버튼) */
@@ -3694,6 +3699,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       var s = String(src == null ? '' : src);
       s = s.replace(/\\{2,}/g, '\\');                 /* 시트에 이중으로 들어간 역슬래시 정리 */
       s = s.replace(/\\(rm|mathrm|text|textrm|textbf|textsf|texttt|mathit|mathbf|mathsf|mathtt|bf|it|sf|tt|displaystyle|textstyle|scriptstyle)\b/g, ' ');
+      s = s.replace(/\\hspace\*?\s*\{[^{}]*\}/g, ' ');   /* \hspace{1.2pt} — 정답HTML 전용 간격 명령 */
+      s = s.replace(/\\vspace\*?\s*\{[^{}]*\}/g, ' ');
       s = s.replace(/\\(left|right|bigl|bigr|Bigl|Bigr|big|Big|bigg|Bigg|mathstrut|limits|nolimits)(?![A-Za-z])\s*/g, '');
       s = s.replace(/\\(,|;|:|!| )/g, ' ').replace(/\\(quad|qquad)\b/g, ' ');
       s = s.replace(/\\(ge|le|ne|to|in)(?![A-Za-z])/g, function (all, n) { return HY_TEX_MAP[n] || all; });
@@ -3736,6 +3743,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       s = s.replace(/\s+(?=[\u2474-\u247D])/g, function (m, off, str) {    /* ⑴ > ⑵ < → ⑴ >, ⑵ < */
         return str.charAt(off - 1) === ',' ? ' ' : ', ';
       });
+      s = s.replace(/\(\s*\)/g, '( )');                /* () → ( ) */
       s = s.replace(/^[,;]\s*/, '').replace(/[,;]$/, '');
       return s;
     }
@@ -3958,20 +3966,44 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       return wrap;
     }
 
-    /* 문항 하나 → 칩 */
-    function hyAnsChip(q) {
+    /* 문항 하나 → 칩 (2026-12-01 v3)
+       · 정답 열이 「해설참고」여도 정답HTML(ansHtml)에서 뽑은 실제 답을 그대로 보인다.
+       · 답이 너무 길거나(4줄 초과·120자 초과) 정답HTML에도 답이 없으면 「해설참고」로 두고,
+         칩을 누르면 해설 팝업(정답 글 + 표 + 정답 이미지)을 연다.
+       · 값은 전부 textContent 로만 넣는다(HTML 문자열 삽입 없음). */
+    function hyAnsChip(q, paper) {
       var info = hyAnsInfo(q), a = info.text || '—', tb = info.table;
+      var ref = !!info.ref || !!info.long;
       var multi = !tb && a.indexOf('\n') >= 0;
-      var chip = document.createElement('span');
+      var canOpen = !!(q && (q.ansHtml || q.ansImg));
+      var chip = document.createElement(canOpen ? 'button' : 'span');
+      if (canOpen) {
+        chip.type = 'button';
+        chip.className = 'wb-anschip';
+        chip.setAttribute('aria-label', (q.seq || '') + '번 정답·해설 보기');
+        chip.onclick = function () { hyAnsDialog(q, paper); };
+      }
       var css = 'display:inline-flex;align-items:baseline;gap:5px;box-sizing:border-box;' +
         'padding:3px 9px;border:1px solid #e3eaf2;border-radius:9px;background:#fff;' +
-        'font-size:12.5px;color:#16232f;min-width:0;';
-      css += (tb || multi || a.length > 20) ? 'flex:1 1 100%;' : 'flex:0 0 auto;';
+        'font:inherit;font-size:12.5px;color:#16232f;min-width:0;text-align:left;';
+      if (canOpen) css += 'cursor:pointer;';
+      if (ref) css += 'border-style:dashed;border-color:#cfe3e6;background:#f8fcfc;';
+      css += (tb || multi || a.length > 20 || ref) ? 'flex:1 1 100%;' : 'flex:0 0 auto;';
       if (tb) css += 'flex-wrap:wrap;';
       chip.style.cssText = css;
       var n = el('span', '', (q.seq || '') + '.');
       n.style.cssText = 'flex:none;color:#93a1b0;font-size:11px;font-weight:700';
       chip.appendChild(n);
+      if (ref) {
+        var r = el('span', '', '해설참고');
+        r.style.cssText = 'font-weight:700;color:#5c7590';
+        chip.appendChild(r);
+        var hint = el('span', '', '해설');
+        hint.style.cssText = 'flex:none;font-size:10.5px;font-weight:800;color:#0f6b64;' +
+          'background:#e5f4f2;border-radius:6px;padding:1px 5px';
+        chip.appendChild(hint);
+        return chip;
+      }
       if (tb) {
         if (tb.concl) {
           var c = el('span', '', tb.concl);
@@ -3991,22 +4023,138 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       return chip;
     }
 
+    /* ── 해설 팝업 (2026-12-01 v3) ───────────────────────────────────────────
+       해설참고 칩(또는 아무 정답 칩)을 누르면 정답HTML을 글자·표로 바꾼 답과
+       정답 이미지를 한 화면에 띄운다. HTML 문자열은 그대로 넣지 않고,
+       글은 textContent, 표는 createElement, 이미지는 https + 정답지 호스트만 허용. */
+    var hyDlgHost = null;
+    var hyDlgOpener = null;
+    function hyImgSafe(u) {
+      u = String(u == null ? '' : u).trim();
+      return /^https:\/\/img\.classcube\.co\.kr\//i.test(u) ? u : '';
+    }
+    function hyDlgClose() {
+      if (!hyDlgHost) return;
+      hyDlgHost.classList.add('hide');
+      if (hyDlgOpener && hyDlgOpener.focus) { try { hyDlgOpener.focus(); } catch (e) { } }
+      hyDlgOpener = null;
+    }
+    function hyAnsDialog(q, paper) {
+      var info = hyAnsInfo(q);
+      if (!hyDlgHost) {
+        var stale = document.getElementById('hyAnsDlg');   /* 화면을 다시 그렸을 때 남은 팝업 정리 */
+        if (stale && stale.parentNode) stale.parentNode.removeChild(stale);
+        hyDlgHost = el('div', 'wb-modal hide');
+        hyDlgHost.id = 'hyAnsDlg';
+        hyDlgHost.setAttribute('role', 'dialog');
+        hyDlgHost.setAttribute('aria-modal', 'true');
+        hyDlgHost.setAttribute('aria-label', '정답·해설');
+        document.body.appendChild(hyDlgHost);
+        hyDlgHost.onclick = function (e) { if (e.target === hyDlgHost) hyDlgClose(); };
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape' && hyDlgHost && !hyDlgHost.classList.contains('hide')) hyDlgClose();
+        });
+      }
+      hyDlgOpener = document.activeElement;
+      while (hyDlgHost.firstChild) hyDlgHost.removeChild(hyDlgHost.firstChild);
+      var box = el('div', 'wb-modal-box');
+      box.style.cssText = 'max-height:86vh;display:flex;flex-direction:column';
+      box.appendChild(el('div', 'wb-modal-tt',
+        (paper && paper.student ? paper.student + ' · ' : '') + (q.seq || '') + '번'));
+      box.appendChild(el('div', 'wb-modal-sub',
+        (paper && paper.title ? paper.title : '') + (paper && paper.cls ? ' · ' + paper.cls : '')));
+      var body = el('div');
+      body.style.cssText = 'overflow:auto;min-height:0;padding-right:2px';
+      var ttl = el('div', '', '정답');
+      ttl.style.cssText = 'font-size:11.5px;font-weight:800;color:#93a1b0;letter-spacing:.4px';
+      body.appendChild(ttl);
+      if (info.ref) {
+        var note = el('div', '', '정답 열과 정답HTML에 확정된 답이 없어 「해설참고」로 표시했습니다. 아래 정답 이미지로 확인해 주세요.');
+        note.style.cssText = 'font-size:13px;color:#5c7590;line-height:1.5;margin:4px 0 2px';
+        body.appendChild(note);
+      } else {
+        var aTxt = el('div', '', info.text);
+        aTxt.style.cssText = 'font-size:15px;font-weight:800;color:#16232f;line-height:1.5;' +
+          'white-space:pre-wrap;word-break:break-word;margin:4px 0 2px';
+        body.appendChild(aTxt);
+        if (info.table) {
+          var tw = el('div');
+          tw.style.cssText = 'margin-top:6px;overflow-x:auto';
+          tw.appendChild(hyMiniTable(info.table));
+          body.appendChild(tw);
+        }
+        if (info.src === 'ansHtml') {
+          var sub = el('div', '', '정답 칸에는 「해설참고」로 적혀 있어, 정답HTML에서 답을 가져왔습니다.');
+          sub.style.cssText = 'font-size:11.5px;color:#8fa0b1;margin-top:3px';
+          body.appendChild(sub);
+        }
+      }
+      var img = hyImgSafe(q && q.ansImg);
+      var imgTtl = el('div', '', '정답 이미지');
+      imgTtl.style.cssText = 'font-size:11.5px;font-weight:800;color:#93a1b0;letter-spacing:.4px;margin-top:12px';
+      body.appendChild(imgTtl);
+      if (img) {
+        var im = document.createElement('img');
+        im.src = img;
+        im.alt = (q.seq || '') + '번 정답 이미지';
+        im.loading = 'lazy';
+        im.style.cssText = 'display:block;max-width:100%;border:1px solid #e4ebf3;border-radius:10px;margin-top:5px;background:#fff';
+        body.appendChild(im);
+        var lnk = document.createElement('a');
+        lnk.href = img;
+        lnk.target = '_blank';
+        lnk.rel = 'noopener';
+        lnk.textContent = '새 창에서 크게 보기';
+        lnk.style.cssText = 'display:inline-block;margin-top:6px;font-size:12.5px;font-weight:700;color:#0f6b64';
+        body.appendChild(lnk);
+      } else {
+        body.appendChild(el('div', 'mut', '정답 이미지가 없습니다.'));
+      }
+      box.appendChild(body);
+      var foot = el('div', 'wb-modal-foot');
+      var bClose = btn('wb-btn2', '닫기');
+      bClose.onclick = hyDlgClose;
+      foot.appendChild(bClose);
+      box.appendChild(foot);
+      hyDlgHost.appendChild(box);
+      hyDlgHost.classList.remove('hide');
+      try { bClose.focus(); } catch (e) { }
+    }
+
+
     function hyPlain(s) {
       return String(s == null ? '' : s).replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ')
         .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
         .replace(/\$\$/g, '').replace(/\$/g, '').replace(/\s+/g, ' ').trim();
     }
-    /* 빠른정답 한 칸 — 원문(HTML+LaTeX)을 먼저 쓰고, 없으면 평문 열을 쓴다.
-       (혹시 서버가 문제 지문 HTML을 ans로 내려보내면 평문 열로 넘어가게 한다)
-       표 정답이면 { text, table } 중 table에 행·칸 구조가 함께 담긴다. */
+    /* 빠른정답 한 칸 (2026-12-01 v3)
+       정답 열(ans)이 「해설참고」·빈 값이어도 정답HTML(ansHtml)에 실제 답이 있으면
+       그 답을 먼저 보여 준다(시트 123행). 정답HTML에도 「해설참고/풀이 참조」뿐이거나
+       너무 길어(4줄 이상·120자 초과) 빠른정답으로 줄일 수 없으면 ref/long 으로 알려
+       칩이 해설 팝업을 열게 한다.
+       표 정답이면 { table } 에 행·칸 구조가 함께 담긴다. */
+    var HY_REF_RE = /^(해설\s*참고|풀이\s*참[고조]|정답\s*없음|정답\s*없슴|없음|모름|미정|—|-)$/;
+    function hyIsRefText(s) {
+      var p = hyPlain(s);
+      return !p || HY_REF_RE.test(p);
+    }
     function hyAnsInfo(q) {
-      if (!q) return { text: '—', table: null };
-      var src = '';
-      if (q.ans && !/question_box|cdml_question/i.test(q.ans)) src = q.ans;
-      var info = hyMathInfo(src);
-      if (!info.text) info = hyMathInfo(q.ansPlain);
-      if (!info.text) info = { text: '—', table: null };
-      return info;
+      if (!q) return { text: '—', table: null, ref: false, long: false, src: '', more: false };
+      var ansHtml = String(q.ansHtml == null ? '' : q.ansHtml);
+      var ansImg = String(q.ansImg == null ? '' : q.ansImg);
+      var info = { text: '', table: null }, src = '';
+      if (!hyIsRefText(q.ans)) { info = hyMathInfo(q.ans); if (info.text) src = 'ans'; }
+      if (!info.text && !hyIsRefText(ansHtml)) {
+        var hi = hyMathInfo(ansHtml);
+        if (hi.text) { info = hi; src = 'ansHtml'; }
+      }
+      if (!info.text && !hyIsRefText(q.ansPlain)) { info = hyMathInfo(q.ansPlain); if (info.text) src = 'ansPlain'; }
+      var ref = !info.text;
+      var text = ref ? '해설참고' : info.text;
+      var lines = text.indexOf('\n') >= 0 ? text.split('\n') : [text];
+      var long = !info.table && (lines.length > 3 || text.length > 120);
+      return { text: text, table: info.table || null, ref: ref, long: long,
+               src: ref ? '' : src, more: !!(ansHtml || ansImg) };
     }
     function hyAnsText(q) {
       return hyAnsInfo(q).text;
@@ -4202,7 +4350,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       ansLine.appendChild(el('b', '', '빠른정답'));
       var ansGrid = el('div');
       ansGrid.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start;margin-top:6px';
-      questions.forEach(function (q) { ansGrid.appendChild(hyAnsChip(q)); });
+      questions.forEach(function (q) { ansGrid.appendChild(hyAnsChip(q, paper)); });
       ansLine.appendChild(ansGrid);
       card.appendChild(ansLine);
 
