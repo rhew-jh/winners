@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#b4526a">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>홈트 다이어리 — 매일 15~25분</title>
+<title>홈트 다이어리 — 하루 1개 풀 루틴</title>
 <style>
   :root{
     --rose:#b4526a; --rose-d:#93415a; --rose-l:#f7e9ee;
@@ -25,7 +25,6 @@
   .wrap{max-width:460px;margin:0 auto;padding:0 13px}
   @media (min-width:820px){ .wrap{max-width:720px} }
 
-  /* 공통 */
   .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
         padding:14px 15px;margin:10px 0;box-shadow:0 1px 2px rgba(80,30,50,.04)}
   .card h3{margin:0 0 10px;font-size:13.5px;color:var(--rose-d);letter-spacing:-.01em;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -66,7 +65,6 @@
   .lockmsg{min-height:18px;font-size:12.5px;color:var(--red);margin-top:12px}
   .lockfoot{font-size:11.5px;color:var(--muted);margin-top:24px;line-height:1.6}
 
-  /* 헤더 */
   header{background:linear-gradient(160deg,#b4526a,#93415a);color:#fff;padding:14px 0 15px;
          border-radius:0 0 22px 22px;box-shadow:0 2px 12px rgba(120,40,70,.18)}
   .hrow{display:flex;align-items:center;gap:10px}
@@ -78,7 +76,6 @@
   .dotst{width:7px;height:7px;border-radius:50%;background:#8fe0b4;display:inline-block}
   .dotst.off{background:#f2c9d3}
 
-  /* 탭 */
   nav.tabs{position:sticky;top:0;z-index:20;background:rgba(251,247,249,.97);backdrop-filter:blur(6px);
     display:flex;gap:4px;padding:9px 10px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
   nav.tabs::-webkit-scrollbar{display:none}
@@ -86,64 +83,85 @@
     padding:8px 9px;border-radius:10px;white-space:nowrap;cursor:pointer;font-family:inherit}
   nav.tabs button.on{background:var(--rose-l);color:var(--rose-d)}
 
-  /* 오늘 */
-  .daychips{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;padding-bottom:3px}
-  .daychips::-webkit-scrollbar{display:none}
-  .dchip{flex:1 0 auto;min-width:44px;border:1px solid var(--line);background:#fff;border-radius:12px;
-    padding:7px 0 8px;text-align:center;cursor:pointer;font-family:inherit;color:var(--ink)}
-  .dchip b{display:block;font-size:12.5px;font-weight:800}
-  .dchip span{display:block;font-size:10.5px;color:var(--muted);margin-top:1px}
-  .dchip.today{border-color:var(--rose)}
-  .dchip.on{background:var(--rose);border-color:var(--rose);color:#fff}
-  .dchip.on span{color:#fbe4ea}
-  .dchip .ok{color:var(--green);font-weight:800}
-  .dchip.on .ok{color:#c8f2d8}
+  /* 주간 스트립 */
+  .weekstrip{display:flex;gap:4px;padding:1px 0 1px}
+  .weekstrip::-webkit-scrollbar{display:none}
+  .wday{flex:1 1 0;min-width:0;border:1px solid var(--line);background:#fff;border-radius:11px;
+    padding:6px 0 6px;text-align:center;cursor:pointer;font-family:inherit;color:var(--ink)}
+  .wday b{display:block;font-size:12px;font-weight:800}
+  .wday i{display:block;font-style:normal;font-size:9px;color:var(--muted);margin-top:1px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.02em}
+  .wday .ck{display:block;font-size:10px;color:var(--green);font-weight:800;height:12px}
+  .wday.today{border-color:var(--rose)}
+  .wday.on{background:var(--rose);border-color:var(--rose);color:#fff}
+  .wday.on i{color:#fbe4ea}
+  .wday.on .ck{color:#c8f2d8}
 
+  /* 오늘 히어로 */
   .hero{background:linear-gradient(150deg,#fff,#fdf4f7);border:1px solid #f0dfe6}
   .hero .kick{font-size:11.5px;font-weight:800;color:var(--rose);letter-spacing:.02em}
-  .hero h2{margin:4px 0 2px;font-size:21px;letter-spacing:-.03em}
+  .hero h2{margin:4px 0 2px;font-size:20px;letter-spacing:-.03em;line-height:1.3;word-break:keep-all}
   .hero .sub{font-size:12.5px;color:var(--muted);margin-bottom:10px}
-  .meta{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:10px 0}
+
+  /* 플레이어 */
+  .player{position:relative;width:100%;padding-top:56.25%;border-radius:14px;overflow:hidden;background:#14101a;margin:4px 0 10px}
+  .player > img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:.88}
+  .player .mask{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.55))}
+  .player .pbtn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    width:64px;height:64px;border-radius:50%;border:0;background:rgba(200,60,86,.94);color:#fff;
+    font-size:24px;line-height:1;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35);font-family:inherit}
+  .player .plab{position:absolute;left:12px;right:12px;bottom:11px;color:#fff;font-size:12px;font-weight:800;
+    text-shadow:0 1px 6px rgba(0,0,0,.6)}
+  .player .plab span{display:block;font-size:11px;font-weight:600;color:#f4e3e9}
+  .player iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .player .spin2{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px}
+
+  .meta{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:8px 0}
   .meta div{background:#fff;border:1px solid var(--line);border-radius:11px;padding:7px 8px;text-align:center}
-  .meta b{display:block;font-size:13px;font-weight:800}
+  .meta b{display:block;font-size:13px;font-weight:800;word-break:keep-all;line-height:1.3}
   .meta span{font-size:10.5px;color:var(--muted)}
   .equip{font-size:12.5px;background:#fff;border:1px dashed #e8d3db;border-radius:11px;padding:9px 11px;margin:8px 0}
   .equip b{color:var(--rose-d)}
 
-  .donebar{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
-  .donebar .btn{flex:1 1 140px}
+  .cues{margin:9px 0 2px;padding:0;list-style:none}
+  .cues li{position:relative;padding-left:18px;font-size:12.8px;color:#463c4b;margin:4px 0;line-height:1.45}
+  .cues li:before{content:"·";position:absolute;left:6px;color:var(--rose);font-weight:900}
+  .warnline{font-size:12px;color:var(--red);background:#fff7f7;border:1px solid #f6dedb;border-radius:10px;padding:8px 10px;margin-top:8px}
+
+  .donebar{display:flex;gap:8px;align-items:center;margin-top:11px;flex-wrap:wrap}
+  .btn.done{width:100%;font-size:15.5px;padding:15px 14px;min-height:52px}
   .minwrap{display:flex;gap:6px;align-items:center;margin-top:9px}
   .minwrap input{width:74px;flex:0 0 74px}
   .minwrap label{font-size:12px;color:var(--muted);font-weight:700;white-space:nowrap}
   input[type=text],input[type=number],input[type=password],input[type=date],textarea,select{
     font-family:inherit;font-size:15px;color:var(--ink);background:#fff;border:1px solid var(--line);
     border-radius:10px;padding:10px 11px;width:100%}
-  textarea{min-height:62px;resize:vertical;line-height:1.45}
+  textarea{min-height:58px;resize:vertical;line-height:1.45}
   label.f{display:block;font-size:11.5px;font-weight:800;color:var(--muted);margin:8px 0 4px}
 
-  details.step{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:7px 0;background:#fff}
-  details.step[open]{background:#fffafc;border-color:#efd9e2}
-  details.step summary{cursor:pointer;font-size:13.5px;font-weight:800;list-style:none;display:flex;gap:7px;align-items:center}
-  details.step summary::-webkit-details-marker{display:none}
-  details.step summary .no{width:20px;height:20px;border-radius:50%;background:var(--rose-l);color:var(--rose-d);
-    font-size:11px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
-  .stp{margin:8px 0 0;font-size:13px;line-height:1.55}
-  .stp dt{font-weight:800;font-size:11.5px;color:var(--rose-d);margin-top:7px}
-  .stp dd{margin:1px 0 0;color:#463c4b}
-  .stp dd.warn{color:var(--red)}
+  /* 계획 흐름 */
+  .flow{display:flex;flex-direction:column;gap:2px}
+  .flowrow{display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px dashed var(--line)}
+  .flowrow:last-child{border-bottom:0}
+  .flowrow .n{flex:0 0 52px;font-size:10.5px;font-weight:900;color:#fff;background:var(--rose);
+    border-radius:7px;padding:4px 0;text-align:center}
+  .flowrow .n.g{background:var(--green)} .flowrow .n.b{background:var(--blue)} .flowrow .n.a{background:var(--amber)}
+  .flowrow .tx{flex:1;min-width:0;font-size:12.5px;color:#463c4b}
+  .flowrow .tx b{display:block;font-size:13.2px;color:var(--ink);word-break:keep-all}
+  .flowrow button{flex:0 0 auto;border:1px solid var(--line);background:#fff;color:var(--rose-d);
+    font-size:11.5px;font-weight:800;border-radius:9px;padding:6px 9px;cursor:pointer;font-family:inherit}
 
-  .vid{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:13px;padding:9px;margin:8px 0;background:#fff}
-  .vid .th{position:relative;width:104px;flex:0 0 104px;border:0;padding:0;background:#000;border-radius:9px;overflow:hidden;cursor:pointer;height:62px}
-  .vid .th img{width:100%;height:100%;object-fit:cover;display:block;opacity:.92}
-  .vid .th .play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px;text-shadow:0 1px 6px rgba(0,0,0,.6)}
-  .vid .vi{flex:1;min-width:0}
-  .vid .vi b{display:block;font-size:12.5px;font-weight:800;line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-  .vid .vi span{font-size:11px;color:var(--muted)}
-  .vid .acts{display:flex;flex-direction:column;gap:5px;flex:0 0 auto}
-  .frame{position:relative;width:100%;padding-top:56.25%;border-radius:13px;overflow:hidden;background:#000;margin:8px 0}
-  .frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-  .ytlink{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:800;color:var(--red);text-decoration:none;
-    border:1px solid #f3d6d3;background:#fff7f7;border-radius:9px;padding:7px 9px}
+  /* 주간 표 */
+  .wkrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f5eef1;font-size:12.5px}
+  .wkrow:last-child{border-bottom:0}
+  .wkrow .d{flex:0 0 30px;font-weight:900;color:var(--muted)}
+  .wkrow .t{flex:1;min-width:0}
+  .wkrow .t b{display:block;font-size:13px;word-break:keep-all}
+  .wkrow .t span{font-size:11px;color:var(--muted)}
+  .wkrow .f{flex:0 0 auto;font-size:10.5px;font-weight:800;border-radius:7px;padding:3px 7px;
+    background:var(--rose-l);color:var(--rose-d)}
+  .wkrow.on{background:#fdf1f5;border-radius:10px;margin:1px -6px;padding:9px 6px}
+  .wkrow .ok{color:var(--green);font-weight:900}
 
   .gauge{display:flex;gap:9px;margin-top:2px}
   .gauge .g{flex:1;background:#fff;border:1px solid var(--line);border-radius:12px;padding:9px 10px;text-align:center}
@@ -153,9 +171,9 @@
   .bar > i{display:block;height:100%;border-radius:999px;background:var(--rose);transition:width .35s}
   .bar.ok > i{background:var(--green)}
 
-  /* 몸무게 */
   .wbig{display:flex;align-items:baseline;gap:6px}
   .wbig input{font-size:30px;font-weight:900;letter-spacing:-.03em;width:132px;text-align:right;padding:4px 8px;border-radius:10px}
+  .wbig input::placeholder{color:#d8ccd3;font-weight:600}
   .wbig span{font-size:14px;font-weight:800;color:var(--muted)}
   .diffgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:10px}
   .diffgrid div{background:#fff;border:1px solid var(--line);border-radius:11px;padding:8px;text-align:center}
@@ -165,9 +183,8 @@
   .chart{width:100%;height:auto;display:block;margin-top:8px}
   .meal{margin-top:4px}
 
-  /* 내일 추천 */
   .rec-hero{background:linear-gradient(150deg,#fff,#f6f0fb);border:1px solid #e7dff3}
-  .rec-hero h2{font-size:19px;margin:5px 0 4px;letter-spacing:-.03em;line-height:1.35}
+  .rec-hero h2{font-size:18px;margin:5px 0 4px;letter-spacing:-.03em;line-height:1.35}
   .modechip{display:inline-block;font-size:11.5px;font-weight:800;border-radius:999px;padding:4px 10px}
   .m-rest{background:#eaf1fc;color:#2a5aa8}
   .m-bonus{background:var(--amber-bg);color:var(--amber)}
@@ -175,21 +192,14 @@
   .m-keep{background:var(--green-bg);color:var(--green)}
   .reason{font-size:12.5px;background:#fff;border:1px solid var(--line);border-radius:11px;padding:9px 11px;margin:7px 0;line-height:1.5}
   .reason b{color:var(--rose-d)}
-  .planline{display:flex;gap:9px;align-items:flex-start;padding:9px 0;border-bottom:1px dashed var(--line)}
-  .planline:last-child{border-bottom:0}
-  .planline .tag{flex:0 0 auto;font-size:10.5px;font-weight:800;background:var(--rose-l);color:var(--rose-d);
-    border-radius:7px;padding:3px 7px;margin-top:1px}
-  .planline .tx{flex:1;font-size:13px}
-  .planline .tx b{display:block;font-size:13.5px}
 
-  /* 로드맵 */
   .phase{border-left:3px solid var(--rose);padding:2px 0 2px 11px;margin:12px 0 4px}
   .phase b{font-size:13.5px}
   .phase span{display:block;font-size:11.5px;color:var(--muted)}
   .wk{display:flex;gap:9px;align-items:center;padding:8px 0;border-bottom:1px solid #f5eef1;font-size:12.5px}
   .wk:last-child{border-bottom:0}
   .wk .n{flex:0 0 40px;font-weight:900;color:var(--muted);font-size:12px}
-  .wk .w{flex:0 0 62px;font-weight:900;font-variant-numeric:tabular-nums}
+  .wk .w{flex:0 0 60px;font-weight:900;font-variant-numeric:tabular-nums}
   .wk .m{flex:1;color:#4b4150;min-width:0}
   .wk.cur{background:#fdf1f5;border-radius:9px;padding:9px 6px;margin:2px -6px}
   .wk.cur .n{color:var(--rose-d)}
@@ -208,9 +218,9 @@
     overflow:auto;max-height:260px;white-space:pre;-webkit-overflow-scrolling:touch}
   ol.guide{margin:6px 0 10px;padding-left:19px;font-size:12.5px;line-height:1.65}
   ol.guide li{margin-bottom:4px}
-  .kv{display:flex;justify-content:space-between;font-size:12.5px;padding:6px 0;border-bottom:1px solid #f5eef1}
+  .kv{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;padding:6px 0;border-bottom:1px solid #f5eef1}
   .kv:last-child{border-bottom:0}
-  .kv b{font-weight:800}
+  .kv b{font-weight:800;text-align:right}
 </style>
 </head>
 <body>
@@ -220,7 +230,7 @@
   <div class="lockbox">
     <div class="logo">🧘‍♀️</div>
     <h1>홈트 다이어리</h1>
-    <p>매일 15~25분 · 비밀번호 4자리를 눌러 주세요</p>
+    <p>하루 1개 풀 루틴 · 비밀번호 4자리를 눌러 주세요</p>
     <div class="pindots" id="dots"><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i></div>
     <div class="keys" id="keys">
       <button class="key" data-k="1">1</button><button class="key" data-k="2">2</button><button class="key" data-k="3">3</button>
@@ -229,7 +239,7 @@
       <button class="key fn" data-k="clear">지움</button><button class="key" data-k="0">0</button><button class="key fn" data-k="back">⌫</button>
     </div>
     <div class="lockmsg" id="lockmsg"></div>
-    <div class="lockfoot">처음 비밀번호는 <b>0625</b> 입니다.<br>[연동 설정]에서 바꿀 수 있어요.</div>
+    <div class="lockfoot">처음 비밀번호는 <b>0625</b> 입니다.<br>[설정]에서 바꿀 수 있어요.</div>
   </div>
 </section>
 
@@ -248,16 +258,16 @@
 
   <nav class="tabs" id="tabs">
     <button data-tab="today" class="on">오늘 운동</button>
-    <button data-tab="body">몸무게·식단</button>
     <button data-tab="next">내일 추천</button>
+    <button data-tab="body">기록·식단</button>
     <button data-tab="road">16주 로드맵</button>
     <button data-tab="set">설정</button>
   </nav>
 
   <div class="wrap">
     <section id="v-today" class="view"></section>
-    <section id="v-body" class="view" hidden></section>
     <section id="v-next" class="view" hidden></section>
+    <section id="v-body" class="view" hidden></section>
     <section id="v-road" class="view" hidden></section>
     <section id="v-set" class="view" hidden></section>
     <p class="foot">운동은 몸이 아프면 바로 멈추고, 무리하지 않는 선에서 해 주세요.<br>기록은 이 폰에 자동 저장되고, 시트를 연결하면 구글에도 함께 저장됩니다.</p>
@@ -597,153 +607,130 @@ function out(obj) {
 
 <script>
 /* ==================================================================
-   지희 님 홈트 다이어리
+   홈트 다이어리 — 하루 1개 풀 루틴(15~20분) 따라하기
    · 데이터는 이 폰(localStorage)에 바로 저장됩니다.
-   · [연동 설정]에 Apps Script 웹앱 주소를 넣으면 구글 시트와도 동기화됩니다.
+   · [설정]에 Apps Script 웹앱 주소를 넣으면 구글 시트와도 동기화됩니다.
    ================================================================== */
 
-/* ---------------- 7일 루틴 ---------------- */
-var ROUTINES = {
+/* ---------------- 주간 계획 (7일 로테이션) ----------------
+   원칙
+   1) 같은 부위를 연달아 자극하지 않는다 — 하체 → 상체 → 코어 순환
+   2) 유산소는 주 2회(월·금), 서로 다른 영상으로 자극을 바꾼다
+   3) 강한 날과 가벼운 날을 섞는다 — 토 벽필라테스(저강도), 일 회복
+   4) 하루에 영상은 1개. 그 1개를 처음부터 끝까지 따라한다
+   ------------------------------------------------------------ */
+var PLAN = {
   mon: {
-    key:'mon', day:'월요일', short:'스텝박스 유산소',
-    title:'스텝박스 유산소', sub:'무릎 부담 적은 계단 유산소 — 걷기보다 2배',
-    timeMin:20, time:'약 20분', level:'초급~중급', focus:'하체 · 심폐',
-    equip:'스텝박스(높이 15~20cm), 운동화, 물',
-    why:'계속 발을 들어 올리는 동작이라 만보 걷기보다 칼로리 소모가 크고, 무릎 충격은 적어요. 집에서도 층간소음 걱정이 거의 없습니다.',
-    videos:[{id:'efDUK1GRqpg', title:'만보 걷기 대신 이 동작 — 무릎 부담 없는 스텝박스 운동', ch:'인간미 넘치는 건강멘토', min:'약 20분'}],
-    steps:[
-      {t:'워밍업 (3분)', how:'스텝박스 옆에서 제자리 걷기 → 발목·무릎 원 그리기 → 양팔 앞뒤로 흔들기.', point:'발바닥 전체로 바닥을 딛고 어깨 힘은 빼 주세요.', breath:'코로 들이쉬고 입으로 길게 내쉬기.', caution:'어지럽거나 무릎이 아프면 바로 멈추세요.'},
-      {t:'기본 스텝업 (4분)', how:'오른발로 스텝 위에 올라가 왼발을 모아 올라갔다가, 오른발부터 내려옵니다. 30초마다 시작 발을 바꿔요.', point:'무릎이 발끝보다 안쪽으로 들어가지 않게, 상체는 살짝 세워 둡니다.', breath:'올라갈 때 내쉬고, 내려올 때 들이쉬기.', caution:'발끝만 걸치지 말고 발바닥 전체를 스텝 위에.'},
-      {t:'사이드 스텝 (3분)', how:'스텝 옆에 서서 오른발로 옆으로 올라가 왼발을 모아 섰다가, 다시 옆으로 내려옵니다. 좌우 8번씩 번갈아요.', point:'옆으로 오르내릴 때 골반이 흔들리지 않게 배에 힘을 주세요.', breath:'몸을 들어 올릴 때 내쉬기.', caution:'스텝 모서리에 걸리지 않게 발 위치를 확인하세요.'},
-      {t:'스텝업 + 무릎 들기 (4분)', how:'스텝 위로 올라가면서 반대쪽 무릎을 배꼽 높이까지 들어 올렸다 내려옵니다.', point:'허리를 젖히지 말고, 무릎을 들 때 배에 힘을 유지하세요.', breath:'무릎 들 때 내쉬기.', caution:'허리 통증이 있으면 무릎 들기 높이를 낮추세요.'},
-      {t:'스텝 위 스쿼트 (3분)', how:'스텝 위에 두 발로 서서 엉덩이를 뒤로 빼며 살짝 앉았다 일어납니다(무릎이 90도까지 가지 않게).', point:'무릎과 발끝 방향을 같게, 체중은 발뒤꿈치 쪽으로.', breath:'앉을 때 들이쉬고 일어설 때 내쉬기.', caution:'균형이 흔들리면 스텝에서 내려와 바닥에서 하세요.'},
-      {t:'마무리 스트레칭 (3분)', how:'스텝 앞에서 종아리·허벅지 뒤쪽을 천천히 늘려 줍니다. 한쪽 20초씩 두 번.', point:'숨을 참지 말고 늘어나는 느낌까지만.', breath:'내쉬면서 조금씩 더 늘리기.', caution:'반동으로 튕기지 마세요.'}
-    ]
+    key:'mon', day:'월요일', short:'전신 유산소', tag:'유산소', mini:'유산소',
+    title:'모닝 전신 유산소 20분', sub:'뛰지 않아 층간소음 없이 온몸을 크게 움직이는 유산소',
+    focus:'전신 · 심폐', level:'초급', timeMin:21,
+    equip:'요가매트, 물 (운동화는 편한 것으로)',
+    why:'한 주를 여는 날은 관절 부담이 적은 전신 유산소로 심폐를 깨웁니다. 점프가 없어 아침에도, 아래층 걱정 없이 할 수 있어요.',
+    cues:['처음 3분은 몸이 데워질 때까지 천천히','숨이 차면 20초 멈춰 서서 호흡 고르기','마지막 2분은 팔을 크게 써서 마무리'],
+    caution:'무릎·발목이 아프면 발을 넓게 딛고 속도를 줄이세요.',
+    video:{ id:'Nhgx_qkXinM', len:'20:47', ch:'빅씨스 Bigsis',
+      title:'아침 딱 20분으로 하루를 상쾌하게! ☀️모닝 20분 전신운동 홈트 - NO 층간소음',
+      disp:'모닝 20분 전신운동 — NO 층간소음' }
   },
   tue: {
-    key:'tue', day:'화요일', short:'벽 필라테스 + 덤벨 팔뚝',
-    title:'벽 필라테스 + 덤벨 팔뚝', sub:'코어 잡는 벽 필라테스 15분 뒤 팔뚝 정리 7분',
-    timeMin:22, time:'약 22분', level:'초급', focus:'코어 · 어깨 · 팔뚝',
-    equip:'벽, 요가매트, 분홍 덤벨(0.5~1kg)',
-    why:'벽을 짚고 하면 균형이 잡혀 허리 부담이 적고, 코어를 계속 깨워 두는 효과가 있어요. 앉아서 어깨가 굳은 날에 특히 좋습니다.',
-    videos:[
-      {id:'5HlbOHKXLkc', title:'15분 매트 필라테스 홈트 — 벽에서 하는 필라테스', ch:'필라비 labee', min:'약 15분'},
-      {id:'SmFjy_sVdjM', title:'7분 만에 탈탈 털어버리는 덤벨 운동 (팔뚝)', ch:'빵느', min:'약 7분'}
-    ],
-    steps:[
-      {t:'벽 짚고 스탠딩 롤다운 (2분)', how:'벽에서 한 발짝 떨어져 손바닥을 벽에 대고, 턱을 당긴 채 척추를 하나씩 말아 아래로 내려갔다가 천천히 올라옵니다.', point:'고개는 숙이되 목은 길게, 배는 살짝 넣어 주세요.', breath:'내려갈 때 내쉬고 올라올 때 들이쉬기.', caution:'어지러우면 절반까지만 내려가세요.'},
-      {t:'벽 등 대고 스쿼트 (3분)', how:'등과 엉덩이를 벽에 붙이고, 무릎이 90도가 되기 전까지만 천천히 앉았다 일어납니다.', point:'무릎이 발끝을 넘지 않게, 발뒤꿈치로 바닥을 밀어 주세요.', breath:'앉으며 들이쉬고 일어서며 내쉬기.', caution:'무릎에서 소리나 통증이 있으면 깊이를 줄이세요.'},
-      {t:'벽 푸시업 (3분)', how:'벽에서 두 발짝 떨어져 손바닥을 어깨 높이로 짚고, 팔꿈치를 45도로 굽혀 가슴을 벽으로 보냅니다.', point:'날개뼈를 모으고 어깨가 귀 쪽으로 올라가지 않게.', breath:'밀 때 내쉬기.', caution:'손목이 아프면 주먹을 쥐고 벽을 짚어 보세요.'},
-      {t:'벽 사이드 레그 리프트 (3분)', how:'벽을 짚고 서서 다리를 옆으로 들어 올렸다 내립니다. 좌우 30초씩 두 번.', point:'골반이 옆으로 기울지 않게, 발끝은 정면을 향하게.', breath:'다리를 들 때 내쉬기.', caution:'허리가 아프면 다리 높이를 낮추세요.'},
-      {t:'벽 대고 까치발 (2분)', how:'벽을 짚고 발뒤꿈치를 최대한 들었다가 3초 세고 천천히 내립니다.', point:'발목 안쪽이 무너지지 않게, 종아리로 버티기.', breath:'들 때 내쉬고 내릴 때 들이쉬기.', caution:'발목이 아프면 두 발을 살짝 벌려 하세요.'},
-      {t:'덤벨 팔뚝 정리 (7분)', how:'분홍 덤벨을 들고 ① 팔꿈치 붙인 컬 ② 옆으로 레터럴 레이즈 ③ 팔 뒤쪽 킥백 ④ 머리 위 프레스를 30초씩 번갈아 합니다.', point:'팔을 흔들어 반동을 주지 말고, 천천히 끝까지 버티는 데 집중하세요.', breath:'무게를 들 때 내쉬고 내릴 때 들이쉬기.', caution:'어깨가 아프면 레터럴 레이즈는 빼세요.'},
-      {t:'마무리 스트레칭 (2분)', how:'벽 짚고 어깨·등·팔뚝을 늘려 줍니다.', point:'어깨를 으쓱한 상태로 끝내지 말고 힘을 풀어 주세요.', breath:'길게 내쉬며 긴장 풀기.', caution:'-'}
-    ]
+    key:'tue', day:'화요일', short:'힙업', tag:'힙업', mini:'힙업',
+    title:'힙업 20분 — 처진 엉덩이 끌어올리기', sub:'매트에서 엉덩이 근육만 집중해서 자극하는 루틴',
+    focus:'엉덩이 · 하체 후면', level:'초급~중급', timeMin:20,
+    equip:'요가매트, (선택) 루프밴드',
+    why:'전신 유산소 다음 날은 하체 후면(엉덩이)을 집중 자극합니다. 앉아 지내며 힘이 빠진 엉덩이를 깨우면 허리 부담도 줄고 라인이 올라갑니다.',
+    cues:['브리지·킥백에서 엉덩이에 손을 대고 힘이 들어오는지 확인','허리를 젖히지 말고 갈비뼈를 내린 채로','한쪽씩 할 때는 좌우를 똑같이'],
+    caution:'허리가 아프면 다리를 드는 높이를 낮추세요.',
+    video:{ id:'1XM7z2y3SvA', len:'19:44', ch:'힙으뜸',
+      title:'[ENG] 🔥힙업보장🔥엉덩이 폭파시키는 20분 힙운동ㅣ베스트힙업운동ㅣ애플힙',
+      disp:'엉덩이 폭파시키는 20분 힙운동' }
   },
   wed: {
-    key:'wed', day:'수요일', short:'케틀벨 전신',
-    title:'케틀벨 전신 지방연소', sub:'민트 2kg으로 시작 → 익숙해지면 하늘색 4kg',
-    timeMin:15, time:'약 15분', level:'중급', focus:'전신 · 탄력',
-    equip:'케틀벨 2kg(민트), 4kg(하늘색), 요가매트',
-    why:'한 동작에 여러 근육이 같이 쓰여 짧은 시간에 칼로리 소모가 큰 운동이에요. 영상은 영어지만 동작 위주라 그대로 따라 하시면 됩니다.',
-    videos:[{id:'CQ9EOjV90w8', title:'15 Min Full Body Kettlebell Workout for Beginners', ch:'HASfit', min:'약 15분'}],
-    steps:[
-      {t:'케틀벨 스윙 (3분)', how:'발을 어깨너비로 벌리고 케틀벨을 두 손으로 잡아 다리 사이로 보냈다가, 엉덩이를 앞으로 밀며 가슴 높이까지 들어 올립니다.', point:'절대 팔로 들지 말고 엉덩이 힘으로. 등은 곧게, 시선은 정면.', breath:'내려갈 때 들이쉬고, 밀어 올릴 때 강하게 "후-" 하고 내쉬기.', caution:'허리가 굽거나 아프면 스윙은 빼고 스쿼트만 하세요.'},
-      {t:'고블릿 스쿼트 (3분)', how:'케틀벨을 가슴 앞에 안고, 앉았다 일어나기를 천천히 12~15회.', point:'무릎과 발끝 방향 같게, 뒤꿈치로 바닥 밀기.', breath:'앉을 때 들이쉬고 일어날 때 내쉬기.', caution:'무릎이 아프면 의자에 살짝 앉았다 일어나는 방식으로.'},
-      {t:'데드리프트 (2분)', how:'상체를 숙여 케틀벨을 잡고, 엉덩이를 뒤로 보내며 천천히 내렸다가 일어납니다.', point:'허리는 곧게 유지, 다리는 살짝만 굽히기.', breath:'내릴 때 들이쉬고 일어설 때 내쉬기.', caution:'허리를 둥글게 말지 않게 주의.'},
-      {t:'한팔 로우 (3분)', how:'발을 앞뒤로 벌려 상체를 살짝 숙이고, 한 손으로 케틀벨을 당겨 올립니다. 좌우 번갈아요.', point:'팔이 아니라 등으로 당긴다는 느낌, 팔꿈치는 몸 가까이.', breath:'당길 때 내쉬기.', caution:'허리가 부담되면 벤치나 의자에 손을 짚고 하세요.'},
-      {t:'숄더 프레스 + 러시안 트위스트 (3분)', how:'케틀벨을 어깨 높이로 잡아 머리 위로 밀어 올렸다 내리고, 이어서 앉아서 몸통을 좌우로 비틉니다.', point:'허리보다 갈비뼈를 돌린다는 느낌으로.', breath:'밀 때 내쉬고, 비틀 때 내쉬기.', caution:'허리 통증이 있으면 트위스트는 생략하세요.'},
-      {t:'쿨다운 (1분)', how:'케틀벨을 내려놓고 제자리 호흡 + 팔·어깨 풀기.', point:'숨이 30초 안에 가라앉으면 적당한 강도예요.', breath:'길게 들이쉬고 길게 내쉬기.', caution:'-'}
-    ]
+    key:'wed', day:'수요일', short:'직각어깨', tag:'상체', mini:'어깨',
+    title:'직각어깨·등 라인 15분', sub:'굽은 어깨를 펴고 등·팔뚝 라인을 잡는 상체 루틴',
+    focus:'어깨 · 등 · 팔뚝', level:'초급', timeMin:16,
+    equip:'가벼운 덤벨(0.5~1kg) 또는 생수병, 요가매트',
+    why:'하체를 이틀 쉬게 하면서 상체를 씁니다. 앉아 지내 굳은 어깨·등을 펴면 목·어깨가 편해지고 옷맵시가 달라집니다.',
+    cues:['어깨를 귀에서 멀리 내린 채로 시작','무게보다 천천히 끝까지 버티기','팔을 들 때 갈비뼈가 들리지 않게'],
+    caution:'어깨에서 걸리는 느낌이 있으면 무게를 빼고 맨몸으로 하세요.',
+    video:{ id:'-w61-1FCMio', len:'16:28', ch:'빅씨스 Bigsis',
+      title:'직각 어깨 + 날씬 팔뚝 15분 홈트 - 연예인 어깨 안부럽다',
+      disp:'직각 어깨 + 날씬 팔뚝 15분 홈트' }
   },
   thu: {
-    key:'thu', day:'목요일', short:'보수볼 밸런스·코어',
-    title:'보수볼 밸런스·코어', sub:'분홍 HOSKUS 보수볼로 뱃살·코어·하체 균형',
-    timeMin:20, time:'약 20분', level:'중급', focus:'코어 · 균형',
-    equip:'보수볼(분홍 HOSKUS), 요가매트, 벽 근처 공간',
-    why:'흔들리는 볼 위에서 버티면 코어가 계속 일합니다. 운동이 끝날 때까지 균형을 잡느라 심박이 유지되고, 허리 부담은 적은 편이에요.',
-    videos:[{id:'vJCex3OdKtE', title:'20-Minute Beginner BOSU® Full Body Workout', ch:'BOSU', min:'약 20분'}],
-    steps:[
-      {t:'보수볼 앉아 균형 (2분)', how:'볼 위에 앉아 두 발을 바닥에 붙이고, 손을 들었다 내리며 균형을 잡습니다.', point:'배에 살짝 힘을 주고 골반을 수직으로.', breath:'천천히 호흡 유지.', caution:'처음엔 벽에서 팔 하나 거리 안에 두고 하세요.'},
-      {t:'보수볼 스쿼트 (4분)', how:'볼의 돔(둥근 면) 위에 두 발로 서서 천천히 앉았다 일어납니다.', point:'무게 중심을 볼 가운데로, 발바닥 전체로 볼을 눌러 주세요.', breath:'앉으며 들이쉬고 일어서며 내쉬기.', caution:'균형이 안 잡히면 볼을 벽에 대고 하세요.'},
-      {t:'보수볼 브리지 (3분)', how:'볼에 등 위쪽을 대고 누워 골반을 들어 올렸다 내립니다.', point:'갈비뼈가 들리지 않게, 엉덩이로 밀어 올리기.', breath:'올릴 때 내쉬기.', caution:'목이 아프면 볼 위치를 조금 더 위로.'},
-      {t:'보수볼 플랭크 (3분)', how:'볼 위에 손을 짚고(어려우면 무릎 대고) 몸을 일직선으로 버팁니다. 20초씩 3세트.', point:'엉덩이가 높거나 낮아지지 않게.', breath:'버티는 동안 숨 참지 않기.', caution:'손목·허리 통증 시 무릎 대고로 바꾸세요.'},
-      {t:'한 발 균형 + 사이드 스텝 업 (4분)', how:'볼 옆에서 볼에 발을 올렸다 내리고, 마지막에 한 발로 20초 서기. 좌우 번갈아요.', point:'발목과 엉덩이로 균형 잡기, 시선은 한 곳에.', breath:'발을 올릴 때 내쉬기.', caution:'넘어질 수 있으니 옆에 벽이나 의자를 두세요.'},
-      {t:'코어 비틀기 + 마무리 (4분)', how:'볼 위에 앉아 몸통을 좌우로 비틀고, 마지막 1분은 볼 위에 누워 척추를 풀어 줍니다.', point:'비틀기는 천천히, 옆구리가 늘어나는 걸 느끼며.', breath:'내쉬면서 비틀기.', caution:'어지러우면 바로 앉아 쉬세요.'}
-    ]
+    key:'thu', day:'목요일', short:'복부·코어', tag:'코어', mini:'코어',
+    title:'뱃살·옆구리 코어 18분', sub:'관절 부담 없이 뱃살과 옆구리를 조이는 코어 루틴',
+    focus:'복부 · 옆구리 · 코어', level:'초급', timeMin:18,
+    equip:'요가매트, 물',
+    why:'상체 날 다음은 코어입니다. 배와 옆구리를 조이면 자세가 잡히고, 같은 운동을 해도 허리 부담이 줄어요.',
+    cues:['허리가 바닥에서 뜨면 동작 범위를 줄이기','숨을 참지 말고 내쉴 때 힘을 모으기','목이 아프면 손으로 머리를 받치기'],
+    caution:'허리 통증이 있으면 누워서 하는 동작은 무릎을 굽혀서 하세요.',
+    video:{ id:'toAUho9bEw0', len:'18:13', ch:'Thankyou BUBU',
+      title:'NO관절부담 뱃살 옆구리살 빼는 운동 [뱃살 올인원🏆]',
+      disp:'NO관절부담 뱃살·옆구리살 올인원' }
   },
   fri: {
-    key:'fri', day:'금요일', short:'층간소음 NO 유산소',
-    title:'층간소음 NO 체지방 아웃', sub:'뛰지 않고 땀 쭉 빼는 전신 유산소 + 근력',
-    timeMin:20, time:'약 20분', level:'초급~중급', focus:'전신 · 유산소',
+    key:'fri', day:'금요일', short:'전신 유산소', tag:'유산소', mini:'유산소',
+    title:'층간소음 NO 전신 유산소 20분', sub:'뛰지 않고 땀 빼는 올인원 유산소 — 주말 전 마무리',
+    focus:'전신 · 심폐', level:'초급~중급', timeMin:21,
     equip:'요가매트, 물',
-    why:'점프가 전혀 없어 아래층 걱정 없이 할 수 있어요. 전신을 크게 움직여 심박을 올리므로 지방 연소에 좋습니다.',
-    videos:[{id:'nvLfw-11tr0', title:'(층간소음NO) 체지방 아웃! 올인원 전신운동 20분루틴', ch:'읏으듬', min:'약 20분'}],
-    steps:[
-      {t:'워밍업 (3분)', how:'제자리 걷기 → 옆으로 두 걸음 스텝 → 양팔 크게 돌리기.', point:'발바닥을 살짝만 들어 조용히 걷기.', breath:'빠르게 들이쉬고 길게 내쉬기.', caution:'무릎·발목이 서늘하면 조금 더 워밍업 하세요.'},
-      {t:'스쿼트 (4분)', how:'두 발로 앉았다 일어나기를 리듬 있게 15회씩 3세트.', point:'무릎과 발끝 방향 같게, 상체 살짝 숙이기.', breath:'일어설 때 내쉬기.', caution:'무릎 아프면 의자 잡고 하세요.'},
-      {t:'뒤로 런지 (4분)', how:'한 발을 뒤로 빼며 무릎을 굽혔다 돌아옵니다. 좌우 번갈아 10회씩.', point:'앞 무릎이 발끝을 넘지 않게, 상체는 세우기.', breath:'내려갈 때 들이쉬고 올라올 때 내쉬기.', caution:'균형이 어려우면 벽을 가볍게 짚으세요.'},
-      {t:'무릎 들기 + 펀치 (4분)', how:'제자리에서 무릎을 배꼽 높이까지 들며 반대팔로 펀치를 넣습니다.', point:'허리를 젖히지 말고, 배에 힘 유지.', breath:'펀치마다 짧게 내쉬기.', caution:'어지러우면 속도를 줄이세요.'},
-      {t:'사이드 스텝 + 옆구리 (4분)', how:'옆으로 두 걸음 갔다 돌아오며 팔을 모아 옆구리를 조입니다.', point:'갈비뼈를 접는다는 느낌으로.', breath:'접을 때 내쉬기.', caution:'허리가 아프면 비틀지 말고 옆으로만 스텝.'},
-      {t:'쿨다운 (1분)', how:'제자리 걷기로 심박을 낮추고 다리·옆구리 스트레칭.', point:'숨이 편해질 때까지 천천히.', breath:'코로 깊게.', caution:'-'}
-    ]
+    why:'한 주 두 번째 유산소입니다. 점프가 없어 아래층 걱정 없이 심박을 올리고, 주말 전에 한 번 더 지방 연소를 자극해요.',
+    cues:['월요일보다 조금 더 크게 움직여 보기','힘들면 제자리 걷기로 바꿔 호흡 고르기','끝나고 3분은 천천히 걷기'],
+    caution:'어지러우면 바로 멈추고 앉아서 쉬세요.',
+    video:{ id:'nvLfw-11tr0', len:'21:01', ch:'힙으뜸',
+      title:'[ENG] (층간소음NO) 체지방 아웃! 올인원 전신운동 20분루틴',
+      disp:'층간소음NO 체지방 아웃! 전신운동 20분' }
   },
   sat: {
-    key:'sat', day:'토요일', short:'덤벨 상체 + 요가블록',
-    title:'덤벨 상체 라인 + 요가블록 전신', sub:'등·어깨 탄력과 자세 교정 25분',
-    timeMin:25, time:'약 25분', level:'초급~중급', focus:'상체 · 자세',
-    equip:'분홍 덤벨, 검은 육각 덤벨, 보라색 요가블록 2개',
-    why:'앉아 지낸 한 주에 굳은 등·어깨를 풀면서 팔 라인을 잡아 줍니다. 요가블록은 자세를 받쳐 주니 유연성이 부족해도 편하게 할 수 있어요.',
-    videos:[
-      {id:'oSgyCY7-QDw', title:'10분! 상체운동 (Lesson.9 Upper Body Workout)', ch:'스미홈트 SmiHomeTraining', min:'약 10분'},
-      {id:'s_oPu6dk2nU', title:'정확한 자세로 효과가 배가되는 15분 전신운동 feat. 요가블록', ch:'요가소년', min:'약 15분'}
-    ],
-    steps:[
-      {t:'덤벨 숄더 프레스 (2분)', how:'덤벨을 어깨 높이로 들고 머리 위로 밀어 올렸다 천천히 내립니다. 10회씩 2세트.', point:'갈비뼈가 들리지 않게, 팔꿈치는 살짝 앞으로.', breath:'밀 때 내쉬기.', caution:'어깨가 아프면 가슴 높이까지만.'},
-      {t:'레터럴 레이즈 (2분)', how:'팔을 살짝 굽힌 채 양옆으로 어깨 높이까지 들었다 내립니다.', point:'어깨를 으쓱하지 말고, 새끼손가락이 살짝 위로.', breath:'들 때 내쉬기.', caution:'무게를 줄이고 천천히.'},
-      {t:'벤트오버 로우 (3분)', how:'상체를 45도 숙이고 덤벨을 배 쪽으로 당겼다 내립니다.', point:'등으로 당긴다는 느낌, 허리는 곧게.', breath:'당길 때 내쉬기.', caution:'허리가 부담되면 의자에 손을 짚고 하세요.'},
-      {t:'요가블록 짚고 강아지 자세 (3분)', how:'블록 두 개에 손을 짚고 엉덩이를 뒤로 빼며 등을 길게 늘입니다.', point:'겨드랑이와 등이 늘어나는 느낌, 목은 편하게.', breath:'길게 내쉬며 늘리기.', caution:'손목이 아프면 블록 높이를 올리세요.'},
-      {t:'블록 사이 스쿼트·브리지 (5분)', how:'블록을 발 옆이나 무릎 사이에 두고 스쿼트, 이어서 블록을 눌러 브리지 10회.', point:'블록을 누르며 엉덩이에 힘 주기.', breath:'일어설 때 내쉬기.', caution:'블록이 미끄러우면 매트 위에서 하세요.'},
-      {t:'블록 앉아 비틀기 + 마무리 (5분)', how:'블록 위에 앉아 척추를 좌우로 비틀고, 다리를 뻗어 옆으로 숙여 스트레칭.', point:'허리를 곧게 세우고 숨을 길게.', breath:'비틀 때 내쉬기.', caution:'허리 통증 시 비틀기는 생략.'}
-    ]
+    key:'sat', day:'토요일', short:'벽필라테스', tag:'벽필라테스', mini:'벽필',
+    title:'벽 필라테스 15분', sub:'벽을 짚고 균형을 잡아 허리 부담 없이 코어·전신 정리',
+    focus:'코어 · 전신 · 균형', level:'초급', timeMin:15,
+    equip:'벽, 요가매트',
+    why:'주말은 강도를 낮춘 벽 필라테스로 전신을 정리합니다. 벽이 몸을 받쳐 줘서 균형이 잡히고 허리 부담이 적어요.',
+    cues:['벽에서 한 발짝 떨어져 손바닥으로 가볍게 짚기','턱을 당기고 목을 길게','숨을 내쉬며 갈비뼈를 아래로 내리기'],
+    caution:'어지러우면 벽에 기대어 잠깐 쉬세요.',
+    video:{ id:'5HlbOHKXLkc', len:'15:27', ch:'필라비 labee',
+      title:'[15분 매트 필라테스 홈트] 벽에서 하는 필라테스/Wall Pilates/기구필라테스효과/엉덩이집중/필라테스기본동작/홈트',
+      disp:'벽에서 하는 필라테스 15분' }
   },
   sun: {
-    key:'sun', day:'일요일', short:'누워서 전신 요가 스트레칭',
-    title:'누워서 전신 요가 스트레칭', sub:'한 주 붓기·피로를 푸는 회복 루틴',
-    timeMin:15, time:'약 15분', level:'누구나', focus:'회복 · 유연성',
+    key:'sun', day:'일요일', short:'회복 스트레칭', tag:'회복', mini:'회복',
+    title:'누워서 전신 스트레칭 15분', sub:'한 주 운동한 몸을 풀고 붓기를 빼는 회복 루틴',
+    focus:'회복 · 유연성', level:'누구나', timeMin:16,
     equip:'요가매트, 담요나 쿠션(있으면)',
-    why:'일주일 운동한 몸을 정리하는 날이에요. 누워서 하는 동작이라 부담이 없고, 혈액순환과 붓기 빼기에 좋습니다.',
-    videos:[{id:'WaxeVOtWCkQ', title:'매일 15분, 누워서 하는 전신 요가 스트레칭', ch:'돕요가 DOPEYOGA', min:'약 15분'}],
-    steps:[
-      {t:'누워서 무릎 껴안기 (2분)', how:'바로 누워 두 무릎을 가슴 쪽으로 끌어안고 좌우로 살살 흔들어 줍니다.', point:'허리가 바닥에 편안히 닿게.', breath:'길게 내쉬면서.', caution:'허리가 아프면 한쪽 다리씩.'},
-      {t:'누워서 무릎 비틀기 (3분)', how:'두 무릎을 한쪽으로 넘겨 눕히고 고개는 반대쪽으로. 좌우 30초씩 두 번.', point:'어깨는 바닥에 붙인 채로.', breath:'넘길 때 내쉬기.', caution:'허리에 통증이 있으면 작게.'},
-      {t:'고양이-소 자세 (2분)', how:'네발 자세에서 숨 들이쉬며 등을 움푹, 내쉬며 둥글게.', point:'한 뼈씩 움직인다는 느낌으로 천천히.', breath:'들이쉬며 등 펴기, 내쉬며 말기.', caution:'손목이 아프면 주먹을 쥐고.'},
-      {t:'아기 자세 (2분)', how:'무릎을 꿇고 엉덩이를 뒤로 보내 이마를 바닥에 대고 길게 쉽니다.', point:'팔을 쭉 뻗어 옆구리까지 늘리기.', breath:'배로 깊게 호흡.', caution:'무릎이 아프면 쿠션을 받치세요.'},
-      {t:'나비 자세 (3분)', how:'앉아서 발바닥을 맞대고 무릎을 편하게 내려놓습니다. 상체는 천천히 숙여요.', point:'무릎을 억지로 누르지 말기.', breath:'내쉬면서 조금씩.', caution:'고관절이 아프면 그대로 앉아 호흡만.'},
-      {t:'다리 벽에 올리기 + 마무리 (3분)', how:'벽에 다리를 붙여 올리고 누워 2분, 이어서 편안히 누워 호흡 정리.', point:'종아리·발의 붓기가 빠지는 느낌.', breath:'코로 4초·입으로 6초.', caution:'어지러우면 다리를 내리고 옆으로 누우세요.'}
-    ]
+    why:'운동한 몸이 회복되는 날입니다. 누워서 하는 스트레칭으로 혈액순환과 붓기를 정리하고 다음 주를 준비해요.',
+    cues:['늘어나는 느낌까지만, 통증 직전에서 멈추기','반동 없이 숨을 내쉬며 조금씩 늘리기','끝나고 물 한 잔'],
+    caution:'허리가 아프면 다리를 벽에 올리는 동작은 빼세요.',
+    video:{ id:'WaxeVOtWCkQ', len:'16:01', ch:'돕요가 DOPEYOGA',
+      title:'매일 15분, 누워서 하는 전신 요가 스트레칭 | Basic | 이완, 혈액순환, 피로회복',
+      disp:'매일 15분, 누워서 하는 전신 요가 스트레칭' }
   }
 };
 var DOWKEY = ['mon','tue','wed','thu','fri','sat','sun'];
 var DOW = ['월','화','수','목','금','토','일'];
 
+/* 보조 영상 — 위 7편과 같은 검증을 마친 영상만 넣습니다(추가 운동용) */
+var EXTRA = {
+  stretch: { id:'WaxeVOtWCkQ', len:'16:01', ch:'돕요가 DOPEYOGA', disp:'누워서 전신 요가 스트레칭', title:'매일 15분, 누워서 하는 전신 요가 스트레칭' },
+  cardio:  { id:'nvLfw-11tr0', len:'21:01', ch:'힙으뜸', disp:'층간소음NO 전신 유산소', title:'[ENG] (층간소음NO) 체지방 아웃! 올인원 전신운동 20분루틴' }
+};
+
 /* ---------------- 16주 로드맵 ---------------- */
 var PHASES = [
-  {from:1, to:4,  name:'1~4주차 · 적응·붓기 제거기',   sub:'58.0kg → 56.0kg · 일단 몸을 움직이는 습관부터'},
-  {from:5, to:8,  name:'5~8주차 · 본격 체지방 연소기', sub:'56.0kg → 53.5kg · 강도를 조금씩 올리는 구간'},
-  {from:9, to:12, name:'9~12주차 · 라인 정리·정체기 돌파', sub:'53.5kg → 51.0kg · 운동 시간을 늘리고 식사를 다듬기'},
-  {from:13,to:16, name:'13~16주차 · 마무리·유지기',    sub:'51.0kg → 49.0kg · 감량 마무리와 유지 습관'}
+  {from:1, to:4,  name:'1~4주차 · 적응·붓기 제거기',   sub:'58.0kg → 56.0kg · 일단 매일 1개를 끝까지 해내는 습관부터'},
+  {from:5, to:8,  name:'5~8주차 · 본격 체지방 연소기', sub:'56.0kg → 53.5kg · 힙업·코어 강도를 조금씩 올리기'},
+  {from:9, to:12, name:'9~12주차 · 라인 정리·정체기 돌파', sub:'53.5kg → 51.0kg · 유산소 날 5분 늘리고 식사를 다듬기'},
+  {from:13,to:16, name:'13~16주차 · 마무리·유지기',     sub:'51.0kg → 49.0kg · 감량 마무리와 유지 습관'}
 ];
 var ROADMAP = [
   {w:1,  kg:57.5, mission:'기구에 적응하기 · 물 하루 1.5L'},
   {w:2,  kg:57.0, mission:'야식과 단 음료 끊기'},
-  {w:3,  kg:56.5, mission:'스텝박스·보수볼로 균형 잡기'},
+  {w:3,  kg:56.5, mission:'힙업 날 브리지 자세 익히기'},
   {w:4,  kg:56.0, mission:'붓기 빠짐 · 첫 -2kg 확인'},
-  {w:5,  kg:55.3, mission:'케틀벨 2kg → 4kg 업그레이드'},
+  {w:5,  kg:55.3, mission:'힙업·코어에 밴드/덤벨 1kg 추가'},
   {w:6,  kg:54.7, mission:'밥 1/3 줄이고 단백질 늘리기'},
   {w:7,  kg:54.1, mission:'정체기 구간 · 눈바디로 확인'},
   {w:8,  kg:53.5, mission:'1차 목표 53kg대 진입'},
-  {w:9,  kg:52.8, mission:'하루 운동 25~30분으로 늘리기'},
+  {w:9,  kg:52.8, mission:'유산소 날 25~30분으로 늘리기'},
   {w:10, kg:52.2, mission:'하체 날 검은 덤벨 살짝 추가'},
   {w:11, kg:51.6, mission:'주 3~4일 저녁 단백질+채소식'},
   {w:12, kg:51.0, mission:'누적 -7kg 확인'},
@@ -756,13 +743,12 @@ var TAGS = ['적정','과식/야식','단백질 충분','물 1.5L+'];
 
 /* ---------------- 상태 ---------------- */
 var LS_KEY = 'homefit_v1';
-/* 홈트 기록 저장용 Apps Script 웹 앱 (howhy0manage@gmail.com / WINNERS_유지희_홈트) */
 var GAS_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbyL-2sKxs5EvB0aI9qFHi7HOi4FSOt5p0gr4j9Mowf_3hBJeTEWwcuWdG1WCzJM9dNm/exec';
 var S = {
   pin:'0625', gasUrl:GAS_URL_DEFAULT, lastSync:'',
   profile:{ height:161, startWeight:58.0, targetWeight:49.0, startDate:'' },
   days:{},
-  selected:'', view:'today', unlocked:false, syncing:false
+  selected:'', view:'today', unlocked:false, syncing:false, playing:''
 };
 var pinBuf = '';
 
@@ -785,6 +771,9 @@ function toast(msg){ var t=$('toast'); t.textContent=msg; t.classList.add('on');
 function busy(on){ $('loading').hidden=!on; }
 function agoOrTime(ts){ if(!ts) return ''; var d=new Date(ts);
   return (d.getMonth()+1)+'/'+d.getDate()+' '+pad2(d.getHours())+':'+pad2(d.getMinutes()); }
+function debounce(fn, ms){ var t=null; return function(){ var a=arguments, self=this;
+  clearTimeout(t); t=setTimeout(function(){ fn.apply(self,a); }, ms); }; }
+function planOf(d){ return PLAN[DOWKEY[dowIdx(d)]]; }
 
 /* ---------------- 저장 ---------------- */
 function loadState(){
@@ -822,10 +811,7 @@ function dayRec(d, create){
   var r=S.days[d];
   if(!r.diet) r.diet={breakfast:'',lunch:'',dinner:'',snack:''};
   if(!r.tags) r.tags=[];
-  // 옛 기록(GAS에서 온 행) 형태 맞추기
-  if(r.workout===undefined){
-    r.workout={done:!!r.done,minutes:r.minutes||'',memo:r.memo||''};
-  }
+  if(r.workout===undefined){ r.workout={done:!!r.done,minutes:r.minutes||'',memo:r.memo||''}; }
   return r;
 }
 function touch(d){ var r=dayRec(d,true); r.updatedAt=Date.now(); return r; }
@@ -881,11 +867,10 @@ function weightSeries(n){
   return arr.slice(-n);
 }
 
-/* ---------------- 추천 로직 ---------------- */
+/* ---------------- 다음 날 추천 (주간 계획은 고정, 강도만 조절) ---------------- */
 function recFor(dateISO){
   var next = addDays(dateISO,1);
-  var key = DOWKEY[dowIdx(next)];
-  var base = ROUTINES[key];
+  var base = planOf(next);
   var r = dayRec(dateISO,false) || {};
   var tags = r.tags || [];
   var done = isDone(dateISO);
@@ -901,89 +886,64 @@ function recFor(dateISO){
   var tired = r.condition==='tired';
   var streak = streakEndingAt(dateISO);
 
-  var out = { date:next, base:base, mode:'기본 유지', mcls:'m-keep', headline:'', reasons:[], plan:[], extras:[] };
+  var out = { date:next, base:base, mode:'계획대로', mcls:'m-keep', headline:'', reasons:[], adjusts:[], extra:null };
 
-  function planBase(note, minOverride){
-    out.plan.push({ tag:'기본', title:base.title, text:(note||base.focus), min:(minOverride||base.timeMin), video:(base.videos[0]||{}).id });
-  }
+  var rest = tired || (streak>=3 && d3!==null && d3<=-0.9);
+  var boost = !rest && (overeat || (dPrev!==null && dPrev>=0.3));
 
-  /* 1) 회복 모드 — 가장 먼저 */
-  if(tired || (streak>=3 && d3!==null && d3<=-0.9)){
+  if(rest){
     out.mode='회복 모드'; out.mcls='m-rest';
-    out.headline = base.day+'은 ' + base.title + '을 가볍게, 마무리에 회복 스트레칭';
-    if(tired) out.reasons.push('<b>오늘 컨디션이 "피곤"</b>으로 기록됐어요. 몸이 쉬고 싶다는 신호이니 강도를 낮춥니다.');
+    if(tired) out.reasons.push('<b>오늘 컨디션이 "피곤"</b>으로 기록됐어요. 몸이 쉬고 싶다는 신호이니 내일은 강도를 낮춥니다.');
     if(streak>=3) out.reasons.push('<b>'+streak+'일 연속 운동</b>을 했어요. 이어서 계속 가면 부상·피로가 쌓이기 쉬워요.');
     if(d3!==null && d3<=-0.9) out.reasons.push('<b>최근 3일간 '+fmtKg(d3)+'kg</b> 빠졌어요. 너무 빨리 빠지면 근육이 먼저 줄 수 있어요.');
-    var lightMin = Math.max(8, Math.round(base.timeMin*0.6));
-    planBase('강도 60%로 가볍게', lightMin);
-    out.extras.push({ label:'회복', title:'누워서 전신 요가 스트레칭', min:15, video:'WaxeVOtWCkQ',
-      text:'15분 · 코어는 자극을 줄이고 피로를 풀어 주세요' });
-    out.plan.push({ tag:'회복', title:'누워서 전신 요가 스트레칭', text:'15분 · 일요일 루틴과 같은 영상', min:15, video:'WaxeVOtWCkQ' });
-  }
-  else {
-    /* 2) 기본 루틴 */
-    planBase();
-
-    /* 3) 운동 미완료 → 보충 */
-    if(!done){
-      out.mode='보충 필요'; out.mcls='m-bonus';
-      out.reasons.push('<b>오늘 운동을 완료하지 않았어요.</b> 내일은 기본 루틴에 10분 보충을 붙입니다.');
-      var bonus = (base.key==='sun')
-        ? {title:'제자리 걷기 + 가벼운 유산소', min:10, video:'nvLfw-11tr0', text:'10분 · 뛰지 않는 유산소'}
-        : {title:'누워서 전신 요가 스트레칭', min:10, video:'WaxeVOtWCkQ', text:'10분 · 운동 뒤 몸 정리'};
-      out.extras.push({ label:'보충', title:bonus.title, min:bonus.min, video:bonus.video, text:bonus.text });
-      out.plan.push({ tag:'보충', title:bonus.title, text:bonus.text, min:bonus.min, video:bonus.video });
-    }
-
-    /* 4) 과식/야식 또는 체중 증가 → 유산소 강화 */
-    if(overeat || (dPrev!==null && dPrev>=0.3)){
-      out.mode='유산소 강화'; out.mcls='m-intense';
-      if(overeat) out.reasons.push('<b>오늘 식단에 "과식/야식"</b>이 기록됐어요. 다음 날 가볍게라도 더 움직여 주면 회복이 빨라요.');
-      if(dPrev!==null && dPrev>=0.3) out.reasons.push('<b>전일보다 '+fmtKg(dPrev)+'kg 늘었어요</b> ('+fmtKg(pv.w)+' → '+fmtKg(w)+'kg). 하루 수치는 물·염분 때문에도 오르니, 유산소로 붓기를 빼 줍니다.');
-      var add = (base.key==='mon' || base.key==='fri')
-        ? {title:'스텝박스 유산소 추가', min:10, video:'efDUK1GRqpg', text:'10분 · 무릎 부담 없는 계단 유산소'}
-        : {title:'층간소음 NO 유산소 추가', min:10, video:'nvLfw-11tr0', text:'10분 · 뛰지 않는 전신 유산소'};
-      out.extras.push({ label:'강화', title:add.title, min:add.min, video:add.video, text:add.text });
-      out.plan.push({ tag:'강화', title:add.title, text:add.text, min:add.min, video:add.video });
-    }
-
-    /* 5) 정체기 */
+    out.adjusts.push('영역 중간에 30초씩 쉬어가며 <b>강도 60%</b>로 — 숨이 편하게 유지되는 속도');
+    out.adjusts.push('마지막 3분은 앉거나 누워서 호흡 정리');
+    out.adjusts.push('컨디션이 많이 안 좋으면 오늘 영상 대신 <b>회복 스트레칭 15분</b>만 해도 충분해요');
+    out.extra = EXTRA.stretch;
+  } else if(boost){
+    out.mode='유산소 강화'; out.mcls='m-intense';
+    if(overeat) out.reasons.push('<b>오늘 식단에 "과식/야식"</b>이 기록됐어요. 다음 날 가볍게라도 더 움직여 주면 회복이 빨라요.');
+    if(dPrev!==null && dPrev>=0.3) out.reasons.push('<b>전일보다 '+fmtKg(dPrev)+'kg 늘었어요</b> ('+fmtKg(pv.w)+' → '+fmtKg(w)+'kg). 하루 수치는 물·염분 때문에도 오르니, 유산소로 붓기를 빼 줍니다.');
+    out.adjusts.push('기본 영상은 그대로 따라하되, <b>마지막 5분은 조금 더 크게</b> 움직이기');
+    out.adjusts.push('여유가 있으면 영상 뒤 <b>층간소음NO 유산소 10분</b>만 추가 (같은 영상 앞부분)');
+    out.adjusts.push('짠 음식·국물은 하루 쉬고 물을 1.5L 이상');
+    out.extra = EXTRA.cardio;
+  } else if(!done){
+    out.mode='보충 필요'; out.mcls='m-bonus';
+    out.reasons.push('<b>오늘 운동을 완료하지 않았어요.</b> 내일은 기본 루틴을 끝까지 하고, 마지막에 3분만 더 붙입니다.');
+    out.adjusts.push('기본 영상 끝까지 + <b>마무리 스트레칭 3분</b> 추가');
+    out.adjusts.push('시간이 없으면 영상의 <b>앞 10분만</b>이라도 — 하루 1개 원칙은 지켜요');
+    out.extra = EXTRA.stretch;
+  } else {
     var series = weightSeries(5);
     var plateau = series.length>=4 && (function(){
       var ws=series.map(function(x){return x.w;});
       return (Math.max.apply(null,ws)-Math.min.apply(null,ws)) <= 0.25;
     })();
-    if(plateau && !overeat && (dPrev===null || dPrev<0.3)){
+    if(plateau){
       out.mode='정체기 돌파'; out.mcls='m-intense';
       out.reasons.push('<b>최근 기록된 체중이 거의 그대로</b>예요(변화 0.25kg 이내). 이럴 때는 시간을 5분 늘리거나 마지막 1분만 빠르게 해 보세요.');
-      out.plan.push({ tag:'강도', title:'마지막 5분은 속도 올리기', text:'기본 루틴 중 마지막 5분만 조금 빠르게', min:5 });
-    }
-
-    /* 6) 순조 */
-    if(!out.extras.length){
-      out.mode='순조롭게 진행 중'; out.mcls='m-keep';
+      out.adjusts.push('기본 영상 그대로 + <b>마지막 5분은 속도 올리기</b>');
+    } else {
+      out.mode='계획대로'; out.mcls='m-keep';
       if(done) out.reasons.push('<b>오늘 운동을 완료</b>했어요. 잘하고 계세요.');
       if(dPrev!==null && dPrev<0) out.reasons.push('<b>전일보다 '+fmtKg(Math.abs(dPrev))+'kg</b> 줄었어요 ('+fmtKg(pv.w)+' → '+fmtKg(w)+'kg). 이 속도면 계획대로 갑니다.');
       else if(dPrev===null) out.reasons.push('체중 기록이 아직 적어요. 아침 화장실 다녀온 뒤, 같은 시간에 재면 변화가 잘 보입니다.');
       if(good) out.reasons.push('식단이 <b>"적정"</b>으로 기록됐어요. 이대로 유지하시면 됩니다.');
       if(protein && water) out.reasons.push('단백질과 물도 잘 채우고 계세요 👍');
+      out.adjusts.push('준비한 영상 1개를 처음부터 끝까지, 중간에 멈추지 않고');
     }
   }
 
-  if(!out.headline){
-    var extraMin = out.plan.filter(function(p){ return p.tag!=='기본'; }).reduce(function(a,p){ return a+(p.min||0); },0);
-    if(out.mode==='순조롭게 진행 중') out.headline = base.day+'은 '+base.title+' — 이대로 유지';
-    else out.headline = base.day + '은 ' + base.title + (extraMin? (' + ' + extraMin + '분 보충') : '');
-  }
-  out.totalMin = out.plan.reduce(function(a,p){ return a+(p.min||0); },0);
+  out.headline = base.day + '은 ' + base.title + ' — ' + (out.mode==='계획대로' ? '이대로 유지' : out.mode);
   if(!out.reasons.length) out.reasons.push('오늘 기록이 아직 없어요. 몸무게·식단·운동 체크를 하면 내일 추천이 더 정확해집니다.');
   return out;
 }
 
-/* ---------------- 화면: 공통 ---------------- */
+/* ---------------- 화면 공통 ---------------- */
 function setView(v){
   S.view=v;
-  ['today','body','next','road','set'].forEach(function(k){
+  ['today','next','body','road','set'].forEach(function(k){
     $('v-'+k).hidden = (k!==v);
   });
   Array.prototype.forEach.call($('tabs').children, function(b){
@@ -994,64 +954,89 @@ function setView(v){
 }
 function renderView(v){
   if(v==='today') renderToday();
-  else if(v==='body') renderBody();
   else if(v==='next') renderNext();
+  else if(v==='body') renderBody();
   else if(v==='road') renderRoad();
   else renderSet();
 }
 function renderAll(){ renderView(S.view); }
 
-function videoBlock(v){
-  var url='https://www.youtube.com/watch?v='+v.id;
-  return '<div class="vid" data-vid="'+v.id+'">'+
-    '<button class="th" data-play="'+v.id+'" aria-label="영상 재생">'+
-      '<img src="https://i.ytimg.com/vi/'+v.id+'/hqdefault.jpg" alt="" loading="lazy">'+
-      '<span class="play">▶</span></button>'+
-    '<div class="vi"><b>'+esc(v.title)+'</b><span>'+esc(v.ch||'')+' · '+esc(v.min||'')+'</span></div>'+
-    '<div class="acts"><a class="ytlink" href="'+url+'" target="_blank" rel="noopener">유튜브로<br>열기</a></div>'+
-  '</div>';
+/* 플레이어 — 처음엔 썸네일, 누르면 그 자리에서 영상이 열립니다 */
+function playerHtml(v, big){
+  var id=v.id;
+  if(S.playing===id){
+    return '<div class="player" data-player="'+id+'">'+
+      '<iframe src="https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&rel=0&playsinline=1" '+
+      'title="'+esc(v.disp||v.title)+'" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>'+
+      '</div>';
+  }
+  return '<div class="player" data-player="'+id+'">'+
+    '<img src="https://i.ytimg.com/vi/'+id+'/hqdefault.jpg" alt="" loading="lazy">'+
+    '<div class="mask"></div>'+
+    '<button class="pbtn" data-play="'+id+'" aria-label="영상 재생">▶</button>'+
+    '<div class="plab">'+(big?'영상으로 따라하기':'영상 1개 따라하기')+
+      '<span>'+esc(v.disp||v.title)+' · '+esc(v.len||'')+'</span></div>'+
+    '</div>';
+}
+function bindPlayer(root){
+  root.querySelectorAll('[data-play]').forEach(function(b){
+    b.addEventListener('click', function(){
+      S.playing=b.dataset.play;
+      renderView(S.view);
+      var el=root.querySelector('[data-player]');
+      if(el) el.scrollIntoView({behavior:'smooth',block:'center'});
+    });
+  });
+}
+function ytLink(v){
+  return '<a class="btn line sm" style="text-decoration:none;display:inline-block" href="https://www.youtube.com/watch?v='+v.id+'" target="_blank" rel="noopener">유튜브 앱에서 열기</a>';
 }
 
 /* ---------------- 화면: 오늘 운동 ---------------- */
 function renderToday(){
   var d = S.selected || todayISO();
-  var key = DOWKEY[dowIdx(d)];
-  var R = ROUTINES[key];
+  var R = planOf(d);
   var rec = dayRec(d,false) || {};
   var done = isDone(d);
   var wk = weekDates(d);
   var ws = weekStats(d);
-  var ms = monthStats(d);
   var streak = streakEndingAt(d);
   var lw = latestWeight(d);
   var weekNo = currentWeekNo();
   var target = ROADMAP[Math.min(weekNo,16)-1];
   var recNext = recFor(d);
+  var tgt = Number(S.profile.targetWeight);
+  var startW = Number(S.profile.startWeight);
+  var pct = lw ? Math.min(100, Math.max(0, Math.round((startW-lw.w)/(startW-tgt)*100))) : 0;
 
-  var chips = wk.map(function(x){
-    var on = (x===d), isT = (x===todayISO());
-    return '<button class="dchip'+(on?' on':'')+(isT?' today':'')+'" data-day="'+x+'">'+
-      '<b>'+DOW[dowIdx(x)]+'</b><span>'+parseISO(x).getDate()+'일'+(isDone(x)?' <span class="ok">✓</span>':'')+'</span></button>';
+  var strip = wk.map(function(x){
+    var p = planOf(x), on=(x===d), isT=(x===todayISO());
+    return '<button class="wday'+(on?' on':'')+(isT?' today':'')+'" data-day="'+x+'">'+
+      '<b>'+DOW[dowIdx(x)]+'</b><i>'+esc(p.mini)+'</i>'+
+      '<span class="ck">'+(isDone(x)?'✓':'&nbsp;')+'</span></button>';
   }).join('');
 
   var hero =
   '<div class="card hero">'+
-    '<div class="kick">'+fmtMD(d)+' · '+R.day+' 루틴'+(d===todayISO()?' · 오늘':'')+'</div>'+
+    '<div class="kick">'+fmtMD(d)+(d===todayISO()?' · 오늘':'')+' · '+weekNo+'주차 · '+esc(R.tag)+'의 날</div>'+
     '<h2>'+esc(R.title)+'</h2>'+
     '<div class="sub">'+esc(R.sub)+'</div>'+
+    playerHtml(R.video, true)+
     '<div class="meta">'+
-      '<div><b>'+esc(R.time)+'</b><span>추천 시간</span></div>'+
-      '<div><b>'+esc(R.focus)+'</b><span>부위</span></div>'+
+      '<div><b>'+esc(R.video.len)+'</b><span>영상 길이</span></div>'+
+      '<div><b>'+esc(R.focus)+'</b><span>집중 부위</span></div>'+
       '<div><b>'+esc(R.level)+'</b><span>난이도</span></div>'+
     '</div>'+
-    '<div class="equip"><b>준비 기구</b> · '+esc(R.equip)+'</div>'+
+    '<div class="equip"><b>준비</b> · '+esc(R.equip)+'</div>'+
+    '<div class="small muted" style="margin:0 0 6px">오늘은 이 영상 <b>1개만</b> — 중간에 멈추지 말고 끝까지 따라하면 끝나요.</div>'+
     '<div class="small" style="color:#5b4f60">'+esc(R.why)+'</div>'+
-    '<div class="donebar">'+
-      '<button class="btn '+(done?'green':'')+'" id="btnDone">'+(done?'✓ 완료했어요 (취소)':'오늘 운동 완료 체크')+'</button>'+
-    '</div>'+
+    '<ul class="cues">'+R.cues.map(function(c){ return '<li>'+esc(c)+'</li>'; }).join('')+'</ul>'+
+    '<div class="warnline">⚠ '+esc(R.caution)+'</div>'+
+    '<div class="donebar"><button class="btn done '+(done?'green':'')+'" id="btnDone">'+
+      (done?'✓ 오늘 루틴 완료 (누르면 취소)':'오늘 루틴 완료 체크')+'</button></div>'+
     '<div class="minwrap"><label>수행 시간</label>'+
       '<input type="number" id="inMin" inputmode="numeric" min="0" max="300" placeholder="분" value="'+esc(rec.workout&&rec.workout.minutes!=null?rec.workout.minutes:'')+'">'+
-      '</div>'+
+      '<span class="tiny muted">분 · 비우면 영상 길이로 채워요</span></div>'+
     '<label class="f">오늘 컨디션 (내일 추천에 반영)</label>'+
     '<div class="chips" id="condChips">'+
       [['good','좋아요'],['ok','보통'],['tired','피곤해요']].map(function(c){
@@ -1059,94 +1044,139 @@ function renderToday(){
       }).join('')+
     '</div>'+
     '<label class="f">메모</label>'+
-    '<textarea id="inMemo" placeholder="예: 스텝박스 20분, 3세트에서 숨 좀 찼음">'+esc((rec.workout&&rec.workout.memo)||'')+'</textarea>'+
+    '<textarea id="inMemo" placeholder="예: 힙업 20분, 브리지에서 엉덩이 자극 잘 느껴짐">'+esc((rec.workout&&rec.workout.memo)||'')+'</textarea>'+
+    '<div style="margin-top:8px">'+ytLink(R.video)+'</div>'+
   '</div>';
 
-  var steps = '<div class="card"><h3>단계별 운동법 <span class="r">눌러서 펼치기</span></h3>'+
-    R.steps.map(function(s,i){
-      return '<details class="step"><summary><span class="no">'+(i+1)+'</span>'+esc(s.t)+'</summary>'+
-        '<dl class="stp"><dt>이렇게 하세요</dt><dd>'+esc(s.how)+'</dd>'+
-        '<dt>자세 포인트</dt><dd>'+esc(s.point)+'</dd>'+
-        '<dt>호흡</dt><dd>'+esc(s.breath)+'</dd>'+
-        (s.caution&&s.caution!=='-'?'<dt>주의</dt><dd class="warn">'+esc(s.caution)+'</dd>':'')+
-        '</dl></details>';
-    }).join('')+'</div>';
-
-  var vids = '<div class="card"><h3>오늘의 영상 '+R.videos.length+'편</h3>'+
-    R.videos.map(videoBlock).join('')+
-    '<p class="tiny muted" style="margin:6px 0 0">썸네일을 누르면 여기서 바로 재생되고, [유튜브로 열기]를 누르면 유튜브 앱에서 열립니다.</p></div>';
-
-  var prog = '<div class="card"><h3>이번 주 · 이번 달 달성률</h3>'+
-    '<div class="gauge">'+
-      '<div class="g"><b>'+ws.done+'/'+Math.max(ws.elapsed,1)+'</b><span>이번 주</span></div>'+
-      '<div class="g"><b>'+ms.done+'/'+Math.max(ms.elapsed,1)+'</b><span>이번 달</span></div>'+
-      '<div class="g"><b>'+streak+'일</b><span>연속 완료</span></div>'+
+  var flow =
+  '<div class="card"><h3>이번 주 계획 흐름 <span class="r">오늘 → 내일 → 16주</span></h3>'+
+    '<div class="flow">'+
+      '<div class="flowrow"><span class="n">오늘</span><div class="tx"><b>'+esc(R.short)+' · '+esc(R.video.len)+' 영상 1개</b>'+
+        (done?'완료 ✓':'아직 전 — 위에서 영상 누르고 완료 체크')+'</div></div>'+
+      '<div class="flowrow"><span class="n b">내일</span><div class="tx"><b>'+esc(recNext.base.title)+'</b>'+
+        esc(recNext.base.video.len)+' · '+esc(recNext.mode)+'</div><button data-go="next">보기</button></div>'+
+      '<div class="flowrow"><span class="n g">이번 주</span><div class="tx"><b>'+ws.done+'/'+Math.max(ws.elapsed,1)+'일 완료 · '+streak+'일 연속</b>'+
+        '주간 미션: '+esc(target?target.mission:'-')+'</div><button data-go="road">로드맵</button></div>'+
+      '<div class="flowrow"><span class="n a">16주</span><div class="tx"><b>'+fmtKg(startW)+'kg → '+fmtKg(tgt)+'kg · 지금 '+(lw?fmtKg(lw.w)+'kg':'-')+'</b>'+
+        '이번 주 목표 '+(target?fmtKg(target.kg):'-')+'kg · 목표까지 '+pct+'%</div></div>'+
+      '<div class="flowrow"><span class="n">기록</span><div class="tx"><b>몸무게 · 식단</b>'+
+        (weightOn(d)!=null?('오늘 '+fmtKg(weightOn(d))+'kg 기록됨'):'아직 몸무게 기록 없음')+'</div><button data-go="body">기록</button></div>'+
     '</div>'+
-    '<div class="bar'+(ws.elapsed&&ws.done>=ws.elapsed?' ok':'')+'"><i style="width:'+Math.min(100,Math.round(ws.done/Math.max(ws.elapsed,1)*100))+'%"></i></div>'+
-    '<p class="tiny muted" style="margin:7px 0 0">주간 '+Math.round(ws.done/Math.max(ws.elapsed,1)*100)+'% · 월간 '+Math.round(ms.done/Math.max(ms.elapsed,1)*100)+'% (지난 날짜까지 기준)</p>'+
+    '<div class="bar'+(ws.elapsed&&ws.done>=ws.elapsed?' ok':'')+'" style="margin-top:9px"><i style="width:'+Math.min(100,Math.round(ws.done/Math.max(ws.elapsed,1)*100))+'%"></i></div>'+
   '</div>';
 
-  var road = '<div class="card"><h3>16주 진행 <span class="r">'+weekNo+'주차</span></h3>'+
-    '<div class="kv"><span>이번 주 목표 체중</span><b>'+(target?fmtKg(target.kg):'-')+'kg</b></div>'+
-    '<div class="kv"><span>최근 기록 체중</span><b>'+(lw?fmtKg(lw.w)+'kg ('+(parseISO(lw.date).getMonth()+1)+'/'+parseISO(lw.date).getDate()+')':'-')+'</b></div>'+
-    '<div class="kv"><span>목표까지 남은 양</span><b>'+(lw?fmtKg(Math.max(0, lw.w-Number(S.profile.targetWeight)))+'kg':'-')+'</b></div>'+
-    '<div class="kv"><span>이번 주 미션</span><b style="font-weight:700;text-align:right">'+(target?esc(target.mission):'-')+'</b></div>'+
-    '<button class="btn ghost sm" style="margin-top:8px" data-go="road">로드맵 전체 보기</button></div>';
+  var week =
+  '<div class="card"><h3>이번 주 7일 <span class="r">'+fmtMD(wk[0])+' ~ '+fmtMD(wk[6])+'</span></h3>'+
+    wk.map(function(x){
+      var p=planOf(x), on=(x===d);
+      return '<div class="wkrow'+(on?' on':'')+'"><span class="d">'+DOW[dowIdx(x)]+'</span>'+
+        '<span class="t"><b>'+esc(p.short)+(isDone(x)?' <span class="ok">✓</span>':'')+'</b><span>'+esc(p.focus)+' · '+esc(p.video.len)+' · '+esc(p.level)+'</span></span>'+
+        '<span class="f">'+(p.tag)+'</span></div>';
+    }).join('')+
+    '<p class="tiny muted" style="margin:8px 0 0">같은 부위가 연달아 오지 않게 짰어요 — 하체(화) 뒤 상체(수), 코어(목), 유산소(금), 벽필라테스(토), 회복(일) 순서입니다.</p>'+
+  '</div>';
 
-  var nxt = '<div class="card"><h3>내일 미리보기 <span class="r">'+fmtMD(recNext.date)+'</span></h3>'+
-    '<div class="rec-hero" style="border:0;background:transparent;padding:0"><span class="modechip '+recNext.mcls+'">'+esc(recNext.mode)+'</span>'+
-    '<h2 style="font-size:16px;margin:6px 0 4px">'+esc(recNext.headline)+'</h2></div>'+
-    '<button class="btn ghost sm" data-go="next">내일 추천 자세히</button></div>';
+  var weight =
+  '<div class="card"><h3>오늘 몸무게 <span class="r">'+fmtMD(d)+'</span></h3>'+
+    '<div class="wbig"><input type="number" step="0.1" inputmode="decimal" id="inWeightQuick" value="'+(weightOn(d)!=null?fmtKg(weightOn(d)):'')+'" placeholder="0.0"><span>kg</span></div>'+
+    '<p class="tiny muted" style="margin:8px 0 0">아침에 화장실 다녀온 뒤 재면 가장 정확해요. 식단 기록은 [기록·식단]에서.</p>'+
+    '<button class="btn ghost sm" style="margin-top:9px" data-go="body">식단·기록 열기 →</button>'+
+  '</div>';
 
   $('v-today').innerHTML =
-    '<div class="card" style="padding:10px 11px"><div class="daychips">'+chips+'</div></div>'+
-    hero + steps + vids + prog + road + nxt;
+    '<div class="card" style="padding:9px 9px"><div class="weekstrip">'+strip+'</div></div>'+
+    hero + flow + week + weight;
 
-  /* 이벤트 */
   $('v-today').querySelectorAll('[data-day]').forEach(function(b){
-    b.addEventListener('click', function(){ S.selected=b.dataset.day; renderToday(); window.scrollTo({top:0,behavior:'smooth'}); });
+    b.addEventListener('click', function(){ S.selected=b.dataset.day; S.playing=''; renderToday(); window.scrollTo({top:0,behavior:'smooth'}); });
   });
   $('btnDone').addEventListener('click', function(){
     var r=touch(d);
     r.workout.done=!r.workout.done;
-    if(r.workout.done && !r.workout.minutes) r.workout.minutes=R.timeMin;
+    if(r.workout.done && (r.workout.minutes===''||r.workout.minutes==null)) r.workout.minutes=R.timeMin;
     if(r.workout.done) r.routine=R.short;
     persist(); renderToday();
-    toast(r.workout.done? '완료로 표시했어요 👍':'완료를 취소했어요');
+    toast(r.workout.done? '완료! 오늘 루틴 끝 👍':'완료를 취소했어요');
   });
   $('inMin').addEventListener('change', function(){
     var r=touch(d); var v=this.value.replace(/[^0-9]/g,''); r.workout.minutes=v?Number(v):''; persist();
   });
   $('inMemo').addEventListener('input', debounce(function(){
-    var r=touch(d); r.workout.memo=this.value; persist();
-  }.bind($('inMemo')), 600));
+    var r=touch(d); r.workout.memo=$('inMemo').value; persist();
+  }, 600));
   $('condChips').addEventListener('click', function(ev){
     var b=ev.target.closest('[data-cond]'); if(!b) return;
     var r=touch(d); r.condition=b.dataset.cond; persist(); renderToday();
   });
-  bindVideo($('v-today'));
+  $('inWeightQuick').addEventListener('change', function(){
+    var r=touch(d); var v=this.value.replace(/[^0-9.]/g,'');
+    r.weight = v? Number(v) : null; persist(); renderToday(); toast('몸무게를 저장했어요');
+  });
   $('v-today').querySelectorAll('[data-go]').forEach(function(b){
     b.addEventListener('click', function(){ setView(b.dataset.go); });
   });
+  bindPlayer($('v-today'));
 }
-function debounce(fn, ms){ var t=null; return function(){ var a=arguments, self=this;
-  clearTimeout(t); t=setTimeout(function(){ fn.apply(self,a); }, ms); }; }
 
-function bindVideo(root){
-  root.querySelectorAll('[data-play]').forEach(function(btn){
-    btn.addEventListener('click', function(){
-      var id=btn.dataset.play;
-      var box=document.createElement('div');
-      box.className='frame';
-      box.innerHTML='<iframe src="https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1&rel=0&playsinline=1" '+
-        'title="운동 영상" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>';
-      btn.closest('.vid').replaceWith(box);
-      box.scrollIntoView({behavior:'smooth', block:'center'});
-    });
+/* ---------------- 화면: 내일 추천 ---------------- */
+function renderNext(){
+  var d = S.selected || todayISO();
+  var rec = recFor(d);
+  var base = rec.base;
+  var todayRec = dayRec(d,false) || {};
+  var w=weightOn(d), pv=prevWeightBefore(d);
+  var summary = [
+    '몸무게 ' + (w!=null? fmtKg(w)+'kg':'기록 없음') + (pv? ' (전일 '+fmtKg(pv.w)+'kg)':''),
+    '운동 ' + (isDone(d)? '완료':'미완료'),
+    '식단 ' + ((todayRec.tags&&todayRec.tags.length)? todayRec.tags.join(' · ') : '태그 없음'),
+    '컨디션 ' + ({good:'좋음',ok:'보통',tired:'피곤'}[todayRec.condition||'ok'])
+  ].join(' · ');
+
+  $('v-next').innerHTML =
+  '<div class="card rec-hero">'+
+    '<div class="kick small" style="font-weight:800;color:var(--rose)">'+fmtMD(rec.date)+' 추천 · '+esc(base.day)+'</div>'+
+    '<span class="modechip '+rec.mcls+'">'+esc(rec.mode)+'</span>'+
+    '<h2>'+esc(base.title)+'</h2>'+
+    '<div class="small muted">'+esc(base.sub)+'</div>'+
+    playerHtml(base.video, false)+
+    '<div class="meta">'+
+      '<div><b>'+esc(base.video.len)+'</b><span>영상 길이</span></div>'+
+      '<div><b>'+esc(base.focus)+'</b><span>집중 부위</span></div>'+
+      '<div><b>'+esc(base.level)+'</b><span>난이도</span></div>'+
+    '</div>'+
+    '<div class="equip"><b>준비</b> · '+esc(base.equip)+'</div>'+
+  '</div>'+
+
+  '<div class="card"><h3>왜 이 루틴인가요</h3>'+
+    rec.reasons.map(function(r){ return '<div class="reason">'+r+'</div>'; }).join('')+
+    '<p class="tiny muted" style="margin:6px 0 0">오늘 기록: '+esc(summary)+'</p>'+
+    '<p class="tiny muted" style="margin:4px 0 0">요일별 루틴은 계획표대로 고정이고, 오늘 기록에 따라 <b>강도와 마무리만</b> 조절합니다.</p></div>'+
+
+  '<div class="card"><h3>내일은 이렇게</h3>'+
+    '<ol class="guide">'+rec.adjusts.map(function(a){ return '<li>'+a+'</li>'; }).join('')+'</ol>'+
+    '<p class="tiny muted" style="margin:6px 0 0">하루 영상은 1개가 원칙이에요. 추가 영상은 "여유 있을 때"만 붙이면 됩니다.</p></div>'+
+
+  (rec.extra? '<div class="card"><h3>여유 있으면 추가 <span class="r">선택</span></h3>'+
+    playerHtml(rec.extra,false)+
+    '<div class="small muted">'+esc(rec.extra.disp)+' · '+esc(rec.extra.ch)+' · '+esc(rec.extra.len)+'</div></div>' : '')+
+
+  '<div class="card"><h3>이번 주 흐름</h3>'+
+    '<div class="wk-lite">'+
+      weekDates(rec.date).map(function(x){
+        var p=planOf(x);
+        return '<div class="wkrow"><span class="d">'+DOW[dowIdx(x)]+'</span><span class="t"><b>'+esc(p.short)+'</b><span>'+esc(p.focus)+'</span></span>'+
+          '<span class="f">'+esc(p.tag)+'</span></div>';
+      }).join('')+
+    '</div>'+
+    '<button class="btn ghost sm" style="margin-top:9px" data-go="today">오늘 화면으로</button></div>';
+
+  $('v-next').querySelectorAll('[data-go]').forEach(function(b){
+    b.addEventListener('click', function(){ setView(b.dataset.go); });
   });
+  bindPlayer($('v-next'));
 }
 
-/* ---------------- 화면: 몸무게·식단 ---------------- */
+/* ---------------- 화면: 기록·식단 ---------------- */
 function renderBody(){
   var d = S.selected || todayISO();
   var rec = dayRec(d,true);
@@ -1156,19 +1186,27 @@ function renderBody(){
   var dStart = (w!=null)?round1(w-Number(S.profile.startWeight)):null;
   var left = (w!=null)?round1(w-Number(S.profile.targetWeight)):null;
   var series = weightSeries(14);
-
+  var ws = weekStats(d), ms = monthStats(d), streak = streakEndingAt(d);
   var chart = weightChart(series);
   var meals = [['breakfast','아침'],['lunch','점심'],['dinner','저녁'],['snack','간식']];
 
   var list = Object.keys(S.days).sort().reverse().slice(0,10).map(function(x){
-    var r=S.days[x], ww=weightOn(x);
+    var r=S.days[x], ww=weightOn(x), p=planOf(x);
     var foods=[r.diet&&r.diet.breakfast, r.diet&&r.diet.lunch, r.diet&&r.diet.dinner].filter(Boolean).join(' / ');
-    return '<div class="kv"><span>'+fmtMD(x)+'</span>'+
-      '<b>'+(ww!=null?fmtKg(ww)+'kg':'—')+(isDone(x)?' <span class="good">✓운동</span>':'')+'</b></div>'+
+    return '<div class="kv"><span>'+fmtMD(x)+' · '+esc(p.short)+'</span>'+
+      '<b>'+(ww!=null?fmtKg(ww)+'kg':'—')+(isDone(x)?' <span class="good">✓</span>':'')+'</b></div>'+
       (foods?'<div class="tiny muted" style="margin:-2px 0 6px">'+esc(foods.slice(0,70))+'</div>':'');
   }).join('') || '<p class="small muted">아직 기록이 없어요.</p>';
 
   $('v-body').innerHTML =
+  '<div class="card"><h3>오늘의 기록 <span class="r">'+fmtMD(d)+' · '+esc(planOf(d).short)+'</span></h3>'+
+    '<div class="gauge">'+
+      '<div class="g"><b>'+ws.done+'/'+Math.max(ws.elapsed,1)+'</b><span>이번 주</span></div>'+
+      '<div class="g"><b>'+ms.done+'/'+Math.max(ms.elapsed,1)+'</b><span>이번 달</span></div>'+
+      '<div class="g"><b>'+streak+'일</b><span>연속 완료</span></div>'+
+    '</div>'+
+  '</div>'+
+
   '<div class="card"><h3>몸무게 <span class="r">'+fmtMD(d)+'</span></h3>'+
     '<div class="wbig"><input type="number" step="0.1" inputmode="decimal" id="inWeight" value="'+(w!=null?fmtKg(w):'')+'" placeholder="0.0"><span>kg</span></div>'+
     '<div class="diffgrid">'+
@@ -1177,7 +1215,7 @@ function renderBody(){
       '<div><b class="'+(left==null?'':(left>0?'good':''))+'">'+(left==null?'—':fmtKg(Math.max(0,left))+'kg')+'</b><span>목표 '+fmtKg(S.profile.targetWeight)+'까지</span></div>'+
     '</div>'+
     chart+
-    '<p class="tiny muted" style="margin:6px 0 0">아침에 화장실 다녀온 뒤 재면 가장 정확해요. 하루 수치는 물·염분으로도 1kg 넘게 움직입니다.</p>'+
+    '<p class="tiny muted" style="margin:6px 0 0">목표는 48~49kg 사이예요. 하루 1kg 넘게 흔들리는 건 물·염분 때문이니 일주일 평균으로 보세요.</p>'+
   '</div>'+
 
   '<div class="card"><h3>식단 기록</h3>'+
@@ -1224,12 +1262,13 @@ function weightChart(series){
   var W=340,H=110,pl=34,pr=10,pt=12,pb=18;
   var ws=series.map(function(x){return x.w;});
   var tgt=Number(S.profile.targetWeight);
-  var mn=Math.min.apply(null,ws.concat([tgt]))-0.6, mx=Math.max.apply(null,ws.concat([tgt]))+0.6;
-  if(mx-mn<2){ mx=mn+2; }
+  var mn=Math.min.apply(null,ws)-0.7, mx=Math.max.apply(null,ws)+0.7;
+  if(mx-mn<1.4){ var c=(mn+mx)/2; mn=c-0.7; mx=c+0.7; }
+  var tgtIn=(tgt>=mn && tgt<=mx);
   function X(i){ return pl + (W-pl-pr) * (series.length===1?0.5:i/(series.length-1)); }
   function Y(v){ return pt + (H-pt-pb) * (1-(v-mn)/(mx-mn)); }
   var pts=series.map(function(x,i){ return X(i)+','+Y(x.w); }).join(' ');
-  var gY=Y(tgt);
+  var gY=tgtIn? Y(tgt) : null;
   var dots=series.map(function(x,i){
     return '<circle cx="'+X(i)+'" cy="'+Y(x.w)+'" r="2.6" fill="#b4526a"/>';
   }).join('');
@@ -1240,74 +1279,12 @@ function weightChart(series){
       (dt.getMonth()+1)+'/'+dt.getDate()+'</text>';
   });
   return '<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="체중 추이">'+
-    '<line x1="'+pl+'" y1="'+gY+'" x2="'+(W-pr)+'" y2="'+gY+'" stroke="#c7d6c9" stroke-dasharray="3 3" stroke-width="1"/>'+
-    '<text x="2" y="'+(gY+3)+'" font-size="8" fill="#7f9a86">'+tgt.toFixed(1)+'</text>'+
+    (tgtIn? '<line x1="'+pl+'" y1="'+gY+'" x2="'+(W-pr)+'" y2="'+gY+'" stroke="#c7d6c9" stroke-dasharray="3 3" stroke-width="1"/>'+
+      '<text x="2" y="'+(gY+3)+'" font-size="8" fill="#7f9a86">'+tgt.toFixed(1)+'</text>' : '')+
     '<text x="2" y="'+(Y(mx)+3)+'" font-size="8" fill="#a79dab">'+mx.toFixed(1)+'</text>'+
+    '<text x="2" y="'+(Y(mn)+3)+'" font-size="8" fill="#a79dab">'+mn.toFixed(1)+'</text>'+
     '<polyline points="'+pts+'" fill="none" stroke="#b4526a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'+
     dots+labels+'</svg>';
-}
-
-/* ---------------- 화면: 내일 추천 ---------------- */
-function renderNext(){
-  var d = todayISO();
-  var rec = recFor(d);
-  var base = rec.base;
-  var todayRec = dayRec(d,false) || {};
-  var w=weightOn(d), pv=prevWeightBefore(d);
-  var summary = [
-    '몸무게 ' + (w!=null? fmtKg(w)+'kg':'기록 없음') + (pv? ' (전일 '+fmtKg(pv.w)+'kg)':''),
-    '운동 ' + (isDone(d)? '완료':'미완료'),
-    '식단 ' + ((todayRec.tags&&todayRec.tags.length)? todayRec.tags.join(' · ') : '태그 없음'),
-    '컨디션 ' + ({good:'좋음',ok:'보통',tired:'피곤'}[todayRec.condition||'ok'])
-  ].join(' · ');
-
-  var planHtml = rec.plan.map(function(p){
-    return '<div class="planline"><span class="tag">'+esc(p.tag)+'</span>'+
-      '<span class="tx"><b>'+esc(p.title)+'</b>'+esc(p.text||'')+(p.min?' · '+p.min+'분':'')+'</span></div>';
-  }).join('');
-
-  var extraVids = [];
-  rec.plan.forEach(function(p){ if(p.video && p.tag!=='기본' && extraVids.indexOf(p.video)<0) extraVids.push(p.video); });
-
-  $('v-next').innerHTML =
-  '<div class="card rec-hero">'+
-    '<div class="kick small" style="font-weight:800;color:var(--rose)">'+fmtMD(rec.date)+' 추천</div>'+
-    '<span class="modechip '+rec.mcls+'">'+esc(rec.mode)+'</span>'+
-    '<h2>'+esc(rec.headline)+'</h2>'+
-    '<div class="small muted">총 약 '+rec.totalMin+'분 · 기본 루틴은 '+base.day+' 고정, 오늘 기록에 따라 보충·강도만 조절됩니다.</div>'+
-  '</div>'+
-
-  '<div class="card"><h3>이렇게 계산했어요</h3>'+
-    rec.reasons.map(function(r){ return '<div class="reason">'+r+'</div>'; }).join('')+
-    '<p class="tiny muted" style="margin:6px 0 0">오늘 기록: '+esc(summary)+'</p></div>'+
-
-  '<div class="card"><h3>내일 계획</h3>'+planHtml+
-    '<p class="tiny muted" style="margin:8px 0 0">몸이 아프거나 잠이 부족하면 기본 루틴만 하고 보충은 빼도 괜찮습니다.</p></div>'+
-
-  (extraVids.length? '<div class="card"><h3>보충 운동 영상</h3>'+
-    extraVids.map(function(id){
-      var v=findVideo(id);
-      return v? videoBlock(v) : '';
-    }).join('')+'</div>' : '')+
-
-  '<div class="card"><h3>'+base.day+' 기본 루틴</h3>'+
-    '<div class="kv"><span>운동</span><b>'+esc(base.title)+'</b></div>'+
-    '<div class="kv"><span>시간 · 부위</span><b>'+esc(base.time)+' · '+esc(base.focus)+'</b></div>'+
-    '<div class="kv"><span>기구</span><b style="text-align:right;font-weight:700">'+esc(base.equip)+'</b></div>'+
-    '<button class="btn ghost sm" style="margin-top:9px" data-go="today">오늘 화면에서 보기</button></div>';
-
-  bindVideo($('v-next'));
-  $('v-next').querySelectorAll('[data-go]').forEach(function(b){
-    b.addEventListener('click', function(){ setView(b.dataset.go); });
-  });
-}
-function findVideo(id){
-  for(var k in ROUTINES){
-    var vs=ROUTINES[k].videos||[];
-    for(var i=0;i<vs.length;i++) if(vs[i].id===id) return vs[i];
-  }
-  if(id==='nvLfw-11tr0') return {id:id, title:'층간소음 NO 20분 (10분만 잘라서)', ch:'읏으듬', min:'10분'};
-  return null;
 }
 
 /* ---------------- 화면: 16주 로드맵 ---------------- */
@@ -1335,24 +1312,38 @@ function renderRoad(){
     return '<div class="phase"><b>'+esc(ph.name)+'</b><span>'+esc(ph.sub)+'</span></div>'+rows;
   }).join('');
 
+  var rotation = DOWKEY.map(function(k){
+    var p=PLAN[k];
+    return '<div class="wkrow"><span class="d">'+DOW[DOWKEY.indexOf(k)]+'</span>'+
+      '<span class="t"><b>'+esc(p.short)+'</b><span>'+esc(p.focus)+' · '+esc(p.video.len)+'</span></span>'+
+      '<span class="f">'+esc(p.tag)+'</span></div>';
+  }).join('');
+
   $('v-road').innerHTML =
   '<div class="card">'+
     '<h3>16주 감량 로드맵</h3>'+
     '<div class="kv"><span>시작</span><b>'+fmtKg(startW)+'kg · '+S.profile.startDate+'</b></div>'+
-    '<div class="kv"><span>목표</span><b>'+fmtKg(tgt)+'kg</b></div>'+
-    '<div class="kv"><span>지금</span><b>'+(lw? fmtKg(lw.w)+'kg ('+Math.round((startW-lw.w)*10)/10+'kg 감량)':'기록 없음')+'</b></div>'+
+    '<div class="kv"><span>목표</span><b>'+fmtKg(tgt)+'kg (48~49kg 사이)</b></div>'+
+    '<div class="kv"><span>지금</span><b>'+(lw? fmtKg(lw.w)+'kg ('+round1(startW-lw.w)+'kg 감량)':'기록 없음')+'</b></div>'+
+    '<div class="kv"><span>이번 주 목표</span><b>'+(ROADMAP[Math.min(weekNo,16)-1].kg.toFixed(1))+'kg</b></div>'+
     '<div class="bar" style="margin-top:10px"><i style="width:'+pct+'%"></i></div>'+
     '<p class="tiny muted" style="margin:6px 0 0">목표까지 '+pct+'% 왔어요 · 현재 '+weekNo+'주차</p>'+
     '<p class="small" style="margin:10px 0 0;color:#5b4f60">주당 0.4~0.6kg 속도입니다. 생리 주기·수분에 따라 하루 1kg씩 흔들리는 건 정상이니, 일주일 평균으로 보세요.</p>'+
   '</div>'+
+
+  '<div class="card"><h3>주간 로테이션 <span class="r">7일 고정</span></h3>'+rotation+
+    '<p class="tiny muted" style="margin:8px 0 0">유산소 2회(월·금) 사이에 하체(화)·상체(수)·코어(목)를 번갈아 넣어 같은 부위가 연달아 오지 않게 했습니다. 토요일은 저강도 벽필라테스, 일요일은 회복으로 한 주를 닫아요.</p>'+
+  '</div>'+
+
   '<div class="card"><h3>주차별 목표</h3>'+phases+'</div>'+
+
   '<div class="card"><h3>참고</h3>'+
-    '<div class="kv"><span>161cm에 49kg</span><b style="font-weight:700;text-align:right">꽤 마른 편</b></div>'+
+    '<div class="kv"><span>161cm에 49kg</span><b>꽤 마른 편</b></div>'+
     '<p class="small" style="margin:6px 0 0;color:#5b4f60">중간에 52~53kg 선에서 컨디션을 보며 조절하셔도 좋습니다. 운동만으로 54~55kg에서 정체되면 5주차부터 저녁 탄수화물을 살짝 줄여 보세요.</p>'+
   '</div>';
 }
 
-/* ---------------- 화면: 연동 설정 ---------------- */
+/* ---------------- 화면: 설정 ---------------- */
 function renderSet(){
   var connected = !!S.gasUrl;
   var p = S.profile;
@@ -1482,7 +1473,7 @@ function renderSet(){
   });
 }
 
-/* ---------------- 구글 시트 통신 ---------------- */
+/* ---------------- 구글 시트 통신 (기존 GAS 규격 그대로) ---------------- */
 function hasData(r){
   if(!r) return false;
   if(r.weight!=null && r.weight!=='') return true;
@@ -1517,10 +1508,11 @@ function rowsForSync(){
     var rec=recFor(d);
     rows.push({
       date:d, weight:r.weight, diet:r.diet, tags:r.tags,
-      routine:ROUTINES[DOWKEY[dowIdx(d)]].short,
-      done:isDone(d), minutes:(r.workout&&r.workout.minutes!==''?r.workout.minutes:''),
+      routine: planOf(d).short,
+      done:isDone(d),
+      minutes:(r.workout&&r.workout.minutes!==''?r.workout.minutes:''),
       memo:(r.workout&&r.workout.memo)||'',
-      recommend: rec.mode+' · '+rec.headline,
+      recommend: rec.mode+' · '+rec.base.title,
       updatedAt:r.updatedAt||0
     });
   });
@@ -1610,15 +1602,19 @@ function keyPress(k){
   $('lockmsg').textContent='';
   if(pinBuf.length===4) setTimeout(tryUnlock,120);
 }
+function openApp(){
+  S.unlocked=true;
+  $('lock').hidden=true; $('main').hidden=false;
+  var p=planOf(todayISO());
+  $('hsub').textContent=fmtMD(todayISO())+' · 오늘은 '+p.short+' · '+p.video.len+' 영상 1개';
+  updateSyncState();
+  renderAll();
+}
 function tryUnlock(){
   if(pinBuf===String(S.pin)){
-    S.unlocked=true;
     try{ sessionStorage.setItem('homefit_unlock','1'); }catch(e){}
-    $('lock').hidden=true; $('main').hidden=false;
     pinBuf=''; drawDots();
-    $('hsub').textContent=fmtMD(todayISO())+' · '+ROUTINES[DOWKEY[dowIdx(todayISO())]].title;
-    updateSyncState();
-    renderAll();
+    openApp();
     if(S.gasUrl) { setTimeout(function(){ pullMerge().then(function(){ renderAll(); updateSyncState(); }).catch(function(){}); }, 400); }
   } else {
     $('lockmsg').textContent='비밀번호가 맞지 않아요';
@@ -1632,10 +1628,7 @@ function tryUnlock(){
   var saved='';
   try{ saved=sessionStorage.getItem('homefit_unlock')||''; }catch(e){}
   if(saved==='1'){
-    S.unlocked=true;
-    $('lock').hidden=true; $('main').hidden=false;
-    $('hsub').textContent=fmtMD(todayISO())+' · '+ROUTINES[DOWKEY[dowIdx(todayISO())]].title;
-    updateSyncState(); renderAll();
+    openApp();
     if(S.gasUrl) setTimeout(function(){ pullMerge().then(function(){ renderAll(); updateSyncState(); }).catch(function(){}); }, 300);
   } else {
     drawDots();
@@ -1651,11 +1644,11 @@ function tryUnlock(){
   });
   $('tabs').addEventListener('click', function(ev){
     var b=ev.target.closest('button[data-tab]'); if(!b) return;
-    setView(b.dataset.tab);
+    S.playing=''; setView(b.dataset.tab);
   });
   $('btnLock').addEventListener('click', function(){
     try{ sessionStorage.removeItem('homefit_unlock'); }catch(e){}
-    S.unlocked=false; pinBuf=''; drawDots();
+    S.unlocked=false; pinBuf=''; S.playing=''; drawDots();
     $('main').hidden=true; $('lock').hidden=false;
     $('lockmsg').textContent='';
   });
