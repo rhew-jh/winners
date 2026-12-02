@@ -343,7 +343,7 @@
         <span class="cht">📌 미분류 내역 <span class="hint" id="unCount"></span></span>
         <span class="cv">▾</span>
       </button>
-      <div class="cbody" id="unBody" style="border-top:0;padding-top:0;margin-top:0">
+      <div class="cbody" id="unBody" hidden>
         <div id="unList" style="margin-top:6px"></div>
         <div id="blankWrap" hidden>
           <details style="margin-top:8px">
@@ -359,7 +359,7 @@
         <span class="cht">🛒 쿠팡 결제 분류 <span class="hint" id="cpCount"></span></span>
         <span class="cv">▾</span>
       </button>
-      <div class="cbody" id="cpBody" style="border-top:0;padding-top:0;margin-top:0">
+      <div class="cbody" id="cpBody" hidden>
         <div id="cpList" style="margin-top:6px"></div>
         <p class="note">쿠팡은 자동으로 범주를 정하지 않고 여기 쌓입니다. 눌러서 바로 분류해 주세요.</p>
       </div>
@@ -371,7 +371,7 @@
         <span class="cht">🏦 적립·모으기 현황 <span class="hint" id="svSub"></span></span>
         <span class="cv">▾</span>
       </button>
-      <div class="cbody" id="svBody" style="border-top:0;padding-top:0;margin-top:0">
+      <div class="cbody" id="svBody" hidden>
         <div id="svList" style="margin-top:6px"></div>
         <p class="note">※ 적립·모으기 금액은 지출 합계에 넣지 않는 별도 관리표입니다.</p>
       </div>
@@ -383,7 +383,7 @@
         <span class="cht">🏦 가계부채 <span class="hint" id="dbSub"></span></span>
         <span class="cv">▾</span>
       </button>
-      <div class="cbody" id="dbBody" style="border-top:0;padding-top:0;margin-top:0">
+      <div class="cbody" id="dbBody" hidden>
         <div id="dbList" style="margin-top:6px"></div>
       </div>
     </section>
@@ -394,7 +394,7 @@
         <span class="cht">📋 최근 내역 <span class="hint" id="reHint"></span></span>
         <span class="cv">▾</span>
       </button>
-      <div class="cbody" id="reBody" style="border-top:0;padding-top:0;margin-top:0">
+      <div class="cbody" id="reBody" hidden>
         <div style="display:flex;gap:8px;margin:8px 0 4px">
           <input type="search" id="q" placeholder="상세·범주로 찾기 (예: 쿠팡, 주유)">
           <button class="btn ghost sm" id="btnAdd" hidden style="white-space:nowrap">+ 지출</button>
@@ -409,7 +409,7 @@
         <span class="cht">📌 고정비 <span class="hint" id="fxSub"></span></span>
         <span class="cv">▾</span>
       </button>
-      <div class="cbody" id="fxBody" style="border-top:0;padding-top:0;margin-top:0">
+      <div class="cbody" id="fxBody" hidden>
         <div id="fxList" style="margin-top:6px"></div>
         <p class="note">고정비는 참고용 금액입니다. 실제 출금이 확인된 항목은 ✅ 지불완료로 표시되고, 그 금액만 ‘실지출’에 들어갑니다.</p>
       </div>
@@ -421,7 +421,7 @@
         <span class="cht">📊 범주별 지출 <span class="hint">눌러서 내역 보기</span></span>
         <span class="cv">▾</span>
       </button>
-      <div class="cbody" id="caBody" style="border-top:0;padding-top:0;margin-top:0">
+      <div class="cbody" id="caBody" hidden>
         <div id="catList" style="margin-top:6px"></div>
       </div>
     </section>
@@ -432,7 +432,7 @@
         <span class="cht">🔁 이체 기록 <span class="hint" id="trSub"></span></span>
         <span class="cv">▾</span>
       </button>
-      <div class="cbody" id="trBody" style="border-top:0;padding-top:0;margin-top:0">
+      <div class="cbody" id="trBody" hidden>
         <div id="trList" style="margin-top:6px"></div>
         <details style="margin-top:10px">
           <summary>+ 이체 기록 추가</summary>
@@ -464,7 +464,7 @@
         <span class="cht">📩 알림 수신 로그 <span class="hint">지희 님만 보임</span></span>
         <span class="cv">▾</span>
       </button>
-      <div class="cbody" id="nfBody" style="border-top:0;padding-top:0;margin-top:0">
+      <div class="cbody" id="nfBody" hidden>
         <div id="notifList" style="margin-top:6px"></div>
         <p class="note">폰 알림으로 자동 들어온 내역입니다. 제외·중복은 가계부에 넣지 않았습니다.</p>
       </div>
