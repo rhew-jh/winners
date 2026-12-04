@@ -191,6 +191,34 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .wb-f span{font-size:12px;font-weight:800;color:#4a6a86}
 .wb-list{margin-top:10px;display:flex;flex-direction:column;gap:6px}
 .wb-item{border:1px solid #eef2f7;border-radius:11px;padding:8px 10px;background:#fbfdfe;font-size:13px;line-height:1.5}
+/* 2026-12-04 (지희 님 확정): 배부일 기준 「오늘까지」·「늘어지는 지난 분」·「예정분」을 왼쪽 색대로 구분 */
+.wb-item.st-today{border-left:4px solid #15803d}
+.wb-item.st-late{border-left:4px solid #f59e0b;background:#fffdf7}
+.wb-item.st-future{border-left:4px solid #a78bfa;background:#fcfbff}
+.wb-item .wb-sel{width:16px;height:16px;margin:0 6px 0 0;vertical-align:-2px;accent-color:#1d7d70}
+.wb-selbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;padding:8px 10px;
+  border:1px solid #cfe3e6;background:#f2fbfa;border-radius:11px;font-size:12.5px;font-weight:800;color:#0f5b55}
+.wb-selbar .wb-selbox{display:flex;gap:6px;flex-wrap:wrap;align-items:center;width:100%}
+.wb-selbar input.wb-in{min-width:160px;flex:1 1 200px}
+/* ⑦ 주간 누적 현황판 */
+.wb-wbstat{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:#31536f;background:#f4f7fb;border-radius:10px;padding:7px 11px;margin-top:8px}
+.wb-wbstat b{color:var(--navy)}
+.wb-wbrow{display:grid;grid-template-columns:150px repeat(5,minmax(64px,1fr)) 84px;gap:6px;align-items:stretch;margin-top:6px}
+.wb-wbrow.head{font-size:11.5px;font-weight:900;color:#41607c;margin-top:4px}
+.wb-wbcls{border:1px solid #e6edf5;border-radius:9px;padding:6px 8px;background:#fff;font-size:12.5px}
+.wb-wbcls b{color:var(--navy)}
+.wb-wbcls .mut{color:var(--mut);font-size:11px}
+.wb-wbcell{border:1px solid #e6edf5;border-radius:9px;padding:6px 5px;background:#fff;text-align:center;font-size:12.5px;font-weight:800;color:#31536f}
+.wb-wbrow.head .wb-wbcell{border:0;background:transparent;padding:0 2px}
+.wb-wbcell.part{background:#fff7ed;border-color:#fed7aa;color:#8a4b00;cursor:pointer}
+.wb-wbcell.full{background:#eaf7ee;border-color:#c7e6d3;color:#125c33;cursor:pointer}
+.wb-wbcell.tot{background:#eef4f8}
+@media(max-width:560px){
+  .wb-wbrow{grid-template-columns:96px repeat(5,minmax(40px,1fr));font-size:11px}
+  .wb-wbrow .wb-wbcell.tot{display:none}
+  .wb-wbcls{padding:4px 6px;font-size:11.5px}
+  .wb-wbcell{padding:4px 2px;font-size:11px}
+}
 .wb-item b{color:var(--navy)}
 .wb-item .mut{color:var(--mut);font-size:12px}
 .wb-item .txt{white-space:pre-wrap;margin-top:4px;font-size:13.5px;color:#23384d}
@@ -457,7 +485,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .wb-tabbar .lb{flex:0 0 auto;font-size:11.5px;font-weight:900;color:#9fc0e3;padding:0 4px 0 2px;white-space:nowrap}
 .wb-tabb{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;min-height:38px;padding:0 8px 0 12px;
   border-radius:9px;border:1px solid #2c5a8c;background:#173f6b;color:#dbe9f8;font-size:13.5px;
-  font-weight:900;max-width:220px;cursor:pointer;text-decoration:none;white-space:nowrap}
+  font-weight:900;max-width:300px;cursor:pointer;text-decoration:none;white-space:nowrap}
 .wb-tabb.cur{background:#fff;border-color:#fff;color:#0f355f;
   box-shadow:0 0 0 2px #ffd0a8,0 2px 8px rgba(0,0,0,.28)}
 .wb-tabb.cur span{font-weight:900}
@@ -524,6 +552,38 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .wb-wbfold:not(.open) .ph-warnboard{padding:7px 11px;margin-bottom:8px}
 .wb-csum.wb-fold .hd{padding:1px 0;min-height:26px}
 .wb-csum .wb-foldbody .wb-chips{margin-top:8px}
+/* ── 2026-12-02 개편: 미기입 모아보기 · 결석/일반 삭제 · 코멘트 태그 ── */
+.wb-board{display:flex;flex-direction:column;gap:7px;margin-top:8px}
+.wb-brow{border:1px solid #e6edf5;border-left:4px solid #c9d8e8;border-radius:11px;padding:9px 11px;background:#fff}
+.wb-brow.absent{border-left-color:#c2410c;background:#fff8f3}
+.wb-brow.old{border-left-color:#a78bfa}
+.wb-brow .ln1{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:13.5px}
+.wb-brow .ln1 b{color:var(--navy)}
+.wb-brow .ln2{margin-top:3px;font-size:12.5px;color:#41607c;line-height:1.5}
+.wb-brow .mut{color:var(--mut);font-size:12px}
+.wb-brow .btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.wb-brow .btns button{min-height:34px;padding:0 11px;font-size:12.5px;border-radius:9px}
+.wb-days{display:inline-block;border-radius:20px;padding:2px 9px;font-size:11.5px;font-weight:900;
+  background:#eef2f7;color:#5b6b7c;margin-right:4px}
+.wb-days.today{background:#eaf7ee;color:#125c33}
+.wb-days.old{background:#f3e8ff;color:#6b21a8}
+.wb-bstat{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:#31536f;
+  background:#f4f7fb;border-radius:10px;padding:7px 10px;margin-top:7px}
+.wb-bstat b{color:var(--navy)}
+.wb-cmt{margin-top:9px;border:1px dashed #cfe0ec;border-radius:11px;padding:8px 10px;background:#fbfdff}
+.wb-cmt-host{margin:0 0 8px}
+.wb-cmt-host .wb-cmt{margin-top:0;border:1px solid #dbe7f2;background:#fff}
+.wb-cmt .hd{font-size:12px;font-weight:900;color:#4b6c8a;letter-spacing:.2px}
+.wb-cmt .tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.wb-cmt .tag{min-height:32px;padding:0 11px;border-radius:999px;border:1px solid #d3e0ec;background:#fff;
+  color:#2d5470;font-size:12.5px;font-weight:800}
+.wb-cmt .tag.on{background:#174777;border-color:#174777;color:#fff}
+.wb-cmt .row2{display:flex;gap:6px;margin-top:6px;align-items:center}
+.wb-cmt input{flex:1 1 140px;min-width:0;min-height:34px;border:1px solid #d3e0ec;border-radius:9px;padding:0 10px;font-size:13px}
+.wb-cmt .say{font-size:11.5px;color:#6f8093;margin-top:4px;min-height:14px}
+.wb-cmt .say.ok{color:#125c33;font-weight:800}
+.wb-cmt .say.err{color:#8c1d18;font-weight:800}
+.wb-skim{background:#f7f4ff;border:1px solid #ddd0f5;color:#5b21b6}
 </style>
 </head><body>
 <div class="wb-nav">
@@ -1043,6 +1103,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       var out = [], seen = {};
       v.forEach(function (t) {
         if (!t || !t.k) return;
+        /* 2026-12-02: 오래전에 열어 둔 탭(7일 초과)은 창이 이미 닫힌 경우가 많아 목록에서 뺀다 */
+        if (t.at && Date.now() - Number(t.at) > 7 * 86400000) return;
         var k = String(t.k);
         var m = /^one:([^:]+)(:|$)/.exec(k);
         if (m) k = 'one:' + m[1];
@@ -1079,7 +1141,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     function tabAdd(k, label, href) {
       if (!k) return;
       var list = tabsLoad().filter(function (x) { return x && x.k !== k; });
-      list.push({ k: k, label: String(label || '').slice(0, 24), href: href, at: Date.now() });
+      list.push({ k: k, label: String(label || '').slice(0, 34), href: href, at: Date.now() });
       tabsSave(list);
       paintTabs();
     }
@@ -1194,12 +1256,30 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         };
         tabsBar.appendChild(a);
       });
+      /* 2026-12-04: 탭 이름이 길어져(학생·날짜·단원명) 좀은 화면에서 지금 탭이 잘려 보이지 않게,
+         탭바만 가로로 굴려 현재 탭이 보이도록 한다(창 세로 스크롤은 건드리지 않는다). */
+      try {
+        var curEl = tabsBar.querySelector('.wb-tabb.cur');
+        if (curEl) {
+          var right = curEl.offsetLeft + curEl.offsetWidth;
+          if (right > tabsBar.scrollLeft + tabsBar.clientWidth) {
+            tabsBar.scrollLeft = right - tabsBar.clientWidth + 8;
+          }
+        }
+      } catch (e) { }
       if (root.firstChild !== tabsBar) root.insertBefore(tabsBar, root.firstChild);
     }
     paintTabs();
-    /* 2026-11-29: 이 창의 이름을 「선생님 화면」 키로 미리 맞춰 둔다 — 학생·답안지 창의
-       🏠 선생님 화면 링크가 window.open(..., 이름)으로 이 창을 다시 쓴다(새 교사 창이 하나 더 열리지 않음). */
-    try { if (curTabKey() === 'teacher') global.name = tabName('teacher'); } catch (e) { }
+    /* 2026-12-02 (요구 1 — 열린 탭 이동): 이 창의 이름을 「지금 화면의 탭 키」로 미리 맞춰 둔다.
+       · 예전에는 「선생님 화면」에서만 이름을 맞춰 두어서, 하와이매쓰(?mode=howhy)·오답지 답안입력
+         (?mode=paper) 창은 이름이 비어 있었다. 그 창으로 가는 탭을 다른 창에서 누르면
+         window.open(href, 이름)이 기존 창을 찾지 못해 같은 화면이 하나 더 열렸다(중복 창).
+       · 어느 화면이든 자기 키로 이름을 맞추면 탭은 늘 그 창 하나로 모인다.
+       · 학생 자가 입력(?mode=student)은 선생님 탭바를 쓰지 않으므로 이름을 건드리지 않는다. */
+    try {
+      var SELF_TAB = curTabKey();
+      if (SELF_TAB && SELF_TAB !== 'student') global.name = tabName(SELF_TAB);
+    } catch (e) { }
     /* 다른 창(탭)에서 학생·답안지를 열거나 닫으면 이 창의 「열린 탭」 바도 바로 따라 갱신한다 */
     try {
       global.addEventListener('storage', function (ev) {
@@ -1357,7 +1437,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       ['retest', '③ 오프라인 오답 출제', '틀린 문항만 다시'],
       ['assign', '④ 숙제 배정', '학생·교재·범위'],
       ['paper', '⑤ 오답지 답안입력', '생성된 오답지'],
-      ['howhy', '⑥ 하와이매쓰 채점', '출제 · O/X 저장']
+      ['howhy', '⑥ 하와이매쓰 채점', '출제 · O/X 저장'],
+      ['board', '⑦ 주간 누적 현황', '반별 월~금']
     ];
     var tabBtns = {};
     tabDefs.forEach(function (t) {
@@ -1374,7 +1455,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 
     var panels = el('div');
     var panelEls = {};
-    ['wrong', 'comment', 'retest', 'assign', 'paper', 'howhy', 'admin'].forEach(function (k) {
+    ['wrong', 'comment', 'retest', 'assign', 'paper', 'howhy', 'board', 'admin'].forEach(function (k) {
       panelEls[k] = el('div', k === 'wrong' ? '' : 'hide');
       panels.appendChild(panelEls[k]);
     });
@@ -2052,6 +2133,11 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     var perfVal = el('span', 'wb-und', '60%');
     perfRow.appendChild(perf); perfRow.appendChild(perfVal);
     metaBody.appendChild(hwRow); metaBody.appendChild(perfRow);
+    /* 2026-12-02 (요구 1-5): 숙제오답 화면에서도 학생·날짜별 코멘트 태그를 원터치로 남긴다.
+       접힌 「숙제여부·수행력」 안이 아니라 밖에 두어 선생님이 바로 보이고 바로 누를 수 있게 한다. */
+    var cmtHost = el('div', 'wb-cmt-host hide');
+    wHost.appendChild(cmtHost);
+    var cmtRow = null;   // (예전 위치 호환용 — 쓰지 않음)
     metaBox.appendChild(metaHd); metaBox.appendChild(metaBody);
     wHost.appendChild(metaBox);
 
@@ -2182,6 +2268,12 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       perf.value = W.perf;
       perfVal.textContent = W.perf + '%';
       paintHw();
+      /* 2026-12-02 (요구 1-5): 학생이 바뀌면 그 학생·오늘 날짜의 코멘트 태그로 바뀐다 */
+      try {
+        cmtHost.innerHTML = '';
+        cmtHost.classList.toggle('hide', !stu);
+        if (stu) cmtHost.appendChild(commentBox({ studentId: stu.id, name: stu.name, date: S.today }).el);
+      } catch (e) { }
       paintTop3();
       if (!stu) renderMatrix();
       else {
@@ -3650,7 +3742,22 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
        · O/X 저장 → 상태 「채점완료」 = 화면 「O·X 저장됨」, 목록에 그대로 남는다.
        · 「오답완료」를 눌렀을 때만 목록에서 정리된다(시트 기록은 남는다).
        · GAS 캐시를 타지 않는다 — 민정 비서가 시트에 적재하면 새로고침만으로 바로 보인다. */
-    var HY = { loaded: false, papers: [], counts: {}, classes: [], cls: '', grade: '', showDone: false, busy: false };
+    var HY = { loaded: false, papers: [], counts: {}, classes: [], cls: '', grade: '', showDone: false, busy: false,
+               boardOn: false, miss: '', api2: null,
+               showFuture: false, showOldDone: false, showSkip: false,
+               dueFilter: '', needOnly: false, teacher: '', wd: '', stu: '', sel: {}, needTotal: null, dueCol: undefined };
+    var HY_WD = { '1': '월', '2': '화', '3': '수', '4': '목', '5': '금', '6': '토', '0': '일' };
+    /* 2026-12-02 개편: 새 GAS 함수(w62HyList2 등)가 아직 배포되지 않았어도 화면이 멈추지 않게
+       기존 함수로 물러난다. 한 번 실패하면 그 화면에서는 더 부르지 않는다. */
+    function srv2(fn, arg, fb) {
+      if (fb && HY.api2 === false) return srv(fb, arg);
+      return srv(fn, arg).then(function (r) { HY.api2 = true; return r; })
+        .catch(function (e) {
+          if (!fb) throw e;
+          HY.api2 = false;
+          return srv(fb, arg);
+        });
+    }
     var HY_SC_COLOR = {
       '미채점': 'background:#eef2f7;color:#5b6b7c',
       '채점완료': 'background:#eaf7ee;color:#125c33',
@@ -3673,11 +3780,188 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       if (st === '오답완료') return '오답완료';
       return '미채점';
     }
+    /* 문제지유형 → 화면 이름 (2026-12-04: 신규 유형 「cube」= AI 큐브보강 추가)
+       · 시트 「하와이매쓰_출제_v1」 G열 「문제지유형」 값: tbk · chpt · wiz · cube
+       · 값 앞뒤에 공백이 있거나 대소문자가 섞여도(「 Cube 」) 같은 이름이 나오게 정리해 비교한다.
+       · 모르는 유형은 시트 값을 그대로 보여 준다 — 새 유형이 와도 화면이 비지 않는다. */
+    var HY_TYPE_NAME = { tbk: '교재유사', chpt: '단원학습', wiz: '출제마법사', cube: '큐브보강' };
+    function hyTypeKey(t) { return String(t == null ? '' : t).replace(/\s+/g, '').toLowerCase(); }
     function hyTypeName(t) {
-      if (t === 'tbk') return '교재유사';
-      if (t === 'chpt') return '단원학습';
-      if (t === 'wiz') return '출제마법사';
-      return t || '문제지';
+      var k = hyTypeKey(t);
+      if (HY_TYPE_NAME[k]) return HY_TYPE_NAME[k];
+      return String(t || '') || '문제지';
+    }
+    /* ── 2026-12-03 (지희 님 지시) 「배부일」= 풀어야 하는 날짜 기준 ─────────────
+       · 민정 비서 쪽이 문제지 PDF 상단에 적고 시트 「하와이매쓰_출제_v1」에 기록한 날짜다.
+         시트 열 이름은 「배부일」(없으면 「풀어야 하는 날짜」 계열)이고, 적힌 표기 그대로(예: 12/7(월)) 보여 준다.
+       · 노출: 배부일 <= 오늘. 미래 날짜는 그 날까지 숨기고 [📅 예정 포함]으로만 본다.
+       · 지난 날짜: 기입·채점이 안 끝난 문제지는 계속 누적해 보여 준다(요구 2).
+                 기입·채점이 모두 끝난 지난 문제지는 기본 목록에서 접고 [✅ 지난 완료 포함]으로 편다.
+       · 배부일 열이 아직 없으면 기준일(출력일)로 대신하고 화면에 그 사실을 알린다. */
+    function hyToday() { return S.today || today(); }
+    function hyDueIso(p) { return String((p && (p.due || p.date)) || '').slice(0, 10); }
+    /* 배부일의 요일(0=일 … 6=토) — 요일 빠른 필터에 쓴다 */
+    function hyDueWd(p) {
+      var s = hyDueIso(p);
+      var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+      if (!m) return -1;
+      return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getDay();
+    }
+    function hyDueLabel(p) {
+      var lab = String((p && p.dueLabel) || '').trim();
+      if (lab) return lab;
+      var iso = hyDueIso(p);
+      var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+      if (!m) return iso;
+      var names = ['일', '월', '화', '수', '목', '금', '토'];
+      var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      return Number(m[2]) + '/' + Number(m[3]) + '(' + names[d.getDay()] + ')';
+    }
+    /* 2026-12-04 (지희 님 추가 지시): 날짜와 함께 「단원명」도 보여 준다 — 「12/7(월) · 6. 다각형」.
+       단원명은 ① GAS 가 내려 준 unitName(시트 「단원명」 열, 없으면 문제지명 앞 구간)
+                  ② 없으면 문제지명에서 직접 찾는다.
+         「6. 다각형 > 진도 01. 대각선 알아보기」 → 「6. 다각형」
+         「07 삼각형의 무게중심 STEP2_우리학교 기출문제 2회」 → 「07 삼각형의 무게중심」
+       ③ 알아낼 수 없으면 '' — 화면은 날짜만 깔끔하게 보여 준다. */
+    /* 단원명 자리에 오는 문제지유형 이름 — 「큐브보강 > 6. 다각형」의 앞 토막처럼 유형 이름이
+       단원명으로 보이면 건너뛰고 다음 토막을 쓴다(2026-12-04: 신규 유형 cube=AI 큐브보강 대비). */
+    var HY_UNIT_SKIP = { tbk: 1, chpt: 1, wiz: 1, cube: 1,
+      '교재유사': 1, '단원학습': 1, '출제마법사': 1, '큐브보강': 1, 'aicube': 1, 'ai큐브보강': 1 };
+    function hyUnitSkipSeg(s) {
+      var a = String(s == null ? '' : s).replace(/\s+/g, '');
+      return !!(HY_UNIT_SKIP[a] || HY_UNIT_SKIP[a.toLowerCase()]);
+    }
+    function hyUnitName(p) {
+      var u = String((p && p.unitName) || '').replace(/\s+/g, ' ').trim();
+      if (u && !hyUnitSkipSeg(u)) return u;
+      var t = String((p && p.title) || '').replace(/\s+/g, ' ').trim();
+      if (!t) return '';
+      if (t.indexOf('>') > 0) {
+        var segs = t.split('>');
+        for (var i = 0; i < segs.length; i++) {
+          var s = segs[i].trim();
+          if (s && !hyUnitSkipSeg(s)) return s;
+        }
+      }
+      var m = /^(.*?)\s*STEP(?=[\s_0-9]|$)/i.exec(t);
+      if (m && m[1].trim() && !hyUnitSkipSeg(m[1])) return m[1].trim();
+      return '';
+    }
+    /* 날짜(요일) + 단원명 — 단원명이 없으면 날짜만 */
+    function hyDueUnitText(p) {
+      var lab = hyDueLabel(p);
+      var u = hyUnitName(p);
+      return lab + (u ? ' · ' + u : '');
+    }
+    /* 화면 한 줄용 — 「배부 12/7(월) · 6. 다각형」 (배부일을 모르면 '') */
+    function hyDueLine(p) {
+      if (!hyDueLabel(p)) return '';
+      return hyDuePre(p) + hyDueUnitText(p);
+    }
+    /* 오늘 - 배부일 (오늘=0, 지난 날짜=+, 예정=-) */
+    function hyDueDiff(p) {
+      var s = hyDueIso(p);
+      if (!s) return 0;
+      var t0 = new Date(s + 'T00:00:00'), t1 = new Date(hyToday() + 'T00:00:00');
+      var n = Math.round((t1 - t0) / 86400000);
+      return isNaN(n) ? 0 : n;
+    }
+    function hyIsFuture(p) { return hyDueDiff(p) < 0; }
+    function hyIsOld(p) { return hyDueDiff(p) > 0; }
+    function hyIsFinished(p) {
+      return !!(p && !p.absent && String(p.fill || '') === '기입완료' && p.status === '채점완료');
+    }
+    /* 화면에 붙일 말 — 시트에 배부일이 있으면 「배부」, 없거나 모르면 「기준일」 */
+    function hyDuePre(p) {
+      return (!p || !p.dueSrc || p.dueSrc === '기준일') ? '기준일 ' : '배부 ';
+    }
+    function hyDueCss(p) {
+      var n = hyDueDiff(p);
+      return n === 0 ? 'background:#eaf7ee;color:#125c33'
+        : (n < 0 ? 'background:#eef2f7;color:#5b6b7c' : 'background:#fff4e5;color:#a4530a');
+    }
+    /* 배부일 + 단원명 한 칩 — 「배부 12/7(월) · 6. 다각형」
+       오늘/지난/예정은 hyDueStatePill 로 따로 붙여, 날짜·단원명이 길어져도 칩이 넘치지 않게 한다. */
+    function hyDuePill(p) {
+      if (!p) return null;
+      var lab = hyDueLabel(p);
+      if (!lab) return null;
+      /* dueSrc 가 없거나 '기준일'이면 → 서버가 배부일을 모르거나 열이 없다는 뜻이므로 「기준일」로 표기 */
+      var u = hyUnitName(p), pre = hyDuePre(p);
+      var s = hyPill(pre + hyDueUnitText(p),
+        hyDueCss(p) + ';max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.55;text-align:left');
+      s.title = '풀어야 하는 날짜 — 시트 「하와이매쓰_출제_v1」의 '
+        + (HY.dueCol ? '「' + HY.dueCol + '」' : (p.dueSrc === '기준일' ? '기준일(배부일 열 없음)' : '배부일')) + ' 값입니다.'
+        + (u ? '\n단원명 — ' + u : '');
+      return s;
+    }
+    /* 오늘 · N일 지남 · 예정 — 날짜 칩 옆에 따로 */
+    function hyDueStatePill(p) {
+      if (!p || !hyDueLabel(p)) return null;
+      var n = hyDueDiff(p);
+      return hyPill(n === 0 ? '오늘' : (n > 0 ? n + '일 지남' : '예정'), hyDueCss(p));
+    }
+    /* 목록에 보일지 — 완료(오답완료·일반삭제) 포함 → 예정 포함 → 지난 완료 포함 순서 */
+    function hyRowVisible(p) {
+      if (!p) return false;
+      if (HY.stu && String(p.student || '') !== String(HY.stu)) return false;
+      /* 확인 필요 필터는 평소 숨겨 둔 오답완료·제외 줄까지 보여 준다(그게 점검 대상이다) */
+      if (HY.needOnly) return !!p.needWhy;
+      /* 2026-12-04 (지희 님 확정): 기입상태=제외(일반 삭제) 행은 [🚫 제외 항목 보기]로만 보인다.
+         [오답완료 포함 보기]를 켜도 제외 행은 따라 나오지 않는다. */
+      if (p.skip) return HY.showSkip;
+      if (HY.dueFilter === 'future') { if (!hyIsFuture(p)) return false; }
+      else if (HY.dueFilter === 'today') { if (hyIsFuture(p)) return false; }
+      if (HY.teacher && String(p.teacher || '미채점') !== HY.teacher) return false;
+      if (HY.wd !== '' && hyDueWd(p) !== HY.wd) return false;
+      if (p.status === '오답완료') return HY.showDone;
+      if (hyIsFuture(p)) return HY.showFuture || HY.dueFilter === 'future';
+      if (hyIsOld(p) && hyIsFinished(p)) return HY.showOldDone;
+      return true;
+    }
+    /* 문제지 한 장의 배부일 찾기 — 목록이 이미 있으면 그걸, 없으면(탭이 직접 열렸을 때) 목록을 한 번 불러 채운다 */
+    function hyFindPaper(card) {
+      var ps = HY.papers || [];
+      for (var i = 0; i < ps.length; i++) if (String(ps[i].card) === String(card)) return ps[i];
+      return null;
+    }
+    function hyDueFor(card) {
+      var p = hyFindPaper(card);
+      if (p) return Promise.resolve(p);
+      if (HY.loaded) return Promise.resolve(null);
+      return srv2('w62HyList2', { pin: pinArg(), admin: S.admin, cls: '', includeDone: 'Y', all: 1 }, 'w62HyList')
+        .then(function (r) {
+          HY.loaded = true;
+          HY.papers = (r.papers || []).map(function (x) {
+            x.skip = !!(x.skip || x.status === '일반삭제' || x.fill === '제외');
+            x.absent = !!(x.absent || x.fill === '결석');
+            return x;
+          });
+          HY.dueCol = Object.prototype.hasOwnProperty.call(r, 'dueCol') ? String(r.dueCol || '') : undefined;
+          return hyFindPaper(card);
+        }).catch(function () { return null; });
+    }
+    /* w62HyPaper(채점 화면)는 배부일·단원명을 모른다 — 목록의 값을 옮겨 붙인다 */
+    function hyMergeDue(paper, src) {
+      if (!paper || !src) return paper;
+      if (!paper.due && src.due) paper.due = src.due;
+      if (!paper.dueLabel && src.dueLabel) paper.dueLabel = src.dueLabel;
+      if (!paper.dueSrc && src.dueSrc) paper.dueSrc = src.dueSrc;
+      if (!paper.unitName && src.unitName) paper.unitName = src.unitName;
+      return paper;
+    }
+    /* 탭 이름 — 「학생 하와이매쓰 12/7(월) · 단원명」
+       탭 칸이 좁아 34자까지만 담고, 단원명이 길면 잘라 「…」 (전체는 마우스를 올리면 보인다) */
+    var HY_TAB_MAX = 34;
+    function hyTabLabel(p) {
+      p = p || {};
+      var base = String(p.student || '') + ' 하와이매쓰 ' + (hyDueLabel(p) || '');
+      base = base.replace(/\s+/g, ' ').trim();
+      var u = hyUnitName(p);
+      if (!u) return base.slice(0, HY_TAB_MAX);
+      var room = HY_TAB_MAX - base.length - 3;   /* ' · ' */
+      if (room < 3) return base.slice(0, HY_TAB_MAX);
+      return base + ' · ' + (u.length > room ? u.slice(0, room - 1) + '…' : u);
     }
     /* ── 하와이매쓰 빠른정답 LaTeX → 화면 기호 (2026-12-01 패치) ─────────────
        시트 「하와이매쓰_출제_v1」의 정답 칸은 howhymath 원문 HTML+LaTeX라
@@ -4067,14 +4351,32 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       return wrap;
     }
 
-    /* 문항 하나 → 칩 (2026-12-01 v3)
+    /* 정답HTML 안의 그림 — 정답 자체가 그림인 문항(전개도·도형 고르기 등).
+       하와이매쓰는 이런 문항의 정답 열을 비우고 정답HTML 에 <img> 만 넣는다.
+       (2026-12-03: 이 그림을 정답으로 잡지 못해 「해설참고」로 떨어지던 문항 8행) */
+    function hyAnsFig(html) {
+      var m = /<img[^>]+src\s*=\s*["']([^"']+)["']/i.exec(String(html || ''));
+      return m ? hyImgSafe(m[1]) : '';
+    }
+    /* 하와이매쓰 해설 이미지 — 정답 이미지 주소의 answer 를 explanation 으로 바꾼다.
+       정답 열·정답HTML 이 「풀이 참조」뿐인 문항도 해설 이미지에는 풀이와 답이 있다.
+       (2026-12-03: 정답 이미지가 「풀이 참조」 흰 띠뿐이던 문항 11행) */
+    function hyExpImg(u) {
+      var s = hyImgSafe(u);
+      return s ? s.replace(/\.answer\.(\d+)\.png$/i, '.explanation.$1.png') : '';
+    }
+
+    /* 문항 하나 → 칩 (2026-12-01 v3 · 2026-12-03 분수·정답 그림 보완)
        · 정답 열이 「해설참고」여도 정답HTML(ansHtml)에서 뽑은 실제 답을 그대로 보인다.
        · 답이 너무 길거나(4줄 초과·120자 초과) 정답HTML에도 답이 없으면 「해설참고」로 두고,
-         칩을 누르면 해설 팝업(정답 글 + 표 + 정답 이미지)을 연다.
-       · 값은 전부 textContent 로만 넣는다(HTML 문자열 삽입 없음). */
+         칩을 누르면 해설 팝업(정답 글 + 표 + 정답/해설 이미지)을 연다.
+       · 정답이 그림인 문항은 「정답 그림」 칩으로 두고 누르면 그림을 크게 보여 준다.
+       · 글자 답은 세로 분수·위첨자로 그린다(2026-12-03 — 가로 슬래시 2 4/5 → 대분수 세로 표기).
+         값은 escHtml 로 이스케이프한 뒤 ansHtml 이 분수·지수만 바꾸므로 HTML 주입 위험은 없다. */
     function hyAnsChip(q, paper) {
-      var info = hyAnsInfo(q), a = info.text || '—', tb = info.table;
-      var ref = !!info.ref || !!info.long;
+      var info = hyAnsInfo(q), a = info.text || '', tb = info.table, fig = info.fig;
+      var ref = !!info.ref || !!info.long;   /* 답 글자가 없거나 너무 길어 칩에 못 담는 경우 */
+      var figOnly = !ref && !tb && !a && !!fig;
       var multi = !tb && a.indexOf('\n') >= 0;
       var canOpen = !!(q && (q.ansHtml || q.ansImg));
       var chip = document.createElement(canOpen ? 'button' : 'span');
@@ -4096,13 +4398,25 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       n.style.cssText = 'flex:none;color:#93a1b0;font-size:11px;font-weight:700';
       chip.appendChild(n);
       if (ref) {
-        var r = el('span', '', '해설참고');
+        /* 답이 길어 칩에 못 담은 경우(long)나 해설 이미지가 있으면 「해설 보기」,
+           정말 답이 없을 때만 「해설참고」로 둔다 */
+        var r = el('span', '', (info.ref && !info.exp) ? '해설참고' : '해설 보기');
         r.style.cssText = 'font-weight:700;color:#5c7590';
         chip.appendChild(r);
         var hint = el('span', '', '해설');
         hint.style.cssText = 'flex:none;font-size:10.5px;font-weight:800;color:#0f6b64;' +
           'background:#e5f4f2;border-radius:6px;padding:1px 5px';
         chip.appendChild(hint);
+        return chip;
+      }
+      if (figOnly) {
+        var f = el('span', '', '정답 그림');
+        f.style.cssText = 'font-weight:800;color:#16232f';
+        chip.appendChild(f);
+        var fh = el('span', '', '보기');
+        fh.style.cssText = 'flex:none;font-size:10.5px;font-weight:800;color:#12508f;' +
+          'background:#e8f0fa;border-radius:6px;padding:1px 5px';
+        chip.appendChild(fh);
         return chip;
       }
       if (tb) {
@@ -4117,7 +4431,9 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         chip.appendChild(box);
         return chip;
       }
-      var v = el('span', '', a);
+      /* 2026-12-03: 가로 슬래시(2 4/5) 대신 세로 분수 — ansHtml 이 escHtml 후 분수·지수만 바꾼다 */
+      var v = el('span');
+      v.innerHTML = ansHtml(a);
       v.style.cssText = 'font-weight:800;color:#16232f;' +
         (multi ? 'white-space:pre;overflow-x:auto;max-width:100%;line-height:1.45' : 'white-space:nowrap');
       chip.appendChild(v);
@@ -4170,11 +4486,20 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       ttl.style.cssText = 'font-size:11.5px;font-weight:800;color:#93a1b0;letter-spacing:.4px';
       body.appendChild(ttl);
       if (info.ref) {
-        var note = el('div', '', '정답 열과 정답HTML에 확정된 답이 없어 「해설참고」로 표시했습니다. 아래 정답 이미지로 확인해 주세요.');
+        var note = el('div', '', info.exp
+          ? '정답 열과 정답HTML 에 확정된 답이 없어, 하와이매쓰 해설 이미지로 답을 확인해 주세요.'
+          : '정답 열과 정답HTML 에 확정된 답이 없고, 하와이매쓰 해설 이미지도 없습니다. 교재 풀이 쪽을 확인해 주세요.');
         note.style.cssText = 'font-size:13px;color:#5c7590;line-height:1.5;margin:4px 0 2px';
         body.appendChild(note);
+      } else if (!info.text && info.fig) {
+        /* 정답이 그림뿐인 문항 — 「—」 대신 안내만 */
+        var fnote = el('div', '', '정답이 그림인 문항입니다 — 아래 정답 그림으로 확인해 주세요.');
+        fnote.style.cssText = 'font-size:13px;color:#5c7590;line-height:1.5;margin:4px 0 2px';
+        body.appendChild(fnote);
       } else {
-        var aTxt = el('div', '', info.text);
+        /* 2026-12-03: 글자 답도 세로 분수·위첨자로 — 칩과 같은 서식 */
+        var aTxt = el('div');
+        aTxt.innerHTML = ansHtml(info.text);
         aTxt.style.cssText = 'font-size:15px;font-weight:800;color:#16232f;line-height:1.5;' +
           'white-space:pre-wrap;word-break:break-word;margin:4px 0 2px';
         body.appendChild(aTxt);
@@ -4190,26 +4515,66 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
           body.appendChild(sub);
         }
       }
-      var img = hyImgSafe(q && q.ansImg);
-      var imgTtl = el('div', '', '정답 이미지');
-      imgTtl.style.cssText = 'font-size:11.5px;font-weight:800;color:#93a1b0;letter-spacing:.4px;margin-top:12px';
-      body.appendChild(imgTtl);
-      if (img) {
+      /* ── 그림 — ① 정답 그림(정답HTML <img>) ② 해설 이미지(explanation) ③ 정답 이미지(정답 띠)
+         2026-12-03: 정답 열이 「풀이 참조」뿐인 문항은 정답 이미지가 「풀이 참조」 흰 띠라
+         쓸모가 없다. 하와이매쓰 해설 이미지(같은 주소의 answer→explanation)에 답이 있으므로
+         그 이미지를 보여 주고, 없으면 정답 이미지를 감추고 안내 문구만 남긴다. */
+      function addImg(title, url, alt) {
+        var wrap = el('div');
+        wrap.style.marginTop = '12px';
+        var t = el('div', '', title);
+        t.style.cssText = 'font-size:11.5px;font-weight:800;color:#93a1b0;letter-spacing:.4px';
+        wrap.appendChild(t);
         var im = document.createElement('img');
-        im.src = img;
-        im.alt = (q.seq || '') + '번 정답 이미지';
-        im.loading = 'lazy';
+        im.src = url;
+        im.alt = alt;
         im.style.cssText = 'display:block;max-width:100%;border:1px solid #e4ebf3;border-radius:10px;margin-top:5px;background:#fff';
-        body.appendChild(im);
+        wrap.appendChild(im);
         var lnk = document.createElement('a');
-        lnk.href = img;
+        lnk.href = url;
         lnk.target = '_blank';
         lnk.rel = 'noopener';
         lnk.textContent = '새 창에서 크게 보기';
         lnk.style.cssText = 'display:inline-block;margin-top:6px;font-size:12.5px;font-weight:700;color:#0f6b64';
-        body.appendChild(lnk);
-      } else {
-        body.appendChild(el('div', 'mut', '정답 이미지가 없습니다.'));
+        wrap.appendChild(lnk);
+        return wrap;
+      }
+      function dropBox(b) { if (b && b.parentNode) b.parentNode.removeChild(b); }
+      var seq = (q.seq || '') + '번';
+      if (info.fig) body.appendChild(addImg('정답 그림', info.fig, seq + ' 정답 그림'));
+      var expBox = null;
+      if (info.exp && (info.ref || info.fig)) {
+        expBox = addImg('해설 이미지', info.exp, seq + ' 해설');
+        body.appendChild(expBox);
+        expBox.querySelector('img').onerror = function () { dropBox(expBox); };
+      }
+      var img = hyImgSafe(q && q.ansImg);
+      if (!info.ref) {
+        /* 정답 그림을 이미 보여 줬으면 같은 내용의 정답 띠는 생략한다 */
+        if (img && !info.fig) body.appendChild(addImg('정답 이미지', img, seq + ' 정답 이미지'));
+      } else if (!info.exp) {
+        /* 해설 이미지도 없으면 정답 이미지가 진짜 그림인지(띠가 아닌지) 확인해 보고 보여 준다 */
+        if (img) {
+          var box2 = addImg('정답 이미지', img, seq + ' 정답 이미지');
+          body.appendChild(box2);
+          box2.querySelector('img').onload = function () {
+            var im2 = this;
+            if (im2.naturalWidth && im2.naturalHeight / im2.naturalWidth < 0.06) dropBox(box2);   /* 「풀이 참조」 띠 */
+          };
+          box2.querySelector('img').onerror = function () { dropBox(box2); };
+        }
+      } else if (img) {
+        var raw = el('a');
+        raw.href = img;
+        raw.target = '_blank';
+        raw.rel = 'noopener';
+        raw.textContent = '하와이매쓰 정답 이미지 원본 보기(「풀이 참조」 안내 띠)';
+        raw.style.cssText = 'display:inline-block;margin-top:10px;font-size:12px;font-weight:700;color:#8fa0b1';
+        body.appendChild(raw);
+      }
+      if (info.ref && q && q.qImg && hyImgSafe(q.qImg)) {
+        var qb = addImg('문제 이미지', hyImgSafe(q.qImg), seq + ' 문제');
+        body.appendChild(qb);
       }
       box.appendChild(body);
       var foot = el('div', 'wb-modal-foot');
@@ -4240,9 +4605,10 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       return !p || HY_REF_RE.test(p);
     }
     function hyAnsInfo(q) {
-      if (!q) return { text: '—', table: null, ref: false, long: false, src: '', more: false };
+      if (!q) return { text: '', table: null, ref: true, long: false, src: '', more: false, fig: '', exp: '' };
       var ansHtml = String(q.ansHtml == null ? '' : q.ansHtml);
       var ansImg = String(q.ansImg == null ? '' : q.ansImg);
+      var fig = hyAnsFig(ansHtml), exp = hyExpImg(ansImg);   /* 정답 그림 · 해설 이미지 */
       var info = { text: '', table: null }, src = '';
       if (!hyIsRefText(q.ans)) { info = hyMathInfo(q.ans); if (info.text) src = 'ans'; }
       if (!info.text && !hyIsRefText(ansHtml)) {
@@ -4250,21 +4616,26 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         if (hi.text) { info = hi; src = 'ansHtml'; }
       }
       if (!info.text && !hyIsRefText(q.ansPlain)) { info = hyMathInfo(q.ansPlain); if (info.text) src = 'ansPlain'; }
-      var ref = !info.text;
-      var text = ref ? '해설참고' : info.text;
+      /* 정답HTML 에 그림만 있는 문항은 그림이 곧 정답 — 「해설참고」로 떨어뜨리지 않는다 */
+      var ref = !info.text && !fig;
+      var text = info.text || (ref ? '해설참고' : '');
       var lines = text.indexOf('\n') >= 0 ? text.split('\n') : [text];
-      var long = !info.table && (lines.length > 3 || text.length > 120);
+      var long = !info.table && !fig && (lines.length > 3 || text.length > 120);
       return { text: text, table: info.table || null, ref: ref, long: long,
-               src: ref ? '' : src, more: !!(ansHtml || ansImg) };
+               src: ref ? '' : src, more: !!(ansHtml || ansImg), fig: fig, exp: exp };
     }
     function hyAnsText(q) {
       return hyAnsInfo(q).text;
     }
 
     function hyHowhyHref(p) {
-      if (p && p.type && p.paperId) {
+      /* 2026-12-04: 문제지유형을 그대로 넘긴다 — tbk · chpt · wiz · cube(AI 큐브보강) 모두 같은 경로다.
+         유형 값의 공백·대소문자만 정리해 넘기고, 문제지ID 가 비어 있으면 첫 화면으로 보낸다. */
+      var t = hyTypeKey(p && p.type);
+      var id = String((p && p.paperId) || '').trim();
+      if (t && id) {
         return 'https://tutor.howhymath.com/class_rooms/chapter_index?type=' +
-          encodeURIComponent(p.type) + '&id=' + encodeURIComponent(p.paperId);
+          encodeURIComponent(t) + '&id=' + encodeURIComponent(id);
       }
       return 'https://tutor.howhymath.com/class_rooms/index';
     }
@@ -4277,30 +4648,288 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     var hyCard = el('div', 'wb-card');
     hyCard.appendChild(el('div', 'wb-h2', '하와이매쓰 출제 · O/X 채점'));
     hyCard.appendChild(el('div', 'wb-note',
-      '민정 비서가 tutor.howhymath.com 에서 뽑아 시트에 올린 문제지입니다. O/X를 저장하면 「O·X 저장됨」으로 목록에 남고, [오답완료]를 눌러야 목록에서 정리됩니다.'));
+      '민정 비서가 tutor.howhymath.com 에서 뽑아 시트에 올린 문제지입니다. 「배부일」(문제지 PDF 상단의 풀어야 하는 날짜) 순으로 보이고, '
+      + '날짜 옆에 단원명이 함께 붙습니다(예: 12/7(월) · 6. 다각형). '
+      + '그 날짜가 되면 목록에 나오며 지난 날짜라도 점수가 안 들어간 문제지는 계속 남습니다. '
+      + 'O/X를 저장하면 「O·X 저장됨」으로 남고, [오답완료]를 눌러야 목록에서 정리됩니다. '
+      + '기입상태가 「제외」(일반 삭제·QR 이미 채점)인 문제지는 [🚫 제외 항목 보기]를 눌렀을 때만 보입니다.'));
     var hyTools = el('div', 'wb-chips');
     hyTools.style.marginTop = '9px';
     var hyReload = btn('wb-chip', '🔄 새로 불러오기');
     var hyDoneChip = btn('wb-chip', '오답완료 포함 보기');
+    var hyFutureChip = btn('wb-chip', '📅 예정 포함');
+    var hyOldDoneChip = btn('wb-chip', '✅ 지난 완료 포함');
+    /* 2026-12-04 (지희 님 확정): 「기입상태 = 제외」(일반 삭제·QR 이미 채점) 문제지는 평소 숨기고,
+       이 칩을 눌렀을 때만 보여 준다. */
+    var hySkipChip = btn('wb-chip', '🚫 제외 항목 보기');
+    /* 2026-12-04 (지희 님 확정) 편의 기능:
+       · 배부일 기준 「오늘까지」 / 「예정분」 구분 필터
+       · 채점 없이 정리된 줄 등 「확인 필요」 배지·필터 */
+    var hyTodayChip = btn('wb-chip', '☀️ 오늘까지');
+    var hyFutureOnlyChip = btn('wb-chip', '📅 예정분');
+    var hyNeedChip = btn('wb-chip', '⚠ 확인 필요');
     hyTools.appendChild(hyReload);
     hyTools.appendChild(hyDoneChip);
+    hyTools.appendChild(hyFutureChip);
+    hyTools.appendChild(hyOldDoneChip);
+    hyTools.appendChild(hySkipChip);
+    var hyFilterChips = el('div', 'wb-chips');
+    hyFilterChips.style.marginTop = '6px';
+    hyFilterChips.appendChild(hyTodayChip);
+    hyFilterChips.appendChild(hyFutureOnlyChip);
+    hyFilterChips.appendChild(hyNeedChip);
+    hyCard.appendChild(hyFilterChips);
+    /* 담당 선생님 · 요일 빠른 필터 칸 (값이 있을 때만 그린다) */
+    var hyTeacherChips = el('div', 'wb-chips');
+    hyTeacherChips.style.marginTop = '6px';
+    hyCard.appendChild(hyTeacherChips);
+    var hyWdChips = el('div', 'wb-chips');
+    hyWdChips.style.marginTop = '6px';
+    hyCard.appendChild(hyWdChips);
+    var hyStuChip = el('div', 'wb-chips');
+    hyStuChip.style.marginTop = '6px';
+    hyCard.appendChild(hyStuChip);
+    /* 여러 장 고른 뒤 한꺼번에 처리하는 줄 */
+    var hySelBar = el('div', 'wb-selbar hide');
+    hyCard.appendChild(hySelBar);
     hyCard.appendChild(hyTools);
     var hyClsChips = el('div', 'wb-chips hy-grades');
     hyClsChips.style.marginTop = '6px';
     hyCard.appendChild(hyClsChips);
     var hySum = el('div', 'wb-status', '불러오는 중…');
     hyCard.appendChild(hySum);
+    var hyDueNote = el('div', 'wb-note hide');
+    hyCard.appendChild(hyDueNote);
     var hyMsg = el('div', 'wb-note hide');
     hyCard.appendChild(hyMsg);
     var hyScoreHost = el('div');
     hyCard.appendChild(hyScoreHost);
+
+    /* ── 2026-12-02 (요구 1-3 · 1-2 · 1-5) 미기입 · 미채점 모아보기 ─────────────
+       [📋 미기입·미채점 모아보기]를 누르면 목록 대신 이 판이 뜬다.
+       · 답안이 안 들어간 문제지(미제출)와 O/X가 안 된 문제지(미채점)를 한 화면에 모은다.
+       · 결석 체크한 문제지는 「결석」, 그냥 안 낸 문제지는 「미제출」로 구분해 보여 준다.
+       · 주차가 지나도 [오답완료]를 누르기 전까지 계속 남는다(날짜 옆에 경과 일수).
+       · [일반 삭제]를 누르면 그 문제지는 이 목록에서 빠지고 다시 뜨지 않는다(시트에 저장).
+       · 다음 수업일 문제지 인쇄(출제)는 이 화면과 무관하게 결석해도 다음 회차를 그대로 뽑는다. */
+    var hyBoardCard = el('div', 'wb-card hide');
+    hyBoardCard.style.borderTop = '3px solid #6b21a8';
+    hyBoardCard.appendChild(el('div', 'wb-h2', '미기입 · 미채점 모아보기'));
+    hyBoardCard.appendChild(el('div', 'wb-note',
+      '답안이 안 들어간 문제지(미제출·결석)와 O/X 채점이 안 된 문제지만 모았습니다. '
+      + '배부일(풀어야 하는 날짜)이 오늘이거나 지난 것만 모으고, 아직 오지 않은 예정 문제지는 넣지 않습니다. '
+      + '[오답완료]를 누르기 전까지 주차가 지나도 계속 남습니다. '
+      + '[일반 삭제]는 QR로 이미 채점했거나 넘어갈 문제지에 누르면, 그 문제지가 이 목록에 다시 뜨지 않습니다.(시트에 저장)'));
+    var hyBoardStat = el('div', 'wb-bstat');
+    hyBoardCard.appendChild(hyBoardStat);
+    var hyBoardChips = el('div', 'wb-chips');
+    hyBoardChips.style.marginTop = '7px';
+    hyBoardCard.appendChild(hyBoardChips);
+    var hyBoardMsg = el('div', 'wb-note hide');
+    hyBoardCard.appendChild(hyBoardMsg);
+    var hyBoardList = el('div', 'wb-board');
+    hyBoardCard.appendChild(hyBoardList);
+    hyCard.appendChild(hyBoardCard);
+
     var hyList = el('div', 'wb-list');
     hyCard.appendChild(hyList);
+    var hyMissChip = btn('wb-chip', '📋 미기입·미채점 모아보기');
+    hyTools.appendChild(hyMissChip);
+    hyMissChip.onclick = function () {
+      HY.boardOn = !HY.boardOn;
+      hyMissChip.classList.toggle('on', HY.boardOn);
+      hyPaint();
+    };
+    function hyBoardSay(t, cls) {
+      hyBoardMsg.textContent = t;
+      hyBoardMsg.className = 'wb-note' + (cls ? ' ' + cls : '');
+      hyBoardMsg.classList.remove('hide');
+    }
+    function hyDaysText(d) {
+      var s = String(d || '').slice(0, 10);
+      if (!s) return '';
+      var t0 = new Date(s + 'T00:00:00'), t1 = new Date((S.today || today()) + 'T00:00:00');
+      var n = Math.round((t1 - t0) / 86400000);
+      if (isNaN(n)) return s;
+      if (n <= 0) return '오늘';
+      if (n === 1) return '어제';
+      return n + '일 지남';
+    }
+    function hyDaysCls(d) {
+      var s = String(d || '').slice(0, 10);
+      var t0 = new Date(s + 'T00:00:00'), t1 = new Date((S.today || today()) + 'T00:00:00');
+      var n = Math.round((t1 - t0) / 86400000);
+      if (isNaN(n) || n <= 0) return 'today';
+      return n >= 3 ? 'old' : '';
+    }
+    /* 미기입·미채점 = 오답완료도 아니고, 일반 삭제도 아니고, (기입완료 + 채점완료)가 아닌 것.
+       2026-12-03: 배부일이 아직 오지 않은(예정) 문제지는 아직 낼 것이 아니므로 이 목록에서 빼다
+       (예정 문제지는 목록에서 [📅 예정 포함]을 누르면 보인다). 지난 날짜의 미기입·미채점은 계속 남는다. */
+    function hyMissRows() {
+      var out = [];
+      (HY.papers || []).forEach(function (p) {
+        if (!p) return;
+        if (p.skip || p.status === '오답완료' || p.status === '일반삭제') return;
+        if (hyIsFuture(p)) return;
+        var fill = String(p.fill || '');
+        if (fill === '제외') return;
+        var filled = fill === '기입완료';
+        var scored = p.status === '채점완료';
+        if (filled && scored) return;
+        out.push(p);
+      });
+      return out;
+    }
+    function hyFillBadge(p) {
+      if (p.absent || String(p.fill || '') === '결석') return hyPill('결석', 'background:#fde8db;color:#9a3412');
+      if (String(p.fill || '') === '기입완료') return hyPill('기입됨', HY_FILL_COLOR['기입완료'] || '');
+      return hyPill('미제출', 'background:#fff4e5;color:#a4530a');
+    }
+    function hyBoardRow(p) {
+      var row = el('div', 'wb-brow' + ((p.absent || p.fill === '결석') ? ' absent' : '') +
+        (hyDaysCls(hyDueIso(p)) === 'old' ? ' old' : ''));
+      var ln1 = el('div', 'ln1');
+      ln1.appendChild(el('span', 'wb-days ' + hyDaysCls(hyDueIso(p)), hyDaysText(hyDueIso(p)) || hyDueLabel(p) || ''));
+      ln1.appendChild(hyFillBadge(p));
+      ln1.appendChild(hyPill(hyStatusText(p.status), HY_SC_COLOR[p.status] || ''));
+      var nm = el('b', '', (hyGradeOf(p) ? hyGradeOf(p) + ' · ' : '') + (p.student || ''));
+      nm.title = '반 ' + (p.cls || '') + (hyGradeMismatch(p) ? ' · 명단 학년 ' + hyGradeMismatch(p) + '(시트 확인)' : '');
+      ln1.appendChild(nm);
+      row.appendChild(ln1);
+      var ln2 = el('div', 'ln2');
+      ln2.textContent = (p.title || '');
+      ln2.appendChild(el('span', 'mut', (hyDueLine(p) ? ' · ' + hyDueLine(p) : '') + ' · ' + (p.cls || '') + ' · ' + (p.qCount || 0) + '문항'));
+      row.appendChild(ln2);
+      var bar = el('div', 'btns');
+      var bScore = btn('wb-btn2', p.status === '채점완료' ? 'O/X 고치기' : 'O/X 채점');
+      bScore.onclick = function () { hyOpenScore(p.card); };
+      bar.appendChild(bScore);
+      if (p.absent || p.fill === '결석') {
+        var bBack = btn('wb-btn2 ghost', '결석 취소');
+        bBack.onclick = function () { hyAbsent(p, false, bBack); };
+        bar.appendChild(bBack);
+      } else {
+        var bAbs = btn('wb-btn2 ghost', '결석');
+        bAbs.title = '이 문제지를 결석으로 표시합니다(미기입 목록에 「결석」으로 구분).';
+        bAbs.onclick = function () { hyAbsent(p, true, bAbs); };
+        bar.appendChild(bAbs);
+      }
+      var bSkip = btn('wb-btn2 ghost wb-skim', '일반 삭제');
+      bSkip.title = 'QR로 이미 채점했거나 이번에 넘어갈 문제지 — 이 목록에 다시 뜨지 않습니다.';
+      bSkip.onclick = function () { hySkip(p, bSkip); };
+      bar.appendChild(bSkip);
+      row.appendChild(bar);
+      return row;
+    }
+    function hyPaintBoard() {
+      var rows = hyMissRows();
+      var absent = rows.filter(function (p) { return p.absent || p.fill === '결석'; });
+      var nofill = rows.filter(function (p) { return !(p.absent || p.fill === '결석'); });
+      var noscore = rows.filter(function (p) { return p.status !== '채점완료'; });
+      var old3 = rows.filter(function (p) { return hyDaysCls(hyDueIso(p)) === 'old'; });
+      hyBoardStat.innerHTML = '';
+      hyBoardStat.appendChild(el('span', '', '미기입 '));
+      hyBoardStat.appendChild(el('b', '', String(nofill.length)));
+      hyBoardStat.appendChild(el('span', '', ' · 결석 '));
+      hyBoardStat.appendChild(el('b', '', String(absent.length)));
+      hyBoardStat.appendChild(el('span', '', ' · 미채점 '));
+      hyBoardStat.appendChild(el('b', '', String(noscore.length)));
+      hyBoardStat.appendChild(el('span', '', ' · 3일 이상 지남 '));
+      hyBoardStat.appendChild(el('b', '', String(old3.length)));
+      hyBoardChips.innerHTML = '';
+      [['', '전체 ' + rows.length], ['미제출', '미제출 ' + nofill.length], ['결석', '결석 ' + absent.length], ['미채점', '미채점 ' + noscore.length]].forEach(function (x) {
+        var b = btn('wb-chip' + (HY.miss === x[0] ? ' on' : ''), x[1]);
+        b.onclick = function () { HY.miss = (HY.miss === x[0] ? '' : x[0]); hyPaintBoard(); };
+        hyBoardChips.appendChild(b);
+      });
+      var view = rows.filter(function (p) {
+        if (HY.miss === '미제출') return !(p.absent || p.fill === '결석');
+        if (HY.miss === '결석') return (p.absent || p.fill === '결석');
+        if (HY.miss === '미채점') return p.status !== '채점완료';
+        return true;
+      });
+      view.sort(function (a, b) {
+        var aa = (a.absent || a.fill === '결석') ? 1 : 0, bb = (b.absent || b.fill === '결석') ? 1 : 0;
+        if (aa !== bb) return aa - bb;
+        var c = String(hyDueIso(a)).localeCompare(String(hyDueIso(b)));
+        return c || String(a.student || '').localeCompare(String(b.student || ''), 'ko');
+      });
+      hyBoardList.innerHTML = '';
+      if (!view.length) {
+        hyBoardList.appendChild(el('div', 'wb-empty', rows.length
+          ? '이 조건에 맞는 문제지가 없습니다. [전체]를 눌러 보세요.'
+          : '미기입·미채점으로 남은 문제지가 없습니다. 모두 기입·채점되었습니다.'));
+        return;
+      }
+      view.forEach(function (p) { hyBoardList.appendChild(hyBoardRow(p)); });
+    }
+    /* 결석 체크/취소 · 일반 삭제 — 새 GAS 함수(w62HyAbsent / w62HySkip)로 시트에 저장한다. */
+    function hyAbsent(p, on, btnEl) {
+      if (btnEl) btnEl.disabled = true;
+      srv('w62HyAbsent', { pin: pinArg(), admin: S.admin, card: p.card, on: on ? 1 : 0, teacher: (S.teacher && S.teacher.name) || '' })
+        .then(function (r) {
+          if (btnEl) btnEl.disabled = false;
+          p.absent = !!on;
+          p.fill = on ? '결석' : '기입대기';
+          hyBoardSay((p.student || '') + ' · ' + (p.title || '') + ' — ' + (on ? '결석으로 표시했습니다.' : '결석을 취소했습니다.'), 'ok');
+          hyPaint();
+          if (r && r.message) hyBoardSay(r.message, 'ok');
+        }).catch(function (e) {
+          if (btnEl) btnEl.disabled = false;
+          hyBoardSay('결석을 저장하지 못했습니다: ' + e.message + ' (GAS 개편 함수 배포 전이면 적용 후 다시 해 주세요)', 'err');
+        });
+    }
+    function hySkip(p, btnEl) {
+      if (!global.confirm(p.student + ' · ' + p.title + '\n\n이 문제지를 「일반 삭제」할까요?\n· QR로 이미 채점했거나 이번에 넘어갈 때 누릅니다.\n· 이 문제지는 미기입·미채점 목록에 다시 뜨지 않습니다.\n· 시트에 기록은 남고, [🚫 제외 항목 보기]에서 확인할 수 있습니다.')) return;
+      if (btnEl) btnEl.disabled = true;
+      srv('w62HySkip', { pin: pinArg(), admin: S.admin, card: p.card, memo: '일반 삭제', teacher: (S.teacher && S.teacher.name) || '' })
+        .then(function (r) {
+          if (btnEl) btnEl.disabled = false;
+          p.skip = true;
+          p.status = '일반삭제';
+          hyBoardSay((p.student || '') + ' · ' + (p.title || '') + ' — 일반 삭제로 제외했습니다.(시트 저장)', 'ok');
+          hyPaint();
+        }).catch(function (e) {
+          if (btnEl) btnEl.disabled = false;
+          hyBoardSay('일반 삭제를 저장하지 못했습니다: ' + e.message + ' (GAS 개편 함수 배포 전이면 적용 후 다시 해 주세요)', 'err');
+        });
+    }
     hyHost.appendChild(hyCard);
     hyReload.onclick = function () { hyLoad(true); };
     hyDoneChip.onclick = function () {
       HY.showDone = !HY.showDone;
       hyDoneChip.classList.toggle('on', HY.showDone);
+      hyLoad(true);
+    };
+    /* 2026-12-03: 예정(미래 배부일)·지난 완료는 화면에서만 거르므로 다시 불러오지 않고 바로 다시 그린다. */
+    hyFutureChip.onclick = function () {
+      HY.showFuture = !HY.showFuture;
+      hyFutureChip.classList.toggle('on', HY.showFuture);
+      hyPaint();
+    };
+    hyOldDoneChip.onclick = function () {
+      HY.showOldDone = !HY.showOldDone;
+      hyOldDoneChip.classList.toggle('on', HY.showOldDone);
+      hyPaint();
+    };
+    /* 2026-12-04 (지희 님 확정): 제외 행은 서버 목록에도 함께 받아야 보일 수 있어, 켜고 끌 때 목록을 다시 받는다. */
+    hySkipChip.onclick = function () {
+      HY.showSkip = !HY.showSkip;
+      hySkipChip.classList.toggle('on', HY.showSkip);
+      hyLoad(true);
+    };
+    /* 배부일 기준 필터 — 「오늘까지」와 「예정분」은 하나만 켜진다 */
+    hyTodayChip.onclick = function () {
+      HY.dueFilter = (HY.dueFilter === 'today' ? '' : 'today');
+      hyPaint();
+    };
+    hyFutureOnlyChip.onclick = function () {
+      HY.dueFilter = (HY.dueFilter === 'future' ? '' : 'future');
+      hyPaint();
+    };
+    hyNeedChip.onclick = function () {
+      HY.needOnly = !HY.needOnly;
+      /* 확인 필요 줄은 평소 목록에 안 실려 오므로 서버 목록을 다시 받아 온다 */
       hyLoad(true);
     };
 
@@ -4315,15 +4944,25 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       HY.busy = true;
       hySum.className = 'wb-status';
       hySum.textContent = '불러오는 중…';
-      srv('w62HyList', {
+      srv2('w62HyList2', {
         pin: pinArg(), admin: S.admin, cls: '',
-        includeDone: HY.showDone ? 'Y' : 'N'
-      }).then(function (r) {
+        /* 2026-12-04: 제외 행도 [🚫 제외 항목 보기]로 볼 수 있게 함께 받아 두고 화면에서 거른다 */
+        includeDone: (HY.showDone || HY.showSkip || HY.needOnly) ? 'Y' : 'N',
+        all: 1   /* 2026-12-02: 날짜 제한 없이 — 오답완료 전까지 주차가 지나도 계속 보인다 */
+      }, 'w62HyList').then(function (r) {
         HY.busy = false;
         HY.loaded = true;
-        HY.papers = r.papers || [];
+        HY.papers = (r.papers || []).map(function (p) {
+          p.skip = !!(p.skip || p.status === '일반삭제' || p.fill === '제외');
+          p.absent = !!(p.absent || p.fill === '결석');
+          return p;
+        });
         HY.counts = r.counts || {};
         HY.classes = r.classes || [];
+        /* 2026-12-04: 「확인 필요」 전체 건수 — 숨겨진 오답완료·제외 줄까지 센 값(예전 함수면 모름) */
+        HY.needTotal = (typeof r.needCheck === 'number') ? r.needCheck : null;
+        /* 2026-12-03: 서버가 알려 준 배부일 열 이름. undefined = 예전 함수라 모름(안내 눈금 안 띄움), '' = 열 없음 */
+        HY.dueCol = Object.prototype.hasOwnProperty.call(r, 'dueCol') ? String(r.dueCol || '') : undefined;
         if (HY.cls && HY.classes.indexOf(HY.cls) < 0) HY.cls = '';   /* 2026-12-02: 학년 칩으로 바뀌어 cls 서버 필터는 쓰지 않는다 */
         hyPaint();
       }).catch(function (e) {
@@ -4332,21 +4971,126 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         hySum.textContent = e.message;
       });
     }
-    /* 2026-12-02 (피드백 ④): 하와이매쓰도 반 이름 대신 학년으로 나눈다(숙제오답체크와 같게).
-       문제지의 학생 이름을 선생님 화면 명단(S.students)과 맞춰 학년을 얻고,
-       명단에 없으면 반 이름('중2B(907)')에서 학년만 읽는다. */
+    /* 2026-12-02 (피드백 ④ · 요구 1-4): 하와이매쓰도 반 이름 대신 학년으로 나눈다(숙제오답체크와 같게).
+       학년 판단 순서를 2026-12-02 저녁에 고쳤다.
+       · 예전: 명단(학생관리)의 학년을 먼저 믿고, 명단에 없을 때만 반 이름에서 읽었다.
+         → 고예준(ST002)이 학생관리에는 「6학년」으로 잘못 적혀 있고 실제 수업은 초4A(828)여서
+           12-02 「6. 다각형」 문제지가 「초6 · 고예준」으로 표시됐다(요구 1-4의 원인).
+       · 지금: 문제지의 반 이름(「초4A(828)」)에 학년이 있으면 그것을 먼저 쓴다(실제 수업 반 = 화면에 보여 줄 학년).
+               반 이름에 학년이 없을 때(예: 「복습(866)」)만 명단 학년을 쓴다. */
     function hyGradeOf(p) {
+      var m = /(초|중|고)\s*([1-6])/.exec(String((p && p.cls) || ''));
+      if (m) return m[1] + m[2];
       var nm = String((p && p.student) || '');
       var hit = null;
       (S.students || []).forEach(function (s) { if (!hit && String(s.name) === nm) hit = s; });
       if (hit) return gradeToken(hit.grade || '') || '';
+      return '';
+    }
+    /* 코멘트는 「학생관리」의 학생ID(STxxx)로 남긴다 — ① 숙제오답과 ⑥ 하와이매쓰가 같은 줄을 쓰게.
+       하와이매쓰 문제지의 학생ID(6195 등)는 하와이매쓰 쪽 번호라 명단과 다르다. */
+    function hyRosterId(name) {
+      var nm = String(name || ''), hit = null;
+      (S.students || []).forEach(function (s) { if (!hit && String(s.name) === nm) hit = s; });
+      return hit ? String(hit.id) : '';
+    }
+    /* 명단의 학년과 반 이름의 학년이 어긋나는 학생 — 화면 아래에 알려 준다(시트 수정 대상) */
+    function hyGradeMismatch(p) {
       var m = /(초|중|고)\s*([1-6])/.exec(String((p && p.cls) || ''));
-      return m ? m[1] + m[2] : '';
+      if (!m) return '';
+      var nm = String((p && p.student) || ''), hit = null;
+      (S.students || []).forEach(function (s) { if (!hit && String(s.name) === nm) hit = s; });
+      if (!hit) return '';
+      var g = gradeToken(hit.grade || '');
+      if (!g || g === (m[1] + m[2])) return '';
+      return g;
     }
     function hyPaint() {
+      /* 2026-12-02 (요구 1-3): 모아보기 상태면 목록 대신 모아보기 판을 보여 준다 */
+      var missN = hyMissRows().length;
+      hyMissChip.textContent = '📋 미기입·미채점 모아보기' + (missN ? ' ' + missN : '');
+      hyMissChip.classList.toggle('on', HY.boardOn);
+      hyBoardCard.classList.toggle('hide', !HY.boardOn);
+      hyList.classList.toggle('hide', HY.boardOn);
+      if (HY.boardOn) hyPaintBoard();
+      /* 2026-12-03: 배부일 기준 노출 — 미래(예정)와 지난 완료를 따로 세어 칩에 보여 준다 */
+      var futureN = 0, oldDoneN = 0, skipN = 0, todayN = 0, needN = 0;
+      var teachers = {}, wdSet = {};
+      (HY.papers || []).forEach(function (p) {
+        if (!p) return;
+        if (p.skip) { skipN++; return; }
+        if (p.status !== '오답완료') teachers[String(p.teacher || '미채점')] = 1;
+        if (hyIsFuture(p)) futureN++;
+        else if (p.status !== '오답완료') todayN++;
+        if (p.status !== '오답완료' && p.status !== '일반삭제') {
+          var wd = hyDueWd(p);
+          if (wd >= 1 && wd <= 5) wdSet[wd] = 1;
+        }
+        if (p.needWhy) needN++;
+        if (hyIsOld(p) && hyIsFinished(p) && p.status !== '오답완료') oldDoneN++;
+      });
+      /* 제외 행은 기본 목록에 실려 오지 않아 처음엔 건수를 모른다 — 칩은 늘 보이게 둔다 */
+      hySkipChip.textContent = '🚫 제외 항목 보기' + (skipN ? ' ' + skipN : '');
+      hySkipChip.classList.toggle('on', HY.showSkip);
+      hyTodayChip.textContent = '☀️ 오늘까지' + (todayN ? ' ' + todayN : '');
+      hyTodayChip.classList.toggle('on', HY.dueFilter === 'today');
+      hyFutureOnlyChip.textContent = '📅 예정분' + (futureN ? ' ' + futureN : '');
+      hyFutureOnlyChip.classList.toggle('on', HY.dueFilter === 'future');
+      /* 서버가 센 전체 확인 필요 건수(r.needCheck)를 우선 쓰고, 없으면 지금 목록에서 센다 */
+      var needTotal = (HY.needTotal != null) ? HY.needTotal : needN;
+      hyNeedChip.textContent = '⚠ 확인 필요' + (needTotal ? ' ' + needTotal : '');
+      hyNeedChip.classList.toggle('on', HY.needOnly);
+      hyNeedChip.classList.toggle('hide', !needTotal && !HY.needOnly);
+      /* 담당 선생님 칩 — 선생님이 둘 이상일 때만 */
+      hyTeacherChips.innerHTML = '';
+      var tNames = Object.keys(teachers).sort(function (a, b) { return a.localeCompare(b, 'ko'); });
+      if (tNames.length > 1 || (tNames.length === 1 && tNames[0] !== '미채점') || HY.teacher) {
+        var tAll = btn('wb-chip' + (HY.teacher ? '' : ' on'), '선생님 전체');
+        tAll.onclick = function () { HY.teacher = ''; hyPaint(); };
+        hyTeacherChips.appendChild(tAll);
+        tNames.forEach(function (t) {
+          var b = btn('wb-chip' + (HY.teacher === t ? ' on' : ''), t);
+          b.onclick = function () { HY.teacher = (HY.teacher === t ? '' : t); hyPaint(); };
+          hyTeacherChips.appendChild(b);
+        });
+      }
+      /* 요일 칩 — 배부일이 월~금인 문제지만 */
+      hyWdChips.innerHTML = '';
+      var wds = Object.keys(wdSet).map(Number).sort();
+      if (wds.length > 1 || HY.wd !== '') {
+        var wAll = btn('wb-chip' + (HY.wd === '' ? ' on' : ''), '요일 전체');
+        wAll.onclick = function () { HY.wd = ''; hyPaint(); };
+        hyWdChips.appendChild(wAll);
+        wds.forEach(function (w) {
+          var b = btn('wb-chip' + (HY.wd === w ? ' on' : ''), HY_WD[String(w)] || String(w));
+          b.onclick = function () { HY.wd = (HY.wd === w ? '' : w); hyPaint(); };
+          hyWdChips.appendChild(b);
+        });
+      }
+      /* 학생 하나로 좁혀서 열린 경우(주간 검수표의 「채점 바로가기」) — 해제 단추 */
+      hyStuChip.innerHTML = '';
+      if (HY.stu) {
+        hyStuChip.appendChild(el('span', 'wb-lbl', '학생'));
+        var sc = btn('wb-chip on', HY.stu + ' ✕');
+        sc.title = '이 학생만 보기 — 누르면 전체로 돌아갑니다.';
+        sc.onclick = function () { HY.stu = ''; hyPaint(); };
+        hyStuChip.appendChild(sc);
+      }
+      hyPaintSel();
+      hyFutureChip.textContent = '📅 예정 포함' + (futureN ? ' ' + futureN : '');
+      hyOldDoneChip.textContent = '✅ 지난 완료 포함' + (oldDoneN ? ' ' + oldDoneN : '');
+      hyFutureChip.classList.toggle('on', HY.showFuture);
+      hyOldDoneChip.classList.toggle('on', HY.showOldDone);
+      hyFutureChip.classList.toggle('hide', !futureN && !HY.showFuture);
+      hyOldDoneChip.classList.toggle('hide', !oldDoneN && !HY.showOldDone);
+      hyDueNote.classList.toggle('hide', HY.dueCol !== '');
+      if (HY.dueCol === '') {
+        hyDueNote.textContent = '시트 「하와이매쓰_출제_v1」에 「배부일」(풀어야 하는 날짜) 열이 아직 없어, '
+          + '기준일(출력일)을 배부일로 보고 보여 주고 있습니다. 열이 생기면 [🔄 새로 불러오기]만으로 그 값이 쓰입니다.';
+      }
       hyClsChips.innerHTML = '';
       hyClsChips.appendChild(el('span', 'wb-lbl', '학년'));
-      var all = HY.papers || [];
+      var all = (HY.papers || []).filter(hyRowVisible);
       var list = [], seen = {};
       all.forEach(function (p) {
         var g = hyGradeOf(p) || '학년 미등록';
@@ -4377,32 +5121,62 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       hySum.className = 'wb-status';
       hySum.textContent = '미채점 ' + (c['미채점'] || 0) + ' · O·X 저장됨 ' + (c['채점완료'] || 0) +
         ' · 오답완료 ' + (c['오답완료'] || 0) + (HY.showDone ? '' : ' (오답완료는 숨김)') +
+        (futureN ? ' · 예정 ' + futureN + (HY.showFuture ? '(보임)' : '(숨김)') : '') +
+        (oldDoneN ? ' · 지난 완료 ' + oldDoneN + (HY.showOldDone ? '(보임)' : '(숨김)') : '') +
+        (skipN ? ' · 제외 ' + skipN + (HY.showSkip ? '(보임)' : '(숨김)') : '') +
+        (needN ? ' · ⚠ 확인 필요 ' + needN : '') +
         (HY.grade ? ' · ' + HY.grade + ' ' + rows.length + '장' : '');
       hyList.innerHTML = '';
       if (!rows.length) {
         hyList.appendChild(el('div', 'wb-empty', HY.papers.length
-          ? '이 학년에 남은 문제지가 없습니다. 위 학년 칩에서 [전체]를 누르면 모두 보입니다.'
+          ? (all.length
+            ? '이 학년에 남은 문제지가 없습니다. 위 학년 칩에서 [전체]를 누르면 모두 보입니다.'
+            : '아직 배부일이 되지 않은 문제지만 있고, 지난 문제지는 모두 기입·채점되었습니다.\n다음 차시 문제지는 [📅 예정 포함], 끝난 문제지는 [✅ 지난 완료 포함]을 누르면 보입니다.')
           : '아직 하와이매쓰 출제가 없습니다.\n민정 비서가 시트 「하와이매쓰_출제_v1」에 적재하면 [🔄 새로 불러오기]로 바로 보입니다.'));
         return;
       }
       rows.forEach(function (p) { hyList.appendChild(hyRow(p)); });
     }
     function hyRow(p) {
-      var it = el('div', 'wb-item');
+      var it = el('div', 'wb-item' + (hyIsFuture(p) ? ' st-future' : (hyIsOld(p) ? ' st-late' : ' st-today')));
       var top = el('div');
       var g = hyGradeOf(p);
+      /* 2026-12-04 (지희 님 확정): 여러 장을 골라 한꺼번에 처리할 수 있게 줄마다 체크박스를 둔다. */
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.className = 'wb-sel';
+      cb.checked = !!HY.sel[p.card];
+      cb.title = '골라서 한꺼번에 처리(선택 일반 삭제·공통 코멘트)';
+      cb.onchange = function () {
+        if (cb.checked) HY.sel[p.card] = true; else delete HY.sel[p.card];
+        hyPaintSel();
+      };
+      top.appendChild(cb);
       /* 2026-12-02 (피드백 ④): 반 이름 대신 학년으로 표기(반 이름은 마우스를 올리면 보인다) */
       top.appendChild(el('b', '', (g ? g + ' · ' : '') + p.student));
       top.title = '반 ' + (p.cls || '') + (g ? ' · 학년 ' + g : '');
       top.appendChild(document.createTextNode(' ' + (p.title || '')));
       it.appendChild(top);
+      it.title = '출제(출력)일 ' + (p.date || '') + ' · 풀어야 하는 날짜(배부일) ' + (hyDueLabel(p) || '');
       var meta = el('div');
       meta.style.marginTop = '3px';
       meta.appendChild(hyPill(hyTypeName(p.type), 'background:#f4f7fb;color:#41607c'));
       meta.appendChild(hyPill(p.qCount + '문항', 'background:#f4f7fb;color:#41607c'));
+      /* 2026-12-04 (지희 님 확정): 채점 없이 정리됐거나 일부만 찍힌 줄은 교사가 바로 보게 표시 */
+      if (p.needWhy) {
+        var np = hyPill('⚠ 확인 필요', 'background:#fff7ed;color:#8a4b00;border:1px solid #fed7aa');
+        np.title = p.needWhy;
+        meta.appendChild(np);
+      }
+      /* 2026-12-03 (지희 님 지시): 출력일이 아니라 「배부일」을 그대로 보여 준다(예: 12/7(월))
+         2026-12-04: 날짜 옆에 단원명까지 — 「배부 12/7(월) · 6. 다각형」 */
+      var dueP = hyDuePill(p);
+      if (dueP) meta.appendChild(dueP);
+      var dueS = hyDueStatePill(p);
+      if (dueS) meta.appendChild(dueS);
       meta.appendChild(hyPill(hyStatusText(p.status), HY_SC_COLOR[p.status] || ''));
-      if (p.fill) meta.appendChild(hyPill(p.fill, HY_FILL_COLOR[p.fill] || ''));
-      if (p.date) meta.appendChild(el('span', 'mut', p.date + ' '));
+      if (p.fill) meta.appendChild(hyPill(p.skip ? '일반삭제' : (p.absent ? '결석' : p.fill),
+        p.skip ? 'background:#f3e8ff;color:#6b21a8' : (p.absent ? 'background:#fde8db;color:#9a3412' : (HY_FILL_COLOR[p.fill] || ''))));
       if (p.teacher) meta.appendChild(el('span', 'mut', p.teacher + (p.savedAt ? ' ' + String(p.savedAt).slice(5, 16) : '')));
       it.appendChild(meta);
       var bar = el('div', 'wb-chips');
@@ -4422,6 +5196,123 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       it.appendChild(bar);
       return it;
     }
+    /* ── 2026-12-04 (지희 님 확정) 여러 장 골라 한꺼번에 처리 ─────────────────
+       · 줄마다 체크박스로 고르고 [선택 일반 삭제] 또는 [선택 공통 코멘트].
+       · GAS 가 w62HySkipMany / w62CommentSaveMany 를 아직 모르면 예전 함수를 한 장씩 이어서 부른다. */
+    function hySelCards() {
+      var out = [];
+      Object.keys(HY.sel || {}).forEach(function (c) { if (HY.sel[c]) out.push(c); });
+      return out;
+    }
+    function hySelPapers() {
+      var by = {};
+      (HY.papers || []).forEach(function (p) { if (p && HY.sel && HY.sel[p.card]) by[String(p.card)] = p; });
+      return Object.keys(by).map(function (k) { return by[k]; });
+    }
+    function hyPaintSel() {
+      var cards = hySelCards();
+      var n = cards.length;
+      hySelBar.innerHTML = '';
+      hySelBar.classList.toggle('hide', !n);
+      if (!n) return;
+      hySelBar.appendChild(el('span', '', '선택 ' + n + '장'));
+      var bAll = btn('wb-chip', '보이는 것 모두 선택');
+      bAll.onclick = function () {
+        (HY.papers || []).forEach(function (p) {
+          if (p && !p.skip && hyRowVisible(p)) HY.sel[p.card] = true;
+        });
+        hyPaint();
+      };
+      hySelBar.appendChild(bAll);
+      var bNone = btn('wb-chip', '선택 해제');
+      bNone.onclick = function () { HY.sel = {}; hyPaint(); };
+      hySelBar.appendChild(bNone);
+      var bSkip = btn('wb-btn2', '선택 일반 삭제');
+      bSkip.onclick = function () { hySkipMany(hySelCards(), bSkip); };
+      hySelBar.appendChild(bSkip);
+      var bCmt = btn('wb-btn2 ghost', '선택 공통 코멘트');
+      bCmt.onclick = function () { hyBulkCommentBox(); };
+      hySelBar.appendChild(bCmt);
+    }
+    function hySkipMany(cards, btnEl) {
+      if (!cards || !cards.length) return;
+      if (!global.confirm('고른 문제지 ' + cards.length + '장을 「일반 삭제」할까요?\n· 미기입·미채점 목록에 다시 뜨지 않습니다.\n· 시트에 기록은 남고, [🚫 제외 항목 보기]에서 확인할 수 있습니다.')) return;
+      if (btnEl) btnEl.disabled = true;
+      var arg = { pin: pinArg(), admin: S.admin, cards: cards, memo: '일괄 일반 삭제',
+                  teacher: (S.teacher && S.teacher.name) || '' };
+      function done(saved, failed) {
+        cards.forEach(function (c) { delete HY.sel[c]; });
+        hySay('일반 삭제 ' + saved + '장' + (failed ? ' · 실패 ' + failed + '장' : ''), failed ? 'err' : 'ok');
+        hyLoad(true);
+      }
+      srv('w62HySkipMany', arg).then(function (r) {
+        done(r.saved || 0, (r.failed || []).length);
+      }).catch(function () {
+        /* 예전 GAS — 한 장씩 차례로 */
+        var i = 0, saved = 0, failed = 0;
+        (function next() {
+          if (i >= cards.length) { done(saved, failed); return; }
+          srv('w62HySkip', { pin: pinArg(), admin: S.admin, card: cards[i++], memo: '일괄 일반 삭제' })
+            .then(function () { saved++; next(); }).catch(function () { failed++; next(); });
+        })();
+      });
+    }
+    /* 고른 문제지들의 학생·배부일로 공통 코멘트를 남긴다 */
+    function hyBulkCommentBox() {
+      var old = hySelBar.querySelector('.wb-selbox');
+      if (old) { old.remove(); return; }
+      var box = el('div', 'wb-selbox');
+      var on = {};
+      var labs = el('div', 'wb-selbox');
+      labs.appendChild(el('span', 'wb-lbl', '코멘트'));
+      CMT_TAGS.forEach(function (t) {
+        var b = btn('wb-chip', t);
+        b.onclick = function () {
+          if (on[t]) { delete on[t]; b.classList.remove('on'); } else { on[t] = 1; b.classList.add('on'); }
+        };
+        labs.appendChild(b);
+      });
+      box.appendChild(labs);
+      var note = document.createElement('input');
+      note.type = 'text';
+      note.className = 'wb-in';
+      note.placeholder = '추가 메모(선택) — 고른 학생 모두에게 같이 들어갑니다';
+      box.appendChild(note);
+      var apply = btn('wb-btn2', '선택 학생에게 저장');
+      apply.onclick = function () {
+        var tags = Object.keys(on);
+        var memo = String(note.value || '').trim();
+        if (!tags.length && !memo) { hySay('태그나 메모를 하나 골라 주세요.', 'err'); return; }
+        var rows = hySelPapers().map(function (p) {
+          return { studentId: hyRosterId(p.student) || p.studentId || '',
+                   student: p.student || '', date: hyDueIso(p) || p.date || '' };
+        }).filter(function (x) { return x.student && x.date; });
+        if (!rows.length) { hySay('코멘트를 남길 문제지를 고르지 못했습니다.', 'err'); return; }
+        apply.disabled = true;
+        var arg = { pin: pinArg(), admin: S.admin, rows: rows, tags: tags, note: memo,
+                    teacher: (S.teacher && S.teacher.name) || '' };
+        function done(saved, failed) {
+          hySay('코멘트 ' + saved + '명 저장' + (failed ? ' · 실패 ' + failed + '명' : ''), failed ? 'err' : 'ok');
+          apply.disabled = false;
+          box.remove();
+        }
+        srv('w62CommentSaveMany', arg).then(function (r) {
+          done(r.saved || 0, (r.failed || []).length);
+        }).catch(function () {
+          var i = 0, saved = 0, failed = 0;
+          (function next() {
+            if (i >= rows.length) { done(saved, failed); return; }
+            var x = rows[i++];
+            srv('w62CommentSave', { pin: pinArg(), admin: S.admin, studentId: x.studentId, student: x.student,
+              date: x.date, tags: tags, note: memo, teacher: (S.teacher && S.teacher.name) || '' })
+              .then(function () { saved++; next(); }).catch(function () { failed++; next(); });
+          })();
+        });
+      };
+      box.appendChild(apply);
+      hySelBar.appendChild(box);
+    }
+
     function hyOpenLink(href, k, label) {
       if (k) tabAdd(k, label || '하와이매쓰', href);
       if (openNamed(href, k || ('link:' + href))) hySay('새 탭에서 열었습니다.');
@@ -4429,17 +5320,19 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     function hyOpenPage(p) {
       var href = hyPageHref(p.card);
       var k = 'howhy:' + p.card;
-      tabAdd(k, (p.student || '') + ' 하와이매쓰', href);
-      if (openNamed(href, k)) hySay(p.student + ' · ' + p.title + ' — 새 탭에서 열었습니다. (탭 이름 = 학생 이름)');
+      tabAdd(k, hyTabLabel(p), href);
+      if (openNamed(href, k)) hySay(p.student + ' · ' + p.title + ' — 새 탭에서 열었습니다. (탭 이름 = 학생 이름 · 배부일 · 단원)');
     }
     function hyOpenScore(card) {
       hyScoreHost.innerHTML = '';
       hyScoreHost.appendChild(el('div', 'wb-status', '문제지 불러오는 중…'));
       srv('w62HyPaper', { pin: pinArg(), admin: S.admin, card: card }).then(function (r) {
+        hyMergeDue(r.paper, hyFindPaper(card));
         hyScoreHost.innerHTML = '';
         var api = hyBuildScoring(r.paper, r.questions, {
           onSaved: function () { hyLoad(true); },
-          onDone: function () { hyLoad(true); }
+          onDone: function () { hyLoad(true); },
+          onSkip: function () { hyLoad(true); }
         });
         hyScoreHost.appendChild(api.el);
         try { api.el.scrollIntoView({ block: 'start' }); } catch (e) { }
@@ -4461,6 +5354,93 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       });
     }
 
+    /* ── 2026-12-02 (요구 1-5) 선생님 코멘트 원터치 태그 ──────────────
+       · 자주 쓰는 코멘트를 한 번 누르면 그 학생·그 날짜의 코멘트로 저장된다(다시 누르면 해제).
+       · 저장 위치: 시트 「WINNERS_수학코멘트_v1」(작성시각 · 학생ID · 학생명 · 날짜 · 코멘트 · 선생님).
+         알자 주 1회 문자에서 「날짜별 선생님 코멘트」로 그대로 쓰인다.
+       · GAS 함수(w62CommentSave/w62CommentList)가 아직 없거나 인터넷이 끊겨도 이 기기(localStorage)에
+         먼저 보관해 두어 누른 태그가 사라지지 않는다. 서버 저장이 되면 그대로 덮어쓴다. */
+    var CMT_TAGS = ['수업태도 산만', '계산실수 잦음', '집중 좋음', '과제 미완료',
+                    '풀이과정 생략', '질문 많음', '이해 빠름', '복습 필요'];
+    var LS_CMT = 'wmath_cmt_v1';
+    function cmtKey(sid, date) { return String(sid || '') + '|' + String(date || ''); }
+    function cmtLocalGet(sid, date) { var m = load(LS_CMT) || {}; return m[cmtKey(sid, date)] || null; }
+    function cmtLocalPut(sid, date, v) {
+      var m = load(LS_CMT) || {};
+      m[cmtKey(sid, date)] = v;
+      store(LS_CMT, m);
+    }
+    function commentBox(opt) {
+      opt = opt || {};
+      var sid = String(opt.studentId || opt.name || '');
+      var date = String(opt.date || today());
+      var st = { tags: {}, note: '', tid: 0 };
+      var box = el('div', 'wb-cmt');
+      box.appendChild(el('div', 'hd', '선생님 코멘트 · ' + date + ' (누르면 바로 저장 · 알자 주간 문자에 들어갑니다)'));
+      var tagRow = el('div', 'tags');
+      var tagBtns = {};
+      CMT_TAGS.forEach(function (t) {
+        var b = btn('tag', t);
+        b.onclick = function () {
+          if (st.tags[t]) delete st.tags[t]; else st.tags[t] = 1;
+          paint();
+          clearTimeout(st.tid);
+          st.tid = setTimeout(persist, 350);
+        };
+        tagBtns[t] = b;
+        tagRow.appendChild(b);
+      });
+      box.appendChild(tagRow);
+      var row2 = el('div', 'row2');
+      var inp = document.createElement('input');
+      inp.type = 'text';
+      inp.placeholder = '직접 적기 (선택) — 예: 12.1 수업 때 조금 산만했음';
+      inp.setAttribute('aria-label', '선생님 코멘트 직접 입력');
+      inp.onchange = function () { st.note = inp.value.trim(); persist(); };
+      var bSave = btn('wb-mini', '저장');
+      bSave.onclick = function () { st.note = inp.value.trim(); persist(); };
+      row2.appendChild(inp); row2.appendChild(bSave);
+      box.appendChild(row2);
+      var sayEl = el('div', 'say', '');
+      box.appendChild(sayEl);
+      function say(t, cls) { sayEl.textContent = t; sayEl.className = 'say' + (cls ? ' ' + cls : ''); }
+      function paint() {
+        Object.keys(tagBtns).forEach(function (t) { tagBtns[t].classList.toggle('on', !!st.tags[t]); });
+      }
+      function apply(v) {
+        st.tags = {};
+        (v.tags || []).forEach(function (t) { if (t) st.tags[t] = 1; });
+        st.note = String(v.note || v.text || '');
+        if (document.activeElement !== inp) inp.value = st.note;
+        paint();
+      }
+      function persist() {
+        var tags = Object.keys(st.tags);
+        cmtLocalPut(sid, date, { tags: tags, note: st.note, at: Date.now() });
+        say('저장 중…');
+        srv('w62CommentSave', {
+          pin: pinArg(), admin: S.admin, studentId: opt.studentId || '', student: opt.name || '',
+          date: date, tags: tags, note: st.note, teacher: (S.teacher && S.teacher.name) || ''
+        }).then(function (r) {
+          say((r && r.message) || '코멘트를 저장했습니다.', 'ok');
+        }).catch(function (e) {
+          say('서버에 저장하지 못했습니다 — 이 기기에 보관했습니다. 적용 후 [저장]을 한 번 더 눌러 주세요.', 'err');
+        });
+      }
+      function reload() {
+        var v = cmtLocalGet(sid, date);
+        if (v) apply(v);
+        srv('w62CommentList', {
+          pin: pinArg(), admin: S.admin, studentId: opt.studentId || '', student: opt.name || '', date: date
+        }).then(function (r) {
+          var row = r && (r.row || (r.rows || [])[0]);
+          if (row) apply(row);
+        }).catch(function () { });
+      }
+      reload();
+      return { el: box, reload: reload, get: function () { return { tags: Object.keys(st.tags), note: st.note }; } };
+    }
+
     /* 문제지 한 장 — 문항 O/X 판 (패널 안 / 새 탭 공용) */
     function hyBuildScoring(paper, questions, opt) {
       opt = opt || {};
@@ -4470,8 +5450,19 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       var meta = el('div');
       var gA = hyGradeOf(paper);
       meta.appendChild(hyPill(gA || paper.cls, 'background:#f4f7fb;color:#41607c'));
+      /* 2026-12-02 (요구 1-4): 반 이름과 명단 학년이 어긋나면 바로 알린다(고예준 6학년 ↔ 초4A) */
+      if (hyGradeMismatch(paper)) {
+        var mm = hyPill('명단은 ' + hyGradeMismatch(paper), 'background:#fdecec;color:#8c1d18');
+        mm.title = '학생관리 시트의 학년이 반 이름과 다릅니다. 화면은 수업 반(' + gA + ') 기준으로 보여 줍니다.';
+        meta.appendChild(mm);
+      }
       meta.appendChild(hyPill(hyTypeName(paper.type), 'background:#f4f7fb;color:#41607c'));
       meta.appendChild(hyPill(questions.length + '문항', 'background:#f4f7fb;color:#41607c'));
+      /* 2026-12-03: 채점 카드에도 「배부일」을 그대로 보여 준다(목록에서 연 경우 due 가 실려 온다) */
+      var dp = paper.due ? hyDuePill(paper) : null;
+      if (dp) meta.appendChild(dp);
+      var ds = paper.due ? hyDueStatePill(paper) : null;
+      if (ds) meta.appendChild(ds);
       var stPill = hyPill(hyStatusText(paper.status), HY_SC_COLOR[paper.status] || '');
       meta.appendChild(stPill);
       var fillPill = paper.fill ? hyPill(paper.fill, HY_FILL_COLOR[paper.fill] || '') : null;
@@ -4548,7 +5539,9 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         imgBox.innerHTML = '';
         if (imgBox.classList.contains('hide')) return;
         questions.forEach(function (q) {
-          var src = kind === 'a' ? q.ansImg : q.qImg;
+          var inf = hyAnsInfo(q);
+          /* 2026-12-03: 정답이 「풀이 참조」뿐이면 해설 이미지·정답 그림을 대신 보여 준다 */
+          var src = kind === 'a' ? ((inf.ref && inf.exp) ? inf.exp : (inf.fig || q.ansImg)) : q.qImg;
           var cell = el('div', 'wb-item');
           cell.style.textAlign = 'center';
           cell.appendChild(el('b', '', String(q.seq) + '번'));
@@ -4563,7 +5556,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
             cell.appendChild(el('div', 'mut', '이미지 없음'));
           }
           if (kind === 'a') {
-            var aTxt = hyAnsText(q), aDiv = el('div', 'mut', '정답 ' + aTxt);
+            var aTxt = inf.fig ? '그림 참조' : hyAnsText(q);
+            var aDiv = el('div', 'mut', '정답 ' + aTxt + (inf.ref && inf.exp ? ' (해설 이미지)' : ''));
             if (aTxt.indexOf('\n') >= 0) aDiv.style.whiteSpace = 'pre';
             cell.appendChild(aDiv);
           }
@@ -4590,12 +5584,37 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       var bDone = btn('wb-btn2 ghost', paper.status === '오답완료' ? '오답완료됨' : '오답완료');
       bar.appendChild(bAllO); bar.appendChild(bAllX);
       bar.appendChild(bSave); bar.appendChild(bDone);
+      /* 2026-12-02 (요구 1-2): QR로 이미 채점했거나 넘어갈 문제지 — 답안 입력창이 다시 뜨지 않게 제외 */
+      var bSkip = btn('wb-btn2 ghost wb-skim', '일반 삭제');
+      bSkip.title = 'QR로 이미 채점했거나 이번에 넘어갈 문제지 — 미기입·미채점 목록에 다시 뜨지 않습니다(시트에 저장).';
+      bSkip.onclick = function () {
+        if (!global.confirm(paper.student + ' · ' + paper.title + '\n\n이 문제지를 「일반 삭제」할까요?\n· 미기입·미채점 목록에 다시 뜨지 않습니다.\n· 시트에 기록은 남습니다.')) return;
+        bSkip.disabled = true;
+        srv('w62HySkip', { pin: pinArg(), admin: S.admin, card: paper.card, memo: '일반 삭제' })
+          .then(function (r) {
+            bSkip.disabled = false;
+            paper.skip = true;
+            paper.status = '일반삭제';
+            stPill.textContent = '일반삭제';
+            stPill.style.cssText = 'display:inline-block;border-radius:20px;padding:2px 9px;font-size:11.5px;font-weight:900;margin:0 4px 2px 0;background:#f3e8ff;color:#6b21a8';
+            say((r && r.message) || '일반 삭제로 제외했습니다.', 'ok');
+            if (opt.onSkip) { try { opt.onSkip(paper); } catch (e) { } }
+          }).catch(function (e) {
+            bSkip.disabled = false;
+            say('일반 삭제를 저장하지 못했습니다: ' + e.message, 'err');
+          });
+      };
+      bar.appendChild(bSkip);
       if (!opt.hideBig) {
         var bBig = btn('wb-mini', '↗ 새 탭에서 크게');
         bBig.onclick = function () { hyOpenPage(paper); };
         bar.appendChild(bBig);
       }
       card.appendChild(bar);
+
+      /* 2026-12-02 (요구 1-5): 이 학생·이 날짜의 선생님 코멘트 태그(누르면 바로 저장) */
+      var cmtBox = commentBox({ studentId: hyRosterId(paper.student) || paper.studentId, name: paper.student, date: hyDueIso(paper) || paper.date });
+      card.appendChild(cmtBox.el);
 
       var msg = el('div', 'wb-note hide');
       card.appendChild(msg);
@@ -4667,8 +5686,13 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       try { stuWrap.classList.add('hide'); } catch (e) { }
       root.innerHTML = '';
       paintTabs();
+      /* 2026-12-02 (요구 1 — 열린 탭 이동): 하와이매쓰 창도 들어오자마자 자기 탭 칸을 만들고
+         창 이름을 탭 키로 맞춘다(다른 창에서 이 탭을 눌렀을 때 새 창이 하나 더 열리지 않게). */
+      tabAdd('howhy:' + (card || ''), '하와이매쓰', hyPageHref(card));
+      try { global.name = tabName('howhy:' + (card || '')); } catch (e) { }
       var head = el('div', 'wb-bar');
-      head.appendChild(el('div', 'wb-date', '하와이매쓰 채점'));
+      var headDate = el('div', 'wb-date', '하와이매쓰 채점');
+      head.appendChild(headDate);
       var back = btn('wb-mini', '← 선생님 화면');
       back.onclick = function () { global.location.href = 'math-wrong.html'; };
       head.appendChild(back);
@@ -4684,19 +5708,137 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       }
       srv('w62HyPaper', { pin: pinArg(), admin: S.admin, card: card }).then(function (r) {
         st.textContent = '';
-        var api = hyBuildScoring(r.paper, r.questions, {
-          hideBig: true,
-          onSaved: function (p) { document.title = p.student + ' 하와이매쓰'; },
-          onDone: function () { st.className = 'wb-status'; st.textContent = '오답완료로 정리했습니다. 선생님 화면 목록에서도 빠집니다.'; }
+        /* 2026-12-03: 이 탭이 목록을 거치지 않고 바로 열렸어도 「배부일」을 보여 준다(목록을 한 번 읽어 온다) */
+        hyDueFor(card).then(function (lp) {
+          hyMergeDue(r.paper, lp);
+          var api = hyBuildScoring(r.paper, r.questions, {
+            hideBig: true,
+            onSaved: function (p) { document.title = p.student + ' 하와이매쓰' + (hyDueLabel(p) ? ' ' + hyDueUnitText(p) : ''); },
+            onDone: function () { st.className = 'wb-status'; st.textContent = '오답완료로 정리했습니다. 선생님 화면 목록에서도 빠집니다.'; },
+            onSkip: function () { st.className = 'wb-status'; st.textContent = '일반 삭제로 제외했습니다. 미기입·미채점 목록에서 빠집니다.'; }
+          });
+          host.appendChild(api.el);
+          var dl = lp ? hyDueLine(lp) : '';
+          headDate.textContent = '하와이매쓰 채점' + (dl ? ' · ' + dl : '');
+          document.title = r.paper.student + ' 하와이매쓰' + (hyDueLabel(r.paper) ? ' ' + hyDueUnitText(r.paper) : '');
+          tabAdd('howhy:' + card, hyTabLabel(lp || { student: r.paper.student, title: r.paper.title,
+            due: r.paper.due, dueLabel: r.paper.dueLabel, dueSrc: r.paper.dueSrc, unitName: r.paper.unitName }), hyPageHref(card));
+          paintTabs();
         });
-        host.appendChild(api.el);
-        document.title = r.paper.student + ' 하와이매쓰';
-        tabAdd('howhy:' + card, r.paper.student + ' 하와이매쓰', hyPageHref(card));
-        paintTabs();
       }).catch(function (e) {
         st.className = 'wb-status err';
         st.textContent = e.message;
       });
+    }
+
+    /* ═══════════════ ⑦ 주간 누적 현황판 (2026-12-04 지희 님 확정) ═══════════════
+       반별로 월~금 「배부일」에 풀어야 하는 문제지가 몇 장이고, 그중 몇 장이 기입·채점까지 끝났는지 본다.
+       서버(w62WeekBoard)가 출제·채점 시트를 읽어 바로 채우므로, 새로 고치면 오늘 현재 상태가 그대로 보인다. */
+    var WB = { wd: 0, data: null, busy: false };
+    var wbHost = panelEls.board;
+    var wbCard = el('div', 'wb-card');
+    wbCard.appendChild(el('div', 'wb-h2', '주간 누적 현황 · 반별 월~금'));
+    wbCard.appendChild(el('div', 'wb-note',
+      '그 날짜(배부일)에 풀어야 하는 문제지를 모아, 반별로 끝난 장수 / 전체 장수를 보여 줍니다. '
+      + '지난 날짜는 지금까지의 누적, 아직 오지 않은 날짜는 「예정」입니다. '
+      + '칸을 누르면 그 반·그 날짜만 하와이매쓰 목록에서 볼 수 있습니다.'));
+    var wbTools = el('div', 'wb-chips');
+    wbTools.style.marginTop = '9px';
+    var wbPrev = btn('wb-chip', '← 지난 주');
+    var wbNow = btn('wb-chip on', '이번 주');
+    var wbNext = btn('wb-chip', '다음 주 →');
+    var wbReload = btn('wb-chip', '🔄 새로 보기');
+    [wbPrev, wbNow, wbNext, wbReload].forEach(function (b) { wbTools.appendChild(b); });
+    wbCard.appendChild(wbTools);
+    var wbStat = el('div', 'wb-wbstat');
+    wbCard.appendChild(wbStat);
+    var wbBody = el('div');
+    wbCard.appendChild(wbBody);
+    wbHost.appendChild(wbCard);
+
+    function wbMonday(shiftWeeks) {
+      var t = S.today || today();
+      var d = new Date(t + 'T00:00:00');
+      var wd = d.getDay();
+      var back = (wd === 0) ? 6 : (wd - 1);
+      d.setDate(d.getDate() - back + shiftWeeks * 7);
+      var p = function (n) { return (n < 10 ? '0' : '') + n; };
+      return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+    }
+    function wbLoad(force) {
+      if (WB.busy) return;
+      WB.busy = true;
+      wbStat.textContent = '불러오는 중…';
+      var from = WB.wd === 0 ? '' : wbMonday(WB.wd);
+      srv('w62WeekBoard', { pin: pinArg(), admin: S.admin, from: from }).then(function (r) {
+        WB.busy = false;
+        if (!r || r.ok === false) throw new Error((r && r.error) || '현황판을 불러오지 못했습니다.');
+        WB.data = r;
+        wbPaint();
+      }).catch(function (e) {
+        WB.busy = false;
+        wbStat.textContent = '주간 누적 현황을 불러오지 못했습니다: ' + e.message
+          + ' (GAS 개편 함수 배포 전이면 적용 후 다시 열어 주세요)';
+        wbBody.innerHTML = '';
+      });
+    }
+    function wbPaint() {
+      var d = WB.data || {};
+      var t = d.totals || {};
+      wbStat.innerHTML = '';
+      wbStat.appendChild(el('span', '', (d.from || '') + ' ~ ' + (d.to || '') + ' · '));
+      wbStat.appendChild(el('b', '', String(t.done || 0) + '/' + String(t.total || 0)));
+      wbStat.appendChild(el('span', '', '장 완료(정답률 ' + (t.rate || 0) + '%) · '));
+      wbStat.appendChild(el('span', '', '미기입 '));
+      wbStat.appendChild(el('b', '', String(t.noFill || 0)));
+      wbStat.appendChild(el('span', '', ' · 미채점 '));
+      wbStat.appendChild(el('b', '', String(t.noScore || 0)));
+      wbStat.appendChild(el('span', '', ' · ⚠ 확인 필요 '));
+      wbStat.appendChild(el('b', '', String(t.need || 0)));
+      wbBody.innerHTML = '';
+      var days = d.days || [];
+      var head = el('div', 'wb-wbrow head');
+      head.appendChild(el('div', 'wb-wbcls', '반'));
+      days.forEach(function (x) { head.appendChild(el('div', 'wb-wbcell', x.label + ' ' + String(x.iso || '').slice(5).replace('-', '/'))); });
+      head.appendChild(el('div', 'wb-wbcell', '합계'));
+      wbBody.appendChild(head);
+      (d.classes || []).forEach(function (c) {
+        var row = el('div', 'wb-wbrow');
+        var nm = el('div', 'wb-wbcls');
+        nm.appendChild(el('b', '', c.cls));
+        nm.appendChild(el('div', 'mut', c.students + '명 · ' + c.done + '/' + c.total));
+        row.appendChild(nm);
+        days.forEach(function (x) {
+          var cell = (c.cells || {})[x.iso] || { total: 0, done: 0, noFill: 0, noScore: 0, absent: 0, upcoming: 0 };
+          var b = el('div', 'wb-wbcell' + (cell.total && cell.done === cell.total ? ' full' : (cell.total ? ' part' : '')));
+          b.textContent = cell.total ? (cell.done + '/' + cell.total) : '–';
+          var bits = [];
+          if (cell.noFill) bits.push('미기입 ' + cell.noFill);
+          if (cell.absent) bits.push('결석 ' + cell.absent);
+          if (cell.upcoming) bits.push('예정');
+          b.title = (c.cls + ' ' + x.label + ' · ' + bits.join(' · ')) || '문제지 없음';
+          b.onclick = function () {
+            if (!cell.total) return;
+            setTab('howhy');
+            hySay(c.cls + ' · ' + x.label + ' (' + (x.iso || '') + ') 문제지는 하와이매쓰 목록에서 확인하세요.', '');
+          };
+          row.appendChild(b);
+        });
+        var tot = el('div', 'wb-wbcell tot');
+        tot.textContent = c.done + '/' + c.total + (c.need ? ' ⚠' + c.need : '');
+        row.appendChild(tot);
+        wbBody.appendChild(row);
+      });
+      if (!(d.classes || []).length) wbBody.appendChild(el('div', 'wb-empty', '이 주에 배부일이 잡힌 문제지가 없습니다.'));
+    }
+    wbPrev.onclick = function () { WB.wd = Math.max(-6, WB.wd - 1); hySetWbChips(); wbLoad(true); };
+    wbNext.onclick = function () { WB.wd = Math.min(6, WB.wd + 1); hySetWbChips(); wbLoad(true); };
+    wbNow.onclick = function () { WB.wd = 0; hySetWbChips(); wbLoad(true); };
+    wbReload.onclick = function () { wbLoad(true); };
+    function hySetWbChips() {
+      wbNow.classList.toggle('on', WB.wd === 0);
+      wbPrev.classList.toggle('on', WB.wd < 0);
+      wbNext.classList.toggle('on', WB.wd > 0);
     }
 
     /* ═══════════════ 원장 설정 ═══════════════ */
@@ -6383,6 +7525,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       if (k === 'retest') { rPrintList(); if (R.student) rLoad(R.student); }
       if (k === 'assign') aLoadList();
       if (k === 'howhy') hyLoad();
+      if (k === 'board') wbLoad();
       if (k === 'admin') {
         /* 토큰이 있을 때만 자동으로 불러온다. 빈 칸이면 안내만 (빨간 오류 먼저 띄우지 않음). */
         var tk = (S.admin || (gTok && gTok.value) || '').trim();
@@ -6429,6 +7572,14 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       stuWrap.classList.add('hide');
       barWho.textContent = S.teacher.admin ? '원장' : (S.teacher.name + ' 선생님');
       barDate.textContent = dayText(S.today);
+      /* 2026-12-04: 주간 검수표의 「채점 바로가기」 같은 바로 열기 — ?tab=howhy&student=이름
+         (?tab=board 로 주간 누적 현황판도 바로 열 수 있다) */
+      try {
+        var qTab = qp('tab');
+        if (qTab && panelEls[qTab]) startTab = qTab;
+        var qStu = qp('student');
+        if (qStu) HY.stu = qStu;
+      } catch (e) { }
       setTab(startTab || 'wrong');
       var req = { pin: S.teacher.pin || '', admin: S.admin || '' };
       /* 2026-11-29: 지난 번 명단이 있으면 서버를 기다리지 않고 먼저 그린다(0.1초 화면) */
