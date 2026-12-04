@@ -305,6 +305,7 @@
         <span id="gaugePct">–</span>
         <span id="gaugeRemain">–</span>
       </div>
+      <div class="small muted" id="gaugeScope" style="margin-top:6px">–</div>
       <div class="warnline" id="gaugeWarn" hidden></div>
       <div class="cbody" id="lvBody" hidden></div>
     </section>
@@ -500,6 +501,8 @@
    · 금액·내역은 이 파일에 없습니다. 서버에서 PIN 확인 후 받아서 그립니다.
    · 2026-12-02 v3: 첫 화면 대시보드(연간 누적 → 생활비 → 이번 달) · 카드를 누르면 세부내역
      · 이번 달 계산에서 전월 이월 제외 · 저축/투자 분리(종목별) · 현황 글자 잘림 수정
+   · 2026-12-04 v4: 생활비 게이지 범위 확대(식비·배달·편의점·마트·병원비·옷·생필품) · 게이지 아래 범위 안내
+     · '이번 달 식비 내역' → '이번 달 생활비 내역'
    ------------------------------------------------------------------ */
 var EXEC = 'https://script.google.com/macros/s/AKfycbxlexvElhVCnfP7ToRGHruQ96cL6814XEz2y4RG4e5ULttH7zmE76sNZ98mZ5U8ThmNJg/exec';
 
@@ -736,6 +739,14 @@ function renderAnnual(){
 }
 
 /* ---------- ② 생활비 게이지 ---------- */
+/* 생활비 게이지에 들어가는 범주 — 서버(LIVING_CATS)와 같은 목록을 쓴다 */
+var LIVING_CATS = ['식비','배달비','편의점','마트','장보기','외식','식당','분식','의료','병원비','약국','의류','생필품'];
+function isLivingCat_(name){
+  var n = String(name || '').replace(/\s+/g,'');
+  if (!n) return false;
+  for (var i=0;i<LIVING_CATS.length;i++) if (n === LIVING_CATS[i]) return true;
+  return false;
+}
 function renderLiving(){
   var d = S.data;
   var L = d.living || { spent:0, budget:0, remain:0, pct:0 };
@@ -748,20 +759,22 @@ function renderLiving(){
   bar.firstElementChild.style.width = pct + '%';
   $('gaugePct').textContent = '예산의 ' + (Math.round(L.pct * 10) / 10) + '%';
   $('gaugeRemain').textContent = L.remain >= 0 ? ('남은 금액 ' + won(L.remain)) : ('초과 ' + won(-L.remain));
+  $('gaugeScope').textContent = '포함: 식비(외식·마트·편의점) · 배달 · 병원비·약국 · 옷 · 생필품';
   var w = $('gaugeWarn');
   if (L.pct >= 100) { w.hidden = false; w.className = 'warnline over'; w.textContent = '⚠️ 생활비 예산을 넘었어요 (' + won(L.remain) + ')'; }
   else if (L.pct >= 80) { w.hidden = false; w.className = 'warnline warn'; w.textContent = '주의! 예산의 ' + Math.round(L.pct) + '%를 썼어요'; }
   else { w.hidden = true; }
 
-  /* 식비 내역 */
-  var rows = (d.entries || []).filter(function(x){ return x.category === '식비' && x.amount; });
-  var html = '<div class="subhead"><span>이번 달 식비 내역</span><span class="sm">' + rows.length + '건</span></div>';
+  /* 생활비 범주 내역 */
+  var rows = (d.entries || []).filter(function(x){ return x.amount && isLivingCat_(x.category); });
+  var sum = rows.reduce(function(a,x){ return a + (x.amount || 0); }, 0);
+  var html = '<div class="subhead"><span>이번 달 생활비 내역</span><span class="sm">' + rows.length + '건 · ' + won(sum) + '</span></div>';
   html += rows.length ? rows.map(function(x){
     return '<div class="incrow"><div class="d small muted">' + esc(x.date || '-') + '</div>' +
-      '<div class="n"><b>' + esc(x.detail || '(상세 없음)') + '</b><span>' + esc(x.method || '결제수단 없음') + '</span></div>' +
+      '<div class="n"><b>' + esc(x.detail || '(상세 없음)') + '</b><span>' + esc(x.category || '-') + (x.method ? ' · ' + esc(x.method) : '') + '</span></div>' +
       '<div class="money num">' + won(x.amount) + '</div></div>';
-  }).join('') : '<p class="small muted" style="margin:6px 0 0">이번 달 식비로 적힌 내역이 없습니다.</p>';
-  html += '<p class="note">생활비 게이지는 시트의 식비 합계와 예산(' + won(L.budget) + ')을 비교합니다.</p>';
+  }).join('') : '<p class="small muted" style="margin:6px 0 0">이번 달 생활비로 적힌 내역이 없습니다.</p>';
+  html += '<p class="note">생활비 게이지는 시트의 식비·배달·병원비·옷·생필품 합계와 예산(' + won(L.budget) + ')을 비교합니다. (관리·주거·경조사 등은 빠져요)</p>';
   $('lvBody').innerHTML = html;
 }
 
