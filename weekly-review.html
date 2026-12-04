@@ -22,6 +22,11 @@ button{font-family:inherit;cursor:pointer}
 .btn.sm{min-height:32px;padding:0 10px;font-size:12px}
 .btn:disabled{opacity:.5}
 input[type=text],input[type=password],input[type=date],textarea,select{font-family:inherit;font-size:13.5px;border:1px solid #d3e0ec;border-radius:9px;padding:8px 10px;background:#fff;color:var(--ink)}
+/* 2026-12-04: 선생님 핀 — math-wrong.html 로그인 칸과 같은 모양 */
+#pin{font-size:16px;letter-spacing:.45em;text-align:center;font-weight:900}
+.pinset{border:1px solid #fed7aa;background:#fff7ed;border-radius:10px;padding:8px 10px}
+.pinset label{color:#8a4b00!important}
+.pinset input{background:#fff}
 textarea{width:100%;min-height:150px;line-height:1.6;resize:vertical;white-space:pre-wrap}
 .stat{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:#31536f;background:#f4f7fb;border-radius:10px;padding:8px 12px;margin-top:9px}
 .stat b{color:var(--navy)}
@@ -101,7 +106,8 @@ textarea{width:100%;min-height:150px;line-height:1.6;resize:vertical;white-space
   <div class="card noprint" id="setCard">
     <div class="setgrid">
       <div><label>GAS 웹앱 주소</label><input type="text" id="exec" placeholder="https://script.google.com/macros/s/.../exec"></div>
-      <div><label>키 (스크립트 속성 W62_UPGRADE_KEY 를 넣었을 때만)</label><input type="password" id="key" placeholder="(없으면 비움)"></div>
+      <div class="pinset"><label>선생님 핀 (4자리) — 이 브라우저에 기억됩니다</label><input type="password" id="pin" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="••••" aria-label="선생님 핀 4자리"></div>
+      <div><label>브리지 키 (스크립트 속성 W62_BRIDGE_KEY · 핀을 못 넣을 때만)</label><input type="password" id="key" placeholder="(없으면 비움)"></div>
       <div><label>승인자</label><input type="text" id="who" placeholder="원장"></div>
       <div><label>주 시작일</label><input type="date" id="from"></div>
       <div><label>주 끝일</label><input type="date" id="to"></div>
@@ -133,7 +139,7 @@ textarea{width:100%;min-height:150px;line-height:1.6;resize:vertical;white-space
   <div id="list" class="list"></div>
   <div class="note" id="msg" style="display:none"></div>
   <div class="note" id="help">
-    <b>쓰는 순서</b> ① 금요일 19:10 초안을 연다(GAS 또는 JSON) ② 학생별 문구를 고친다(고치면 「수정됨」) ③ 발송에서 뺄 학생은 체크를 끈다 ④ [전체 승인] → [승인본 GAS에 저장]
+    <b>쓰는 순서</b> ① 금요일 19:10 초안을 연다(GAS 또는 JSON — GAS는 아래 「설정」의 <b>선생님 핀 4자리</b>를 먼저 넣는다. 한 번 넣으면 이 브라우저에 기억됨) ② 학생별 문구를 고친다(고치면 「수정됨」) ③ 발송에서 뺄 학생은 체크를 끈다 ④ [전체 승인] → [승인본 GAS에 저장]
     ⑤ 19:20 알자(alja.kr)에서 학생별 개별전송으로 보낸다 ⑥ 보낸 뒤 [발송 표시]는 알자 화면 기준으로 확인한다.<br>
     <b>주의</b> · 알자 저장 시 <code>&gt;</code> 기호는 자동 제거됩니다(아래에서 <code>·</code>로 바꿔 둡니다). · 90바이트를 넘으면 장문(LMS)으로 발송됩니다. · 김태하·유서율은 12월 휴원이라 초안에서 빠집니다.
   </div>
@@ -424,9 +430,31 @@ textarea{width:100%;min-height:150px;line-height:1.6;resize:vertical;white-space
   }
 
   /* ── GAS ── */
+  /* 2026-12-04: 선생님 핀 — math-wrong.html 과 같게 화면에서 받아 localStorage(wl_pin)에 기억하고
+     모든 doPost 호출의 args[0].pin 으로 실어 보낸다. 핀이 없으면 GAS 가 「선생님 핀을 넣어 주세요」로 막는다.
+     (스크립트 속성 W62_BRIDGE_KEY 를 쓰는 환경에서는 키만으로도 열리므로 그때는 핀을 비워 둔다.) */
+  function pinVal(){ var e=$('pin'); return String((e&&e.value)||'').trim(); }
+  function keyVal(){ var e=$('key'); return String((e&&e.value)||'').trim(); }
+  function requirePin(){
+    var pin=pinVal();
+    if(pin.length>=4) return true;
+    if(!pin && keyVal()) return true;   /* 핀 대신 브리지 키로 여는 환경 */
+    setSay(pin ? '선생님 핀은 4자리입니다. 다시 넣어 주세요.' : '선생님 핀(PIN) 4자리를 넣어 주세요 — 아래 「설정」의 주황 칸에 있습니다.', 'err');
+    try{ $('pin').focus(); }catch(e){}
+    return false;
+  }
+  function friendly(msg){
+    var s=String(msg||'서버 오류');
+    if(s.indexOf('핀')>=0) s += pinVal()
+      ? ' — 핀이 맞는지 확인해 주세요.'
+      : ' — 아래 「설정」의 「선생님 핀」에 4자리를 넣고 다시 눌러 주세요.';
+    return s;
+  }
   function post(fn, arg){
     var url=($('exec').value||GAS_DEFAULT).trim();
-    return fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({bridge:1,key:($('key').value||'').trim(),fn:fn,args:[arg||{}]}),redirect:'follow'})
+    var a={}; if(arg){ for(var k in arg){ if(Object.prototype.hasOwnProperty.call(arg,k)) a[k]=arg[k]; } }
+    var pin=pinVal(); if(pin) a.pin=pin;
+    return fetch(url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({bridge:1,key:keyVal(),fn:fn,args:[a]}),redirect:'follow'})
       .then(function(r){ return r.text(); })
       .then(function(t){ try{ return JSON.parse(t); }catch(e){ return {ok:false,error:'서버 응답을 읽지 못했습니다: '+String(t).slice(0,120)}; } });
   }
@@ -460,14 +488,17 @@ textarea{width:100%;min-height:150px;line-height:1.6;resize:vertical;white-space
     try{
       $('exec').value=localStorage.getItem('wl_exec')||GAS_DEFAULT;
       $('who').value=localStorage.getItem('wl_who')||'원장';
+      $('pin').value=localStorage.getItem('wl_pin')||'';
     }catch(e){ $('exec').value=GAS_DEFAULT; }
-    ['exec','who'].forEach(function(k){ $(k).onchange=function(){ try{ localStorage.setItem('wl_'+k, $(k).value); }catch(e){} }; });
+    ['exec','who','pin'].forEach(function(k){ $(k).onchange=function(){ try{ localStorage.setItem('wl_'+k, $(k).value); }catch(e){} }; });
+    $('pin').oninput=function(){ try{ localStorage.setItem('wl_pin', $('pin').value); }catch(e){} if($('setSay').className.indexOf('err')>=0) setSay(''); };
 
     $('bGas').onclick=function(){
+      if(!requirePin()) return;
       setSay('GAS에서 초안을 만드는 중…');
       post('w62WeeklyDraft',{from:$('from').value,to:$('to').value,monthlyUrl:($('monthUrl').value||'').trim(),includeEmpty:'N'})
         .then(function(r){
-          if(!r||r.ok===false){ setSay('초안을 불러오지 못했습니다: '+((r&&r.error)||'서버 오류'),'err'); return; }
+          if(!r||r.ok===false){ setSay('초안을 불러오지 못했습니다: '+friendly(r&&r.error),'err'); return; }
           loadData(r,'GAS에서 불러옴');
           setSay('초안 '+r.students.length+'명을 불러왔습니다.','ok');
         })
@@ -497,10 +528,11 @@ textarea{width:100%;min-height:150px;line-height:1.6;resize:vertical;white-space
     $('bSaveGas').onclick=function(){
       var rows=rowsForSave();
       if(!rows.length){ say('승인한 학생이 없습니다. 먼저 [승인]을 눌러 주세요.','err'); return; }
+      if(!requirePin()) return;
       setSay('승인본을 저장하는 중…');
       post('w62WeeklyApprove',{rows:rows,approver:($('who').value||'원장')})
         .then(function(r){
-          if(!r||r.ok===false){ setSay('저장하지 못했습니다: '+((r&&r.error)||'서버 오류'),'err'); return; }
+          if(!r||r.ok===false){ setSay('저장하지 못했습니다: '+friendly(r&&r.error),'err'); return; }
           setSay((r.message||'저장 완료')+' — 시트 WINNERS_원장일괄안내_v1968 의 상태=승인완료/알자발송상태=대기','ok');
           say('승인본 '+rows.length+'건을 시트에 저장했습니다. 19:20 알자에서 학생별로 발송해 주세요.','ok');
         })
