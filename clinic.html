@@ -55,6 +55,23 @@ label.f{display:block;font-size:12.5px;color:var(--sub);margin:12px 0 6px}
 .item{border:1px solid var(--line);border-radius:12px;padding:11px;margin-bottom:8px;background:#fff}
 .item b{font-size:13.5px}
 .thumb{width:100%;border-radius:12px;border:1px solid var(--line);margin-top:8px;display:block}
+.pickrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.pickbtn{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:6px;
+  border:1.5px solid var(--green);background:#fff;color:var(--green);border-radius:12px;padding:12px 8px;
+  font-size:13.5px;font-weight:800;cursor:pointer;text-align:center}
+.pickbtn.cam{background:var(--mint)}
+/* display:none 은 아이폰 사파리에서 파일 선택이 안 열릴 수 있어 화면 밖으로만 치운다 */
+.pickbtn input{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.thumbs .cell{position:relative}
+.thumbs img{width:100%;height:92px;object-fit:cover;border-radius:10px;border:1px solid var(--line);display:block;background:#f1f4f2}
+.thumbs .del{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;border:0;
+  background:rgba(23,33,28,.72);color:#fff;font-size:13px;line-height:22px;padding:0;cursor:pointer}
+.thumbs .num{position:absolute;left:4px;bottom:4px;background:rgba(23,33,28,.72);color:#fff;font-size:10.5px;
+  padding:1px 6px;border-radius:6px}
+.thumbs .cell.ok img{border-color:var(--ok)}
+.thumbs .cell.ok::after{content:'✓';position:absolute;left:4px;top:4px;background:var(--ok);color:#fff;font-size:11px;
+  width:18px;height:18px;border-radius:50%;display:grid;place-items:center}
 .verdict{border-radius:12px;padding:11px 12px;font-size:13px;margin-top:10px;line-height:1.5}
 .verdict.ok{background:var(--ok-bg);color:#14532d}
 .verdict.bad{background:var(--warn-bg);color:#7c2d12}
@@ -118,6 +135,7 @@ nav .ic{display:block;font-size:18px;margin-bottom:2px}
       <div class="row"><h2 style="margin:0">오늘 할 클리닉</h2><span class="pill" id="todayPill">-</span></div>
       <div class="big" id="todayTitle" style="margin:10px 0 2px">-</div>
       <div class="muted" id="todayMeta">-</div>
+      <div class="muted" id="todayWeek" style="margin-top:4px"></div>
       <div id="todaySubs" style="margin-top:8px"></div>
       <div id="todayTasks" style="margin-top:10px"></div>
       <div style="height:12px"></div>
@@ -181,6 +199,8 @@ var $ = function(s){ return document.querySelector(s); };
 var state = { me:null, data:null, timer:null, busy:false, sp:null, spInfo:null,
               hwId:'', hwBook:'', hwPages:'' };
 var WALL = ['월','화','수','목','금','토','일'];
+/* 사진 고르기 — 카메라 촬영과 사진첩(갤러리) 선택을 함께 지원한다. */
+var PH = { files: [], urls: [], max: 8 };
 
 /* ---------- 서버 호출 (google.script.run) ---------- */
 function api(name, params){
@@ -313,11 +333,65 @@ function renderRedoCard(d){
   }).join('') : '<div class="muted">🌱 지금은 다시 도전할 문항이 없어요.</div>';
 }
 
+/* ---------- 날짜·주 계산 (기기 시각 기준, 한국 날짜 그대로) ----------
+   toISOString() 은 UTC 라서 한국 00:00~08:59 에는 날짜가 하루 앞당겨진다. 화면 날짜는 이 함수로만 만든다. */
+function ymdLocal(d){
+  return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
+}
+function localToday(){ return ymdLocal(new Date()); }
+function mondayOf(s){
+  var d = s ? new Date(s+'T12:00:00') : new Date();
+  var wd = (d.getDay()+6)%7;           /* 월=0 … 일=6 */
+  d.setDate(d.getDate()-wd);
+  return ymdLocal(d);
+}
+function weekRangeText(mon){
+  try{
+    var a = new Date(mon+'T12:00:00'); if(isNaN(a.getTime())) return String(mon||'');
+    var b = new Date(a.getTime()); b.setDate(b.getDate()+6);
+    return ymdLocal(a)+' ~ '+ymdLocal(b);
+  }catch(e){ return String(mon||''); }
+}
+/* 화면에 어느 주 계획을 보여 주는지 밝힌다 — 지난 주 계획이 남아 있으면 바로 보이게 */
+function renderWeekHint(d){
+  var el = $('#todayWeek'); if(!el || !d) return;
+  var today = d.today || localToday();
+  var cur = mondayOf(today);
+  var pw = d.plan_week || '';
+  el.style.color = '';
+  if(!pw){
+    el.textContent = '이번 주('+weekRangeText(cur)+') 계획이 아직 없습니다.';
+    return;
+  }
+  if(String(pw) === cur){
+    el.textContent = '이번 주 계획 · '+weekRangeText(cur);
+    return;
+  }
+  el.style.color = 'var(--warn)';
+  el.innerHTML = '⚠️ 지금 보이는 것은 <b>'+esc(weekRangeText(pw))+'</b> 계획입니다. 이번 주('+esc(weekRangeText(cur))+') 계획은 아직 저장되지 않았어요.';
+}
+/* 자정·주가 바뀌었는데 앱을 켜 둔 채면 화면이 그대로다 — 날짜가 바뀌면 다시 불러온다.
+   (같은 날짜 불일치로 45초마다 계속 부르지 않도록 5분에 한 번만 시도한다.) */
+var ROLL = { forDate: '', at: 0 };
+function checkDateRollover(){
+  if(!state.me || !state.data || !state.data.ok) return;
+  var lt = localToday();
+  if(!state.data.today || state.data.today === lt) return;
+  var now = Date.now();
+  if(ROLL.forDate === lt && (now - ROLL.at) < 5*60*1000) return;
+  ROLL.forDate = lt; ROLL.at = now;
+  loadToday().then(function(){
+    applyModeUi();
+    if(state.me && state.me.self_plan_king) loadKingStatus();
+  }).catch(function(){});
+}
+
 function render(){
   var d = state.data; if(!d || !d.ok) return;
   if(isHomework()){ renderHomework(d); renderRedoCard(d); return; }
   if(hasHw()) renderHomework(d);
-  var day = d.day;
+  renderWeekHint(d);
+  var day = (d.day && d.day.date) ? d.day : null;   /* 서버가 {} 를 줄 때 'undefined' 가 찍히지 않게 */
   if(day){
     $('#todayPill').textContent = day.kind==='review' ? '복습일' : (day.kind==='study'?'학습일':'자율');
     $('#todayTitle').textContent = day.kind==='review' ? '밀린 클리닉 + 🌱 다시 도전!'
@@ -437,6 +511,7 @@ function showAlertBanner(html){
 }
 function checkTeacherNotices(){
   if(!state.me || document.hidden) return;
+  checkDateRollover();          /* 어제 켜 둔 화면이 오늘 계획으로 바뀌게 */
   if(isHomework()) return;
   api('notify_poll', {name:state.me.name, pin:state.me.pin}).then(function(r){
     if(!r.ok) return;
@@ -492,15 +567,15 @@ function openUpload(hwIndex){
   if(isHomework()) return openHomeworkUpload(hwIndex);
   var targets = d.verify_targets||[];
   if(!targets.length){ toast('오늘 검증할 계획이 없습니다'); return; }
+  phReset();
   openSheet(
     '<h3>숙제 사진 올리기</h3>'+
     '<div class="muted" style="margin-bottom:10px">오늘 분량이 사진에 다 보이게 찍어 주세요. 페이지 번호가 함께 보이면 더 좋아요.</div>'+
     '<label class="f">교재</label><div>'+ targets.map(function(t,i){
       return '<span class="chip '+(i===0?'on':'')+'" data-book="'+esc(t.book)+'" onclick="pickBook(this)">'+
         esc(t.role)+' p.'+t.pages[0]+'~'+t.pages[t.pages.length-1]+'</span>'; }).join('') +'</div>'+
-    '<label class="f">사진</label>'+
-    '<input type="file" id="photo" accept="image/*" capture="environment" style="width:100%" onchange="previewPhoto()">'+
-    '<img id="prev" class="thumb hide">'+
+    '<label class="f">사진 <span class="muted">찍거나 사진첩에서 고르기</span></label>'+
+    photoPickerHtml()+
     '<div style="height:14px"></div>'+
     '<button class="btn" id="sendBtn" onclick="sendPhoto()">올리기</button>'+
     '<div id="upResult" style="margin-top:10px"></div>'
@@ -509,12 +584,56 @@ function openUpload(hwIndex){
 function pickBook(el){ var all=document.querySelectorAll('[data-book]');
   for(var i=0;i<all.length;i++) all[i].classList.remove('on'); el.classList.add('on'); }
 function currentBook(){ var el=document.querySelector('[data-book].on'); return el? el.dataset.book : null; }
-function previewPhoto(){
-  var f = $('#photo').files[0]; if(!f) return;
-  var fr = new FileReader();
-  fr.onload = function(){ var im=$('#prev'); im.src=fr.result; im.classList.remove('hide'); };
-  fr.readAsDataURL(f);
+/* ---------- 사진 고르기: 카메라 + 사진첩(갤러리), 여러 장 ---------- */
+function photoPickerHtml(){
+  return '<div class="pickrow">'+
+    '<label class="pickbtn cam">📷 사진 찍기'+
+      '<input type="file" id="photoCam" accept="image/*" capture="environment" onchange="addPhotos(this)"></label>'+
+    '<label class="pickbtn">🖼️ 사진첩에서 고르기'+
+      '<input type="file" id="photoLib" accept="image/*" multiple onchange="addPhotos(this)"></label>'+
+  '</div>'+
+  '<div class="muted" style="margin-top:6px">한 장만 올려도 되고, 사진첩에서 여러 장을 한 번에 골라도 됩니다(최대 '+PH.max+'장).</div>'+
+  '<div class="thumbs hide" id="thumbs"></div>';
 }
+function phReset(){
+  PH.urls.forEach(function(u){ if(u){ try{ URL.revokeObjectURL(u); }catch(e){} } });
+  PH.files = []; PH.urls = [];
+  renderThumbs();
+}
+function addPhotos(input){
+  if(!input || !input.files) return;
+  if(state.busy){ toast('올리는 중입니다. 끝난 뒤에 더 고를 수 있어요'); return; }
+  var picked = Array.prototype.slice.call(input.files);
+  try{ input.value = ''; }catch(e){}          /* 같은 사진을 다시 고를 수 있게 비운다 */
+  if(!picked.length) return;
+  var imgs = picked.filter(function(f){ return /^image\//.test(f.type || ''); });
+  var bad = picked.length - imgs.length;
+  var room = PH.max - PH.files.length;
+  if(room <= 0){ toast('사진은 한 번에 '+PH.max+'장까지예요'); return; }
+  if(imgs.length > room) toast('사진은 '+PH.max+'장까지 — '+room+'장만 담았어요');
+  if(bad) toast(bad+'장은 사진 파일이 아니어서 뺐어요');
+  imgs.slice(0, room).forEach(function(f){
+    PH.files.push(f);
+    try{ PH.urls.push(URL.createObjectURL(f)); }catch(e){ PH.urls.push(''); }
+  });
+  renderThumbs();
+}
+function renderThumbs(){
+  var t = $('#thumbs'); if(!t) return;
+  if(!PH.files.length){ t.innerHTML = ''; t.classList.add('hide'); return; }
+  t.classList.remove('hide');
+  t.innerHTML = PH.files.map(function(f, i){
+    return '<div class="cell" id="phCell'+i+'"><img src="'+PH.urls[i]+'" alt="사진 '+(i+1)+'">'+
+      '<span class="num">'+(i+1)+'</span>'+
+      '<button class="del" onclick="removePhoto('+i+')" aria-label="이 사진 빼기">×</button></div>';
+  }).join('');
+}
+function removePhoto(i){
+  var u = PH.urls[i]; if(u){ try{ URL.revokeObjectURL(u); }catch(e){} }
+  PH.files.splice(i,1); PH.urls.splice(i,1); renderThumbs();
+}
+function phMarkOk(i){ var c = document.getElementById('phCell'+i); if(c) c.className = 'cell ok'; }
+function previewPhoto(){ addPhotos($('#photoCam') || $('#photoLib')); }   /* 옛 화면 호환 */
 function shrinkImage(file, maxDim, quality){
   return new Promise(function(resolve,reject){
     var fr = new FileReader();
@@ -534,30 +653,71 @@ function shrinkImage(file, maxDim, quality){
     fr.readAsDataURL(file);
   });
 }
-function sendPhoto(){
-  var f = $('#photo').files[0];
-  if(!f){ toast('사진을 선택해 주세요'); return; }
+/* 고른 사진을 한 장씩(기존과 같은 upload 호출 그대로) 줄여서 올린다.
+   GAS upload 는 사진 1장/dataUrl 1개를 받는 기존 계약이라 장수만큼 순서대로 보낸다. */
+function runUpload(o){
+  var files = PH.files.slice(), total = files.length;
+  if(!total){ toast('사진을 선택해 주세요'); return; }
   if(state.busy) return;
   state.busy = true;
+  if(o.btn) o.btn.disabled = true;
+  var okIdx = [], failN = 0, lastErr = '', lastR = null, i = 0;
+  function paint(html){ if(o.target) o.target.innerHTML = html; }
+  function wait(msg){ paint('<div class="verdict wait"><span class="loader"></span> '+esc(msg)+'</div>'); }
+  function finish(){
+    state.busy = false; if(o.btn) o.btn.disabled = false;
+    var okN = okIdx.length;
+    if(!failN){
+      paint('<div class="verdict ok"><b>'+okN+'장 올렸습니다</b><br>'+
+        (o.okText ? o.okText(okN, lastR) : '선생님이 확인합니다.')+'</div>');
+    } else if(!okN){
+      paint('<div class="verdict bad">올리지 못했습니다: '+esc(lastErr)+'</div>');
+    } else {
+      paint('<div class="verdict bad"><b>'+okN+'장 올렸고 '+failN+'장은 못 올렸습니다</b><br>'+esc(lastErr)+
+        '<br>못 올린 사진은 다시 골라 주세요.</div>');
+    }
+    if(okN){
+      okIdx.sort(function(a,b){ return b-a; }).forEach(function(k){
+        var u = PH.urls[k]; if(u){ try{ URL.revokeObjectURL(u); }catch(e){} }
+        PH.files.splice(k,1); PH.urls.splice(k,1);
+      });
+      renderThumbs();
+    }
+    if(o.after) o.after(okN, failN);
+    loadToday();
+  }
+  function step(){
+    if(i >= total) return finish();
+    var n = i + 1;
+    wait('사진 '+n+'/'+total+'장 줄이는 중…');
+    shrinkImage(files[i], 1600, 0.82).then(function(dataUrl){
+      wait('사진 '+n+'/'+total+'장 올리는 중…');
+      var p = {};
+      Object.keys(o.base).forEach(function(k){ p[k] = o.base[k]; });
+      p.image = dataUrl;
+      return api('upload', p);
+    }).then(function(r){
+      if(r && r.ok){ okIdx.push(i); lastR = r; phMarkOk(i); }
+      else { failN++; lastErr = (r && r.error) || '실패'; }
+      i++; step();
+    }).catch(function(e){
+      failN++; lastErr = (e && e.message) || String(e); i++; step();
+    });
+  }
+  step();
+}
+function sendPhoto(){
+  if(!state.me || !state.data){ toast('먼저 로그인해 주세요'); return; }
   var book = currentBook();
   var slot = Math.max(0, (state.data.verify_targets||[]).map(function(t){return t.book;}).indexOf(book));
-  $('#sendBtn').disabled = true;
-  $('#upResult').innerHTML = '<div class="verdict wait"><span class="loader"></span> 사진을 줄여서 올리는 중…</div>';
-  shrinkImage(f, 1600, 0.82).then(function(dataUrl){
-    $('#upResult').innerHTML = '<div class="verdict wait"><span class="loader"></span> 드라이브에 저장하는 중…</div>';
-    return api('upload', {student:state.me.name, pin:state.me.pin, book:book, slot:slot, image:dataUrl});
-  }).then(function(r){
-    state.busy = false; $('#sendBtn').disabled = false;
-    if(!r.ok){
-      $('#upResult').innerHTML = '<div class="verdict bad">'+esc(r.error||'실패')+'</div>';
-      return;
+  runUpload({
+    btn: $('#sendBtn'), target: $('#upResult'),
+    base: {student:state.me.name, pin:state.me.pin, book:book, slot:slot},
+    okText: function(n, r){
+      return (r && r.photos_needed)
+        ? ('오늘 사진 '+(r.submitted||n)+'/'+r.photos_needed+'장 · 선생님이 확인합니다.')
+        : ('사진 '+n+'장 · 선생님이 확인합니다.');
     }
-    $('#upResult').innerHTML = '<div class="verdict ok"><b>올렸습니다</b><br>'+
-      '오늘 사진 '+r.submitted+'/'+r.photos_needed+'장 · 선생님이 확인합니다.</div>';
-    return loadToday();
-  }).catch(function(e){
-    state.busy = false; $('#sendBtn').disabled = false;
-    $('#upResult').innerHTML = '<div class="verdict bad">올리지 못했습니다: '+esc(e && e.message || e)+'</div>';
   });
 }
 
@@ -574,6 +734,7 @@ function openHomeworkUpload(hwIndex){
     return '<span class="chip '+(i===idx?'on':'')+'" data-hw="'+esc(h.id)+'" data-bk="'+esc(h.book||'')+'" data-pg="'+esc(h.pages||'')+'" onclick="pickHw(this)">'+
       esc(h.book||'숙제')+(h.pages?' '+esc(h.pages):'')+'</span>';
   }).join('');
+  phReset();
   openSheet(
     '<h3>숙제 사진 올리기</h3>'+
     '<div class="muted" style="margin-bottom:10px">오늘 푼 부분이 사진에 다 보이게 찍어 주세요. 교재 이름과 쪽수가 함께 보이면 더 좋아요.</div>'+
@@ -582,9 +743,8 @@ function openHomeworkUpload(hwIndex){
     '<input type="text" id="hwBook" value="'+esc(state.hwBook)+'" placeholder="예: 쌈 중2-2">'+
     '<label class="f">쪽수 <span class="muted">선택</span></label>'+
     '<input type="text" id="hwPages" value="'+esc(state.hwPages)+'" placeholder="예: 45~48">'+
-    '<label class="f">사진</label>'+
-    '<input type="file" id="photo" accept="image/*" capture="environment" style="width:100%" onchange="previewPhoto()">'+
-    '<img id="prev" class="thumb hide">'+
+    '<label class="f">사진 <span class="muted">찍거나 사진첩에서 고르기</span></label>'+
+    photoPickerHtml()+
     '<div style="height:14px"></div>'+
     '<button class="btn" id="sendBtn" onclick="sendHomeworkPhoto()">올리기</button>'+
     '<div id="upResult" style="margin-top:10px"></div>'
@@ -601,27 +761,15 @@ function pickHw(el){
   if($('#hwPages')) $('#hwPages').value = state.hwPages;
 }
 function sendHomeworkPhoto(){
-  var f = $('#photo').files[0];
-  if(!f){ toast('사진을 선택해 주세요'); return; }
-  if(state.busy) return;
-  state.busy = true;
+  if(!state.me){ toast('먼저 로그인해 주세요'); return; }
   var book = ($('#hwBook') ? $('#hwBook').value.trim() : '');
   var pages = ($('#hwPages') ? $('#hwPages').value.trim() : '');
-  var btn = $('#sendBtn'); if(btn) btn.disabled = true;
-  $('#upResult').innerHTML = '<div class="verdict wait"><span class="loader"></span> 사진을 줄여서 올리는 중…</div>';
-  shrinkImage(f, 1600, 0.82).then(function(dataUrl){
-    $('#upResult').innerHTML = '<div class="verdict wait"><span class="loader"></span> 드라이브에 저장하는 중…</div>';
-    return api('upload', {student:state.me.name, pin:state.me.pin, book:book, pages:pages, kind:'homework',
-                          hw_id: state.hwId || '', note: pages ? ('p.' + pages) : '', image:dataUrl});
-  }).then(function(r){
-    state.busy = false; if(btn) btn.disabled = false;
-    if(!r.ok){ $('#upResult').innerHTML = '<div class="verdict bad">'+esc(r.error||'실패')+'</div>'; return; }
-    $('#upResult').innerHTML = '<div class="verdict ok"><b>올렸습니다</b><br>오늘 숙제 사진 '+r.submitted+'장 · 선생님이 확인합니다.</div>';
-    state.hwId = '';
-    return loadToday();
-  }).catch(function(e){
-    state.busy = false; if(btn) btn.disabled = false;
-    $('#upResult').innerHTML = '<div class="verdict bad">올리지 못했습니다: '+esc(e && e.message || e)+'</div>';
+  runUpload({
+    btn: $('#sendBtn'), target: $('#upResult'),
+    base: {student:state.me.name, pin:state.me.pin, book:book, pages:pages, kind:'homework',
+           hw_id: state.hwId || '', note: pages ? ('p.' + pages) : ''},
+    okText: function(n, r){ return '오늘 숙제 사진 '+((r && r.submitted) || n)+'장 · 선생님이 확인합니다.'; },
+    after: function(){ state.hwId = ''; }
   });
 }
 

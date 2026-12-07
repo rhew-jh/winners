@@ -41,19 +41,19 @@
 <div class="sheet">
   <img class="logo" src="logo_winners.png" alt="위너스해법영수학원">
   <h1>수학 숙제 제출</h1>
-  <div class="sub">휴대폰(태블릿) 카메라로 아래 QR을 찍으세요.<br>학원에서 쓰는 <b>알자 출결번호</b>만 있으면 됩니다.</div>
+  <div class="sub">휴대폰(태블릿) 카메라로 아래 QR을 찍으세요.<br><b>내 이름</b>과 학원에서 쓰는 <b>알자 출결번호</b>만 있으면 됩니다.</div>
   <div class="qrbox"><img id="qr" alt="공용 QR"></div>
   <ol>
     <li>QR을 찍으면 <b>학생 확인</b> 화면이 열립니다.</li>
-    <li><b>학년 → 내 이름</b>을 누릅니다.</li>
-    <li><b>알자 출결번호 4~6자리</b>를 넣고 <b>입장하기</b>.</li>
+    <li><b>내 이름</b>을 적습니다. (같은 이름은 출결번호로 구분)</li>
+    <li><b>알자 출결번호 4~6자리</b>를 넣고 <b>입장하기</b>를 누릅니다.</li>
     <li>교재를 고르고 <b>틀린 문제 번호</b>를 눌러 저장하거나, <b>숙제 사진</b>을 올리면 자동으로 채점됩니다.</li>
   </ol>
   <div class="btns">
     <button class="main" onclick="window.print()">🖨 인쇄하기</button>
     <button onclick="window.location.href='math-wrong.html?mode=student'">학생 화면 미리 보기</button>
   </div>
-  <div class="note">이름이 목록에 없으면 선생님께 말씀해 주세요. 출결번호가 등록되지 않은 학생은 아직 들어올 수 없습니다.</div>
+  <div class="note">이름이 명단에 없거나 출결번호가 맞지 않으면 선생님께 말씀해 주세요. 출결번호가 등록되지 않은 학생은 아직 들어올 수 없습니다.</div>
   <div class="url" id="urlLine"></div>
 </div>
 <script>
