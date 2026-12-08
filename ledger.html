@@ -306,8 +306,29 @@
         <span id="gaugeRemain">–</span>
       </div>
       <div class="small muted" id="gaugeScope" style="margin-top:6px">–</div>
+      <div class="small muted" id="gauge80" style="margin-top:4px" hidden></div>
       <div class="warnline" id="gaugeWarn" hidden></div>
       <div class="cbody" id="lvBody" hidden></div>
+    </section>
+
+    <!-- ②-2 식비 게이지 (2026-12-08 신설 · 한도 60만 원) -->
+    <section class="card" id="cardFood">
+      <button class="chead" data-toggle="fdBody">
+        <span class="cht">🍱 식비 게이지 <span class="hint" id="foodMonth">–</span></span>
+        <span class="cv">▾</span>
+      </button>
+      <div class="gauge-head">
+        <div class="gauge-amount num" id="foodSpent">–</div>
+        <div class="small muted" id="foodOf">/ –</div>
+      </div>
+      <div class="bar" id="foodBar"><i style="width:0%"></i></div>
+      <div class="gauge-foot">
+        <span id="foodPct">–</span>
+        <span id="foodRemain">–</span>
+      </div>
+      <div class="small muted" id="foodScope" style="margin-top:6px">–</div>
+      <div class="warnline" id="foodWarn" hidden></div>
+      <div class="cbody" id="fdBody" hidden></div>
     </section>
 
     <!-- ③ 이번 달 현황 -->
@@ -505,6 +526,9 @@
      · '이번 달 식비 내역' → '이번 달 생활비 내역'
    · 2026-12-04 v5: 주거 범주라도 상세에 '보일러수리비용'·'(생활비)' 가 든 건은 생활비에 포함
      · 서버(v29) 와 같은 LIVING_CAT_EXCEPT 기준 · 범위 안내·생활비 내역도 같이 맞춤
+   · 2026-12-08 v6: 생활비 게이지 한도 150만 원(지희 님 확정) · 80만 원 알람 기준 한 줄 표시
+     · 식비 게이지 신설(한도 60만 원 · 식비·배달비·편의점·마트·장보기·외식·식당·분식)
+       → 서버(v33) data.food 를 그리고, 없으면 이번 달 내역에서 직접 계산
    ------------------------------------------------------------------ */
 var EXEC = 'https://script.google.com/macros/s/AKfycbxlexvElhVCnfP7ToRGHruQ96cL6814XEz2y4RG4e5ULttH7zmE76sNZ98mZ5U8ThmNJg/exec';
 
@@ -681,6 +705,7 @@ function renderAll(){
 
   renderAnnual();
   renderLiving();
+  renderFood();
   renderMonth();
   renderInvest(admin);
   renderSavings(admin);
@@ -778,6 +803,19 @@ function renderLiving(){
   else if (L.pct >= 80) { w.hidden = false; w.className = 'warnline warn'; w.textContent = '주의! 예산의 ' + Math.round(L.pct) + '%를 썼어요'; }
   else { w.hidden = true; }
 
+  /* 80만 원 돌파 알람은 한도가 150만 원이 되어도 그대로 (서버 OVER80_LIMIT) */
+  var g80 = $('gauge80');
+  if (g80) {
+    var lim80 = L.limit80 || 800000;
+    var over80 = (typeof L.over80 === 'boolean') ? L.over80 : (L.spent >= lim80);
+    g80.hidden = false;
+    if (over80) {
+      g80.innerHTML = '🔔 <b>80만 원 알람 기준을 넘었어요</b> · 기준 ' + won(lim80) + ' · 지금 ' + won(L.spent);
+    } else {
+      g80.textContent = '80만 원 넘으면 알람 · 기준 ' + won(lim80) + ' · ' + won(lim80 - L.spent) + ' 남음';
+    }
+  }
+
   /* 생활비 범주 내역 */
   var rows = (d.entries || []).filter(function(x){ return x.amount && isLivingEntry_(x.category, x.detail); });
   var sum = rows.reduce(function(a,x){ return a + (x.amount || 0); }, 0);
@@ -789,6 +827,58 @@ function renderLiving(){
   }).join('') : '<p class="small muted" style="margin:6px 0 0">이번 달 생활비로 적힌 내역이 없습니다.</p>';
   html += '<p class="note">생활비 게이지는 시트의 식비·배달·병원비·옷·생필품 합계와 예산(' + won(L.budget) + ')을 비교합니다. 주거는 보일러수리비용·(생활비)라고 적은 건만 들어갑니다.</p>';
   $('lvBody').innerHTML = html;
+}
+
+/* ---------- ②-2 식비 게이지 ----------
+   2026-12-08 신설(한도 60만 원). 서버(v33) data.food 를 그대로 쓰고,
+   구서버라 food 가 없으면 이번 달 내역에서 같은 범주로 직접 더해 그린다. */
+var FOOD_CATS = ['식비','배달비','편의점','마트','장보기','외식','식당','분식'];
+var FOOD_BUDGET_FALLBACK = 600000;
+function isFoodCat_(name){
+  var n = normCat_(name);
+  if (!n) return false;
+  for (var i=0;i<FOOD_CATS.length;i++) if (n === FOOD_CATS[i]) return true;
+  return false;
+}
+function foodRows_(){
+  return (S.data && S.data.entries ? S.data.entries : []).filter(function(x){
+    return x.amount && isFoodCat_(x.category);
+  });
+}
+function renderFood(){
+  var d = S.data;
+  if (!d) return;
+  var rows = foodRows_();
+  var sum = rows.reduce(function(a,x){ return a + (x.amount || 0); }, 0);
+  var F = d.food;
+  var budget = (F && F.budget) || FOOD_BUDGET_FALLBACK;
+  var spent  = (F && typeof F.spent === 'number') ? F.spent : sum;
+  var remain = (F && typeof F.remain === 'number') ? F.remain : (budget - spent);
+  var pct    = (F && typeof F.pct === 'number') ? F.pct : (budget > 0 ? Math.round(spent / budget * 1000) / 10 : 0);
+
+  $('foodMonth').textContent = d.month;
+  $('foodSpent').innerHTML = won(spent) + '<span>썼어요</span>';
+  $('foodOf').textContent = '예산 ' + won(budget);
+  var bar = $('foodBar');
+  bar.className = 'bar' + (pct >= 100 ? ' over' : (pct >= 80 ? ' warn' : ''));
+  bar.firstElementChild.style.width = Math.max(0, Math.min(100, pct)) + '%';
+  $('foodPct').textContent = '예산의 ' + (Math.round(pct * 10) / 10) + '%';
+  $('foodRemain').textContent = remain >= 0 ? ('남은 금액 ' + won(remain)) : ('초과 ' + won(-remain));
+  $('foodScope').textContent = '포함: 식비 · 배달비 · 편의점 · 마트 · 장보기 · 외식 · 식당 · 분식 (의료·옷·생필품·주거는 빠짐)';
+  var w = $('foodWarn');
+  if (pct >= 100) { w.hidden = false; w.className = 'warnline over'; w.textContent = '⚠️ 식비 예산을 넘었어요 (' + won(remain) + ')'; }
+  else if (pct >= 80) { w.hidden = false; w.className = 'warnline warn'; w.textContent = '주의! 식비 예산의 ' + Math.round(pct) + '%를 썼어요'; }
+  else { w.hidden = true; }
+
+  /* 이번 달 식비 내역 */
+  var html = '<div class="subhead"><span>이번 달 식비 내역</span><span class="sm">' + rows.length + '건 · ' + won(sum) + '</span></div>';
+  html += rows.length ? rows.map(function(x){
+    return '<div class="incrow"><div class="d small muted">' + esc(x.date || '-') + '</div>' +
+      '<div class="n"><b>' + esc(x.detail || '(상세 없음)') + '</b><span>' + esc(x.category || '-') + (x.method ? ' · ' + esc(x.method) : '') + '</span></div>' +
+      '<div class="money num">' + won(x.amount) + '</div></div>';
+  }).join('') : '<p class="small muted" style="margin:6px 0 0">이번 달 식비로 적힌 내역이 없습니다.</p>';
+  html += '<p class="note">식비 게이지는 시트의 식비·배달비·편의점·마트·장보기·외식·식당·분식 합계와 예산(' + won(budget) + ')을 비교합니다. 의료·옷·생필품·주거는 들어가지 않습니다.</p>';
+  $('fdBody').innerHTML = html;
 }
 
 /* ---------- ③ 이번 달 현황 ---------- */
