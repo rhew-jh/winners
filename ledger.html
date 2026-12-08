@@ -54,8 +54,7 @@
   .chip{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;
         padding:8px 12px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
   .chip:active{background:#eef2fa}
-  .chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 4px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
-  .chips::-webkit-scrollbar{display:none}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;padding:2px 0 4px}
   .badge{font-size:10.5px;font-weight:800;border-radius:999px;padding:3px 8px;background:var(--mint);color:var(--green)}
   .badge.view{background:var(--amber-bg);color:var(--amber)}
 
@@ -529,6 +528,8 @@
    · 2026-12-08 v6: 생활비 게이지 한도 150만 원(지희 님 확정) · 80만 원 알람 기준 한 줄 표시
      · 식비 게이지 신설(한도 60만 원 · 식비·배달비·편의점·마트·장보기·외식·식당·분식)
        → 서버(v33) data.food 를 그리고, 없으면 이번 달 내역에서 직접 계산
+   · 2026-12-09 v7: 쿠팡·미분류 카드의 범주 버튼이 한 줄 스크롤에서 잘리던 것을 여러 줄로 펼침
+     · 자주 쓰는 생필품·식비·배달비·의류·주거를 앞에 두고, 생필품·배달비는 서버가 안 줘도 버튼에 뜨게
    ------------------------------------------------------------------ */
 var EXEC = 'https://script.google.com/macros/s/AKfycbxlexvElhVCnfP7ToRGHruQ96cL6814XEz2y4RG4e5ULttH7zmE76sNZ98mZ5U8ThmNJg/exec';
 
@@ -719,7 +720,7 @@ function renderAll(){
   renderNotif(admin);
 
   $('btnAdd').hidden = !admin;
-  var opts2 = (d.categories || []).map(function(c){ return c.name; });
+  var opts2 = catNames();
   $('aCat').innerHTML = '<option value="">(나중에)</option>' + opts2.map(function(n){
     return '<option value="' + esc(n) + '">' + esc(n) + '</option>';
   }).join('');
@@ -1060,6 +1061,25 @@ function renderDebt(admin){
 }
 
 /* ---------- ⑤ 미분류 / 쿠팡 ---------- */
+/* 분류 버튼(칩)에 쓰는 범주 이름 — 2026-12-09 v33b 지희 님 요청
+   ① 자주 쓰는 생필품·식비·배달비·의류·주거를 맨 앞에
+   ② 서버(구버전 배포)가 생필품·배달비를 안 내려줘도 버튼은 무조건 뜨게 한다 */
+var CHIP_ORDER = ['생필품', '식비', '배달비', '의류', '주거'];
+function catNames(){
+  var list = ((S.data && S.data.categories) || []).map(function(c){ return c && c.name; })
+    .filter(function(n){ return !!n; });
+  for (var i = 0; i < CHIP_ORDER.length; i++) {
+    if (list.indexOf(CHIP_ORDER[i]) < 0) list.push(CHIP_ORDER[i]);
+  }
+  var head = [], tail = [];
+  for (var h = 0; h < CHIP_ORDER.length; h++) {
+    if (list.indexOf(CHIP_ORDER[h]) >= 0) head.push(CHIP_ORDER[h]);
+  }
+  for (var t = 0; t < list.length; t++) {
+    if (head.indexOf(list[t]) < 0) tail.push(list[t]);
+  }
+  return head.concat(tail);
+}
 function renderUnclassified(admin){
   var d = S.data;
   var un = d.unclassified || [];
@@ -1078,7 +1098,7 @@ function renderUnclassified(admin){
 function unCardHtml(x, admin){
   var chips = '';
   if (admin) {
-    var names = (S.data.categories || []).map(function(c){ return c.name; });
+    var names = catNames();
     chips = '<div class="chips">' + names.map(function(n){
       return '<button class="chip" data-row="' + x.row + '" data-slot="' + x.slot + '" data-cat="' + esc(n) + '">' + esc(n) + '</button>';
     }).join('') + '</div>';
@@ -1131,8 +1151,8 @@ function renderRecent(){
         '</div>' : '') +
       '</div>';
     if (admin) {
-      var catOpts = '<option value="">(나중에)</option>' + (S.data.categories || []).map(function(c){
-        return '<option value="' + esc(c.name) + '"' + (c.name === x.category ? ' selected' : '') + '>' + esc(c.name) + '</option>';
+      var catOpts = '<option value="">(나중에)</option>' + catNames().map(function(n){
+        return '<option value="' + esc(n) + '"' + (n === x.category ? ' selected' : '') + '>' + esc(n) + '</option>';
       }).join('');
       h += '<div id="reform' + key + '" hidden class="ivform" style="flex-direction:column;align-items:stretch">' +
         '<form data-reform="' + key + '" style="display:flex;flex-direction:column;gap:6px">' +
