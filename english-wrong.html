@@ -1,0 +1,2530 @@
+<!doctype html><html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WINNERS 영어 채점</title>
+<!-- 배포: 아래 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣고, 같은 폴더에 bridge.js 를 두면 된다.
+     GAS 화면으로 직접 열면 google.script.run 이 있어 이 설정은 쓰이지 않는다. -->
+<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-12.v3"};
+/* 배포할 때 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣는다. bridge.js 가 이 값을 읽는다. */
+window.WINNERS_BRIDGE={mode:"gas",exec:(window.ENGLISH_WRONG_CONFIG.exec||"")};</script>
+<script src="bridge.js?v=8"></script>
+<style>
+:root{
+  --teal:#f2711c; --teal2:#fff1e6; --ink:#1d2b3a; --mut:#6f8093; --line:#dce5ef;
+  --navy:#12447e; --blue:#1f6fd0; --red:#e2543a; --amber:#c2410c; --green:#0f766e;
+}
+*{box-sizing:border-box;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{margin:0;background:#f2f6fc;color:var(--ink);
+  font-family:'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',system-ui,sans-serif}
+body{padding:10px 10px 84px}
+a{color:#1769bd}
+.hide{display:none!important}
+.ew{max-width:1180px;margin:0 auto}
+
+/* 머리 */
+.ew-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#0f355f;color:#fff;
+  border-radius:14px;padding:10px 12px;box-shadow:0 6px 18px rgba(15,53,95,.18)}
+.ew-logo{font-weight:900;font-size:16px;letter-spacing:-.2px}
+.ew-logo b{color:#ffb37a}
+.ew-date{font-size:12.5px;color:#cfe2f6;font-weight:700}
+.ew-who{margin-left:auto;font-size:12.5px;background:#173f6b;border:1px solid #2c5a8c;border-radius:999px;padding:5px 10px;font-weight:800}
+.ew-mini{min-height:34px;padding:0 10px;border-radius:9px;border:1px solid #2c5a8c;background:#173f6b;color:#dbe9f8;
+  font-size:12px;font-weight:800;font-family:inherit;cursor:pointer}
+.ew-mini:hover{background:#1d4d80}
+
+/* 탭 */
+.ew-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:9px 0}
+.ew-tab{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid #d3e0ec;background:#fff;color:#2d5470;
+  font-weight:900;font-size:13.5px;font-family:inherit;cursor:pointer}
+.ew-tab small{display:block;font-size:10.5px;font-weight:700;opacity:.72;margin-top:-2px}
+.ew-tab.on{background:#fff;border-color:var(--navy);color:var(--navy);box-shadow:0 3px 10px rgba(18,68,126,.12)}
+.ew-tab.on small{opacity:1;color:#3d668f}
+
+/* 카드 */
+.ew-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px;
+  box-shadow:0 3px 12px rgba(20,40,70,.05)}
+.ew-h2{font-size:15px;font-weight:900;color:var(--navy);margin:0 0 6px}
+.ew-note{font-size:12.5px;color:var(--mut);line-height:1.55}
+.ew-note.err{color:#b3261e;background:#fdecea;border-radius:9px;padding:7px 9px}
+.ew-note.ok{color:#0b6b46;background:#e8f5ee;border-radius:9px;padding:7px 9px}
+
+/* 컨트롤 */
+.ew-row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.ew-f{display:flex;flex-direction:column;gap:4px;min-width:120px}
+.ew-f>span{font-size:11.5px;font-weight:800;color:#4c6a86}
+.ew-in,.ew-sel,select.ew-in{min-height:40px;border:1px solid #cdd9e6;border-radius:10px;background:#fbfdff;
+  padding:0 10px;font-size:14px;font-family:inherit;color:var(--ink)}
+.ew-in:focus,.ew-sel:focus{outline:2px solid #bcd6f2;border-color:#8bb6e4}
+.ew-ta{width:100%;min-height:92px;border:1px solid #cdd9e6;border-radius:10px;background:#fbfdff;padding:9px 10px;
+  font-size:14px;font-family:inherit;line-height:1.55;resize:vertical}
+.ew-btn{min-height:42px;padding:0 14px;border-radius:11px;border:1px solid #1f6fd0;background:#1f6fd0;color:#fff;
+  font-size:13.5px;font-weight:900;font-family:inherit;cursor:pointer}
+.ew-btn:hover{filter:brightness(1.05)}
+.ew-btn:disabled{opacity:.5;cursor:default}
+.ew-btn.ghost{background:#fff;color:#2d5470;border-color:#d3e0ec}
+.ew-btn.print{background:#f2711c;border-color:#f2711c}
+.ew-btn.small{min-height:34px;padding:0 10px;font-size:12px;border-radius:9px}
+.ew-chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ew-chip{min-height:34px;padding:0 10px;border-radius:999px;border:1px solid #d3e0ec;background:#fff;color:#2d5470;
+  font-size:12.5px;font-weight:800;font-family:inherit;cursor:pointer}
+.ew-chip.on{background:#12447e;border-color:#12447e;color:#fff}
+.ew-bar-b{display:flex;gap:8px;align-items:center;margin-top:9px;flex-wrap:wrap}
+.ew-count{font-size:12.5px;font-weight:900;color:#4c6a86;margin-left:auto}
+.ew-status{font-size:13px;color:var(--mut);padding:4px 0}
+
+/* 로그인 */
+.ew-login{display:flex;justify-content:center;padding:7vh 6px 40px}
+.ew-login-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;width:min(400px,100%);
+  box-shadow:0 10px 30px rgba(20,40,70,.08)}
+.ew-login-tt{font-size:20px;font-weight:900;color:var(--navy)}
+.ew-login-sub{font-size:13.5px;color:var(--mut);margin:6px 0 14px;line-height:1.5}
+.ew-pin{width:100%;font-size:26px;letter-spacing:.5em;text-align:center;padding:12px;border:2px solid #cdd9e6;
+  border-radius:12px;font-weight:900}
+.ew-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.ew-key{min-height:54px;font-size:19px;font-weight:900;border:1px solid #d3e0ec;background:#f7fafd;color:var(--navy);
+  border-radius:12px;font-family:inherit;cursor:pointer}
+.ew-key.ok{background:#1f6fd0;color:#fff;border-color:#1f6fd0;font-size:14px}
+.ew-key.del{font-size:14px}
+.ew-alt{width:100%;min-height:44px;margin-top:8px;border-radius:11px;border:1px solid #d3e0ec;background:#fff;
+  color:#2d5470;font-weight:800;font-family:inherit;cursor:pointer}
+
+/* 채점 표 */
+.ew-split{display:grid;grid-template-columns:250px minmax(0,1fr);gap:10px}
+.ew-rail{background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px;max-height:72vh;overflow:auto}
+.ew-rail-hd{font-size:12px;font-weight:900;color:#174777;padding:4px 4px 7px}
+.ew-stu{width:100%;min-height:40px;display:flex;align-items:center;gap:7px;padding:4px 9px;border-radius:9px;
+  border:1px solid transparent;background:transparent;text-align:left;font-family:inherit;font-size:13px;
+  font-weight:800;color:#26445f;cursor:pointer}
+.ew-stu:hover{background:#f4f8fd}
+.ew-stu.on{background:#174777;color:#fff;border-color:#174777}
+.ew-stu .gr{font-size:10.5px;color:#7b8fa4}
+.ew-stu.on .gr{color:#cfe2f6}
+.ew-stu .ok{margin-left:auto;font-size:11px;color:#0b6b46;font-weight:900}
+.ew-stu.on .ok{color:#ffd9a8}
+.ew-stu.name{font-weight:900}
+.ew-mu{font-size:12px;font-weight:900;color:#7a5a2a;background:#fdf6e9;border:1px solid #f1e2c4;
+  border-radius:9px;padding:5px 9px;margin:9px 0 5px}
+.ew-mr{display:grid;grid-template-columns:88px minmax(0,1fr) 62px 120px;gap:8px;align-items:center;
+  border:1px solid #e7eef7;border-radius:11px;padding:7px 9px;margin-bottom:6px;background:#fff}
+.ew-mr.done{background:#f8fbf9;border-color:#d6e9dd}
+.ew-pgblock{border:1px solid #dfe9f3;border-radius:14px;margin-bottom:10px;overflow:hidden;background:#fff}
+.ew-pgblock .ew-mr{border:0;border-radius:0;margin:0;padding:9px 11px 11px}
+/* 빠른 정답 — 채점 버튼 줄 위에 크고 넓게(수학 math-wrong.html 과 같은 순서) */
+.ew-mq{display:flex;align-items:flex-start;gap:9px;padding:9px 11px 8px;background:#eef6ff;
+  border-bottom:1px solid #dbe8f8;flex-wrap:wrap}
+.ew-mq .pgl{flex:0 0 auto;font-weight:900;font-size:16px;color:#0f3f74;background:#fff;
+  border:1.5px solid #c9dcf0;border-radius:9px;padding:5px 10px;min-width:56px;text-align:center;line-height:1.2}
+.ew-mq .pgl .u{display:block;font-size:9.5px;color:#7b93ab;font-weight:800}
+.ew-mq .qs{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 auto;min-width:0}
+.ew-mq .q{display:inline-flex;align-items:baseline;gap:5px;background:#fff;border:1.5px solid #cfdfef;
+  border-radius:9px;padding:5px 9px;font-size:17px;font-weight:900;color:#123a63;line-height:1.25}
+.ew-mq .q b{font-size:12px;color:#6d8dab;font-weight:900}
+.ew-mq .q.none{background:#f7fafc;border-color:#e7eef5;color:#b3bec9}
+.ew-mq .lb{font-size:10.5px;font-weight:900;color:#6d8dab;align-self:center}
+.ew-o.rep{box-shadow:inset 0 0 0 2px #ffd9a8}
+.ew-pg{font-size:13px;font-weight:900;color:#174777;line-height:1.35}
+.ew-pg .u{display:block;font-size:10.5px;color:#8aa0b6;font-weight:700}
+.ew-pg .st{display:inline-block;margin-left:4px;font-size:10.5px;background:#e8f5ee;color:#0b6b46;
+  border-radius:999px;padding:1px 6px;font-weight:900}
+.ew-nos{display:flex;gap:6px;flex-wrap:wrap}
+/* 2단계: 문항 버튼 — 맨 위가 그 문항의 정답, 아래가 번호와 ○/✕ 버튼 (정답이 버튼 위) */
+.ew-o{min-width:62px;padding:4px 5px 5px;border-radius:10px;border:1px solid #cfe0f0;background:#f7fbff;
+  color:#1d3b57;font-weight:800;font-size:12px;font-family:inherit;cursor:pointer;line-height:1.1;
+  display:flex;flex-direction:column;align-items:center;gap:3px}
+.ew-o .a{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  max-width:104px;font-size:16px;font-weight:900;line-height:1.14;color:#0f3f6b;background:#eef5fc;
+  border-radius:6px;padding:2px 6px;text-align:center;word-break:break-word}
+.ew-o .a.none{color:#b8c4d0;background:transparent;font-size:13px}
+.ew-o .a.off{color:#c8d3de;background:transparent;font-size:13px}
+.ew-o .n{font-size:12px}
+.ew-o .c{display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;
+  border:2.5px solid #f2711c;color:#c2410c;font-size:17px;font-weight:900;background:#fff}
+.ew-o.on{border-color:#f0b3aa;background:#fdecea}
+.ew-o.on .c{border-color:#e2543a;color:#e2543a;background:#fdecea}
+.ew-o.on .a{color:#b3261e;background:#fdecea}
+@media (max-width:860px){.ew-o{min-width:56px}.ew-o .a{font-size:15px;max-width:92px}}
+.ew-o.rep{box-shadow:inset 0 0 0 2px #ffd9a8}
+.ew-o.on .c{color:#c0392b}
+.ew-sc{font-size:13px;font-weight:900;color:#546c84;text-align:center}
+.ew-sc.warn{color:#b3261e}
+.ew-sv{display:flex;gap:4px;justify-content:flex-end;flex-wrap:wrap}
+.ew-save{min-height:34px;padding:0 9px;border-radius:9px;border:1px solid #1f6fd0;background:#1f6fd0;color:#fff;
+  font-size:12px;font-weight:900;font-family:inherit;cursor:pointer}
+.ew-save.ok{background:#0f766e;border-color:#0f766e}
+.ew-save.ghost{background:#fff;color:#b45309;border-color:#f3c19b}
+.ew-pbtn{min-height:34px;padding:0 8px;border-radius:9px;border:1px solid #f3c19b;background:#fff;color:#b45309;
+  font-size:12px;font-weight:900;font-family:inherit;cursor:pointer}
+.ew-pbtn:hover{background:#fff6ef}
+.ew-save:disabled{opacity:.55}
+.ew-flags{grid-column:1 / -1;display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.ew-flags .lb{font-size:10.5px;font-weight:900;color:#8aa0b6;margin-right:2px}
+.ew-flag{min-height:28px;padding:0 8px;border-radius:999px;border:1px solid #d3e0ec;background:#fff;color:#546c84;
+  font-size:11px;font-weight:800;font-family:inherit;cursor:pointer}
+.ew-flag.on{background:#fff1e6;border-color:#f3c19b;color:#b45309}
+.ew-empty{font-size:13px;color:var(--mut);line-height:1.6;padding:14px;background:#fbfdff;
+  border:1px dashed #d9e5f0;border-radius:12px;white-space:pre-line}
+
+/* 목록 · 표 */
+.ew-list{display:flex;flex-direction:column;gap:7px}
+.ew-item{border:1px solid #e7eef7;border-radius:11px;padding:8px 10px;background:#fcfdff}
+.ew-item .mut{font-size:12px;color:var(--mut);font-weight:700}
+.ew-item .txt{margin-top:5px;font-size:13px;line-height:1.55;white-space:pre-wrap}
+.ew-tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.ew-tbl th,.ew-tbl td{border-bottom:1px solid #eef3f9;padding:7px 6px;text-align:left;vertical-align:top}
+.ew-tbl th{font-size:11.5px;color:#6f8093;font-weight:900;background:#fbfdff}
+.ew-scroll{max-height:260px;overflow:auto;border:1px solid #e7eef7;border-radius:11px;padding:6px;background:#fcfdff}
+.ew-cbx{display:flex;align-items:center;gap:7px;padding:4px 6px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer}
+.ew-cbx:hover{background:#f2f7fd}
+.ew-cbx small{color:#8aa0b6;font-weight:700}
+.ew-ck{display:inline-flex;align-items:center;gap:4px;border:1px solid #cfe0f0;border-radius:999px;
+  padding:3px 8px;font-size:12px;font-weight:800;background:#fff;cursor:pointer}
+.ew-ck.on{background:#e8f1fb;border-color:#9bc2ea;color:#12447e}
+.ew-ck.right.on{background:#e8f5ee;border-color:#9ed3b6;color:#0b6b46}
+.ew-ans{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:6px;margin-top:6px}
+.ew-ans .a{border:1px solid #e7eef7;border-radius:9px;padding:5px 7px;background:#fcfdff;font-size:12.5px}
+.ew-ans .a b{color:#12447e;margin-right:4px}
+.ew-ans .a span{font-weight:900;color:#0b6b46}
+.ew-page{border:1px solid #e7eef7;border-radius:12px;padding:9px 10px;margin-bottom:7px;background:#fff}
+
+/* 인쇄 창(오답지 / 완전한 페이지) */
+.ew-modal{position:fixed;inset:0;background:rgba(9,25,45,.55);z-index:120;display:flex;align-items:flex-start;
+  justify-content:center;padding:14px;overflow:auto}
+.ew-modal-box{background:#fff;border-radius:16px;width:min(880px,100%);padding:14px;
+  box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.ew-modal-tt{font-size:16.5px;font-weight:900;color:#12447e;margin:0 0 4px}
+.ew-modal-sub{font-size:12.5px;color:#6f8093;line-height:1.5}
+.ew-pmode{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.ew-pmode button{text-align:left;padding:9px 11px;border-radius:12px;border:1.5px solid #d3e0ec;background:#fff;
+  cursor:pointer;font-family:inherit}
+.ew-pmode button b{display:block;font-size:13.5px;font-weight:900;color:#26445f}
+.ew-pmode button small{display:block;font-size:11.5px;color:#7b8fa4;font-weight:700;margin-top:3px;line-height:1.45}
+.ew-pmode button.on{border-color:#f2711c;background:#fff6ef;box-shadow:0 2px 10px rgba(242,113,28,.16)}
+.ew-pmode button.on b{color:#b45309}
+.ew-prev{width:100%;height:460px;border:1px solid #dbe6f1;border-radius:10px;background:#f7fafd;margin-top:9px}
+.ew-pstat{font-size:12.5px;font-weight:900;border-radius:9px;padding:6px 9px;margin-top:8px;background:#eef5fc;color:#12447e}
+.ew-pstat.ok{background:#e8f5ee;color:#0b6b46}
+.ew-pstat.err{background:#fdecea;color:#b3261e}
+.ew-badge{display:inline-block;font-size:11px;font-weight:900;border-radius:999px;padding:2px 8px;margin-right:5px}
+.ew-badge.wait{background:#fff1e6;color:#b45309}
+.ew-badge.ok{background:#e8f5ee;color:#0b6b46}
+.ew-badge.mut{background:#eef3f9;color:#546c84}
+.ew-pre{white-space:pre-wrap;font-size:12.5px;line-height:1.55;background:#f7fafd;border:1px solid #e3ecf5;
+  border-radius:9px;padding:9px;max-height:260px;overflow:auto;font-family:inherit;margin:0}
+.ew-vscore{font-size:18px;font-weight:900;color:#12447e}
+.ew-vscore small{font-size:12px;color:#6f8093;font-weight:800}
+
+/* 상태줄 */
+.ew-say{position:fixed;left:0;right:0;bottom:0;background:#0f355f;color:#e8f1fb;padding:10px 14px;
+  font-size:13px;font-weight:700;line-height:1.45;box-shadow:0 -6px 18px rgba(15,53,95,.18);z-index:80}
+.ew-say.err{background:#7f1d1d;color:#ffe4e0}
+.ew-say.ok{background:#0b4f3f;color:#dcf5ea}
+
+@media (max-width:860px){
+  .ew-split{grid-template-columns:1fr}
+  .ew-rail{max-height:none;display:flex;flex-wrap:wrap;gap:4px}
+  .ew-rail-hd{width:100%}
+  .ew-stu{width:auto;flex:0 0 auto}
+  .ew-mr{grid-template-columns:74px minmax(0,1fr);grid-template-areas:"pg nos" "sc sv" "fl fl";row-gap:6px}
+  .ew-mr .ew-pg{grid-area:pg}.ew-mr .ew-nos{grid-area:nos}.ew-mr .ew-sc{grid-area:sc;text-align:left}
+  .ew-mr .ew-sv{grid-area:sv}.ew-mr .ew-flags{grid-area:fl}
+  .ew-tab{padding:0 10px;font-size:12.5px;min-height:40px}
+  .ew-tab small{display:none}
+}
+</style>
+</head><body>
+<div class="ew">
+  <div id="ewRoot"></div>
+</div>
+<div class="ew-say" id="ewSay">준비 중…</div>
+<script>
+/* ══════════════════════════════════════════════════════════════════════
+   WINNERS 영어 채점 — 선생님 화면 (english-wrong.html)
+   · 수학 채점(math-wrong.html)과 같은 서버 통신 규약(google.script.run / bridge)
+     을 그대로 쓴다. 서버 함수는 english_wrong_gas.gs 의 ewWb* 이다.
+   · 탭: ① 페이지 채점 ② 재출제(틀린 + 맞은 문항 선택) ③ 코멘트 ④ 숙제배정 ⑤ 답지 보기 ⑥ 단어시험
+     (하와이매쓰 탭은 영어 앱에서 뺐다 — 수학 전용 기능)
+   · 2단계(2026-12-11): ⑥ 단어시험 탭, 채점 버튼 위 정답 표시, 인쇄 2종(오답지 / 완전한 페이지)
+   · 2026-12-12: 정답 문자열 파서(ansMap) — 예문 원문의 ';'·':' 를 살리고 ';번호:' 에서만 끊는다
+     (서버 english_wrong_gas.gs 의 ewAnsMap_ 과 같은 규칙). 캐시·구버전 서버가 문자열로 줘도 화면이 맞게 읽는다.
+   ══════════════════════════════════════════════════════════════════════ */
+(function (global) {
+  'use strict';
+
+  var CFG = global.ENGLISH_WRONG_CONFIG || {};
+  var VERSION = CFG.version || '2026-12-12.v3';
+  var LS_T = 'ew_teacher_v1';
+  var LS_ROSTER = 'ew_roster_v1';
+  var LS_PAGES = 'ew_pages_v1_';
+  var LS_STATE = 'ew_state_v1_';
+
+  var S = { teacher: null, students: [], books: [], today: '', tab: 'grade', todayDone: {}, defaultPin: false };
+  /* 2단계: 단어시험 명부(전 학년) — 탭을 처음 열 때 받는다 */
+  var VB_STUDENTS = null;
+
+  /* ── 서버 호출 ───────────────────────────────────────────── */
+  function srv(fn, arg) {
+    return new Promise(function (res, rej) {
+      var slow = setTimeout(function () { setSay(fn + ' 응답을 기다리는 중…'); }, 8000);
+      function done() { clearTimeout(slow); }
+      try {
+        var run = global.google && global.google.script && global.google.script.run;
+        if (!run) {
+          done();
+          rej(new Error('서버에 연결하지 못했습니다. 새로 고침하거나 bridge.js 를 확인해 주세요.'));
+          return;
+        }
+        var r = run.withSuccessHandler(function (r) {
+          done();
+          if (r && r.ok === false) { rej(new Error(r.error || '서버 오류')); return; }
+          res(r || {});
+        }).withFailureHandler(function (e) {
+          done();
+          var msg = (e && (e.message || e.error)) || String(e);
+          if (/서버 주소가 설정되지 않았습니다/.test(msg)) {
+            msg = '서버 주소(exec)가 아직 설정되지 않았습니다. english-wrong.html 위쪽 설정의 exec 를 채워 주세요.';
+          }
+          rej(new Error(msg));
+        });
+        if (arg === undefined) r[fn](); else r[fn](arg);
+      } catch (e) { done(); rej(e); }
+    });
+  }
+
+  /* ── 작은 도우미 ─────────────────────────────────────────── */
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function btn(cls, text) { var b = el('button', cls, text); b.type = 'button'; return b; }
+  function jget(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+  function jset(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
+  function jdel(k) { try { localStorage.removeItem(k); } catch (e) { } }
+  function pin() { return (S.teacher && S.teacher.pin) || ''; }
+  function num(v) { var n = parseInt(String(v == null ? '' : v).replace(/[^0-9]/g, ''), 10); return isNaN(n) ? 0 : n; }
+  function nums(v) {
+    var out = [], seen = {};
+    if (Object.prototype.toString.call(v) === '[object Array]') {
+      v.forEach(function (x) { var n = num(x); if (n && !seen[n]) { seen[n] = 1; out.push(n); } });
+    } else {
+      String(v == null ? '' : v).split(/[,;\s]+/).forEach(function (t) {
+        if (!t) return;
+        var m = t.match(/^(\d+)\s*[-~]\s*(\d+)$/);
+        if (m) {
+          var a = parseInt(m[1], 10), b = parseInt(m[2], 10);
+          if (a > b) { var t2 = a; a = b; b = t2; }
+          for (var n = a; n <= b && n - a < 500; n++) if (n > 0 && !seen[n]) { seen[n] = 1; out.push(n); }
+          return;
+        }
+        var q = num(t);
+        if (q && !seen[q]) { seen[q] = 1; out.push(q); }
+      });
+    }
+    out.sort(function (a, b) { return a - b; });
+    return out;
+  }
+  /* 정답 파서 — 서버(english_wrong_gas.gs 의 ewAnsMap_)와 같은 규칙을 쓴다.
+     예문 원문 안의 ';' · ':' 는 그대로 두고 ';번호:' 또는 끝에서만 끊는다:
+       /(\d+):([\s\S]*?)(?=;\d+:|$)/g
+     서버가 {번호:정답} 객체를 주면 그대로 쓰고, 문자열이 오면(캐시·구버전 서버) 여기서 파싱한다. */
+  function ansMap(v) {
+    if (v == null || v === '') return {};
+    if (typeof v === 'object') return v;
+    var s = String(v).replace(/^\s+|\s+$/g, '');
+    if (!s) return {};
+    if (s.charAt(0) === '{') { try { return ansMap(JSON.parse(s)); } catch (e) { } }
+    var out = {}, m, re = /(\d+):([\s\S]*?)(?=;\d+:|$)/g;
+    while ((m = re.exec(s)) !== null) {
+      var val = String(m[2]).replace(/^\s+|\s+$/g, '');
+      if (val) out[String(parseInt(m[1], 10))] = val;
+    }
+    return out;
+  }
+  function nosOf(mark) {
+    var out = [];
+    Object.keys(mark || {}).forEach(function (k) { if (mark[k]) out.push(num(k)); });
+    out.sort(function (a, b) { return a - b; });
+    return out;
+  }
+  function rangeTxt(a, b) { return (a || '') + (b ? '~' + b : '') + 'p'; }
+
+  var sayTimer = null;
+  function setSay(msg, kind) {
+    var s = document.getElementById('ewSay');
+    if (!s) return;
+    s.textContent = msg || '';
+    s.className = 'ew-say' + (kind === 'err' ? ' err' : (kind === 'ok' ? ' ok' : ''));
+    if (sayTimer) clearTimeout(sayTimer);
+    if (kind === 'err' || kind === 'ok') {
+      sayTimer = setTimeout(function () { s.textContent = defaultSay(); s.className = 'ew-say'; }, 9000);
+    }
+  }
+  function defaultSay() {
+    if (!S.teacher) return '선생님 핀으로 들어와 주세요.';
+    return S.teacher.name + ' 선생님 · ' + (S.today || '') + ' · 탭을 눌러 시작하세요.';
+  }
+
+  /* ── 화면 뼈대 ───────────────────────────────────────────── */
+  var root = document.getElementById('ewRoot');
+  var loginWrap = el('div', 'ew-login');
+  var app = el('div', 'ew hide');
+  root.appendChild(loginWrap);
+  root.appendChild(app);
+
+  /* ══════════ 로그인 ══════════ */
+  function paintLogin(msg) {
+    loginWrap.innerHTML = '';
+    var card = el('div', 'ew-login-card');
+    card.appendChild(el('div', 'ew-login-tt', 'WINNERS 영어 채점'));
+    card.appendChild(el('div', 'ew-login-sub', '선생님 핀 4자리를 눌러 주세요. (첫 배포 때는 「영어_교사」 시트의 초기 핀 0000 — 꼭 바꿔 주세요)'));
+    var inp = document.createElement('input');
+    inp.type = 'password';
+    inp.inputMode = 'numeric';
+    inp.autocomplete = 'off';
+    inp.className = 'ew-pin';
+    inp.maxLength = 4;
+    inp.setAttribute('aria-label', '선생님 핀');
+    inp.placeholder = '••••';
+    var pad = el('div', 'ew-pad');
+    var go = btn('ew-btn', '들어가기');
+    go.style.width = '100%';
+    var m = el('div', 'ew-status', '');
+    function submit() {
+      var v = (inp.value || '').trim();
+      if (v.length < 4) { m.textContent = '핀 4자리를 넣어 주세요.'; m.className = 'ew-status err'; return; }
+      m.textContent = '확인 중…';
+      m.className = 'ew-status';
+      go.disabled = true;
+      srv('ewWbLogin', { pin: v }).then(function (r) {
+        go.disabled = false;
+        var t = r.teacher || {};
+        S.teacher = { name: t.name || '선생님', slot: t.slot || '', scope: t.scope || '전체', admin: !!t.admin, pin: v };
+        S.defaultPin = !!r.defaultPin;
+        jset(LS_T, S.teacher);
+        boot();
+        if (r.warn) setSay(r.warn, 'err');
+      }).catch(function (e) {
+        go.disabled = false;
+        m.textContent = e.message;
+        m.className = 'ew-status err';
+        inp.value = '';
+      });
+    }
+    go.onclick = submit;
+    inp.onkeydown = function (e) { if (e.key === 'Enter') submit(); };
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, '지움', 0, '↵'].forEach(function (k) {
+      var b = btn('ew-key' + (k === '↵' ? ' ok' : '') + (k === '지움' ? ' del' : ''), String(k));
+      b.onclick = function () {
+        if (k === '지움') { inp.value = inp.value.slice(0, -1); return; }
+        if (k === '↵') { submit(); return; }
+        if (inp.value.length < 4) inp.value += String(k);
+      };
+      pad.appendChild(b);
+    });
+    card.appendChild(inp);
+    card.appendChild(pad);
+    card.appendChild(go);
+    if (msg) { m.textContent = msg; m.className = 'ew-status err'; }
+    card.appendChild(m);
+    card.appendChild(el('div', 'ew-note', '학생 화면은 따로 없습니다. 이 화면에서 학생을 골라 페이지별로 채점합니다.'));
+    loginWrap.appendChild(card);
+  }
+
+  /* ══════════ 앱 머리·탭 ══════════ */
+  var barDate, barWho, panels = {}, tabBtns = {}, tabDefs = [
+    ['grade', '① 페이지 채점', '교재 · 쪽별 O/X'],
+    ['retest', '② 재출제', '틀린 + 맞은 문항'],
+    ['comment', '③ 코멘트', '학생 · 날짜별'],
+    ['assign', '④ 숙제배정', '교재 · 범위'],
+    ['answer', '⑤ 답지 보기', '빠른 정답'],
+    ['vocab', '⑥ 단어시험', '초·중·고 직접 입력']
+  ];
+
+  function buildShell() {
+    app.innerHTML = '';
+    var bar = el('div', 'ew-bar');
+    var logo = el('div', 'ew-logo');
+    logo.appendChild(document.createTextNode('WINNERS '));
+    logo.appendChild(el('b', '', 'ENGLISH'));
+    var sub = el('span', 'ew-date', '');
+    barDate = sub;
+    bar.appendChild(logo);
+    bar.appendChild(sub);
+    barWho = el('div', 'ew-who', '');
+    bar.appendChild(barWho);
+    var bOut = btn('ew-mini', '선생님 바꾸기');
+    bOut.onclick = function () {
+      S.teacher = null;
+      jdel(LS_T);
+      app.classList.add('hide');
+      loginWrap.classList.remove('hide');
+      paintLogin('');
+    };
+    bar.appendChild(bOut);
+    app.appendChild(bar);
+
+    var tabs = el('div', 'ew-tabs');
+    tabDefs.forEach(function (t) {
+      var b = btn('ew-tab', t[1]);
+      b.appendChild(el('small', '', t[2]));
+      b.onclick = function () { setTab(t[0]); };
+      tabBtns[t[0]] = b;
+      tabs.appendChild(b);
+    });
+    app.appendChild(tabs);
+
+    var host = el('div');
+    app.appendChild(host);
+    tabDefs.forEach(function (t) {
+      panels[t[0]] = el('div', t[0] === 'grade' ? '' : 'hide');
+      panels[t[0]].setAttribute('data-panel', t[0]);
+      host.appendChild(panels[t[0]]);
+    });
+    buildGrade();
+    buildRetest();
+    buildComment();
+    buildAssign();
+    buildAnswer();
+    buildVocab();
+  }
+
+  function setTab(k) {
+    S.tab = k;
+    Object.keys(panels).forEach(function (x) { panels[x].classList.toggle('hide', x !== k); });
+    Object.keys(tabBtns).forEach(function (x) { tabBtns[x].classList.toggle('on', x === k); });
+    jset('ew_tab_v1', k);
+    if (k === 'retest') { rtLoadList(); if (RT.student) rtLoad(RT.student); }
+    if (k === 'comment') { cmLoad(); }
+    if (k === 'assign') { asLoadList(); }
+    if (k === 'answer') { anLoad(); }
+    if (k === 'vocab') { vbOpen(); }
+  }
+
+  /* ══════════ 공통: 학생·교재 고르기 ══════════ */
+  function studentOptions(sel, opt) {
+    opt = opt || {};
+    var keep = sel.value;
+    sel.innerHTML = '';
+    sel.appendChild(el('option', '', opt.first || '— 학생 선택 —')).value = '';
+    var byGrade = {}, order = [];
+    (S.students || []).forEach(function (s) {
+      var g = s.grade || '학년 미등록';
+      if (!byGrade[g]) { byGrade[g] = []; order.push(g); }
+      byGrade[g].push(s);
+    });
+    order.forEach(function (g) {
+      var og = document.createElement('optgroup');
+      og.label = g;
+      byGrade[g].forEach(function (s) {
+        var o = document.createElement('option');
+        o.value = s.id;
+        o.textContent = s.name + (S.todayDone && S.todayDone[s.id] ? ' ✓' : '');
+        og.appendChild(o);
+      });
+      sel.appendChild(og);
+    });
+    if (keep) sel.value = keep;
+    return sel;
+  }
+
+  function bookOptions(sel, opt) {
+    opt = opt || {};
+    var keep = sel.value;
+    sel.innerHTML = '';
+    sel.appendChild(el('option', '', opt.first || '— 교재 선택 —')).value = '';
+    (S.books || []).forEach(function (b) {
+      var o = document.createElement('option');
+      o.value = b.bookId;
+      o.textContent = b.title + (b.grade ? ' · ' + b.grade : '') + (b.pages ? ' · ' + b.pages + '쪽' : '');
+      sel.appendChild(o);
+    });
+    if (keep) sel.value = keep;
+    return sel;
+  }
+
+  function stuById(id) {
+    var out = null;
+    (S.students || []).forEach(function (s) { if (String(s.id) === String(id)) out = s; });
+    return out;
+  }
+  function bookById(id) {
+    var out = null;
+    (S.books || []).forEach(function (b) { if (String(b.bookId) === String(id)) out = b; });
+    return out;
+  }
+
+  /* ══════════ ① 페이지 채점 ══════════ */
+  var G = { student: null, book: null, order: [], pmap: {}, quick: {}, marks: {}, saved: {}, rep: {},
+            dirty: {}, units: {}, from: '', to: '', hideDone: false, again: {}, check: {}, showAns: true };
+  var gEls = {};
+
+  function buildGrade() {
+    var host = panels.grade;
+    host.innerHTML = '';
+    var card = el('div', 'ew-card');
+    card.appendChild(el('div', 'ew-h2', '페이지별 채점'));
+    card.appendChild(el('div', 'ew-note',
+      '학생 → 교재 순서로 고르고, 틀린 문항 번호를 누르면 ✕ 로 바뀝니다. 누르지 않은 번호는 맞은 문항으로 저장되어 ② 재출제에서 고를 수 있습니다.'));
+    var row = el('div', 'ew-row');
+    row.style.marginTop = '8px';
+
+    var fStu = el('div', 'ew-f');
+    fStu.appendChild(el('span', '', '학생'));
+    var selStu = document.createElement('select');
+    selStu.className = 'ew-in ew-sel';
+    selStu.setAttribute('data-k', 'g-student');
+    fStu.appendChild(selStu);
+    row.appendChild(fStu);
+
+    var fBook = el('div', 'ew-f');
+    fBook.style.flex = '1 1 240px';
+    fBook.appendChild(el('span', '', '교재'));
+    var selBook = document.createElement('select');
+    selBook.className = 'ew-in ew-sel';
+    selBook.setAttribute('data-k', 'g-book');
+    fBook.appendChild(selBook);
+    row.appendChild(fBook);
+
+    var fFrom = el('div', 'ew-f');
+    fFrom.style.maxWidth = '96px';
+    fFrom.appendChild(el('span', '', '시작쪽'));
+    var inFrom = document.createElement('input');
+    inFrom.type = 'number';
+    inFrom.setAttribute('data-k', 'g-from');
+    inFrom.className = 'ew-in';
+    fFrom.appendChild(inFrom);
+    row.appendChild(fFrom);
+
+    var fTo = el('div', 'ew-f');
+    fTo.style.maxWidth = '96px';
+    fTo.appendChild(el('span', '', '끝쪽'));
+    var inTo = document.createElement('input');
+    inTo.type = 'number';
+    inTo.setAttribute('data-k', 'g-to');
+    inTo.className = 'ew-in';
+    fTo.appendChild(inTo);
+    row.appendChild(fTo);
+
+    var bApply = btn('ew-btn ghost', '적용');
+    bApply.style.minWidth = '70px';
+    row.appendChild(bApply);
+    card.appendChild(row);
+
+    var chips = el('div', 'ew-chips');
+    chips.style.marginTop = '8px';
+    var bAll = btn('ew-chip', '전체 단원');
+    chips.appendChild(bAll);
+    var unitBox = el('div', 'ew-chips');
+    unitBox.style.marginTop = '6px';
+    card.appendChild(chips);
+    card.appendChild(unitBox);
+
+    var opts = el('div', 'ew-chips');
+    opts.style.marginTop = '8px';
+    var lHide = el('label', 'ew-cbx');
+    var cbHide = document.createElement('input');
+    cbHide.type = 'checkbox';
+    lHide.appendChild(cbHide);
+    lHide.appendChild(document.createTextNode('완료한 쪽 숨기기'));
+    opts.appendChild(lHide);
+    var bBulk = btn('ew-btn ghost small', '바뀐 쪽 모두 저장');
+    opts.appendChild(bBulk);
+    card.appendChild(opts);
+    host.appendChild(card);
+
+    var mx = el('div');
+    host.appendChild(mx);
+
+    gEls = { selStu: selStu, selBook: selBook, inFrom: inFrom, inTo: inTo, chips: chips, unitBox: unitBox,
+             mx: mx, cbHide: cbHide, bBulk: bBulk };
+
+    selStu.onchange = function () {
+      G.student = stuById(selStu.value);
+      G.marks = {}; G.saved = {}; G.rep = {}; G.dirty = {}; G.again = {}; G.check = {};
+      renderMatrix();
+      if (!G.student) { setSay('학생을 골라 주세요.'); return; }
+      setSay(G.student.name + ' — 교재를 고르면 채점 표가 나옵니다.');
+      if (G.book) loadState();
+    };
+    selBook.onchange = function () {
+      G.book = bookById(selBook.value);
+      G.units = {}; G.from = ''; G.to = '';
+      inFrom.value = ''; inTo.value = '';
+      loadPages();
+    };
+    bApply.onclick = function () {
+      G.from = inFrom.value; G.to = inTo.value;
+      renderMatrix();
+    };
+    bAll.onclick = function () {
+      G.units = {};
+      buildUnitChips();
+      renderMatrix();
+    };
+    cbHide.onchange = function () { G.hideDone = !!cbHide.checked; renderMatrix(); };
+    bBulk.onclick = function () { bulkSave(); };
+
+    /* 2단계 — 인쇄 2종 진입점(오답지 / 완전한 페이지)과 정답 보기 */
+    var pbar = el('div', 'ew-bar-b');
+    var bPW = btn('ew-btn print small', '🖨 오답지 인쇄');
+    bPW.setAttribute('data-k', 'g-print-wrong');
+    bPW.title = '지금 고른 쪽에서 틀린(✕) 문항만 모아 오답 재시험지를 만듭니다 — 수학 「오답 인쇄」와 같은 방식';
+    bPW.onclick = function () { printFromGrade('wrong'); };
+    var bPP = btn('ew-btn ghost small', '🖨 완전한 페이지 인쇄');
+    bPP.setAttribute('data-k', 'g-print-page');
+    bPP.title = '고른 쪽의 모든 문항을 통째로 인쇄합니다 — 채점한 뒤 답을 적을 수 있는 칸이 함께 나옵니다';
+    bPP.onclick = function () { printFromGrade('page'); };
+    var bAns = btn('ew-btn ghost small', '정답 가리기');
+    bAns.setAttribute('data-k', 'g-ans-toggle');
+    bAns.onclick = function () {
+      G.showAns = !G.showAns;
+      bAns.textContent = G.showAns ? '정답 가리기' : '정답 보기';
+      renderMatrix();
+    };
+    pbar.appendChild(bPW); pbar.appendChild(bPP); pbar.appendChild(bAns);
+    card.appendChild(pbar);
+    card.appendChild(el('div', 'ew-note',
+      '채점 버튼 위의 글자가 그 문항의 정답입니다. 인쇄는 두 가지 — 「오답지」(틀린 문항만)와 「완전한 페이지」(쪽의 모든 문항 + 답 적는 칸).'));
+  }
+
+  function buildUnitChips() {
+    if (!gEls.unitBox) return;
+    gEls.unitBox.innerHTML = '';
+    var units = [];
+    G.order.forEach(function (p) { if (p.unit && units.indexOf(p.unit) < 0) units.push(p.unit); });
+    if (!units.length) return;
+    units.forEach(function (u) {
+      var b = btn('ew-chip' + (G.units[u] ? ' on' : ''), u.length > 22 ? u.slice(0, 21) + '…' : u);
+      b.title = u;
+      b.onclick = function () {
+        if (G.units[u]) delete G.units[u]; else G.units[u] = true;
+        b.classList.toggle('on', !!G.units[u]);
+        renderMatrix();
+      };
+      gEls.unitBox.appendChild(b);
+    });
+  }
+
+  function loadPages(force) {
+    if (!G.book) { renderMatrix(); return Promise.resolve(); }
+    var bid = G.book.bookId;
+    setSay(G.book.title + ' 페이지 정보를 불러오는 중…');
+    if (!force) {
+      var c = jget(LS_PAGES + bid);
+      if (c && c.pages) { applyPages(c); loadState(); return Promise.resolve(); }
+    }
+    return srv('ewWbPages', { pin: pin(), bookId: bid }).then(function (r) {
+      applyPages(r);
+      jset(LS_PAGES + bid, { at: Date.now(), pages: r.pages, quick: r.quick, book: r.book });
+      loadState();
+    }).catch(function (e) { setSay(e.message, 'err'); });
+  }
+
+  function applyPages(r) {
+    var rows = (r && r.pages) || [];
+    var map = {}, order = [];
+    rows.forEach(function (p) {
+      var pg = String(p.page);
+      if (!map[pg]) { map[pg] = { page: pg, label: p.label || (pg + 'p'), unit: p.unit || '', unitNo: p.unitNo || '', nos: [], answerImage: p.answerImage || '' }; order.push(map[pg]); }
+      (p.nos || []).forEach(function (n) { if (map[pg].nos.indexOf(n) < 0) map[pg].nos.push(n); });
+      if (!map[pg].unit && p.unit) map[pg].unit = p.unit;
+    });
+    order.forEach(function (p) { p.nos.sort(function (a, b) { return a - b; }); });
+    order.sort(function (a, b) { return parseInt(a.page, 10) - parseInt(b.page, 10); });
+    G.order = order;
+    G.pmap = map;
+    /* 빠른정답은 쪽마다 {번호:정답}. 문자열로 들어와도 ansMap 이 파싱한다. */
+    G.quick = {};
+    var qsrc = (r && r.quick) || {};
+    Object.keys(qsrc).forEach(function (pg) { G.quick[pg] = ansMap(qsrc[pg]); });
+    if (!gEls.inFrom.value && order.length) gEls.inFrom.value = order[0].page;
+    if (!gEls.inTo.value && order.length) gEls.inTo.value = order[order.length - 1].page;
+    buildUnitChips();
+    renderMatrix();
+  }
+
+  function loadState() {
+    if (!G.student || !G.book) { renderMatrix(); return Promise.resolve(); }
+    var sid = G.student.id, bid = G.book.bookId;
+    var key = LS_STATE + sid + '|' + bid;
+    var memo = jget(key);
+    if (memo && memo.pages) applyState(memo, true);
+    return srv('ewWbState', { pin: pin(), studentId: sid, bookId: bid }).then(function (r) {
+      if (!G.student || G.student.id !== sid || !G.book || G.book.bookId !== bid) return;
+      var rec = { at: Date.now(), pages: r.pages || {}, rep: r.rep || {} };
+      jset(key, rec);
+      applyState(rec, false);
+    }).catch(function (e) { setSay(e.message, 'err'); });
+  }
+
+  function applyState(r, fromCache) {
+    G.saved = (r && r.pages) || {};
+    G.rep = (r && r.rep) || {};
+    G.marks = {}; G.again = {}; G.check = {};
+    Object.keys(G.saved).forEach(function (pg) {
+      var s = G.saved[pg] || {};
+      var on = {};
+      (s.nos || []).forEach(function (n) { on[String(n)] = true; });
+      G.marks[pg] = on;
+      G.again[pg] = /또답/.test(String(s.src || ''));
+      G.check[pg] = String(s.state || '') === '확인필요';
+    });
+    renderMatrix();
+    if (!fromCache) setSay(defaultSay());
+  }
+
+  function filteredPages() {
+    var f = num(G.from), t = num(G.to);
+    var sel = Object.keys(G.units);
+    return G.order.filter(function (p) {
+      var n = num(p.page);
+      if (f && n < f) return false;
+      if (t && n > t) return false;
+      if (sel.length && !G.units[p.unit]) return false;
+      if (G.hideDone && G.saved[p.page]) return false;
+      return true;
+    });
+  }
+
+  function renderMatrix() {
+    var mx = gEls.mx;
+    if (!mx) return;
+    mx.innerHTML = '';
+    var box = el('div', 'ew-card');
+    if (!G.student) {
+      box.appendChild(el('div', 'ew-empty', '학생을 고른 뒤 교재를 골라 주세요.'));
+      mx.appendChild(box); return;
+    }
+    if (!G.book) {
+      box.appendChild(el('div', 'ew-empty', '교재를 골라 주세요.\n(교재가 목록에 없으면 「영어_교재데이터」 시트에 교재를 넣어 주세요.)'));
+      mx.appendChild(box); return;
+    }
+    if (!G.order.length) {
+      box.appendChild(el('div', 'ew-empty', '이 교재의 페이지 정보가 아직 없습니다.\n「영어_교재데이터」 시트에 bookId · unit · page · nos · answers 를 넣으면 바로 채점할 수 있습니다.'));
+      mx.appendChild(box); return;
+    }
+    var rows = filteredPages();
+    var head = el('div', 'ew-row');
+    head.style.marginBottom = '7px';
+    head.appendChild(el('div', 'ew-h2', G.student.name + ' · ' + G.book.title));
+    var cnt = el('div', 'ew-count', rows.length + '쪽');
+    head.appendChild(cnt);
+    box.appendChild(head);
+    if (!rows.length) {
+      box.appendChild(el('div', 'ew-empty', '이 범위에 보일 쪽이 없습니다. 단원 필터를 끄거나 쪽 범위를 넓혀 보세요.'));
+      mx.appendChild(box); return;
+    }
+    var lastUnit = null;
+    rows.forEach(function (p) {
+      if (p.unit && p.unit !== lastUnit) { box.appendChild(el('div', 'ew-mu', p.unit)); lastUnit = p.unit; }
+      box.appendChild(pageBlock(p));
+    });
+    mx.appendChild(box);
+  }
+
+  /* 2단계 — 쪽 한 개를 [빠른 정답 줄] + [O/X 채점 줄] 로 묶어 세로로 쌓는다(수학과 같은 순서) */
+  function pageBlock(p) {
+    var block = el('div', 'ew-pgblock');
+    block.setAttribute('data-block', p.page);
+    block.appendChild(quickBand(p));
+    block.appendChild(pageRow(p));
+    return block;
+  }
+
+  function quickBand(p) {
+    var line = el('div', 'ew-mq');
+    var lb = el('div', 'pgl', p.label);
+    if (p.unit) lb.appendChild(el('span', 'u', p.unit.length > 16 ? p.unit.slice(0, 15) + '…' : p.unit));
+    line.appendChild(lb);
+    var box = el('div', 'qs');
+    var q = G.quick[p.page] || {};
+    p.nos.forEach(function (n) {
+      var a = q[String(n)] || '';
+      var chip = el('span', 'q' + (a ? '' : ' none'));
+      chip.setAttribute('data-no', String(n));
+      chip.appendChild(el('b', '', String(n)));
+      chip.appendChild(document.createTextNode(G.showAns ? (a || '—') : '·'));
+      box.appendChild(chip);
+    });
+    if (!p.nos.length) box.appendChild(el('span', 'lb', '문항 정보가 없습니다'));
+    line.appendChild(box);
+    return line;
+  }
+
+  function pageRow(p) {
+    var tr = el('div', 'ew-mr');
+    tr.setAttribute('data-page', p.page);
+    var saved = G.saved[p.page];
+    if (saved && !G.dirty[p.page]) tr.classList.add('done');
+
+    var pg = el('div', 'ew-pg', p.label);
+    var u = el('span', 'u', p.unit ? (p.unit.length > 12 ? p.unit.slice(0, 11) + '…' : p.unit) : '');
+    pg.appendChild(u);
+    if (saved && !G.dirty[p.page]) pg.appendChild(el('span', 'st', String(saved.state || '') === '확인필요' ? '확인' : '완료'));
+    tr.appendChild(pg);
+
+    var list = el('div', 'ew-nos');
+    var mark = G.marks[p.page] || (G.marks[p.page] = {});
+    var qans = G.quick[p.page] || {};
+    if (!p.nos.length) list.appendChild(el('span', 'ew-note', '문항 없음'));
+    p.nos.forEach(function (n) {
+      var on = !!mark[n];
+      var ans = qans[String(n)] || '';
+      var b = el('button', 'ew-o' + (on ? ' on' : ''));
+      b.type = 'button';
+      b.setAttribute('data-no', String(n));
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      /* 정답이 버튼 위 — 가독성 있게 크게(유지희 님 필수) */
+      var aEl = el('span', 'a' + (ans ? '' : ' none') + (G.showAns ? '' : ' off'),
+        G.showAns ? (ans || '—') : '·');
+      aEl.setAttribute('data-answer', ans);
+      b.appendChild(aEl);
+      b.appendChild(el('span', 'n', String(n)));
+      b.appendChild(el('span', 'c', on ? '✕' : '○'));
+      var repN = Number((G.rep[p.page + ':' + n]) || 0);
+      b.title = n + '번' + (ans ? ' · 정답 ' + ans : ' · 정답 없음');
+      if (repN >= 2) { b.classList.add('rep'); b.title += ' · ' + repN + '번 틀렸습니다'; }
+      b.onclick = function () {
+        if (mark[n]) delete mark[n]; else mark[n] = true;
+        var nowOn = !!mark[n];
+        b.classList.toggle('on', nowOn);
+        b.setAttribute('aria-pressed', nowOn ? 'true' : 'false');
+        b.querySelector('.c').textContent = nowOn ? '✕' : '○';
+        G.dirty[p.page] = true;
+        tr.classList.remove('done');
+        updateScore();
+      };
+      list.appendChild(b);
+    });
+    tr.appendChild(list);
+
+    var sc = el('div', 'ew-sc', '');
+    tr.appendChild(sc);
+
+    var sv = el('div', 'ew-sv');
+    var bPr = btn('ew-pbtn', '🖨');
+    bPr.setAttribute('data-k', 'g-print-row');
+    bPr.title = p.label + ' 인쇄 — 오답지 또는 완전한 페이지';   
+    bPr.onclick = function () { printFromRow(p); };
+    sv.appendChild(bPr);
+    var bSave = btn('ew-save' + (saved && !G.dirty[p.page] ? ' ok' : ''), saved && !G.dirty[p.page] ? '저장됨' : '저장');
+    bSave.setAttribute('data-k', 'g-save');
+    bSave.onclick = function () { savePage(p, bSave); };
+    sv.appendChild(bSave);
+    tr.appendChild(sv);
+
+    var flags = el('div', 'ew-flags');
+    flags.appendChild(el('span', 'lb', '표시'));
+    var fAgain = btn('ew-flag' + (G.again[p.page] ? ' on' : ''), '🔥 또답');
+    fAgain.title = '같은 교재를 다시 풀었는데 또 틀린 쪽';
+    fAgain.onclick = function () {
+      G.again[p.page] = !G.again[p.page];
+      fAgain.classList.toggle('on', !!G.again[p.page]);
+      G.dirty[p.page] = true;
+    };
+    var fChk = btn('ew-flag' + (G.check[p.page] ? ' on' : ''), '확인필요');
+    fChk.onclick = function () {
+      G.check[p.page] = !G.check[p.page];
+      fChk.classList.toggle('on', !!G.check[p.page]);
+      G.dirty[p.page] = true;
+    };
+    var fAllR = btn('ew-flag', '모두 맞음');
+    fAllR.onclick = function () {
+      G.marks[p.page] = {};
+      G.dirty[p.page] = true;
+      renderMatrix();
+    };
+    var fAllW = btn('ew-flag', '모두 틀림');
+    fAllW.onclick = function () {
+      var m = {};
+      p.nos.forEach(function (n) { m[n] = true; });
+      G.marks[p.page] = m;
+      G.dirty[p.page] = true;
+      renderMatrix();
+    };
+    flags.appendChild(fAgain); flags.appendChild(fChk); flags.appendChild(fAllR); flags.appendChild(fAllW);
+    tr.appendChild(flags);
+
+    function updateScore() {
+      var n = nosOf(mark).length;
+      sc.textContent = (n ? n : '-') + '/' + p.nos.length;
+      sc.classList.toggle('warn', n > 0);
+    }
+    updateScore();
+    return tr;
+  }
+
+  function bodyOf(p) {
+    var nos = nosOf(G.marks[p.page]);
+    var right = p.nos.filter(function (n) { return !(G.marks[p.page] || {})[n]; });
+    return {
+      pin: pin(), studentId: G.student.id, studentName: G.student.name,
+      bookId: G.book.bookId, bookTitle: G.book.title,
+      page: p.page, nos: nos, rightNos: right, total: p.nos.length,
+      attitude: '', state: G.check[p.page] ? '확인필요' : (nos.length ? '대기' : '페이지완료'),
+      src: G.again[p.page] ? '또답' : '영어채점', date: S.today,
+      note: G.check[p.page] ? '확인필요' : ''
+    };
+  }
+
+  function savePage(p, bEl) {
+    if (!G.student || !G.book) return Promise.resolve();
+    if (!p.nos.length) { setSay(p.label + ' 은(는) 문항 정보가 없어 저장할 것이 없습니다.', 'err'); return Promise.resolve(); }
+    var body = bodyOf(p);
+    if (bEl) { bEl.textContent = '저장 중…'; bEl.disabled = true; }
+    return srv('ewWbSavePage', body).then(function (r) {
+      if (bEl) { bEl.textContent = '저장됨'; bEl.disabled = false; bEl.classList.add('ok'); }
+      G.saved[p.page] = { nos: body.nos, rightNos: body.rightNos, total: body.total, state: body.state, src: body.src, at: r.at };
+      delete G.dirty[p.page];
+      setSay((r && r.message) || (p.label + ' 저장 완료'), 'ok');
+      renderMatrix();
+    }).catch(function (e) {
+      if (bEl) { bEl.textContent = '저장'; bEl.disabled = false; }
+      setSay('저장하지 못했습니다: ' + e.message, 'err');
+    });
+  }
+
+  function bulkSave() {
+    if (!G.student || !G.book) { setSay('학생과 교재를 먼저 골라 주세요.', 'err'); return; }
+    var pages = [];
+    G.order.forEach(function (p) {
+      if (G.dirty[p.page] && p.nos.length) {
+        var b = bodyOf(p);
+        pages.push({ page: b.page, nos: b.nos, rightNos: b.rightNos, total: b.total, state: b.state, src: b.src, note: b.note });
+      }
+    });
+    if (!pages.length) { setSay('저장할 쪽이 없습니다.'); return; }
+    gEls.bBulk.disabled = true;
+    srv('ewWbSavePagesBatch', {
+      pin: pin(), studentId: G.student.id, studentName: G.student.name,
+      bookId: G.book.bookId, bookTitle: G.book.title, date: S.today, pages: pages
+    }).then(function (r) {
+      gEls.bBulk.disabled = false;
+      pages.forEach(function (pg) { delete G.dirty[pg.page]; });
+      setSay((r && r.message) || (pages.length + '쪽 저장 완료'), 'ok');
+      loadState();
+    }).catch(function (e) {
+      gEls.bBulk.disabled = false;
+      setSay('일괄 저장 실패: ' + e.message, 'err');
+    });
+  }
+
+  /* ══════════ 인쇄 2종 — 오답지 / 완전한 페이지 ══════════
+     · 두 가지는 요청의 mode 로 갈리고, 서버(ewWbPrintRender)가 지면도 다르게 그린다.
+       오답지 = 틀린(고른) 문항만 + 풀이 여백 / 완전한 페이지 = 쪽의 모든 문항 + 답 적는 칸
+     · 인쇄 요청은 「영어_인쇄요청」 시트에 1행씩 남고(앞 14열은 수학 인쇄요청과 같다),
+       실제 인쇄 뒤에는 ewWbPrintMark 로 완료 처리한다. */
+  var PR = { dlg: null, mode: 'wrong', req: null, html: '', iframe: null, ids: [], timer: null, box: null,
+             answerKey: true, margin: 'normal', last: null };
+
+  function printFromRow(p) {
+    if (!G.student || !G.book) { setSay('학생과 교재를 먼저 골라 주세요.', 'err'); return; }
+    var w = nosOf(G.marks[p.page] || {});
+    var byPage = {};
+    if (w.length) byPage[p.page] = w;
+    printOpen({
+      mode: w.length ? 'wrong' : 'page',
+      studentId: G.student.id, studentName: G.student.name,
+      bookId: G.book.bookId, bookTitle: G.book.title,
+      pages: [p.page], byPage: byPage, from: '쪽 ' + p.label + ' 인쇄'
+    });
+  }
+
+  function printFromGrade(mode) {
+    if (!G.student || !G.book) { setSay('학생과 교재를 먼저 골라 주세요.', 'err'); return; }
+    var rows = filteredPages();
+    if (!rows.length) { setSay('인쇄할 쪽이 없습니다. 쪽 범위·단원을 확인해 주세요.', 'err'); return; }
+    var pages = [], byPage = {};
+    rows.forEach(function (p) {
+      pages.push(p.page);
+      var w = nosOf(G.marks[p.page] || {});
+      if (w.length) byPage[p.page] = w;
+    });
+    if (mode === 'wrong' && !Object.keys(byPage).length) {
+      setSay('틀린(✕) 문항이 없습니다. 오답지를 만들려면 문항을 먼저 눌러 주세요. (쪽 전체는 「완전한 페이지 인쇄」)', 'err');
+      return;
+    }
+    printOpen({
+      mode: mode, studentId: G.student.id, studentName: G.student.name,
+      bookId: G.book.bookId, bookTitle: G.book.title,
+      pages: pages, byPage: byPage, from: '① 페이지 채점'
+    });
+  }
+
+  function printOpen(req) {
+    PR.req = req || {};
+    PR.mode = PR.req.mode === 'page' ? 'page' : 'wrong';
+    PR.html = ''; PR.ids = []; PR.last = null;
+    if (PR.timer) { clearInterval(PR.timer); PR.timer = null; }
+    if (!PR.dlg) {
+      PR.dlg = el('div', 'ew-modal hide');
+      document.body.appendChild(PR.dlg);
+      PR.dlg.onclick = function (e) { if (e.target === PR.dlg) printClose(); };
+    }
+    PR.dlg.innerHTML = '';
+    var box = el('div', 'ew-modal-box');
+    PR.box = box;
+    box.appendChild(el('div', 'ew-modal-tt', '🖨 인쇄 — 두 가지 방식'));
+    box.appendChild(el('div', 'ew-modal-sub',
+      (PR.req.studentName || '') + ' · ' + (PR.req.bookTitle || '') + ' — 방식을 고르면 문항 수와 지면이 바뀩니다.'));
+
+    var modes = el('div', 'ew-pmode');
+    [['wrong', '오답지 (틀린·고른 문항)', '틀린 문항만 모아 풀이 여백을 크게 — 수학 「오프라인책 오답인쇄」와 같은 방식'],
+      ['page', '완전한 페이지 (쪽 통째)', '고른 쪽의 모든 문항을 그대로 — 채점한 뒤 답을 적는 칸과 O/X 표시칸이 함께 나옵니다']
+    ].forEach(function (m) {
+      var b = btn('', '');
+      b.setAttribute('data-pmode', m[0]);
+      b.appendChild(el('b', '', m[1]));
+      b.appendChild(el('small', '', m[2]));
+      if (PR.mode === m[0]) b.classList.add('on');
+      b.onclick = function () {
+        PR.mode = m[0];
+        Array.prototype.forEach.call(modes.children, function (x) { x.classList.toggle('on', x.getAttribute('data-pmode') === PR.mode); });
+        PR.html = '';
+        if (PR.iframe) { PR.iframe.removeAttribute('srcdoc'); PR.iframe.classList.add('hide'); }
+        prSummary();
+        prStatus(PR.mode === 'wrong'
+          ? '틀린(고른) 문항만 인쇄합니다. 쪽별문항 · 문항 수를 확인하세요.'
+          : '고른 쪽의 모든 문항을 인쇄합니다(쪽 통째).', '');
+      };
+      modes.appendChild(b);
+    });
+    box.appendChild(modes);
+
+    var sum = el('div', 'ew-pstat');
+    sum.setAttribute('data-k', 'pr-summary');
+    box.appendChild(sum);
+
+    var opt = el('div', 'ew-chips');
+    opt.style.marginTop = '8px';
+    var lKey = el('label', 'ew-cbx');
+    var cbKey = document.createElement('input');
+    cbKey.type = 'checkbox';
+    cbKey.checked = true;
+    cbKey.setAttribute('data-k', 'pr-answerkey');
+    cbKey.onchange = function () { PR.answerKey = !!cbKey.checked; PR.html = ''; prSummary(); };
+    lKey.appendChild(cbKey);
+    lKey.appendChild(document.createTextNode('교사용 정답 포함'));
+    opt.appendChild(lKey);
+    opt.appendChild(el('span', 'ew-note', '풀이 여백'));
+    ['normal', 'wide'].forEach(function (k) {
+      var b = btn('ew-chip' + (PR.margin === k ? ' on' : ''), k === 'wide' ? '넓게' : '보통');
+      b.onclick = function () {
+        PR.margin = k;
+        Array.prototype.forEach.call(opt.querySelectorAll('.ew-chip'), function (x) { x.classList.remove('on'); });
+        b.classList.add('on');
+        PR.html = '';
+        prSummary();
+      };
+      opt.appendChild(b);
+    });
+    box.appendChild(opt);
+
+    var bar = el('div', 'ew-bar-b');
+    var bPrev = btn('ew-btn ghost small', '미리보기');
+    bPrev.setAttribute('data-k', 'pr-preview');
+    bPrev.onclick = function () { prPreview(); };
+    var bPrint = btn('ew-btn print small', '🖨 인쇄');
+    bPrint.setAttribute('data-k', 'pr-print');
+    bPrint.onclick = function () { prPrint(); };
+    var bQueue = btn('ew-btn ghost small', '인쇄대기 보내기');
+    bQueue.setAttribute('data-k', 'pr-queue');
+    bQueue.title = '학원 PC 인쇄대기가 가져갈 수 있게 「영어_인쇄요청」에 요청만 남깁니다';
+    bQueue.onclick = function () { prQueue(); };
+    var bClose = btn('ew-btn ghost small', '닫기');
+    bClose.setAttribute('data-k', 'pr-close');
+    bClose.onclick = function () { printClose(); };
+    bar.appendChild(bPrev); bar.appendChild(bPrint); bar.appendChild(bQueue); bar.appendChild(bClose);
+    box.appendChild(bar);
+
+    var st = el('div', 'ew-pstat');
+    st.setAttribute('data-k', 'pr-status');
+    st.textContent = '아직 인쇄하지 않았습니다.';
+    box.appendChild(st);
+
+    var fr = document.createElement('iframe');
+    fr.className = 'ew-prev hide';
+    fr.setAttribute('data-k', 'pr-frame');
+    fr.setAttribute('title', '인쇄 미리보기');
+    box.appendChild(fr);
+    PR.iframe = fr;
+
+    PR.dlg.appendChild(box);
+    PR.dlg.classList.remove('hide');
+    prSummary();
+    prStatus(PR.mode === 'wrong'
+      ? '틀린(고른) 문항만 인쇄합니다. 쪽별문항 · 문항 수를 확인하세요.'
+      : '고른 쪽의 모든 문항을 인쇄합니다(쪽 통째).', '');
+  }
+
+  function printClose() {
+    if (PR.dlg) PR.dlg.classList.add('hide');
+    if (PR.timer) { clearInterval(PR.timer); PR.timer = null; }
+  }
+
+  function prPagesOfMode() {
+    var req = PR.req || {};
+    var byPage = req.byPage || {};
+    if (PR.mode === 'wrong') {
+      var pages = Object.keys(byPage).sort(function (a, b) { return num(a) - num(b); });
+      var n = 0;
+      pages.forEach(function (pg) { n += (byPage[pg] || []).length; });
+      return { pages: pages, count: n, sparse: true };
+    }
+    var list = (req.pages || []).map(function (x) { return String(x); });
+    return { pages: list, count: -1, sparse: false };
+  }
+
+  function prSpec() {
+    var req = PR.req || {};
+    var m = prPagesOfMode();
+    return {
+      pin: pin(),
+      studentId: req.studentId, studentName: req.studentName,
+      bookId: req.bookId, bookTitle: req.bookTitle,
+      mode: PR.mode,
+      pages: m.pages,
+      byPage: PR.mode === 'wrong' ? (req.byPage || {}) : {},
+      answerKey: PR.answerKey ? 'Y' : 'N',
+      margin: PR.margin,
+      note: req.from || '',
+      from: req.from || ''
+    };
+  }
+
+  function prSummary() {
+    var sum = PR.box ? PR.box.querySelector('[data-k="pr-summary"]') : null;
+    if (!sum) return;
+    var m = prPagesOfMode();
+    var label = PR.mode === 'wrong' ? '오답지' : '완전한 페이지';
+    if (PR.mode === 'wrong') {
+      var parts = m.pages.map(function (pg) { return pg + 'p ' + (PR.req.byPage[pg] || []).join(','); });
+      sum.textContent = label + ' · ' + (parts.length ? parts.join(' / ') : '고른 문항 없음') + ' — ' + m.count + '문항';
+    } else {
+      sum.textContent = label + ' · ' + (m.pages.join(', ') || '쪽 없음') + 'p — 그 쪽의 모든 문항';
+    }
+    sum.className = 'ew-pstat' + (PR.mode === 'wrong' && !m.count ? ' err' : '');
+  }
+
+  function prStatus(msg, kind) {
+    var st = PR.box ? PR.box.querySelector('[data-k="pr-status"]') : null;
+    if (!st) return;
+    st.textContent = msg || '';
+    st.className = 'ew-pstat' + (kind ? ' ' + kind : '');
+  }
+
+  function prPreview() {
+    var spec = prSpec();
+    if (PR.mode === 'wrong' && !Object.keys(spec.byPage || {}).length) {
+      prStatus('오답지로 인쇄할 문항이 없습니다. 「완전한 페이지」로 바꾸거나 문항을 먼저 눌러 주세요.', 'err');
+      return Promise.resolve(null);
+    }
+    prStatus('지면을 만드는 중…');
+    return srv('ewWbPrintRender', spec).then(function (r) {
+      PR.html = r.html || '';
+      if (PR.iframe) {
+        PR.iframe.classList.remove('hide');
+        PR.iframe.srcdoc = PR.html;
+      }
+      prStatus((r.modeLabel || '') + ' 미리보기 · ' + r.count + '문항 · ' + r.pages + 'p'
+        + (r.missing && r.missing.length ? ' · 구조에 없어 빠진 문항 ' + r.missing.length + '개' : ''), 'ok');
+      return r;
+    }).catch(function (e) {
+      prStatus(e.message, 'err');
+      return null;
+    });
+  }
+
+  function prPrint() {
+    var spec = prSpec();
+    if (PR.mode === 'wrong' && !Object.keys(spec.byPage || {}).length) {
+      prStatus('오답지로 인쇄할 문항이 없습니다.', 'err');
+      return;
+    }
+    prStatus('인쇄 요청을 기록하고 지면을 만드는 중…');
+    var saved = null;
+    srv('ewWbPrintSave', spec).then(function (r) {
+      saved = r;
+      PR.ids = [r.id];
+      prStatus(r.message + ' — 인쇄 대기 완료로 기록합니다.');
+      return srv('ewWbPrintRender', spec);
+    }).then(function (r) {
+      PR.html = r.html || '';
+      if (PR.iframe) { PR.iframe.classList.remove('hide'); PR.iframe.srcdoc = PR.html; }
+      var printed = false;
+      try {
+        if (PR.iframe && PR.iframe.contentWindow) {
+          PR.iframe.contentWindow.focus();
+          PR.iframe.contentWindow.print();
+          printed = true;
+        }
+      } catch (e) { printed = false; }
+      if (!printed) {
+        try {
+          var w = global.open('', '_blank');
+          if (w && w.document) { w.document.write(PR.html); w.document.close(); w.focus(); w.print(); printed = true; }
+        } catch (e2) { printed = false; }
+      }
+      var id = PR.ids[0];
+      if (printed) {
+        srv('ewWbPrintMark', { pin: pin(), id: id, state: 'done' }).catch(function () { return null; });
+        prStatus((saved ? saved.message : '인쇄') + ' — 인쇄 창을 열었습니다. 종이에 나오지 않으면 미리보기에서 다시 인쇄해 주세요.', 'ok');
+      } else {
+        prStatus('브라우저가 인쇄 창을 막았습니다. 아래 미리보기에서 「인쇄」를 누르거나 Ctrl+P 로 인쇄해 주세요.', 'err');
+      }
+      return r;
+    }).catch(function (e) {
+      prStatus(e.message, 'err');
+    });
+  }
+
+  function prQueue() {
+    var spec = prSpec();
+    if (PR.mode === 'wrong' && !Object.keys(spec.byPage || {}).length) {
+      prStatus('오답지로 보낼 문항이 없습니다.', 'err');
+      return;
+    }
+    prStatus('인쇄대기에 보내는 중…');
+    srv('ewWbPrintSave', spec).then(function (r) {
+      PR.ids = [r.id];
+      prStatus(r.message + ' · 상태 ' + r.state + ' (학원 PC가 가져가면 완료로 바뀝니다)', 'ok');
+      prPoll();
+    }).catch(function (e) { prStatus(e.message, 'err'); });
+  }
+
+  function prPoll() {
+    if (PR.timer) clearInterval(PR.timer);
+    var stopAt = Date.now() + 10 * 60 * 1000;
+    PR.timer = setInterval(function () {
+      if (!PR.ids.length || Date.now() > stopAt) { clearInterval(PR.timer); PR.timer = null; return; }
+      srv('ewWbPrintState', { pin: pin(), ids: PR.ids }).then(function (r) {
+        var rows = r.rows || [];
+        if (!rows.length) return;
+        var st = String(rows[0].state || '').toLowerCase();
+        var label = /done|완료/.test(st) ? '완료' : (/print|인쇄중/.test(st) ? '인쇄 중' : (/error|오류/.test(st) ? '오류' : '대기'));
+        prStatus('인쇄 상태: ' + label + ' · ' + rows[0].id, label === '완료' ? 'ok' : (label === '오류' ? 'err' : ''));
+        if (label === '완료' || label === '오류') { clearInterval(PR.timer); PR.timer = null; }
+      }).catch(function () { });
+    }, 10000);
+  }
+
+  /* ══════════ ② 재출제 ══════════ */
+  var RT = { student: null, data: null, sel: {}, mode: 'wrong' };
+  var rtEls = {};
+
+  function buildRetest() {
+    var host = panels.retest;
+    host.innerHTML = '';
+    var card = el('div', 'ew-card');
+    card.appendChild(el('div', 'ew-h2', '재출제 문항 고르기'));
+    card.appendChild(el('div', 'ew-note',
+      '저장된 채점에서 틀린 문항을 모읍니다. 맞은 문항도 다시 풀리는 학생이 있으니 「맞은 문항 포함」·「맞은 문항만」으로 골라 재출제할 수 있습니다.'));
+    var row = el('div', 'ew-row');
+    row.style.marginTop = '8px';
+    var fStu = el('div', 'ew-f');
+    fStu.style.flex = '1 1 220px';
+    fStu.appendChild(el('span', '', '학생'));
+    var selStu = document.createElement('select');
+    selStu.className = 'ew-in ew-sel';
+    selStu.setAttribute('data-k', 'rt-student');
+    fStu.appendChild(selStu);
+    row.appendChild(fStu);
+    card.appendChild(row);
+
+    var modes = el('div', 'ew-chips');
+    modes.style.marginTop = '8px';
+    [['wrong', '틀린 문항만'], ['both', '틀린 + 맞은 문항'], ['right', '맞은 문항만']].forEach(function (m) {
+      var b = btn('ew-chip' + (RT.mode === m[0] ? ' on' : ''), m[1]);
+      b.setAttribute('data-mode', m[0]);
+      b.onclick = function () {
+        RT.mode = m[0];
+        Array.prototype.forEach.call(modes.children, function (x) { x.classList.toggle('on', x.getAttribute('data-mode') === RT.mode); });
+        if (RT.student) rtLoad(RT.student);
+      };
+      modes.appendChild(b);
+    });
+    card.appendChild(modes);
+
+    var tools = el('div', 'ew-chips');
+    tools.style.marginTop = '8px';
+    var bAll = btn('ew-btn ghost small', '모두 선택');
+    var bNone = btn('ew-btn ghost small', '모두 해제');
+    bAll.onclick = function () { rtSelectAll(true); };
+    bNone.onclick = function () { rtSelectAll(false); };
+    tools.appendChild(bAll); tools.appendChild(bNone);
+    card.appendChild(tools);
+
+    var body = el('div');
+    body.style.marginTop = '8px';
+    card.appendChild(body);
+
+    var memo = document.createElement('input');
+    memo.className = 'ew-in';
+    memo.setAttribute('data-k', 'rt-note');
+    memo.placeholder = '메모 (예: 다음 시간 재시험, 3단원만)';
+    memo.style.width = '100%';
+    memo.style.marginTop = '8px';
+    card.appendChild(memo);
+
+    var bar = el('div', 'ew-bar-b');
+    var bGo = btn('ew-btn print', '재출제 저장');
+    var cnt = el('span', 'ew-count', '0문항');
+    cnt.setAttribute('data-k', 'rt-count');
+    bGo.setAttribute('data-k', 'rt-go');
+    bar.appendChild(bGo); bar.appendChild(cnt);
+    card.appendChild(bar);
+
+    /* 2단계 — 고른 문항으로 바로 인쇄(오답지) / 그 쪽들 완전한 페이지 */
+    var pbar = el('div', 'ew-bar-b');
+    var bPW = btn('ew-btn print small', '🖨 오답지 인쇄 (고른 문항)');
+    bPW.setAttribute('data-k', 'rt-print-wrong');
+    bPW.title = '위에서 고른 문항만 모아 오답 재시험지를 인쇄합니다';
+    bPW.onclick = function () { rtPrint('wrong'); };
+    var bPP = btn('ew-btn ghost small', '🖨 완전한 페이지 인쇄');
+    bPP.setAttribute('data-k', 'rt-print-page');
+    bPP.title = '고른 문항이 있는 쪽의 모든 문항을 통째로 인쇄합니다';
+    bPP.onclick = function () { rtPrint('page'); };
+    pbar.appendChild(bPW); pbar.appendChild(bPP);
+    card.appendChild(pbar);
+    var msg = el('div', 'ew-note hide');
+    card.appendChild(msg);
+    host.appendChild(card);
+
+    var listCard = el('div', 'ew-card');
+    listCard.appendChild(el('div', 'ew-h2', '최근 재출제'));
+    var listBox = el('div');
+    listCard.appendChild(listBox);
+    host.appendChild(listCard);
+
+    rtEls = { selStu: selStu, body: body, bGo: bGo, cnt: cnt, msg: msg, list: listBox, memo: memo };
+
+    selStu.onchange = function () {
+      RT.student = stuById(selStu.value);
+      RT.sel = {};
+      if (RT.student) rtLoad(RT.student); else { body.innerHTML = ''; cnt.textContent = '0문항'; }
+    };
+    bGo.onclick = rtSave;
+  }
+
+  function rtSay(msg, kind) {
+    rtEls.msg.textContent = msg || '';
+    rtEls.msg.className = 'ew-note' + (kind ? ' ' + kind : '');
+    rtEls.msg.classList.toggle('hide', !msg);
+  }
+
+  function rtKey(bid, page, no) { return bid + '|' + page + '|' + no; }
+
+  function rtLoad(stu) {
+    if (!stu) return;
+    rtEls.body.innerHTML = '';
+    rtEls.body.appendChild(el('div', 'ew-status', '불러오는 중…'));
+    srv('ewWbWrongAll', { pin: pin(), studentId: stu.id }).then(function (r) {
+      RT.data = r;
+      rtEls.body.innerHTML = '';
+      var books = r.books || [];
+      if (!books.length) {
+        rtEls.body.appendChild(el('div', 'ew-empty', stu.name + ' 학생은 저장된 채점이 없습니다.\n① 페이지 채점에서 O/X 를 저장하면 여기에 모입니다.'));
+        rtEls.cnt.textContent = '0문항';
+        return;
+      }
+      var shown = 0;
+      books.forEach(function (b) {
+        var it = el('div', 'ew-item');
+        it.setAttribute('data-book-id', b.bookId);
+        var head = el('div');
+        head.appendChild(el('b', '', b.title || b.bookId));
+        var nW = 0, nR = 0;
+        b.pages.forEach(function (pg) { nW += (pg.nos || []).length; nR += (pg.rightNos || []).length; });
+        head.appendChild(el('span', 'mut', ' · 틀린 ' + nW + '문항' + (nR ? ' · 맞은 ' + nR + '문항' : '')));
+        it.appendChild(head);
+        b.pages.forEach(function (pg) {
+          var wantW = RT.mode !== 'right';
+          var wantR = RT.mode === 'both' || RT.mode === 'right';
+          if (!(wantW && (pg.nos || []).length) && !(wantR && (pg.rightNos || []).length)) return;
+          shown++;
+          var row = el('div');
+          row.style.marginTop = '6px';
+          var lab = el('div', 'ew-note');
+          lab.appendChild(el('b', '', pg.page + 'p'));
+          lab.appendChild(document.createTextNode(' · ' + (pg.total || 0) + '문항'
+            + (/또답/.test(String(pg.src || '')) ? ' · 🔥 또답' : '')
+            + (pg.state === '확인필요' ? ' · 확인필요' : '')));
+          row.appendChild(lab);
+          var box = el('div', 'ew-chips');
+          box.style.marginTop = '4px';
+          if (wantW) (pg.nos || []).forEach(function (no) { box.appendChild(rtChip(b, pg, no, false)); });
+          if (wantR) (pg.rightNos || []).forEach(function (no) { box.appendChild(rtChip(b, pg, no, true)); });
+          row.appendChild(box);
+          it.appendChild(row);
+        });
+        if (it.querySelector('.ew-ck')) rtEls.body.appendChild(it);
+      });
+      if (!shown) {
+        rtEls.body.appendChild(el('div', 'ew-empty',
+          RT.mode === 'right'
+            ? '맞은 문항 기록이 없는 학생입니다. ① 페이지 채점에서 저장하면 맞은 문항도 함께 기록됩니다.'
+            : stu.name + ' 학생은 저장된 틀린 문항이 없습니다.'));
+      }
+      rtTally();
+    }).catch(function (e) {
+      rtEls.body.innerHTML = '';
+      rtEls.body.appendChild(el('div', 'ew-note err', e.message));
+    });
+  }
+
+  function rtChip(book, pg, no, isRight) {
+    var k = rtKey(book.bookId, pg.page, no);
+    var on = RT.sel[k] === undefined ? true : !!RT.sel[k];
+    if (RT.sel[k] === undefined) RT.sel[k] = true;
+    var lb = el('label', 'ew-ck' + (on ? ' on' : '') + (isRight ? ' right' : ''));
+    lb.setAttribute('data-key', k);
+    var cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = on;
+    cb.onchange = function () {
+      RT.sel[k] = cb.checked;
+      lb.classList.toggle('on', cb.checked);
+      rtTally();
+    };
+    lb.appendChild(cb);
+    lb.appendChild(document.createTextNode((isRight ? '맞음 ' : '') + no));
+    return lb;
+  }
+
+  function rtSelectAll(on) {
+    Array.prototype.forEach.call(rtEls.body.querySelectorAll('.ew-ck'), function (lb) {
+      var cb = lb.querySelector('input');
+      if (!cb) return;
+      cb.checked = on;
+      lb.classList.toggle('on', on);
+      var k = lb.getAttribute('data-key');
+      if (k) RT.sel[k] = on;
+    });
+    rtTally();
+  }
+
+  function rtTally() {
+    var n = 0;
+    Array.prototype.forEach.call(rtEls.body.querySelectorAll('.ew-ck'), function (lb) {
+      var cb = lb.querySelector('input');
+      if (cb && cb.checked) n++;
+    });
+    rtEls.cnt.textContent = n + '문항';
+    return n;
+  }
+
+  function rtSelected() {
+    /* 화면의 체크 상태를 그대로 모아 bookId → {page:[nos]} 로 만든다. */
+    var out = {};
+    Array.prototype.forEach.call(rtEls.body.querySelectorAll('.ew-item'), function (it) {
+      var bid = it.getAttribute('data-book-id');
+      var book = null;
+      (RT.data && RT.data.books || []).forEach(function (b) {
+        if (!book && String(b.bookId) === String(bid)) book = b;
+      });
+      if (!book) return;
+      var pages = {};
+      Array.prototype.forEach.call(it.querySelectorAll('.ew-page, div'), function () { });
+      /* 쪽 줄(lab) 다음의 칩 묶음을 쪽별로 읽는다 */
+      var rows = it.querySelectorAll(':scope > div');
+      Array.prototype.forEach.call(rows, function (row) {
+        var lab = row.querySelector('.ew-note') || row.querySelector('div');
+        if (!lab) return;
+        var m = (lab.textContent || '').match(/(\d+)\s*p/);
+        if (!m) return;
+        var pg = m[1];
+        Array.prototype.forEach.call(row.querySelectorAll('.ew-ck'), function (lb) {
+          var cb = lb.querySelector('input');
+          if (!cb || !cb.checked) return;
+          var txt = (lb.textContent || '').replace('맞음', '').trim();
+          var no = num(txt);
+          if (!no) return;
+          if (!pages[pg]) pages[pg] = [];
+          if (pages[pg].indexOf(no) < 0) pages[pg].push(no);
+        });
+      });
+      var keys = Object.keys(pages);
+      if (keys.length) out[book.bookId] = { book: book, pages: pages };
+    });
+    return out;
+  }
+
+  function pagesExpr(pages) {
+    var ns = Object.keys(pages).map(function (x) { return parseInt(x, 10); }).sort(function (a, b) { return a - b; });
+    if (!ns.length) return '';
+    var cont = true;
+    for (var i = 1; i < ns.length; i++) if (ns[i] !== ns[i - 1] + 1) { cont = false; break; }
+    if (ns.length === 1) return String(ns[0]);
+    return cont ? ns[0] + '-' + ns[ns.length - 1] : ns.join(',');
+  }
+
+  function rtSave() {
+    if (!RT.student) { rtSay('학생을 먼저 골라 주세요.', 'err'); return; }
+    var sel = rtSelected();
+    var bids = Object.keys(sel);
+    if (!bids.length) { rtSay('재출제할 문항을 하나 이상 골라 주세요.', 'err'); return; }
+    rtEls.bGo.disabled = true;
+    var jobs = bids.map(function (bid) {
+      var one = sel[bid], b = one.book, all = [];
+      Object.keys(one.pages).forEach(function (pg) { all = all.concat(one.pages[pg]); });
+      return srv('ewWbRetestSave', {
+        pin: pin(), studentId: RT.student.id, studentName: RT.student.name,
+        bookId: b.bookId, bookTitle: b.title, mode: RT.mode,
+        includeRight: RT.mode !== 'wrong',
+        pages: pagesExpr(one.pages), byPage: one.pages, nos: all,
+        note: rtEls.memo.value || '', date: S.today
+      });
+    });
+    Promise.all(jobs).then(function (rs) {
+      rtEls.bGo.disabled = false;
+      rtSay(rs.map(function (x) { return x.message; }).join(' / '), 'ok');
+      rtLoadList();
+    }).catch(function (e) {
+      rtEls.bGo.disabled = false;
+      rtSay(e.message, 'err');
+    });
+  }
+
+  function rtPrint(mode) {
+    if (!RT.student) { rtSay('학생을 먼저 골라 주세요.', 'err'); return; }
+    var sel = rtSelected();
+    var bids = Object.keys(sel);
+    if (!bids.length) { rtSay('인쇄할 문항을 하나 이상 골라 주세요.', 'err'); return; }
+    var one = sel[bids[0]];
+    var pages = Object.keys(one.pages);
+    if (bids.length > 1) rtSay('교재가 여러 권이면 한 권씩 인쇄합니다 — ' + one.book.title + '부터 엽니다.', 'ok');
+    printOpen({
+      mode: mode, studentId: RT.student.id, studentName: RT.student.name,
+      bookId: one.book.bookId, bookTitle: one.book.title,
+      pages: pages, byPage: mode === 'wrong' ? one.pages : {},
+      from: '② 재출제'
+    });
+  }
+
+  function rtLoadList() {
+    if (!rtEls.list) return;
+    srv('ewWbRetestList', { pin: pin(), limit: 20 }).then(function (r) {
+      rtEls.list.innerHTML = '';
+      var rows = r.rows || [];
+      if (!rows.length) { rtEls.list.appendChild(el('div', 'ew-status', '아직 재출제 기록이 없습니다.')); return; }
+      var t = el('table', 'ew-tbl');
+      var th = document.createElement('tr');
+      ['저장', '학생', '교재', '쪽', '문항수', '방식'].forEach(function (x) { th.appendChild(el('th', '', x)); });
+      t.appendChild(th);
+      rows.forEach(function (x) {
+        var tr = document.createElement('tr');
+        tr.appendChild(el('td', '', String(x.at || '').slice(5, 16)));
+        tr.appendChild(el('td', '', x.student || ''));
+        tr.appendChild(el('td', '', x.book || ''));
+        tr.appendChild(el('td', '', x.pages || ''));
+        tr.appendChild(el('td', '', String(x.count || 0)));
+        tr.appendChild(el('td', '', x.mode === 'right' ? '맞은 문항만' : (x.mode === 'both' ? '틀린+맞은' : '틀린 문항')));
+        t.appendChild(tr);
+      });
+      rtEls.list.appendChild(t);
+    }).catch(function (e) { rtEls.list.textContent = e.message; });
+  }
+
+  /* ══════════ ③ 코멘트 ══════════ */
+  var CM = { student: null };
+  var cmEls = {};
+
+  function buildComment() {
+    var host = panels.comment;
+    host.innerHTML = '';
+    var card = el('div', 'ew-card');
+    card.appendChild(el('div', 'ew-h2', '선생님 코멘트'));
+    card.appendChild(el('div', 'ew-note', '학생·날짜별로 한 줄씩 저장됩니다. 같은 날 다시 저장하면 덮어씁니다.'));
+    var row = el('div', 'ew-row');
+    row.style.marginTop = '8px';
+    var fStu = el('div', 'ew-f');
+    fStu.style.flex = '1 1 220px';
+    fStu.appendChild(el('span', '', '학생'));
+    var selStu = document.createElement('select');
+    selStu.className = 'ew-in ew-sel';
+    selStu.setAttribute('data-k', 'cm-student');
+    fStu.appendChild(selStu);
+    row.appendChild(fStu);
+    var fDate = el('div', 'ew-f');
+    fDate.style.maxWidth = '170px';
+    fDate.appendChild(el('span', '', '날짜'));
+    var inDate = document.createElement('input');
+    inDate.type = 'date';
+    inDate.className = 'ew-in';
+    inDate.setAttribute('data-k', 'cm-date');
+    inDate.value = S.today || '';
+    fDate.appendChild(inDate);
+    row.appendChild(fDate);
+    card.appendChild(row);
+
+    var ta = document.createElement('textarea');
+    ta.className = 'ew-ta';
+    ta.setAttribute('data-k', 'cm-text');
+    ta.placeholder = '예: Unit 2 지문 해석은 좋아졌는데, 과거시제 문제에서 시제를 놓쳤습니다. 다음 시간에 15~16p 다시 봅니다.';
+    ta.style.marginTop = '8px';
+    card.appendChild(ta);
+
+    var bar = el('div', 'ew-bar-b');
+    var bSave = btn('ew-btn', '코멘트 저장');
+    bSave.setAttribute('data-k', 'cm-save');
+    var cnt = el('span', 'ew-count', '0자');
+    bar.appendChild(bSave); bar.appendChild(cnt);
+    card.appendChild(bar);
+    var msg = el('div', 'ew-note hide');
+    card.appendChild(msg);
+    host.appendChild(card);
+
+    var listCard = el('div', 'ew-card');
+    listCard.appendChild(el('div', 'ew-h2', '코멘트 기록'));
+    var list = el('div', 'ew-list');
+    listCard.appendChild(list);
+    host.appendChild(listCard);
+
+    cmEls = { selStu: selStu, inDate: inDate, ta: ta, bSave: bSave, cnt: cnt, msg: msg, list: list };
+
+    ta.oninput = function () { cnt.textContent = ta.value.length + '자'; };
+    selStu.onchange = function () {
+      CM.student = stuById(selStu.value);
+      cmLoad();
+    };
+    bSave.onclick = function () {
+      if (!CM.student) { cmSay('학생을 먼저 골라 주세요.', 'err'); return; }
+      var text = (ta.value || '').trim();
+      if (!text) { cmSay('코멘트를 적어 주세요.', 'err'); return; }
+      bSave.disabled = true;
+      srv('ewWbCommentSave', {
+        pin: pin(), studentId: CM.student.id, studentName: CM.student.name,
+        date: inDate.value || S.today, text: text
+      }).then(function (r) {
+        bSave.disabled = false;
+        ta.value = ''; cnt.textContent = '0자';
+        cmSay((r && r.message) || '저장 완료', 'ok');
+        cmLoad();
+      }).catch(function (e) {
+        bSave.disabled = false;
+        cmSay(e.message, 'err');
+      });
+    };
+  }
+
+  function cmSay(msg, kind) {
+    cmEls.msg.textContent = msg || '';
+    cmEls.msg.className = 'ew-note' + (kind ? ' ' + kind : '');
+    cmEls.msg.classList.toggle('hide', !msg);
+  }
+
+  function cmLoad() {
+    if (!cmEls.list) return;
+    var body = { pin: pin(), limit: 40 };
+    if (CM.student) body.studentId = CM.student.id;
+    srv('ewWbCommentList', body).then(function (r) {
+      cmEls.list.innerHTML = '';
+      var rows = r.rows || [];
+      if (!rows.length) {
+        cmEls.list.appendChild(el('div', 'ew-status', CM.student ? CM.student.name + ' 코멘트가 아직 없습니다.' : '아직 코멘트가 없습니다.'));
+        return;
+      }
+      rows.forEach(function (x) {
+        var it = el('div', 'ew-item');
+        var head = el('div');
+        head.appendChild(el('b', '', String(x.date || '').slice(0, 10)));
+        head.appendChild(el('span', 'mut', ' · ' + (x.student || '') + ' · ' + (x.teacher || '') + ' · ' + String(x.at || '').slice(5, 16)));
+        it.appendChild(head);
+        it.appendChild(el('div', 'txt', x.text || ''));
+        cmEls.list.appendChild(it);
+      });
+    }).catch(function (e) {
+      cmEls.list.innerHTML = '';
+      cmEls.list.appendChild(el('div', 'ew-note err', e.message));
+    });
+  }
+
+  /* ══════════ ④ 숙제배정 ══════════ */
+  var AS = { picked: {}, book: null };
+  var asEls = {};
+
+  function buildAssign() {
+    var host = panels.assign;
+    host.innerHTML = '';
+    var card = el('div', 'ew-card');
+    card.appendChild(el('div', 'ew-h2', '숙제 배정'));
+    card.appendChild(el('div', 'ew-note', '학생(여러 명 선택) · 교재 · 범위를 골라 배정합니다.'));
+    var fStuHead = el('div', 'ew-row');
+    fStuHead.style.marginTop = '8px';
+    var bAll = btn('ew-btn ghost small', '표시된 학생 전체');
+    var bNone = btn('ew-btn ghost small', '선택 해제');
+    var cntStu = el('span', 'ew-count', '0명');
+    fStuHead.appendChild(bAll); fStuHead.appendChild(bNone); fStuHead.appendChild(cntStu);
+    card.appendChild(fStuHead);
+    var box = el('div', 'ew-scroll');
+    box.style.marginTop = '6px';
+    card.appendChild(box);
+
+    var row = el('div', 'ew-row');
+    row.style.marginTop = '8px';
+    var fBook = el('div', 'ew-f');
+    fBook.style.flex = '1 1 240px';
+    fBook.appendChild(el('span', '', '교재'));
+    var selBook = document.createElement('select');
+    selBook.className = 'ew-in ew-sel';
+    selBook.setAttribute('data-k', 'as-book');
+    fBook.appendChild(selBook);
+    row.appendChild(fBook);
+    var fUnit = el('div', 'ew-f');
+    fUnit.style.flex = '1 1 180px';
+    fUnit.appendChild(el('span', '', '단원 (선택)'));
+    var selUnit = document.createElement('select');
+    selUnit.className = 'ew-in ew-sel';
+    selUnit.setAttribute('data-k', 'as-unit');
+    fUnit.appendChild(selUnit);
+    row.appendChild(fUnit);
+    card.appendChild(row);
+
+    var row2 = el('div', 'ew-row');
+    row2.style.marginTop = '8px';
+    function field(label, node, w) {
+      var f = el('div', 'ew-f');
+      if (w) f.style.maxWidth = w;
+      f.appendChild(el('span', '', label));
+      f.appendChild(node);
+      return f;
+    }
+    var inFrom = document.createElement('input'); inFrom.type = 'number'; inFrom.className = 'ew-in'; inFrom.placeholder = '시작쪽'; inFrom.setAttribute('data-k', 'as-from');
+    var inTo = document.createElement('input'); inTo.type = 'number'; inTo.className = 'ew-in'; inTo.placeholder = '끝쪽'; inTo.setAttribute('data-k', 'as-to');
+    var inNos = document.createElement('input'); inNos.className = 'ew-in'; inNos.placeholder = '문항 (예: 1-10, 12)'; inNos.setAttribute('data-k', 'as-nos');
+    var inDue = document.createElement('input'); inDue.type = 'date'; inDue.className = 'ew-in'; inDue.setAttribute('data-k', 'as-due');
+    row2.appendChild(field('시작쪽', inFrom, '96px'));
+    row2.appendChild(field('끝쪽', inTo, '96px'));
+    row2.appendChild(field('문항', inNos, '190px'));
+    row2.appendChild(field('마감일', inDue, '170px'));
+    card.appendChild(row2);
+
+    var inMemo = document.createElement('input');
+    inMemo.className = 'ew-in';
+    inMemo.setAttribute('data-k', 'as-memo');
+    inMemo.placeholder = '메모 (안 써도 됨)';
+    inMemo.style.width = '100%';
+    inMemo.style.marginTop = '8px';
+    card.appendChild(inMemo);
+
+    var bar = el('div', 'ew-bar-b');
+    var bSave = btn('ew-btn', '배정 저장');
+    bSave.setAttribute('data-k', 'as-save');
+    bar.appendChild(bSave);
+    card.appendChild(bar);
+    var msg = el('div', 'ew-note hide');
+    card.appendChild(msg);
+    host.appendChild(card);
+
+    var listCard = el('div', 'ew-card');
+    listCard.appendChild(el('div', 'ew-h2', '최근 배정'));
+    var list = el('div');
+    listCard.appendChild(list);
+    host.appendChild(listCard);
+
+    asEls = { box: box, selBook: selBook, selUnit: selUnit, inFrom: inFrom, inTo: inTo, inNos: inNos,
+              inDue: inDue, inMemo: inMemo, bSave: bSave, msg: msg, list: list, cnt: cntStu, bAll: bAll, bNone: bNone };
+
+    selBook.onchange = function () {
+      AS.book = bookById(selBook.value);
+      fillUnitOptions();
+      if (AS.book) { inFrom.value = AS.book.pageFrom || ''; inTo.value = AS.book.pageTo || ''; }
+    };
+    bAll.onclick = function () {
+      AS.picked = {};
+      Array.prototype.forEach.call(box.querySelectorAll('input[type=checkbox]'), function (cb) {
+        cb.checked = true; AS.picked[cb.value] = true;
+      });
+      asTally();
+    };
+    bNone.onclick = function () {
+      AS.picked = {};
+      Array.prototype.forEach.call(box.querySelectorAll('input[type=checkbox]'), function (cb) { cb.checked = false; });
+      asTally();
+    };
+    bSave.onclick = asSave;
+  }
+
+  function fillStudentChecks() {
+    if (!asEls.box) return;
+    asEls.box.innerHTML = '';
+    AS.picked = {};
+    if (!(S.students || []).length) { asEls.box.appendChild(el('div', 'ew-status', '학생 명단이 없습니다.')); return; }
+    var byGrade = {}, order = [];
+    S.students.forEach(function (s) {
+      var g = s.grade || '학년 미등록';
+      if (!byGrade[g]) { byGrade[g] = []; order.push(g); }
+      byGrade[g].push(s);
+    });
+    order.forEach(function (g) {
+      var head = el('div', 'ew-note', g);
+      head.style.fontWeight = '900';
+      head.style.margin = '6px 4px 2px';
+      asEls.box.appendChild(head);
+      byGrade[g].forEach(function (s) {
+        var lb = el('label', 'ew-cbx');
+        var cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.value = s.id;
+        cb.setAttribute('data-student', s.id);
+        cb.onchange = function () {
+          if (cb.checked) AS.picked[s.id] = true; else delete AS.picked[s.id];
+          asTally();
+        };
+        lb.appendChild(cb);
+        lb.appendChild(document.createTextNode(s.name));
+        var sm = el('small', '', s.cls || '');
+        lb.appendChild(sm);
+        asEls.box.appendChild(lb);
+      });
+    });
+    asTally();
+  }
+
+  function fillUnitOptions() {
+    var sel = asEls.selUnit;
+    sel.innerHTML = '';
+    sel.appendChild(el('option', '', '— 단원 전체 —')).value = '';
+    if (!AS.book || !AS.book.units) return;
+    AS.book.units.forEach(function (u) {
+      var o = document.createElement('option');
+      o.value = u;
+      o.textContent = u;
+      sel.appendChild(o);
+    });
+  }
+
+  function asTally() { if (asEls.cnt) asEls.cnt.textContent = Object.keys(AS.picked || {}).length + '명'; }
+  function asSay(msg, kind) {
+    asEls.msg.textContent = msg || '';
+    asEls.msg.className = 'ew-note' + (kind ? ' ' + kind : '');
+    asEls.msg.classList.toggle('hide', !msg);
+  }
+
+  function asSave() {
+    var ids = Object.keys(AS.picked || {});
+    if (!ids.length) { asSay('배정할 학생을 골라 주세요.', 'err'); return; }
+    AS.book = bookById(asEls.selBook.value);
+    if (!AS.book) { asSay('교재를 골라 주세요.', 'err'); return; }
+    asEls.bSave.disabled = true;
+    srv('ewWbAssignSave', {
+      pin: pin(), studentIds: ids,
+      bookId: AS.book.bookId, bookTitle: AS.book.title,
+      unit: asEls.selUnit.value || '',
+      from: asEls.inFrom.value, to: asEls.inTo.value,
+      nos: asEls.inNos.value, due: asEls.inDue.value, memo: asEls.inMemo.value
+    }).then(function (r) {
+      asEls.bSave.disabled = false;
+      asSay((r && r.message) || '배정 저장 완료', 'ok');
+      asLoadList();
+    }).catch(function (e) {
+      asEls.bSave.disabled = false;
+      asSay(e.message, 'err');
+    });
+  }
+
+  function asLoadList() {
+    if (!asEls.list) return;
+    srv('ewWbAssignList', { pin: pin(), limit: 25 }).then(function (r) {
+      asEls.list.innerHTML = '';
+      var rows = r.rows || [];
+      if (!rows.length) { asEls.list.appendChild(el('div', 'ew-status', '아직 배정한 숙제가 없습니다.')); return; }
+      var t = el('table', 'ew-tbl');
+      var th = document.createElement('tr');
+      ['배정', '학생', '교재', '단원·범위', '마감', '메모'].forEach(function (x) { th.appendChild(el('th', '', x)); });
+      t.appendChild(th);
+      rows.forEach(function (x) {
+        var tr = document.createElement('tr');
+        tr.appendChild(el('td', '', String(x.at || '').slice(5, 16)));
+        tr.appendChild(el('td', '', x.student || ''));
+        tr.appendChild(el('td', '', x.book || ''));
+        var rng = (x.unit ? x.unit + ' · ' : '') + rangeTxt(x.from, x.to) + (x.nos ? ' · ' + x.nos + '번' : '');
+        tr.appendChild(el('td', '', rng));
+        tr.appendChild(el('td', '', x.due || ''));
+        tr.appendChild(el('td', '', x.memo || ''));
+        t.appendChild(tr);
+      });
+      asEls.list.appendChild(t);
+    }).catch(function (e) { if (asEls.list) asEls.list.textContent = e.message; });
+  }
+
+  /* ══════════ ⑤ 답지 보기 ══════════ */
+  var AN = { book: null, data: null, hide: false, q: '' };
+  var anEls = {};
+
+  function buildAnswer() {
+    var host = panels.answer;
+    host.innerHTML = '';
+    var card = el('div', 'ew-card');
+    card.appendChild(el('div', 'ew-h2', '답지 보기 (빠른 정답)'));
+    card.appendChild(el('div', 'ew-note', '교재를 고르면 쪽별 정답이 바로 나옵니다. 「정답 가리기」로 학생에게 보여 주며 확인할 수 있습니다.'));
+    var row = el('div', 'ew-row');
+    row.style.marginTop = '8px';
+    var fBook = el('div', 'ew-f');
+    fBook.style.flex = '1 1 260px';
+    fBook.appendChild(el('span', '', '교재'));
+    var selBook = document.createElement('select');
+    selBook.className = 'ew-in ew-sel';
+    selBook.setAttribute('data-k', 'an-book');
+    fBook.appendChild(selBook);
+    row.appendChild(fBook);
+    var fQ = el('div', 'ew-f');
+    fQ.style.flex = '1 1 160px';
+    fQ.appendChild(el('span', '', '쪽 찾기'));
+    var inQ = document.createElement('input');
+    inQ.className = 'ew-in';
+    inQ.setAttribute('data-k', 'an-q');
+    inQ.placeholder = '쪽 번호 (예: 12)';
+    fQ.appendChild(inQ);
+    row.appendChild(fQ);
+    card.appendChild(row);
+
+    var bar = el('div', 'ew-bar-b');
+    var bHide = btn('ew-btn ghost small', '정답 가리기');
+    bHide.setAttribute('data-k', 'an-hide');
+    var bCopy = btn('ew-btn ghost small', '이 교재 정답 복사');
+    bCopy.setAttribute('data-k', 'an-copy');
+    bar.appendChild(bHide); bar.appendChild(bCopy);
+    var msg = el('div', 'ew-note hide');
+    card.appendChild(bar);
+    card.appendChild(msg);
+    host.appendChild(card);
+
+    var body = el('div');
+    host.appendChild(body);
+
+    anEls = { selBook: selBook, inQ: inQ, body: body, bHide: bHide, bCopy: bCopy, msg: msg };
+
+    selBook.onchange = function () {
+      AN.book = bookById(selBook.value);
+      AN.data = null;
+      anLoad();
+    };
+    inQ.oninput = function () { AN.q = inQ.value; anRender(); };
+    bHide.onclick = function () {
+      AN.hide = !AN.hide;
+      bHide.textContent = AN.hide ? '정답 보기' : '정답 가리기';
+      anRender();
+    };
+    bCopy.onclick = function () {
+      if (!AN.data) { anSay('교재를 먼저 골라 주세요.', 'err'); return; }
+      var lines = [];
+      (AN.data.pages || []).forEach(function (p) {
+        var am = ansMap(p.answers);
+        var arr = p.nos.map(function (no) { return no + ':' + (am[String(no)] || '-'); });
+        lines.push(p.page + 'p ' + arr.join('  '));
+      });
+      var text = (AN.book ? AN.book.title + '\n' : '') + lines.join('\n');
+      var ok = false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text); ok = true; }
+      } catch (e) { ok = false; }
+      if (!ok) {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); ok = true; } catch (e2) { ok = false; }
+        document.body.removeChild(ta);
+      }
+      anSay(ok ? '정답을 복사했습니다.' : '복사하지 못했습니다. 화면에서 직접 확인해 주세요.', ok ? 'ok' : 'err');
+    };
+  }
+
+  function anSay(msg, kind) {
+    anEls.msg.textContent = msg || '';
+    anEls.msg.className = 'ew-note' + (kind ? ' ' + kind : '');
+    anEls.msg.classList.toggle('hide', !msg);
+  }
+
+  function anLoad() {
+    if (!anEls.body) return;
+    anEls.body.innerHTML = '';
+    if (!AN.book) {
+      anEls.body.appendChild(el('div', 'ew-empty', '답지를 볼 교재를 골라 주세요.'));
+      return;
+    }
+    if (AN.data) { anRender(); return; }
+    anEls.body.appendChild(el('div', 'ew-status', '답지를 불러오는 중…'));
+    srv('ewWbAnswers', { pin: pin(), bookId: AN.book.bookId }).then(function (r) {
+      AN.data = r;
+      anRender();
+    }).catch(function (e) {
+      anEls.body.innerHTML = '';
+      anEls.body.appendChild(el('div', 'ew-note err', e.message));
+    });
+  }
+
+  function anRender() {
+    if (!anEls.body) return;
+    anEls.body.innerHTML = '';
+    if (!AN.book) { anEls.body.appendChild(el('div', 'ew-empty', '답지를 볼 교재를 골라 주세요.')); return; }
+    if (!AN.data) return;
+    var pages = AN.data.pages || [];
+    var q = num(AN.q);
+    if (q) pages = pages.filter(function (p) { return num(p.page) === q; });
+    if (!pages.length) {
+      anEls.body.appendChild(el('div', 'ew-empty', q ? q + '쪽 정답이 없습니다.' : '이 교재의 정답 데이터가 아직 없습니다. 「영어_교재데이터」의 answers 열을 채워 주세요.'));
+      return;
+    }
+    var wrap = el('div', 'ew-card');
+    wrap.appendChild(el('div', 'ew-h2', (AN.book.title || AN.book.bookId) + ' · ' + pages.length + '쪽'));
+    pages.forEach(function (p) {
+      var box = el('div', 'ew-page');
+      var head = el('div', 'ew-row');
+      head.appendChild(el('b', '', p.label || (p.page + 'p')));
+      if (p.unit) head.appendChild(el('span', 'ew-note', ' · ' + p.unit));
+      if (p.answerImage) {
+        var a = el('a', 'ew-note', '답지 그림');
+        a.href = p.answerImage;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        head.appendChild(document.createTextNode(' '));
+        head.appendChild(a);
+      }
+      box.appendChild(head);
+      var grid = el('div', 'ew-ans');
+      var ansOf = ansMap(p.answers);
+      (p.nos || []).forEach(function (no) {
+        var cell = el('div', 'a');
+        cell.appendChild(el('b', '', no));
+        cell.appendChild(el('span', '', AN.hide ? '••' : (ansOf[String(no)] || '-')));
+        grid.appendChild(cell);
+      });
+      box.appendChild(grid);
+      wrap.appendChild(box);
+    });
+    anEls.body.appendChild(wrap);
+  }
+
+  /* ══════════ ⑥ 단어시험 (초·중·고 직접 입력) ══════════
+     · 교사가 학생·학습일·Day 메모·총문항수(30/60 원클릭)·맞은 개수를 직접 넣는다.
+     · 저장하면 서버(ewWbVocabSave)가 WINNERS_시험지QR원장에 기록하고
+       WINNERS_원장일괄안내_v1968 에 당일 안내를 「승인대기 · 알자 대기」로 올린다(문자 자동발송 없음).
+     · 명부는 전 학년 — 학년 필터·이름 검색으로 고른다. */
+  var VB = { students: null, student: null, date: '', total: 30, correct: '', day: '', comment: '',
+             q: '', grade: '', warn: '' };
+  var vbEls = {};
+
+  function buildVocab() {
+    var host = panels.vocab;
+    host.innerHTML = '';
+    var card = el('div', 'ew-card');
+    card.appendChild(el('div', 'ew-h2', '단어시험 점수 입력 (초·중·고 전 학년)'));
+    card.appendChild(el('div', 'ew-note',
+      '학생과 Day 메모, 총 문항수(30/60 원클릭), 맞은 개수를 넣으면 점수가 바로 계산됩니다. 저장하면 그 날 학부모 안내가 「승인대기 · 알자 대기」로 올라갑니다(문자 자동발송 없음).'));
+    var warn = el('div', 'ew-note hide');
+    warn.setAttribute('data-k', 'vb-warn');
+    card.appendChild(warn);
+
+    var row = el('div', 'ew-row');
+    row.style.marginTop = '9px';
+    var fQ = el('div', 'ew-f');    fQ.style.flex = '1 1 150px';
+    fQ.appendChild(el('span', '', '학생 검색'));
+    var inQ = document.createElement('input');
+    inQ.className = 'ew-in';
+    inQ.setAttribute('data-k', 'vb-search');
+    inQ.placeholder = '이름 · ID · 반';
+    fQ.appendChild(inQ);
+    row.appendChild(fQ);
+    var fStu = el('div', 'ew-f');
+    fStu.style.flex = '2 1 220px';
+    fStu.appendChild(el('span', '', '학생 (전 학년)'));
+    var selStu = document.createElement('select');
+    selStu.className = 'ew-in ew-sel';
+    selStu.setAttribute('data-k', 'vb-student');
+    fStu.appendChild(selStu);
+    row.appendChild(fStu);
+    var fDate = el('div', 'ew-f');
+    fDate.style.maxWidth = '170px';
+    fDate.appendChild(el('span', '', '학습일'));
+    var inDate = document.createElement('input');
+    inDate.type = 'date';
+    inDate.className = 'ew-in';
+    inDate.setAttribute('data-k', 'vb-date');
+    inDate.value = S.today || '';
+    fDate.appendChild(inDate);
+    row.appendChild(fDate);
+    card.appendChild(row);
+
+    var grades = el('div', 'ew-chips');
+    grades.style.marginTop = '8px';
+    grades.setAttribute('data-k', 'vb-grades');
+    card.appendChild(grades);
+
+    var row2 = el('div', 'ew-row');
+    row2.style.marginTop = '8px';
+    var fDay = el('div', 'ew-f');
+    fDay.style.flex = '1 1 200px';
+    fDay.appendChild(el('span', '', 'Day / 시험명 메모'));
+    var inDay = document.createElement('input');
+    inDay.className = 'ew-in';
+    inDay.setAttribute('data-k', 'vb-day');
+    inDay.placeholder = '예: Day 1, Day 1+2 (40자)';
+    inDay.maxLength = 40;
+    fDay.appendChild(inDay);
+    row2.appendChild(fDay);
+    var fTot = el('div', 'ew-f');
+    fTot.style.maxWidth = '130px';
+    fTot.appendChild(el('span', '', '총 문항수'));
+    var inTot = document.createElement('input');
+    inTot.type = 'number';
+    inTot.className = 'ew-in';
+    inTot.setAttribute('data-k', 'vb-total');
+    inTot.min = '1';
+    inTot.max = '300';
+    inTot.value = '30';
+    fTot.appendChild(inTot);
+    row2.appendChild(fTot);
+    var fOk = el('div', 'ew-f');
+    fOk.style.maxWidth = '130px';
+    fOk.appendChild(el('span', '', '맞은 개수'));
+    var inOk = document.createElement('input');
+    inOk.type = 'number';
+    inOk.className = 'ew-in';
+    inOk.setAttribute('data-k', 'vb-correct');
+    inOk.min = '0';
+    inOk.max = '300';
+    fOk.appendChild(inOk);
+    row2.appendChild(fOk);
+    card.appendChild(row2);
+
+    var chips = el('div', 'ew-chips');
+    chips.style.marginTop = '6px';
+    [['30', '30문항'], ['60', '60문항 (Day 1+2)']].forEach(function (m) {
+      var b = btn('ew-chip' + (String(VB.total) === m[0] ? ' on' : ''), m[1]);
+      b.setAttribute('data-total', m[0]);
+      b.onclick = function () {
+        inTot.value = m[0];
+        VB.total = Number(m[0]);
+        Array.prototype.forEach.call(chips.children, function (x) { x.classList.toggle('on', x.getAttribute('data-total') === m[0]); });
+        vbCalc();
+      };
+      chips.appendChild(b);
+    });
+    var calc = el('span', 'ew-vscore');
+    calc.setAttribute('data-k', 'vb-calc');
+    calc.style.marginLeft = 'auto';
+    chips.appendChild(calc);
+    card.appendChild(chips);
+
+    var ta = document.createElement('textarea');
+    ta.className = 'ew-ta';
+    ta.setAttribute('data-k', 'vb-comment');
+    ta.placeholder = '선생님 코멘트 (선택 · 500자) — 안내문 맨 아래에 그대로 들어갑니다';
+    ta.style.marginTop = '9px';
+    ta.maxLength = 500;
+    card.appendChild(ta);
+
+    var bar = el('div', 'ew-bar-b');
+    var bSave = btn('ew-btn', '저장 + 학부모 안내(승인대기) 반영');
+    bSave.setAttribute('data-k', 'vb-save');
+    var cnt = el('span', 'ew-count', '');
+    cnt.setAttribute('data-k', 'vb-count');
+    bar.appendChild(bSave); bar.appendChild(cnt);
+    card.appendChild(bar);
+    var msg = el('div', 'ew-note hide');
+    msg.setAttribute('data-k', 'vb-msg');
+    card.appendChild(msg);
+
+    var res = el('div', 'hide');
+    res.setAttribute('data-k', 'vb-result');
+    var badges = el('div');
+    badges.setAttribute('data-k', 'vb-badges');
+    badges.style.marginTop = '8px';
+    res.appendChild(badges);
+    var pre = document.createElement('pre');
+    pre.className = 'ew-pre';
+    pre.setAttribute('data-k', 'vb-notice');
+    res.appendChild(pre);
+    card.appendChild(res);
+    host.appendChild(card);
+
+    var listCard = el('div', 'ew-card');
+    listCard.appendChild(el('div', 'ew-h2', '최근 단어시험 입력'));
+    var list = el('div');
+    list.setAttribute('data-k', 'vb-list');
+    listCard.appendChild(list);
+    host.appendChild(listCard);
+
+    vbEls = { inQ: inQ, selStu: selStu, inDate: inDate, grades: grades, inDay: inDay, inTot: inTot,
+              inOk: inOk, chips: chips, calc: calc, ta: ta, bSave: bSave, cnt: cnt, msg: msg,
+              res: res, badges: badges, pre: pre, list: list, warn: warn };
+
+    inQ.oninput = function () { VB.q = inQ.value; vbFillStudents(); };
+    selStu.onchange = function () {
+      VB.student = null;
+      var id = selStu.value;
+      (VB.students || []).forEach(function (s) { if (String(s.id) === id) VB.student = s; });
+      vbCalc();
+    };
+    inDate.onchange = function () { VB.date = inDate.value; };
+    inDay.oninput = function () { VB.day = inDay.value; };
+    inTot.oninput = function () {
+      VB.total = num(inTot.value);
+      Array.prototype.forEach.call(chips.children, function (x) {
+        if (x.classList && x.hasAttribute('data-total')) x.classList.toggle('on', x.getAttribute('data-total') === String(VB.total));
+      });
+      vbCalc();
+    };
+    inOk.oninput = function () { VB.correct = inOk.value; vbCalc(); };
+    ta.oninput = function () {
+      VB.comment = ta.value;
+      cnt.textContent = ta.value.length + '자';
+    };
+    bSave.onclick = vbSave;
+    vbCalc();
+  }
+
+  function vbOpen() {
+    if (vbEls.inDate && !vbEls.inDate.value) vbEls.inDate.value = S.today || '';
+    if (!VB.students) vbLoadStudents();
+    vbLoadList();
+  }
+
+  function vbLoadStudents() {
+    if (!vbEls.selStu) return;
+    if (!VB.students) {
+      vbEls.selStu.innerHTML = '';
+      vbEls.selStu.appendChild(el('option', '', '불러오는 중…')).value = '';
+    }
+    srv('ewWbVocabStudents', { pin: pin() }).then(function (r) {
+      VB.students = r.students || [];
+      VB.warn = r.warn || '';
+      vbFillGradeChips();
+      vbFillStudents();
+      if (vbEls.warn) {
+        vbEls.warn.textContent = VB.warn || '';
+        vbEls.warn.className = 'ew-note' + (VB.warn ? '' : ' hide');
+      }
+    }).catch(function (e) {
+      VB.students = [];
+      vbFillStudents();
+      setSay('학생 명부를 불러오지 못했습니다: ' + e.message, 'err');
+    });
+  }
+
+  function vbGradeKey(g) {
+    var s = String(g || '');
+    if (/초|학년/.test(s) && !/중|고/.test(s)) return '초' + (s.match(/[1-6]/) ? s.match(/[1-6]/)[0] : '');
+    if (/중/.test(s)) return '중' + (s.match(/[1-3]/) ? s.match(/[1-3]/)[0] : '');
+    if (/고/.test(s)) return '고' + (s.match(/[1-3]/) ? s.match(/[1-3]/)[0] : '');
+    return s || '학년 미등록';
+  }
+
+  function vbFillGradeChips() {
+    if (!vbEls.grades) return;
+    vbEls.grades.innerHTML = '';
+    var seen = {}, order = [];
+    (VB.students || []).forEach(function (s) {
+      var k = vbGradeKey(s.grade);
+      if (!seen[k]) { seen[k] = 0; order.push(k); }
+      seen[k]++;
+    });
+    var all = btn('ew-chip' + (VB.grade === '' ? ' on' : ''), '전체 ' + (VB.students || []).length);
+    all.setAttribute('data-grade', '');
+    all.onclick = function () { VB.grade = ''; vbFillGradeChips(); vbFillStudents(); };
+    vbEls.grades.appendChild(all);
+    order.forEach(function (k) {
+      var b = btn('ew-chip' + (VB.grade === k ? ' on' : ''), k + ' ' + seen[k]);
+      b.setAttribute('data-grade', k);
+      b.onclick = function () { VB.grade = k; vbFillGradeChips(); vbFillStudents(); };
+      vbEls.grades.appendChild(b);
+    });
+  }
+
+  function vbFillStudents() {
+    if (!vbEls.selStu) return;
+    var keep = VB.student ? VB.student.id : '';
+    var q = String(VB.q || '').trim().toLowerCase();
+    vbEls.selStu.innerHTML = '';
+    var head = el('option', '', '— 학생 선택 (' + (VB.students || []).length + '명) —');
+    head.value = '';
+    vbEls.selStu.appendChild(head);
+    var byGrade = {}, order = [];
+    (VB.students || []).forEach(function (s) {
+      var k = vbGradeKey(s.grade);
+      if (VB.grade && k !== VB.grade) return;
+      if (q && String(s.name + ' ' + s.id + ' ' + (s.cls || '')).toLowerCase().indexOf(q) < 0) return;
+      if (!byGrade[k]) { byGrade[k] = []; order.push(k); }
+      byGrade[k].push(s);
+    });
+    order.forEach(function (k) {
+      var og = document.createElement('optgroup');
+      og.label = k;
+      byGrade[k].forEach(function (s) {
+        var o = document.createElement('option');
+        o.value = s.id;
+        o.textContent = s.name + (s.cls ? ' · ' + s.cls : '');
+        og.appendChild(o);
+      });
+      vbEls.selStu.appendChild(og);
+    });
+    if (keep) vbEls.selStu.value = keep;
+    vbCalc();
+  }
+
+  function vbCalc() {
+    if (!vbEls.calc) return;
+    var total = VB.total || num(vbEls.inTot.value);
+    var raw = String(VB.correct == null ? '' : VB.correct).trim();
+    if (raw === '') { vbEls.calc.textContent = '맞은 개수를 넣어 주세요'; vbEls.calc.style.color = '#6f8093'; return; }
+    var ok = num(raw);
+    if (ok > total) {
+      vbEls.calc.textContent = ok + ' / ' + total + ' · 총 문항수를 넘었습니다';
+      vbEls.calc.style.color = '#b3261e';
+      return;
+    }
+    var wrong = total - ok;
+    var score = total ? Math.round(ok / total * 100) : 0;
+    vbEls.calc.textContent = ok + ' / ' + total + ' · 오답 ' + wrong + '개 · ' + score + '점';
+    vbEls.calc.style.color = score >= 80 ? '#0b6b46' : (score >= 60 ? '#b45309' : '#b3261e');
+  }
+
+  function vbSay(msg, kind) {
+    vbEls.msg.textContent = msg || '';
+    vbEls.msg.className = 'ew-note' + (kind ? ' ' + kind : '');
+    vbEls.msg.classList.toggle('hide', !msg);
+  }
+
+  function vbSave() {
+    if (!VB.student) { vbSay('학생을 먼저 골라 주세요.', 'err'); return; }
+    var total = num(vbEls.inTot.value);
+    var correct = String(vbEls.inOk.value).trim();
+    if (!total || total < 1 || total > 300) { vbSay('총 문항수는 1~300 사이로 입력하세요.', 'err'); return; }
+    if (correct === '' || num(correct) > total) { vbSay('맞은 개수는 0~' + total + ' 사이여야 합니다.', 'err'); return; }
+    vbEls.bSave.disabled = true;
+    vbEls.bSave.textContent = '저장 중…';
+    srv('ewWbVocabSave', {
+      pin: pin(), studentId: VB.student.id, studentName: VB.student.name,
+      '학습일': vbEls.inDate.value || S.today, '총문항수': total, '맞은개수': num(correct),
+      day: vbEls.inDay.value || '', '코멘트': vbEls.ta.value || ''
+    }).then(function (r) {
+      vbEls.bSave.disabled = false;
+      vbEls.bSave.textContent = '저장 + 학부모 안내(승인대기) 반영';
+      vbSay(r.message || '저장 완료', 'ok');
+      vbShowResult(r);
+      vbLoadList();
+    }).catch(function (e) {
+      vbEls.bSave.disabled = false;
+      vbEls.bSave.textContent = '저장 + 학부모 안내(승인대기) 반영';
+      vbSay('저장하지 못했습니다: ' + e.message, 'err');
+    });
+  }
+
+  function vbShowResult(r) {
+    var res = vbEls.res;
+    res.classList.remove('hide');
+    vbEls.badges.innerHTML = '';
+    var st = (r['안내'] && (r['안내']['상태'] || r['안내'].state)) || '승인대기';
+    var al = (r['안내'] && (r['안내']['알자발송상태'] || r['안내'].alja)) || '대기';
+    vbEls.badges.appendChild(el('span', 'ew-badge wait', '안내 ' + st));
+    vbEls.badges.appendChild(el('span', 'ew-badge wait', '알자 ' + al));
+    vbEls.badges.appendChild(el('span', 'ew-badge mut', r['경로'] === 'WAE3T' ? '안내경로: 영어 QR 앱' : '안내경로: 이 앱 직접 기록'));
+    if (r['간이']) vbEls.badges.appendChild(el('span', 'ew-badge wait', '간이 안내문(단어시험 줄만)'));
+    vbEls.pre.textContent = r['안내문'] || '(안내문 미리보기가 없습니다)';
+  }
+
+  function vbLoadList() {
+    if (!vbEls.list) return;
+    srv('ewWbVocabList', { pin: pin(), limit: 20 }).then(function (r) {
+      vbEls.list.innerHTML = '';
+      var rows = r.rows || [];
+      if (!rows.length) { vbEls.list.appendChild(el('div', 'ew-status', '아직 단어시험 입력 기록이 없습니다.')); return; }
+      var t = el('table', 'ew-tbl');
+      var th = document.createElement('tr');
+      ['학습일', '학생', '학년', 'Day', '점수', '안내', '알자'].forEach(function (x) { th.appendChild(el('th', '', x)); });
+      t.appendChild(th);
+      rows.forEach(function (x) {
+        var tr = document.createElement('tr');
+        tr.appendChild(el('td', '', x.date || ''));
+        tr.appendChild(el('td', '', x.student || x.studentId || ''));
+        tr.appendChild(el('td', '', x.grade || ''));
+        tr.appendChild(el('td', '', x.day || ''));
+        tr.appendChild(el('td', '', (x.correct != null ? x.correct : '') + ' / ' + (x.total || 0)
+          + (x.score != null ? ' · ' + x.score + '점' : '')));
+        tr.appendChild(el('td', '', x.noticeState || ''));
+        tr.appendChild(el('td', '', x.alja || ''));
+        t.appendChild(tr);
+      });
+      vbEls.list.appendChild(t);
+    }).catch(function (e) {
+      vbEls.list.innerHTML = '';
+      vbEls.list.appendChild(el('div', 'ew-note err', e.message));
+    });
+  }
+
+  /* ══════════ 부트 ══════════ */
+  function applyRoster(r) {
+    S.students = r.students || [];
+    S.books = r.books || [];
+    S.today = r.today || S.today;
+    S.todayDone = r.todayDone || {};
+    if (r.teacher) {
+      S.teacher = { name: r.teacher.name, slot: r.teacher.slot, scope: r.teacher.scope, admin: !!r.teacher.admin, pin: pin() };
+      jset(LS_T, S.teacher);
+    }
+    barWho.textContent = (S.teacher.admin ? '원장' : S.teacher.name + ' 선생님')
+      + (S.teacher.admin || !S.teacher.scope || S.teacher.scope === '전체' ? '' : ' · ' + S.teacher.scope);
+    barDate.textContent = S.today;
+    studentOptions(gEls.selStu);
+    bookOptions(gEls.selBook);
+    studentOptions(rtEls.selStu);
+    studentOptions(cmEls.selStu);
+    bookOptions(asEls.selBook);
+    bookOptions(anEls.selBook);
+    /* 다시 그려도 보고 있던 학생·교재는 그대로 둔다 */
+    if (G.student && stuById(G.student.id)) gEls.selStu.value = G.student.id;
+    if (G.book && bookById(G.book.bookId)) gEls.selBook.value = G.book.bookId;
+    if (RT.student && stuById(RT.student.id)) rtEls.selStu.value = RT.student.id;
+    if (CM.student && stuById(CM.student.id)) cmEls.selStu.value = CM.student.id;
+    if (AS.book && bookById(AS.book.bookId)) asEls.selBook.value = AS.book.bookId;
+    if (AN.book && bookById(AN.book.bookId)) anEls.selBook.value = AN.book.bookId;
+    fillStudentChecks();
+    if (gEls.cbHide) gEls.cbHide.checked = false;
+    renderMatrix();
+    if (!S.books.length) setSay('등록된 영어 교재가 없습니다. 「영어_교재데이터」 시트에 교재를 넣어 주세요.', 'err');
+    else setSay(defaultSay());
+  }
+
+  function boot() {
+    loginWrap.classList.add('hide');
+    app.classList.remove('hide');
+    buildShell();
+    var qTab = '';
+    try { var m = /[?&]tab=([^&]+)/.exec(String(global.location ? global.location.search : '')); qTab = m ? decodeURIComponent(m[1]) : ''; } catch (e) { qTab = ''; }
+    S.tab = (qTab && panels[qTab] ? qTab : (jget('ew_tab_v1') || 'grade'));
+    setTab(S.tab);
+    barWho.textContent = S.teacher.admin ? '원장' : (S.teacher.name + ' 선생님');
+    var cached = jget(LS_ROSTER);
+    if (cached && (cached.students || []).length) { try { applyRoster(cached); } catch (e) { } }
+    return srv('ewWbRoster', { pin: pin(), admin: S.teacher.admin ? pin() : '' }).then(function (r) {
+      jset(LS_ROSTER, { at: Date.now(), today: r.today, students: r.students || [], books: r.books || [], todayDone: r.todayDone || {}, teacher: r.teacher });
+      applyRoster(r);
+      if (!S.students.length) setSay('학생 명단이 비어 있습니다. 「학생관리」 시트를 확인해 주세요.', 'err');
+    }).catch(function (e) {
+      if (/핀|AUTH|선생님/.test(e.message)) {
+        S.teacher = null;
+        jdel(LS_T);
+        app.classList.add('hide');
+        loginWrap.classList.remove('hide');
+        paintLogin(e.message);
+        return;
+      }
+      setSay(e.message, 'err');
+    });
+  }
+
+  /* 시작 */
+  setSay(defaultSay());
+  paintLogin('');
+  var saved = jget(LS_T);
+  if (saved && saved.pin) {
+    S.teacher = saved;
+    boot();
+  }
+  global.EW = { S: S, G: G, srv: srv, setTab: setTab, ansMap: ansMap, version: VERSION };
+})(typeof window !== 'undefined' ? window : this);
+</script>
+</body></html>
