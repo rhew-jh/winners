@@ -4,7 +4,7 @@
 <title>WINNERS 영어 채점</title>
 <!-- 배포: 아래 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣고, 같은 폴더에 bridge.js 를 두면 된다.
      GAS 화면으로 직접 열면 google.script.run 이 있어 이 설정은 쓰이지 않는다. -->
-<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-12.v4.1",imgBase:""};
+<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-13.v4.2",imgBase:""};
 /* 배포할 때 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣는다. bridge.js 가 이 값을 읽는다.
    imgBase 는 답지 그림 경로의 앞부분(예: Drive 폴더를 웹에 공개한 주소). 비우면 교재데이터에 적힌 경로를 그대로 쓴다. */
 window.WINNERS_BRIDGE={mode:"gas",exec:(window.ENGLISH_WRONG_CONFIG.exec||"")};</script>
@@ -270,6 +270,10 @@ a{color:#1769bd}
    · 탭: ① 페이지 채점 ② 재출제(틀린 + 맞은 문항 선택) ③ 코멘트 ④ 숙제배정 ⑤ 답지 보기 ⑥ 단어시험
      (하와이매쓰 탭은 영어 앱에서 뺐다 — 수학 전용 기능)
    · 2단계(2026-12-11): ⑥ 단어시험 탭, 채점 버튼 위 정답 표시, 인쇄 2종(오답지 / 완전한 페이지)
+   · 2026-12-13 v4.2(방안 C): 인쇄 지면에 문제를 싣는다 —
+     누적영문법N제 L2/L3 는 비공개 Drive 문항 크롭을 교사 핀 인증(ewWbQuestionImages)으로
+     12문항씩 받아 data URL 로 채우고(실패 자리는 안내 문구), 천일문 기본은 시트 answers 의
+     영어 예문을 그대로 싣는다(한국어 해석 없이 — 본책과 같다).
    · 2026-12-12: 정답 문자열 파서(ansMap) — 예문 원문의 ';'·':' 를 살리고 ';번호:' 에서만 끊는다
      (서버 english_wrong_gas.gs 의 ewAnsMap_ 과 같은 규칙). 캐시·구버전 서버가 문자열로 줘도 화면이 맞게 읽는다.
    ══════════════════════════════════════════════════════════════════════ */
@@ -306,6 +310,7 @@ a{color:#1769bd}
     ewWbAnsAudit: '정답 데이터를 점검하는 중…',
     ewWbPrintSave: '인쇄 요청을 기록하는 중…',
     ewWbPrintRender: '인쇄 지면을 만드는 중…',
+    ewWbQuestionImages: '문제 이미지를 불러오는 중…',
     ewWbRowDel: '기록을 지우는 중…',
     ewWbVocabStudents: '학생 명부를 불러오는 중…',
     ewWbVocabSave: '단어시험을 저장하는 중…',
@@ -1567,7 +1572,7 @@ a{color:#1769bd}
      · 인쇄 요청은 「영어_인쇄요청」 시트에 1행씩 남고(앞 14열은 수학 인쇄요청과 같다),
        실제 인쇄 뒤에는 ewWbPrintMark 로 완료 처리한다. */
   var PR = { dlg: null, mode: 'wrong', req: null, html: '', iframe: null, ids: [], timer: null, box: null,
-             answerKey: false, margin: 'normal', last: null };
+             answerKey: false, margin: 'normal', last: null, noBody: false };
 
   /* 여러 교재를 고른 재출제 — 교재마다 지면을 만들고 한 번에 이어 붙여 미리보기·인쇄한다(P1). */
   function prItems() {
@@ -1628,8 +1633,8 @@ a{color:#1769bd}
       (PR.req.studentName || '') + ' · ' + prBookTitles() + ' — 방식을 고르면 문항 수와 지면이 바뀩니다.'));
 
     var modes = el('div', 'ew-pmode');
-    [['wrong', '오답지 (틀린·고른 문항)', '틀린 문항만 모아 풀이 여백을 크게 — 수학 「오프라인책 오답인쇄」와 같은 방식'],
-      ['page', '완전한 페이지 (쪽 통째)', '고른 쪽의 모든 문항을 그대로 — 채점한 뒤 답을 적는 칸과 O/X 표시칸이 함께 나옵니다']
+    [['wrong', '오답지 (틀린·고른 문항)', '틀린 문항만 모아 — 지면에 문제(문제 그림 또는 영어 예문)를 싣고 그 아래에 답 쓰기 줄을 둡니다'],
+      ['page', '완전한 페이지 (쪽 통째)', '고른 쪽의 모든 문항을 그대로 — 문제와 함께 답을 적는 칸·O/X 표시칸이 나옵니다']
     ].forEach(function (m) {
       var b = btn('', '');
       b.setAttribute('data-pmode', m[0]);
@@ -1666,6 +1671,16 @@ a{color:#1769bd}
     lKey.appendChild(cbKey);
     lKey.appendChild(document.createTextNode('교사용 정답 포함 (학생 배포용은 꺼 두세요)'));
     opt.appendChild(lKey);
+    /* v4.2 — 문제(그림·예문)를 지면에 싣는다. 아주 많은 쪽을 빨리 인쇄할 때는 끌 수 있다. */
+    var lBody = el('label', 'ew-cbx');
+    var cbBody = document.createElement('input');
+    cbBody.type = 'checkbox';
+    cbBody.checked = !PR.noBody;
+    cbBody.setAttribute('data-k', 'pr-body');
+    cbBody.onchange = function () { PR.noBody = !cbBody.checked; PR.html = ''; prSummary(); };
+    lBody.appendChild(cbBody);
+    lBody.appendChild(document.createTextNode('문제 싣기 (문제 그림 · 영어 예문)'));
+    opt.appendChild(lBody);
     opt.appendChild(el('span', 'ew-note', '풀이 여백'));
     ['normal', 'wide'].forEach(function (k) {
       var b = btn('ew-chip' + (PR.margin === k ? ' on' : ''), k === 'wide' ? '넓게' : '보통');
@@ -1720,6 +1735,7 @@ a{color:#1769bd}
   function printClose() {
     if (PR.dlg) PR.dlg.classList.add('hide');
     if (PR.timer) { clearInterval(PR.timer); PR.timer = null; }
+    QIMG.seq++;   /* 창을 닫으면 진행 중이던 문제 그림 요청 결과는 버린다 */
   }
 
   function prPagesOfMode() {
@@ -1747,6 +1763,26 @@ a{color:#1769bd}
     return names.length > 1 ? names.join(' + ') : (names[0] || '');
   }
 
+  /* 고른 교재가 지면에 무엇을 싣는지 — 교재 목록(S.books)의 mode(v4.2)를 본다. */
+  function prBookModeOf(bookId) {
+    var list = (S && S.books) || [];
+    for (var i = 0; i < list.length; i++) if (list[i].bookId === bookId) return list[i].mode || 'plain';
+    return 'plain';
+  }
+  function prModeNote() {
+    var hasImg = false, hasTxt = false;
+    prItems().forEach(function (it) {
+      var m = prBookModeOf(it.bookId);
+      if (m === 'image') hasImg = true;
+      if (m === 'text') hasTxt = true;
+    });
+    if (PR.noBody) return ' · 문제 없이(번호 + 쓰기 여백) — 빠르게 인쇄';
+    var out = [];
+    if (hasImg) out.push('문제 그림 포함(비공개 Drive · 교사 핀 인증)');
+    if (hasTxt) out.push('영어 예문 포함(해석 없이 예문만)');
+    return out.length ? ' · ' + out.join(' · ') : '';
+  }
+
   function prSpec() {
     var req = PR.req || {};
     var m = prPagesOfMode();
@@ -1758,6 +1794,7 @@ a{color:#1769bd}
       pages: m.pages,
       byPage: PR.mode === 'wrong' ? (req.byPage || {}) : {},
       answerKey: PR.answerKey ? 'Y' : 'N',
+      noBody: PR.noBody ? 'Y' : 'N',
       margin: PR.margin,
       note: req.from || '',
       from: req.from || ''
@@ -1796,7 +1833,7 @@ a{color:#1769bd}
           + ps.map(function (pg) { return pg + 'p ' + (it.byPage[pg] || []).join(','); }).join(' / '));
       });
       sum.textContent = label + ' · ' + (parts.length ? parts.join(' + ') : '고른 문항 없음')
-        + ' — 총 ' + total + '문항' + (items.length > 1 ? ' · ' + items.length + '권 한 번에' : '');
+        + ' — 총 ' + total + '문항' + (items.length > 1 ? ' · ' + items.length + '권 한 번에' : '') + prModeNote();
     } else {
       var ranges = [];
       items.forEach(function (it) {
@@ -1804,7 +1841,7 @@ a{color:#1769bd}
         if (ps.length) ranges.push((items.length > 1 ? (it.bookTitle || it.bookId) + ' ' : '') + ps.join(', ') + 'p');
       });
       sum.textContent = label + ' · ' + (ranges.length ? ranges.join(' + ') : '쪽 없음')
-        + ' — 그 쪽의 모든 문항' + (items.length > 1 ? ' · ' + items.length + '권 한 번에' : '');
+        + ' — 그 쪽의 모든 문항' + (items.length > 1 ? ' · ' + items.length + '권 한 번에' : '') + prModeNote();
     }
     sum.className = 'ew-pstat' + (PR.mode === 'wrong' && !m.count ? ' err' : '');
   }
@@ -1816,6 +1853,185 @@ a{color:#1769bd}
     st.className = 'ew-pstat' + (kind ? ' ' + kind : '');
   }
 
+  /* ── v4.2(방안 C): 인쇄 지면의 문제 채우기 ─────────────────────────
+     서버가 지면에 남긴 자리(.qbody[data-q])를 ewWbQuestionImages 로 12문항씩 받아
+     data URL 그림으로 채운다(비공개 Drive 문항 크롭 — 교사 핀 필요).
+     · 미리보기·인쇄는 그림이 다 채워진 뒤에 카드된다
+     · 일부 실패는 그 자리에 안내 문구로 남기고 나머지는 그대로 인쇄한다
+     · 같은 문항은 두 번 받지 않는다(QIMG.cache) — 미리보기 → 인쇄가 빨라진다 */
+  var QIMG = { cache: {}, reason: {}, seq: 0, chunk: 12, maxTry: 1 };
+
+  function qimgParse(key) {
+    var parts = String(key == null ? '' : key).split('|');
+    var no = parts.pop(), page = parts.pop();
+    return { bookId: parts.join('|'), page: page, no: no };
+  }
+
+  function qimgSlots(doc) {
+    if (!doc) return [];
+    try { return Array.prototype.slice.call(doc.querySelectorAll('.qbody[data-q]')); } catch (e) { return []; }
+  }
+
+  /* iframe 에 지면을 올리고, '이번' 문서가 실제로 올라올 때까지 기다린다.
+     같은 지면을 다시 미리보기하면 srcdoc 문자열이 같아 새 문서가 늦게 오는데,
+     예전 문서를 보고 먼저 채우면 그림이 사라지므로 지면마다 표시(주석)를 붙여 구분한다. */
+  function prLoad(html) {
+    PR.html = html || '';
+    var fr = PR.iframe;
+    if (!fr) return Promise.resolve(null);
+    var my = ++QIMG.seq;
+    var mark = 'ewq' + String(Date.now()) + '-' + String(Math.floor(Math.random() * 1000000));
+    /* 표시는 body 의 속성으로 넣는다(문서 끝 주석은 documentElement.innerHTML 에 안 남는다) */
+    var docHtml = /<body[ >]/i.test(PR.html) ? PR.html.replace(/<body([ >])/i, '<body data-ewq="' + mark + '"$1')
+                                             : PR.html + '<!--' + mark + '-->';
+    return new Promise(function (res) {
+      var done = false, tries = 0;
+      function fin() { if (done) return; done = true; res(fr.contentDocument || null); }
+      function poll() {
+        if (done) return;
+        if (my !== QIMG.seq) { fin(); return; }
+        var d = null;
+        try { d = fr.contentDocument; } catch (e) { d = null; }
+        var has = false;
+        try { has = !!(d && d.body && d.body.getAttribute && d.body.getAttribute('data-ewq') === mark); } catch (e2) { has = false; }
+        if (has && d.body) { fin(); return; }
+        if (++tries > 120) { fin(); return; }
+        setTimeout(poll, 40);
+      }
+      fr.classList.remove('hide');
+      fr.onload = function () { if (my === QIMG.seq) setTimeout(poll, 0); };
+      fr.srcdoc = docHtml;
+      setTimeout(poll, 0);
+    });
+  }
+
+  function qimgPaint(slot, src) {
+    if (!slot || !src) return;
+    var doc = slot.ownerDocument;
+    slot.innerHTML = '';
+    var img = doc.createElement('img');
+    img.setAttribute('alt', '');
+    img.setAttribute('data-qimg', '1');
+    img.src = src;
+    slot.classList.add('on');
+    slot.appendChild(img);
+  }
+
+  function qimgFail(slot, key) {
+    if (!slot) return;
+    var doc = slot.ownerDocument;
+    var it = qimgParse(key);
+    slot.innerHTML = '';
+    var sp = doc.createElement('span');
+    sp.className = 'qmiss';
+    sp.textContent = (it.page ? it.page + 'p ' + it.no + '번' : '이 문항') + ' · 문제 그림을 불러오지 못했습니다 — 책에서 확인해 주세요';
+    slot.appendChild(sp);
+  }
+
+  function qimgReasonSay(reasons) {
+    var why = {};
+    (reasons || []).forEach(function (x) { if (x && x.reason) why[x.reason] = 1; });
+    if (why.QIMG_CONF) return ' — 서버에 문제 그림 폴더(CROP_ROOT_FOLDER_ID)가 설정되지 않았습니다';
+    if (why.NOROUTE) return ' — 서버가 문제 그림 기능을 모릅니다(GAS v4.2 재배포 필요)';
+    if (why.NO_ASSET) return ' — 교재 그림 폴더(nujuk_lv2/nujuk_lv3)를 서버에서 찾지 못했습니다';
+    if (why.TOO_BIG) return ' — 큰 그림은 싣지 않았습니다';
+    if (why.DEFER) return ' — 한 번에 받을 수 있는 양을 넘어 일부는 빼고 인쇄합니다';
+    return '';
+  }
+
+  /* 지면 안의 문제 자리를 모두 채운다. {total, ok, failed:[]} */
+  function prHydrate(doc) {
+    var slots = qimgSlots(doc);
+    if (!slots.length) return Promise.resolve({ total: 0, ok: 0, failed: [], reasons: [] });
+    var byKey = {}, order = [];
+    slots.forEach(function (sl) {
+      var k = sl.getAttribute('data-q');
+      if (!k) return;
+      if (!byKey[k]) { byKey[k] = []; order.push(k); }
+      byKey[k].push(sl);
+    });
+    var need = [], todo = [];
+    order.forEach(function (k) {
+      if (QIMG.cache[k]) { byKey[k].forEach(function (sl) { qimgPaint(sl, QIMG.cache[k]); }); return; }
+      need.push(k);
+    });
+    if (!need.length) return Promise.resolve({ total: order.length, ok: order.length, failed: [], reasons: [] });
+
+    var my = QIMG.seq;
+    var total = need.length, done = 0, failed = [], reasons = [], seen = {};
+    var groups = [];
+    for (var i = 0; i < need.length; i += QIMG.chunk) groups.push(need.slice(i, i + QIMG.chunk));
+    prStatus('문제 이미지를 불러오는 중… 0/' + total + (total > 120 ? ' (12장씩 — ' + total + '장이라 시간이 걸립니다)' : ''));
+
+    function markDone(list) {
+      list.forEach(function (k) { if (!seen[k]) { seen[k] = 1; done++; } });
+      prStatus('문제 이미지를 불러오는 중… ' + Math.min(done, total) + '/' + total);
+    }
+    function addFailed(list) {
+      list.forEach(function (k) { if (failed.indexOf(k) < 0) failed.push(k); });
+    }
+
+    function oneGroup(g, allowRetry) {
+      var items = g.map(function (k) { var x = qimgParse(k); return { bookId: x.bookId, page: x.page, no: x.no }; });
+      return srv('ewWbQuestionImages', { pin: pin(), items: items }).then(function (r) {
+        var imgs = (r && r.images) || {};
+        var bad = (r && r.failed) || [];
+        var again = [];
+        g.forEach(function (k) {
+          if (imgs[k]) { QIMG.cache[k] = imgs[k]; byKey[k].forEach(function (sl) { qimgPaint(sl, imgs[k]); }); }
+          else again.push(k);
+        });
+        for (var b = 0; b < bad.length; b++) reasons.push(bad[b]);
+        /* 서버가 넘쳤다고 한(DEFER) 것만 한 번 다시 시도한다 */
+        var retry = again.filter(function (k) {
+          for (var j = 0; j < bad.length; j++) if (bad[j] && bad[j].key === k && bad[j].reason === 'DEFER') return true;
+          return false;
+        });
+        var hard = again.filter(function (k) { return retry.indexOf(k) < 0; });
+        markDone(g);
+        if (retry.length && allowRetry) {
+          return oneGroup(retry, false).then(function () { addFailed(hard); });
+        }
+        addFailed(hard);
+      }).catch(function (e) {
+        var msg = String((e && e.message) || e);
+        var reason = 'NET';
+        if (/설정되지 않았|CROP_ROOT_FOLDER_ID|폴더/.test(msg)) reason = 'QIMG_CONF';
+        else if (/지원하지 않는|재배포|is not a function|undefined/.test(msg)) reason = 'NOROUTE';
+        reasons.push({ reason: reason, message: msg });
+        addFailed(g);
+        markDone(g);
+      });
+    }
+
+    var chain = Promise.resolve();
+    groups.forEach(function (g) {
+      chain = chain.then(function () {
+        if (my !== QIMG.seq) return null;   /* 창을 닫거나 다시 열면 이전 응답은 버린다 */
+        return oneGroup(g, true);
+      });
+    });
+    return chain.then(function () {
+      failed.forEach(function (k) { if (my === QIMG.seq) byKey[k].forEach(function (sl) { qimgFail(sl, k); }); });
+      return { total: order.length, ok: order.length - failed.length, failed: failed, reasons: reasons };
+    });
+  }
+
+  /* 미리보기·인쇄 상태줄 — 몇 문항에 문제가 실렸는지 같이 말한다 */
+  function prBodySay(r, h) {
+    var s = (r.modeLabel || '') + ' 미리보기 · ' + r.count + '문항 · ' + r.pages + 'p'
+      + (r.missing && r.missing.length ? ' · 구조에 없어 빠진 문항 ' + r.missing.length + '개' : '');
+    /* 여러 교재를 한 번에 인쇄하면 bookMode 대신 bookModes 로 온다(v4.2) */
+    var modes = r.bookModes && r.bookModes.length ? r.bookModes : [r.bookMode];
+    var hasImg = modes.indexOf('image') >= 0, hasTxt = modes.indexOf('text') >= 0;
+    if (hasImg) {
+      if (h && h.total) s += ' · 문제 그림 ' + h.ok + '/' + h.total + (h.failed.length ? ' (' + h.failed.length + '장 실패' + qimgReasonSay(h.reasons) + ')' : '');
+      else if (r.qimgSlots) s += ' · 문제 그림 ' + r.qimgSlots + '장';
+    }
+    if (hasTxt) s += ' · 영어 예문 ' + (r.textSlots || 0) + '문항';
+    return s;
+  }
+
   function prPreview() {
     var spec = prSpec();
     if (PR.mode === 'wrong' && !prPagesOfMode().count) {
@@ -1824,14 +2040,14 @@ a{color:#1769bd}
     }
     prStatus('지면을 만드는 중…');
     return srv('ewWbPrintRender', spec).then(function (r) {
-      PR.html = r.html || '';
-      if (PR.iframe) {
-        PR.iframe.classList.remove('hide');
-        PR.iframe.srcdoc = PR.html;
-      }
-      prStatus((r.modeLabel || '') + ' 미리보기 · ' + r.count + '문항 · ' + r.pages + 'p'
-        + (r.missing && r.missing.length ? ' · 구조에 없어 빠진 문항 ' + r.missing.length + '개' : ''), 'ok');
-      return r;
+      return prLoad(r.html || '').then(function (doc) {
+        return prHydrate(doc).then(function (h) {
+          r.__qimg = h;
+          PR.last = r;
+          prStatus(prBodySay(r, h), h && h.failed && h.failed.length ? 'err' : 'ok');
+          return r;
+        });
+      });
     }).catch(function (e) {
       prStatus(e.message, 'err');
       return null;
@@ -1845,7 +2061,7 @@ a{color:#1769bd}
     return spec.items.map(function (it) {
       return { pin: spec.pin, studentId: spec.studentId, studentName: spec.studentName,
                bookId: it.bookId, bookTitle: it.bookTitle, mode: spec.mode,
-               pages: it.pages, byPage: it.byPage, answerKey: spec.answerKey,
+               pages: it.pages, byPage: it.byPage, answerKey: spec.answerKey, noBody: spec.noBody,
                margin: spec.margin, note: spec.note, from: spec.from };
     });
   }
@@ -1867,29 +2083,39 @@ a{color:#1769bd}
       prStatus(msg + ' — 인쇄 대기 완료로 기록합니다.');
       return srv('ewWbPrintRender', spec);
     }).then(function (r) {
-      PR.html = r.html || '';
-      if (PR.iframe) { PR.iframe.classList.remove('hide'); PR.iframe.srcdoc = PR.html; }
       var printed = false;
-      try {
-        if (PR.iframe && PR.iframe.contentWindow) {
-          PR.iframe.contentWindow.focus();
-          PR.iframe.contentWindow.print();
-          printed = true;
-        }
-      } catch (e) { printed = false; }
-      if (!printed) {
-        try {
-          var w = global.open('', '_blank');
-          if (w && w.document) { w.document.write(PR.html); w.document.close(); w.focus(); w.print(); printed = true; }
-        } catch (e2) { printed = false; }
-      }
-      if (printed) {
-        PR.ids.forEach(function (id) { srv('ewWbPrintMark', { pin: pin(), id: id, state: 'done' }).catch(function () { return null; }); });
-        prStatus(((r.modeLabel || '') + ' ' + r.count + '문항 (' + r.pages + 'p)') + ' — 인쇄 창을 열었습니다. 종이에 나오지 않으면 미리보기에서 다시 인쇄해 주세요.', 'ok');
-      } else {
-        prStatus('브라우저가 인쇄 창을 막았습니다. 아래 미리보기에서 「인쇄」를 누르거나 Ctrl+P 로 인쇄해 주세요.', 'err');
-      }
-      return r;
+      /* v4.2 — 문제 그림을 다 채운 뒤에 인쇄 창을 연다(그림 빠진 지면이 인쇄되지 않게) */
+      return prLoad(r.html || '').then(function (doc) {
+        return prHydrate(doc).then(function (h) {
+          r.__qimg = h;
+          PR.last = r;
+          prStatus(prBodySay(r, h).replace('미리보기', '인쇄') + ' — 인쇄 창을 여는 중…');
+          try {
+            if (PR.iframe && PR.iframe.contentWindow) {
+              PR.iframe.contentWindow.focus();
+              PR.iframe.contentWindow.print();
+              printed = true;
+            }
+          } catch (e) { printed = false; }
+          if (!printed) {
+            try {
+              /* 새 창에 쓸 때도 채운 그림(data URL)이 그대로 들어가게 현재 지면을 그대로 쓴다 */
+              var full = PR.html;
+              try { if (PR.iframe && PR.iframe.contentDocument) full = PR.iframe.contentDocument.documentElement.outerHTML; } catch (eF) { full = PR.html; }
+              var w = global.open('', '_blank');
+              if (w && w.document) { w.document.write(full); w.document.close(); w.focus(); w.print(); printed = true; }
+            } catch (e2) { printed = false; }
+          }
+          if (printed) {
+            PR.ids.forEach(function (id) { srv('ewWbPrintMark', { pin: pin(), id: id, state: 'done' }).catch(function () { return null; }); });
+            prStatus(prBodySay(r, h).replace('미리보기', '인쇄') + ' — 인쇄 창을 열었습니다. 종이에 나오지 않으면 미리보기에서 다시 인쇄해 주세요.',
+              h && h.failed && h.failed.length ? 'err' : 'ok');
+          } else {
+            prStatus('브라우저가 인쇄 창을 막았습니다. 아래 미리보기에서 「인쇄」를 누르거나 Ctrl+P 로 인쇄해 주세요.', 'err');
+          }
+          return r;
+        });
+      });
     }).catch(function (e) {
       prStatus(e.message, 'err');
     });
@@ -3813,7 +4039,7 @@ a{color:#1769bd}
 
   global.EW = { S: S, G: G, srv: srv, setTab: setTab, ansMap: ansMap, version: VERSION,
                 ymd: ymd, mdLabel: mdLabel, dtLabel: dtLabel, atLabel: atLabel,
-                stuLabel: stuLabel, setStudent: setStudent, dirtyPages: dirtyPages };
+                stuLabel: stuLabel, setStudent: setStudent, dirtyPages: dirtyPages, qimg: QIMG };
 })(typeof window !== 'undefined' ? window : this);
 </script>
 </body></html>

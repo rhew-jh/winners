@@ -9,6 +9,8 @@
  *            /(\d+):([\s\S]*?)(?=;\d+:|$)/g  (『천일문 기본』 1,001문항 복원)
  * 2026-12-12 · v4.1 — ①영어 수강생만 명단에(학생관리 「수강과목」, 이름에 '테스트'인 계정은 항상 포함)
  *                    ②로그인 안내에서 초기 핀 0000 문구 제거
+ * 2026-12-12 · v4.1.1 — 「정답 데이터 점검」의 「답지 그림 없음」이 answerImage(본책 쪽 그림)만 보던 것을
+ *                      answerKeyImages(정답지 크롭)까지 보도록 고침(천일문 기본 132쪽 → 실제 64쪽)
  *
  * 수학 오답함(WINNERS_수학오답함.gs 계열)과 같은 방식으로 맞춘다.
  *  · 화면은 google.script.run(정적 호스팅에서는 bridge.js)으로 아래 함수를 부른다.
@@ -26,7 +28,7 @@
  */
 
 var EW = {
-  VERSION: '2026-12-12.v4.1',
+  VERSION: '2026-12-13.v4.2',
   SHEET_BOOK: '영어_교재데이터',
   SHEET_SCORE: '영어_채점기록',
   SHEET_RETEST: '영어_재출제',
@@ -53,7 +55,19 @@ var EW = {
   VOCAB_MAX_TOTAL: 300,
   VOCAB_MAX_DAY: 40,
   VOCAB_MAX_COMMENT: 500,
-  VOCAB_LIST_LIMIT: 30
+  VOCAB_LIST_LIMIT: 30,
+  /* ── 방안 C(2026-12-13 v4.2): 인쇄 지면에 문제를 싣는다 ─────────────────
+     · 누적영문법N제 L2/L3 = 비공개 Drive 문항 크롭 이미지(교사 핀 인증 프록시)
+     · 천일문 기본 = 시트 answers 열의 영어 예문 텍스트(한국어 해석 없이) */
+  QIMG_MAX_BATCH: 15,            /* ewWbQuestionImages 1회 요청 상한(문항 수) */
+  QIMG_MAX_BYTES: 300000,        /* 문항 이미지 1장 상한(원본 바이트). 넘으면 건너뛰고 안내 */
+  QIMG_MAX_BYTES_CALL: 2500000,  /* 1회 응답에 담는 base64 총량 상한 — 넘으면 나머지는 DEFER(다음 묶음에서 재시도) */
+  QIMG_CACHE_SEC: 1800,          /* 쪽별 파일 목록 CacheService 보관 시간(30분) */
+  QIMG_ROOT_PROP: 'CROP_ROOT_FOLDER_ID',
+  QIMG_ROOT_FOLDER_ID: '',       /* 스크립트 속성이 비어 있을 때 쓰는 기본값(비워 두면 속성만 쓴다) */
+  QIMG_BOOKS_PROP: 'EW_QIMG_BOOKS',   /* {"교재ID":"폴더명"} JSON 으로 기본 규칙을 덮어쓸 수 있다 */
+  TEXT_BOOKS_PROP: 'EW_TEXT_BOOKS',   /* {"교재ID":true} JSON — 예문 텍스트로 인쇄할 교재 */
+  TEXT_MIN_LEN: 12               /* 이보다 짧은 정답은 문제로 싣지 않는다(객관식 ③ 같은 값) */
 };
 
 /* 시트 헤더 — 열 순서를 바꾸지 말고 뒤에만 덧붙인다(기존 기록 호환). */
@@ -95,6 +109,15 @@ function ewOk_(obj) {
   var o = obj || {};
   o.ok = true;
   return o;
+}
+
+/** CacheService 대역 — 없거나 막혀 있으면 null(호출 쪽은 캐시 없이도 동작해야 한다). */
+function ewCache_() {
+  try { return CacheService.getScriptCache(); } catch (e) { return null; }
+}
+
+function ewPropGet_(key) {
+  try { return PropertiesService.getScriptProperties().getProperty(key) || ''; } catch (e) { return ''; }
 }
 
 function ewSs_() {
@@ -1004,7 +1027,8 @@ function ewWbRoster(a) {
   var students = [];
   for (var i = 0; i < en.list.length; i++) if (ewInScope_(t, en.list[i])) students.push(en.list[i]);
   var books = ewBooks_();
-  /* 오늘 채점 현황 — 명단 옆 ✓ 표시용 */
+  /* v4.2 — 인쇄 지면에 문제를 싣는 방식(그림/예문/번호+여백)을 화면이 미리 알 수 있게 합니다. */
+  for (var bi = 0; bi < books.length; bi++) books[bi].mode = ewBookMode_(books[bi].bookId);
   var today = ewToday_();
   var done = {};
   try {
@@ -1355,7 +1379,9 @@ function ewAnsFlags_(val, keyVal) {
   return out;
 }
 
-/** 관리자용 정답 데이터 점검 — 교재 한 권의 정답 없음·잘린 정답·그림 없는 쪽을 모은다. */
+/** 관리자용 정답 데이터 점검 — 교재 한 권의 정답 없음·잘린 정답·그림 없는 쪽을 모은다.
+ *  그림은 answerImage(본책 쪽 그림)와 answerKeyImages(정답지 크롭)를 모두 본다 — 둘 중 하나라도 있으면 있는 쪽이다.
+ *  (v4.1.1: answerImage 만 보던 탓에 정답지 크롭만 있는 『천일문 기본』 68쪽까지 「답지 그림 없음」으로 세던 것을 고침) */
 function ewWbAnsAudit(a) {
   a = a || {};
   ewAuth_(a);
@@ -1368,7 +1394,7 @@ function ewWbAnsAudit(a) {
     var p = r.pages[i];
     var bp = r.byPage[p.page] || { answers: {}, answerKeys: {} };
     var keys = bp.answerKeys || {};
-    if (!p.answerImage && noImg.indexOf(p.page) < 0) noImg.push(p.page);
+    if (!p.answerImage && !(p.answerKeyImages || []).length && noImg.indexOf(p.page) < 0) noImg.push(p.page);
     for (var j = 0; j < p.nos.length; j++) {
       var no = p.nos[j];
       var sk = p.page + '|' + no;
@@ -1663,6 +1689,10 @@ function ewPrintSpec_(a) {
   }
   var answerKey = String(a.answerKey == null ? 'Y' : a.answerKey).toUpperCase() !== 'N';
   var margin = ewNorm_(a.margin) === 'wide' ? 'wide' : 'normal';
+  /* v4.2 — 이 교재를 지면 어느 모양으로 싣는가: image(크롭 그림) / text(영어 예문) / plain(번호+쓰기 여백)
+     · noBody=Y(화면의 「문제 싣지 않기」)면 그림·예문 없이 옛 지면으로 — 아주 많은 쪽을 빨리 인쇄할 때 쓴다. */
+  var noBody = String(a.noBody == null ? '' : a.noBody).toUpperCase() === 'Y' || a.noBody === true;
+  var bookMode = noBody ? 'plain' : ewBookMode_(bookId);
   var meta = {};
   for (var mt = 0; mt < target.length; mt++) {
     var mr = pmap[target[mt]];
@@ -1673,6 +1703,8 @@ function ewPrintSpec_(a) {
     modeLabel: mode === 'page' ? '완전한 페이지' : '오답지',
     bookId: bookId,
     bookTitle: ewNorm_(a.bookTitle) || book.title,
+    bookMode: bookMode,
+    qimgFolder: ewQimgFolderFor_(bookId),
     studentId: ewNorm_(a.studentId),
     studentName: ewNorm_(a.studentName),
     pageList: target,
@@ -1809,6 +1841,17 @@ function ewWbPrintMark(a) {
 }
 
 /* ── 렌더 — 두 방식이 지면부터 다르다 ───────────────────────────── */
+/** 지면에 실제로 실린 문제 칸 수 — image 는 이미지 자리, text 는 예문이 있는 문항. */
+function ewPrintBodyCount_(spec) {
+  var n = 0;
+  if (!spec || !spec.items) return 0;
+  for (var i = 0; i < spec.items.length; i++) {
+    if (spec.bookMode === 'image') n++;
+    else if (spec.bookMode === 'text' && ewPrintSentence_(spec.items[i])) n++;
+  }
+  return n;
+}
+
 function ewWbPrintRender(a) {
   a = a || {};
   var t = ewAuth_(a);
@@ -1820,7 +1863,7 @@ function ewWbPrintRender(a) {
       var s1 = ewPrintSpec_({
         pin: a.pin, bookId: one.bookId, bookTitle: one.bookTitle,
         mode: a.mode || one.mode, pages: one.pages, byPage: one.byPage,
-        answerKey: a.answerKey, margin: a.margin,
+        answerKey: a.answerKey, margin: a.margin, noBody: a.noBody,
         studentId: a.studentId, studentName: a.studentName, note: a.note, from: a.from
       });
       specs.push(s1);
@@ -1835,6 +1878,9 @@ function ewWbPrintRender(a) {
       pages: pagesArr.join(' + '), byPage: specs.map(function (x) { return x.byPageStr; }).filter(function (x) { return !!x; }).join(' | '),
       missing: missing, answerKey: f0.answerKeyYN, margin: f0.margin, books: specs.length,
       bookTitles: specs.map(function (x) { return x.bookTitle; }),
+      bookModes: specs.map(function (x) { return x.bookMode; }),
+      qimgSlots: specs.reduce(function (n, x) { return n + (x.bookMode === 'image' ? ewPrintBodyCount_(x) : 0); }, 0),
+      textSlots: specs.reduce(function (n, x) { return n + (x.bookMode === 'text' ? ewPrintBodyCount_(x) : 0); }, 0),
       title: (f0.mode === 'page' ? 'WINNERS 영어 페이지 문제지' : 'WINNERS 영어 오답 재시험지'),
       html: ewPrintHtmlMulti_(specs, t)
     });
@@ -1844,6 +1890,9 @@ function ewWbPrintRender(a) {
     mode: spec.mode, modeLabel: spec.modeLabel, count: spec.items.length,
     pages: spec.pagesExpr, byPage: spec.byPageStr, missing: spec.missing,
     answerKey: spec.answerKeyYN, margin: spec.margin,
+    bookMode: spec.bookMode, qimgFolder: spec.qimgFolder,
+    qimgSlots: spec.bookMode === 'image' ? ewPrintBodyCount_(spec) : 0,
+    textSlots: spec.bookMode === 'text' ? ewPrintBodyCount_(spec) : 0,
     title: (spec.mode === 'page' ? 'WINNERS 영어 페이지 문제지' : 'WINNERS 영어 오답 재시험지'),
     html: ewPrintHtml_(spec, t)
   });
@@ -1872,6 +1921,15 @@ function ewPrintCss_(wide) {
     '.q .no{font-size:11px;font-weight:900;color:#12447e;border:1px solid #b9cfe6;border-radius:3px;padding:0 4px}',
     '.q .al{font-size:9.5px;font-weight:800;color:#8a97a4}',
     '.q .box{height:34mm;border-bottom:1px dotted #b9c7d4;margin-top:3px}',
+    /* v4.2 — 지면에 문제를 싣는 두 모양(크롭 그림 / 영어 예문)과 그 아래 쓰기 줄 */
+    '.grid.one{grid-template-columns:1fr}',
+    '.q .qbody{min-height:11mm;border:1px dashed #dfc9ab;border-radius:3px;padding:3px 4px;background:#fffdf8}',
+    '.q .qbody.on{border-style:solid;border-color:#e6d3b8}',
+    '.q .qbody img{display:block;max-width:100%;width:auto;height:auto;max-height:85mm}',
+    '.q .qbody .qph{font-size:9px;font-weight:800;color:#b08968}',
+    '.q .qbody .qmiss{font-size:9px;font-weight:800;color:#b3261e}',
+    '.q .qsent{font-size:11.5px;line-height:1.55;font-weight:700;color:#10233a;margin:2px 0 1px;word-break:break-word}',
+    '.q .wline{border-bottom:1px solid #c9d5e1;height:8.5mm}',
     '.passage{font-size:10.5px;line-height:1.5;color:#1d3550;background:#f7fafd;border:1px solid #e2ebf4;'
       + 'border-radius:4px;padding:5px 7px;margin-bottom:5px;white-space:normal}',
     '.q .ans{margin-top:4px;display:flex;align-items:center;gap:6px;font-size:10px;font-weight:800;color:#5e7b96}',
@@ -1887,8 +1945,58 @@ function ewPrintCss_(wide) {
     '.ft{margin-top:10px;font-size:9.5px;color:#7c8b99;text-align:right}',
     'body{position:relative}'
   ].join('\n');
-  if (wide) css += '\n.q .box{height:52mm}';
+  if (wide) css += '\n.q .box{height:52mm}\n.q .wline{height:11mm}';
   return css;
+}
+
+/** 영어 예문을 문제로 실을 수 있는가 — 객관식 ③ 같은 짧은 값은 문제가 되지 않는다. */
+function ewPrintSentence_(qq) {
+  var s = String(qq && qq.answer != null ? qq.answer : '');
+  s = ewNorm_(s);
+  if (!s) return '';
+  if (s.length < EW.TEXT_MIN_LEN) return '';
+  if (!/[A-Za-z]{2}/.test(s)) return '';
+  return s;
+}
+
+/**
+ * 문항 한 칸 — 모드(wrong/page) × 교재 모드(plain/text/image)로 모양이 갈린다.
+ *   plain(기존): 번호 + 빈 여백
+ *   text(천일문): 영어 예문 + 해석 쓰기 줄
+ *   image(L2/L3): 문제 이미지 자리(data-q) + 답 쓰기 줄 — 화면이 ewWbQuestionImages 로 채운다
+ */
+function ewPrintQ_(spec, pg, qq, wide) {
+  var bk = ewEsc_(spec.bookId);
+  var key = bk + '|' + ewEsc_(pg) + '|' + ewEsc_(qq.no);
+  var sent = spec.bookMode === 'text' ? ewPrintSentence_(qq) : '';
+  var hasBody = spec.bookMode === 'image' || !!sent;
+  var p = [];
+  p.push('<div class="q" data-page="' + ewEsc_(pg) + '" data-no="' + ewEsc_(qq.no) + '">');
+  p.push('<div class="top"><span class="no">' + ewEsc_(qq.no) + '</span>');
+  p.push('<span class="al">' + (spec.mode === 'wrong' ? ewEsc_(pg) + 'p' : '답을 적는 칸') + '</span></div>');
+  if (spec.bookMode === 'image') {
+    p.push('<div class="qbody" data-q="' + key + '"><span class="qph">문제 이미지 불러오는 중…</span></div>');
+  } else if (sent) {
+    p.push('<div class="qsent">' + ewEsc_(sent) + '</div>');
+  }
+  if (spec.mode === 'wrong') {
+    if (!hasBody) {
+      p.push('<div class="box"></div>');
+    } else if (spec.bookMode === 'image') {
+      p.push('<div class="wline"></div>' + (wide ? '<div class="wline"></div>' : ''));
+    } else {
+      p.push('<div class="wline"></div><div class="wline"></div><div class="wline"></div>'
+        + (wide ? '<div class="wline"></div><div class="wline"></div>' : ''));
+    }
+  } else {
+    p.push('<div class="ans"><span>답</span><span class="line"></span></div>');
+    p.push('<div class="ans" style="margin-top:2px"><span>채점</span><span class="ox"><i></i><i></i></span></div>');
+    if (!hasBody) p.push('<div class="box" style="height:12mm"></div>');
+    else if (spec.bookMode === 'image') p.push('<div class="wline"></div>');
+    else p.push('<div class="wline"></div><div class="wline"></div>');
+  }
+  p.push('</div>');
+  return p.join('');
 }
 
 /** 한 장 또는 여러 교재(specs)를 한 문서로 — 교재마다 지면을 만들고 교사용 정답은 문서 끝에 한 번. */
@@ -1931,22 +2039,10 @@ function ewPrintDocHtml_(specs, teacher) {
       if (pm[pg] && pm[pg].question) {
         parts.push('<div class="passage">' + ewEsc_(pm[pg].question).replace(/\n/g, '<br>') + '</div>');
       }
-      parts.push('<div class="grid">');
+      parts.push('<div class="grid' + (spec.bookMode === 'plain' ? '' : ' one') + '">');
       for (var q = 0; q < byPage[pg].length; q++) {
         var qq = byPage[pg][q];
-        if (spec.mode === 'wrong') {
-          /* 오답지 — 번호 + 풀이 여백(수학 오답 재시험지와 같은 모양) */
-          parts.push('<div class="q"><div class="top"><span class="no">' + qq.no + '</span>'
-            + '<span class="al">' + ewEsc_(pg) + 'p</span></div>'
-            + '<div class="box"></div></div>');
-        } else {
-          /* 완전한 페이지 — 번호 + 답을 적는 줄 + O/X 표시칸(채점한 뒤 답을 적는다) */
-          parts.push('<div class="q"><div class="top"><span class="no">' + qq.no + '</span>'
-            + '<span class="al">답을 적는 칸</span></div>'
-            + '<div class="ans"><span>답</span><span class="line"></span></div>'
-            + '<div class="ans" style="margin-top:2px"><span>채점</span><span class="ox"><i></i><i></i></span></div>'
-            + '<div class="box" style="height:12mm"></div></div>');
-        }
+        parts.push(ewPrintQ_(spec, pg, qq, wideOf_([spec])));
       }
       parts.push('</div></div>');
     }
@@ -2290,6 +2386,248 @@ function ewWbVocabList(a) {
   return ewOk_({ rows: rows.slice(0, limit), total: rows.length, today: ewToday_() });
 }
 
+/* ═══════════════════════════════════════════════════════════════════
+   7-D. 방안 C(2026-12-13 v4.2) — 인쇄 지면에 문제 싣기
+     · 누적영문법N제 L2/L3: 비공개 Drive(rhew0625@gmail.com)의 문항 크롭 이미지를
+       교사 핀을 통과한 요청에만 base64 Data URL 로 돌려준다(공개 저장소에 Drive ID·저작물이 남지 않게).
+     · 천일문 기본: 시트 answers 열의 영어 예문을 지면에 그대로 싣는다(한국어 해석 없이 — 본책과 같다).
+     · 조회는 쪽(pNNN) 폴더 단위로 CacheService 에 올려 두고, 문항 번호는
+       교재 데이터 nos 의 "그 쪽 안에서 몇 번째"로 qNNN.png 를 고른다
+       (L2는 쪽을 넘어 번호가 이어지는 쪽이 있어 파일 이름 = 번호가 아니다).
+   ═══════════════════════════════════════════════════════════════════ */
+
+/** 교재 ID 비교용 키 — 대소문자·공백·밑줄·괄호를 없앤다. */
+function ewQKey_(s) {
+  return String(s == null ? '' : s).toLowerCase().replace(/[\s_\-()\[\]{}\u00b7.]/g, '');
+}
+
+function ewQPropMap_(propKey) {
+  var raw = ewPropGet_(propKey);
+  if (!raw) return {};
+  var obj = null;
+  try { obj = JSON.parse(raw); } catch (e) { obj = null; }
+  if (!obj || typeof obj !== 'object') return {};
+  var out = {};
+  for (var k in obj) {
+    if (!Object.prototype.hasOwnProperty.call(obj, k)) continue;
+    out[ewQKey_(k)] = obj[k];
+  }
+  return out;
+}
+
+/** 교재 ID → 문항 크롭 폴더 이름(nujuk_lv2 / nujuk_lv3). 없으면 ''(이미지 모드 아님). */
+function ewQimgFolderFor_(bookId) {
+  var over = ewQPropMap_(EW.QIMG_BOOKS_PROP);
+  var key = ewQKey_(bookId);
+  if (over[key]) return String(over[key]);
+  if (!key) return '';
+  var lv = '';
+  var m = key.match(/level\s*([23])/) || key.match(/lv\s*([23])/) || key.match(/n제\s*([23])/);
+  if (m) lv = m[1];
+  if (!lv && /level3/.test(key)) lv = '3';
+  if (!lv && /level2/.test(key)) lv = '2';
+  if (!lv) return '';
+  if (!/누적|nujek|n제/.test(key)) return '';
+  return 'nujuk_lv' + lv;
+}
+
+/** 예문 텍스트를 문제로 싣는 교재인가 — 천일문(기본) 계열. */
+function ewTextBook_(bookId) {
+  var over = ewQPropMap_(EW.TEXT_BOOKS_PROP);
+  var key = ewQKey_(bookId);
+  if (over[key]) return true;
+  return /천일문|cheunilmun|1001sentences/.test(key);
+}
+
+/** 인쇄 지면 모드 — image(크롭 그림) / text(예문 텍스트) / plain(옛 방식: 번호+여백). */
+function ewBookMode_(bookId) {
+  if (ewQimgFolderFor_(bookId)) return 'image';
+  if (ewTextBook_(bookId)) return 'text';
+  return 'plain';
+}
+
+/** CROP_ROOT_FOLDER_ID — 스크립트 속성 → 상수 순서. */
+function ewQimgRootId_() {
+  var id = ewPropGet_(EW.QIMG_ROOT_PROP);
+  if (!id) id = String(EW.QIMG_ROOT_FOLDER_ID || '');
+  return ewNorm_(id);
+}
+
+function ewQimgRoot_() {
+  var id = ewQimgRootId_();
+  if (!id) throw ewErr_('문제 이미지 폴더가 아직 설정되지 않았습니다. Apps Script 「프로젝트 설정 → 스크립트 속성」에 CROP_ROOT_FOLDER_ID 를 넣어 주세요.', 'QIMG_CONF');
+  try { return DriveApp.getFolderById(id); }
+  catch (e) {
+    throw ewErr_('문제 이미지 폴더를 열지 못했습니다. CROP_ROOT_FOLDER_ID 와 그 폴더의 공유(보기) 권한을 확인해 주세요.', 'QIMG_CONF');
+  }
+}
+
+function ewQimgSub_(parent, name) {
+  if (!parent || !name) return null;
+  try {
+    var it = parent.getFoldersByName(String(name));
+    if (it && it.hasNext()) return it.next();
+  } catch (e) { return null; }
+  return null;
+}
+
+function ewPad3_(page) {
+  var n = String(parseInt(String(page).replace(/[^0-9]/g, ''), 10));
+  while (n.length < 3) n = '0' + n;
+  return n;
+}
+
+/**
+ * 한 쪽의 문항 그림 목록 { "1": {id,size}, "2": ... } — qNNN.png 의 번호를 키로 쓴다.
+ * 쪽 폴더를 한 번만 훑고 CacheService(QIMG_CACHE_SEC)에 올려 둔다(전체 7,410장 순회 금지).
+ * 폴더가 없으면 null(자산 없음) — 호출 쪽이 폴백 문구로 처리한다.
+ */
+function ewQimgPageMap_(folderName, page) {
+  var ck = 'ew_qp_' + folderName + '_' + ewPad3_(page);
+  var cache = ewCache_();
+  if (cache) {
+    var raw = null;
+    try { raw = cache.get(ck); } catch (e) { raw = null; }
+    if (raw) {
+      try {
+        var hit = JSON.parse(raw);
+        if (hit && hit.__empty) return null;
+        return hit;
+      } catch (e2) { /* 깨진 캐시는 무시하고 다시 만든다 */ }
+    }
+  }
+  var root = ewQimgRoot_();
+  var bk = ewQimgSub_(root, folderName);
+  if (!bk) return null;
+  var pg = ewQimgSub_(bk, 'p' + ewPad3_(page)) || ewQimgSub_(bk, 'p' + String(page)) || ewQimgSub_(bk, String(page));
+  if (!pg) {
+    if (cache) { try { cache.put(ck, JSON.stringify({ __empty: 1 }), 300); } catch (e3) { } }
+    return null;
+  }
+  var map = {}, files = null;
+  try { files = pg.getFiles(); } catch (e4) { files = null; }
+  if (files) {
+    while (files.hasNext()) {
+      var f = files.next();
+      var nm = '';
+      try { nm = f.getName(); } catch (e5) { nm = ''; }
+      var m = /^q0*(\d+)\.(png|jpe?g|webp|gif)$/i.exec(nm);
+      if (!m) continue;
+      var size = 0;
+      try { size = Number(f.getSize()) || 0; } catch (e6) { size = 0; }
+      map[String(parseInt(m[1], 10))] = { id: f.getId(), size: size };
+    }
+  }
+  if (cache) { try { cache.put(ck, JSON.stringify(map), EW.QIMG_CACHE_SEC); } catch (e7) { } }
+  return map;
+}
+
+/* 한 호출 안에서 교재 구조를 여러 번 읽지 않게 하는 메모(실행 인스턴스마다 새로 시작된다). */
+var EW_QMAP_MEMO = {};
+
+/**
+ * 문항 번호 → 그 쪽 안에서의 차례(1부터). qNNN.png 의 N 이다.
+ * L2 는 쪽을 넘어 번호가 이어지는 쪽(예: 32쪽 10~17번)이 있어 번호 그대로 쓰면 어긋난다.
+ */
+function ewQimgIndex_(bookId, page, no) {
+  var m = EW_QMAP_MEMO[bookId];
+  if (!m) { m = ewBookPagesMap_(bookId); EW_QMAP_MEMO[bookId] = m; }
+  var rec = m[String(page)];
+  if (!rec || !rec.nos || !rec.nos.length) return 0;
+  var at = rec.nos.indexOf(no);
+  return at < 0 ? 0 : at + 1;
+}
+
+/** "교재|쪽|번호" — 화면과 서버가 주고받는 문항 열쇠. */
+function ewQimgKeyOf_(bookId, page, no) {
+  return String(bookId) + '|' + String(parseInt(String(page).replace(/[^0-9]/g, ''), 10) || '') + '|' + String(parseInt(String(no).replace(/[^0-9]/g, ''), 10) || '');
+}
+
+/**
+ * 문항 그림 배치 조회 — 교사 핀이 있어야만 동작한다.
+ *   입력: { pin, items:[{bookId,page,no} | "교재|쪽|번호"] }
+ *   출력: { images:{ "교재|쪽|번호":"data:image/png;base64,…" }, failed:[{key,reason}], count, bytes, deferred }
+ *   · Drive 파일 ID 는 응답에 넣지 않는다(공개 저장소·브라우저에 남지 않게).
+ *   · 일부 실패는 failed 로 알리고 나머지는 정상 반환 — 화면은 그 자리에 안내 문구를 둔다.
+ */
+function ewWbQuestionImages(a) {
+  a = a || {};
+  var t = ewAuth_(a);
+  var items = a.items;
+  if (Object.prototype.toString.call(items) !== '[object Array]' || !items.length) {
+    throw ewErr_('불러올 문항이 없습니다.', 'NO_ITEMS');
+  }
+  if (items.length > EW.QIMG_MAX_BATCH) {
+    throw ewErr_('문제 이미지는 한 번에 ' + EW.QIMG_MAX_BATCH + '문항까지 불러옵니다(나눠서 요청하세요).', 'QIMG_BATCH');
+  }
+  var images = {}, failed = [], bytes = 0, deferred = 0, pmapMemo = {};
+  for (var i = 0; i < items.length; i++) {
+    var one = items[i];
+    var bk = '', pg = 0, no = 0;
+    if (one && typeof one === 'object') {
+      bk = ewNorm_(one.bookId);
+      pg = parseInt(String(one.page).replace(/[^0-9]/g, ''), 10);
+      no = parseInt(String(one.no).replace(/[^0-9]/g, ''), 10);
+    } else {
+      var parts = String(one == null ? '' : one).split('|');
+      no = parseInt(parts.pop(), 10);
+      pg = parseInt(parts.pop(), 10);
+      bk = parts.join('|');
+    }
+    var key = ewQimgKeyOf_(bk, pg, no);
+    if (!bk || !pg || !no) { failed.push({ key: key, reason: 'BAD_ITEM' }); continue; }
+    if (bytes >= EW.QIMG_MAX_BYTES_CALL) { failed.push({ key: key, reason: 'DEFER' }); deferred++; continue; }
+    var folder = ewQimgFolderFor_(bk);
+    if (!folder) { failed.push({ key: key, reason: 'NO_ASSET' }); continue; }
+    var idx = ewQimgIndex_(bk, pg, no);
+    if (!idx) { failed.push({ key: key, reason: 'NO_NUMBER' }); continue; }
+    var pmk = folder + '|' + pg;
+    var pageMap = pmapMemo[pmk];
+    if (pageMap === undefined) { pageMap = ewQimgPageMap_(folder, pg); pmapMemo[pmk] = pageMap; }
+    if (!pageMap) { failed.push({ key: key, reason: 'NO_PAGE' }); continue; }
+    var ent = pageMap[String(idx)];
+    if (!ent || !ent.id) { failed.push({ key: key, reason: 'NO_FILE' }); continue; }
+    if (ent.size && ent.size > EW.QIMG_MAX_BYTES) { failed.push({ key: key, reason: 'TOO_BIG' }); continue; }
+    var dataUrl = '';
+    try {
+      var blob = DriveApp.getFileById(ent.id).getBlob();
+      var mime = 'image/png';
+      try { mime = blob.getContentType() || mime; } catch (eM) { mime = 'image/png'; }
+      dataUrl = 'data:' + mime + ';base64,' + Utilities.base64Encode(blob.getBytes());
+    } catch (eR) {
+      failed.push({ key: key, reason: 'READ_FAIL' }); continue;
+    }
+    images[key] = dataUrl;
+    bytes += dataUrl.length;
+  }
+  return ewOk_({
+    images: images, failed: failed, count: Object.keys(images).length,
+    bytes: bytes, deferred: deferred, batch: EW.QIMG_MAX_BATCH,
+    teacher: t.name, version: EW.VERSION
+  });
+}
+
+/**
+ * 교재별 인쇄 지면 모드 확인(교사 핀) — 배포 점검용.
+ * Drive 폴더 ID 자체는 돌려주지 않고, 설정 여부만 알려 준다.
+ */
+function ewWbBookModes(a) {
+  a = a || {};
+  ewAuth_(a);
+  var books = ewBooks_(), out = [];
+  for (var i = 0; i < books.length; i++) {
+    var b = books[i];
+    out.push({
+      bookId: b.bookId, title: b.title, grade: b.grade, pages: b.pages,
+      mode: ewBookMode_(b.bookId), folder: ewQimgFolderFor_(b.bookId)
+    });
+  }
+  return ewOk_({
+    rootConfigured: !!ewQimgRootId_(), books: out,
+    batch: EW.QIMG_MAX_BATCH, maxBytes: EW.QIMG_MAX_BYTES, version: EW.VERSION
+  });
+}
+
 /* ═══════════ 8. HTTP 진입점 ═══════════ */
 
 /* 화이트리스트 = 이름 → 함수. 여기 없는 이름은 절대 실행되지 않는다. */
@@ -2325,7 +2663,10 @@ var EW_API = (function () {
     /* 2단계 — 단어시험(초·중·고) */
     ewWbVocabStudents: ewWbVocabStudents,
     ewWbVocabSave: ewWbVocabSave,
-    ewWbVocabList: ewWbVocabList
+    ewWbVocabList: ewWbVocabList,
+    /* v4.2 — 방안 C: 인쇄 지면의 문제(비공개 Drive 크롭 이미지 · 교사 핀 인증) */
+    ewWbQuestionImages: ewWbQuestionImages,
+    ewWbBookModes: ewWbBookModes
   };
 })();
 
