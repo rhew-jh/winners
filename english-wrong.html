@@ -2943,8 +2943,11 @@ a{color:#1769bd}
     var p = String(path || '');
     if (!p) return '';
     if (/^https?:\/\//i.test(p) || p.charAt(0) === '/') return p;
-    var base = String((CFG.imgBase || '')).replace(/\/?$/, '/');
-    return base ? base + p.replace(/^\.?\//, '') : p;
+    /* imgBase 가 비어 있으면 교재데이터 경로를 그대로 쓴다(빈 값을 '/'로 바꿔 사이트 루트로 보내던 문제 수정). */
+    var raw = String(CFG.imgBase || '');
+    if (!raw) return p.replace(/^\.?\//, '');
+    var base = raw.replace(/\/?$/, '/');
+    return base + p.replace(/^\.?\//, '');
   }
   function anOpenImage(list, at) {
     AIMG.list = list || [];
