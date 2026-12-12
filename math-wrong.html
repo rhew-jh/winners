@@ -638,6 +638,59 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
   .wb-hyr.on .bd{background:#fdecea;color:#a33232}
   .wb-hyr.on .bd.zero{background:#eef2f7;color:#7b8fa4}
 }
+
+/* ═══════ 2026-12-13: 📝 개념 쪽지시험(1학기 빈칸책자) 탭 ═══════ */
+.bq-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.bq-row .lb{font-size:12px;font-weight:900;color:#6f8093;white-space:nowrap}
+.bq-sel{min-height:40px;border:1px solid #cdd9e6;border-radius:10px;padding:4px 8px;font-size:13.5px;
+  font-weight:800;background:#fff;color:inherit;font-family:inherit;max-width:100%}
+.bq-head{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0 2px}
+.bq-head .tt{font-size:15px;font-weight:900;color:#12447e}
+.bq-badge{font-size:12px;font-weight:900;border-radius:20px;padding:3px 9px;background:#eef4f8;color:#2d5470;white-space:nowrap}
+.bq-badge.ok{background:#eaf7ee;color:#125c33}
+.bq-badge.retry{background:#fff1e6;color:#b45309}
+.bq-badge.tone{background:#f3f0ff;color:#4c3d8f}
+.bq-items{display:flex;flex-direction:column;gap:7px;margin-top:9px}
+.bq-item{display:flex;gap:8px;align-items:center;border:1px solid #eef2f7;border-radius:11px;padding:8px 10px;background:#fbfdfe}
+.bq-item .no{font-weight:900;color:#6f8093;font-size:13px;min-width:18px}
+.bq-tag{font-size:11px;font-weight:800;border-radius:20px;padding:3px 8px;background:#e8f0ff;color:#12447e;white-space:nowrap}
+.bq-tag.calc{background:#fff1e6;color:#b45309}
+.bq-ans{font-weight:900;color:#12447e;font-size:15px;line-height:1.35;word-break:break-word}
+.bq-ans .tf{font-size:12px;font-weight:800;color:#6f8093;margin-left:4px}
+.bq-ox{display:flex;gap:5px;margin-left:auto;flex:0 0 auto}
+.bq-o,.bq-x{min-width:44px;min-height:40px;border-radius:10px;border:1px solid #d3e0ec;background:#fff;
+  font-weight:900;font-size:16px;color:#2d5470;font-family:inherit;touch-action:manipulation}
+.bq-o.on{background:#15803d;border-color:#15803d;color:#fff}
+.bq-x.on{background:#e2543a;border-color:#e2543a;color:#fff}
+.bq-live{font-size:13px;font-weight:800;color:#31536f;margin-top:8px;line-height:1.55}
+.bq-live b{color:#12447e}
+.bq-bar{height:8px;border-radius:99px;background:#eef2f7;overflow:hidden;min-width:52px}
+.bq-bar>i{display:block;height:100%;background:var(--teal)}
+.bq-scroll{overflow:auto;max-height:560px;margin-top:8px;border:1px solid #eef2f7;border-radius:11px}
+.bq-tbl{width:100%;border-collapse:collapse;font-size:12.5px;background:#fff}
+.bq-tbl th,.bq-tbl td{border-bottom:1px solid #eef2f7;padding:6px 7px;text-align:center;white-space:nowrap}
+.bq-tbl th{font-size:11.5px;color:#6f8093;font-weight:900;background:#f7fafd;position:sticky;top:0;z-index:1}
+.bq-tbl td.l,.bq-tbl th.l{text-align:left;white-space:normal}
+.bq-tbl tr.sum td{background:#f7fafd;font-weight:900}
+.bq-tbl .rd{display:inline-block;min-width:26px;border-radius:6px;padding:1px 4px;font-weight:900;font-size:11px}
+.bq-tbl .rd.ok{background:#eaf7ee;color:#125c33}
+.bq-tbl .rd.retry{background:#fff7ef;color:#b45309}
+.bq-tbl .rd.none{background:#f5f7fa;color:#b3bfcb}
+.bq-hist{margin-top:9px}
+.bq-hist .wb-item{font-size:12.5px}
+.bq-hist .del{min-height:30px;padding:0 9px;font-size:12px;border-radius:8px;border:1px solid #f2c3bb;
+  background:#fdecec;color:#8c1d18;font-weight:800;margin-left:auto}
+.bq-stu{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.bq-stu .wb-chip{min-height:34px;padding:0 10px;font-size:13px}
+@media (max-width:640px){
+  /* 휴대폰에서는 표를 좌우로 밀어 보게 한다(한 글자씩 세로로 쪼개지지 않게) */
+  .bq-tbl{min-width:560px}
+}
+@media (max-width:520px){
+  .bq-item{flex-wrap:wrap}
+  .bq-ox{margin-left:0;width:100%;justify-content:flex-end}
+  .bq-o,.bq-x{min-width:52px}
+}
 </style>
 </head><body>
 <div class="wb-nav">
@@ -1528,7 +1581,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       ['assign', '④ 숙제 배정', '학생·교재·범위'],
       ['paper', '⑤ 오답지 답안입력', '생성된 오답지'],
       ['howhy', '⑥ 하와이매쓰 채점', '출제 · O/X 저장'],
-      ['board', '⑦ 주간 누적 현황', '반별 월~금']
+      ['board', '⑦ 주간 누적 현황', '반별 월~금'],
+      ['blank', '📝 개념 쪽지시험', '용어·공식 빈칸 · 기본 연산']
     ];
     var tabBtns = {};
     tabDefs.forEach(function (t) {
@@ -1545,7 +1599,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 
     var panels = el('div');
     var panelEls = {};
-    ['wrong', 'comment', 'retest', 'assign', 'paper', 'howhy', 'board', 'admin'].forEach(function (k) {
+    ['wrong', 'comment', 'retest', 'assign', 'paper', 'howhy', 'board', 'blank', 'admin'].forEach(function (k) {
       panelEls[k] = el('div', k === 'wrong' ? '' : 'hide');
       panels.appendChild(panelEls[k]);
     });
@@ -4863,14 +4917,15 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       /* 2026-12-12 (지희 님): 모아보기 판이 떠 있으면 「보이는 것」은 판의 줄이다.
          예전에는 판에서 눌러도 목록(HY.viewRows)의 줄을 골라, 화면에 없는 문제지까지
          골라지거나(많이 지워짐) 아무것도 안 골라졌다. */
-      var src = HY.boardOn ? (HY.boardRows || []) : (HY.viewRows || []);
+      /* 2026-12-13: 지금 화면에 보이는 줄만 고른다(판/목록 · 학생/학년 필터 모두 반영) */
+      var src = hyVisibleNow();
       src.forEach(function (p) {
         if (p && !p.skip) { HY.sel[p.card] = true; n++; }
       });
       hySay(n ? '보이는 문제지 ' + n + '장을 골랐습니다.' : '고를 문제지가 없습니다.', n ? '' : 'err');
       hyPaint();
     };
-    hyBulkDel.onclick = function () { hySkipMany(hySelCards(), hyBulkDel); };
+    hyBulkDel.onclick = function () { hySkipMany(hySelVisibleCards(), hyBulkDel); };   /* 2026-12-13: 보이는 것만 */
     hyBulkBar.appendChild(hyBulkCnt);
     hyBulkBar.appendChild(hyBulkAll);
     hyBulkBar.appendChild(hyBulkDel);
@@ -5035,7 +5090,13 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       return row;
     }
     function hyPaintBoard(rowsIn) {
-      var rows = rowsIn || hyMissRows();
+      /* 2026-12-13: 학생·학년 필터를 모아보기 판에도 그대로 건다 — 필터를 걸어 두고 판에 다른
+         학생 문제지까지 보이면 「보이는 것 모두 선택」과 [일괄 삭제]가 화면에 없는 줄까지 건드린다. */
+      var rows = (rowsIn || hyMissRows()).filter(function (p) {
+        if (HY.stu && String((p && p.student) || '') !== String(HY.stu)) return false;
+        if (HY.grade && (hyGradeOf(p) || '학년 미등록') !== HY.grade) return false;
+        return true;
+      });
       var absent = rows.filter(function (p) { return p.absent || p.fill === '결석'; });
       var nofill = rows.filter(function (p) { return !(p.absent || p.fill === '결석'); });
       var noscore = rows.filter(function (p) { return p.status !== '채점완료'; });
@@ -5531,6 +5592,23 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     /* ── 2026-12-04 (지희 님 확정) 여러 장 골라 한꺼번에 처리 ─────────────────
        · 줄마다 체크박스로 고르고 [선택 일반 삭제] 또는 [선택 공통 코멘트].
        · GAS 가 w62HySkipMany / w62CommentSaveMany 를 아직 모르면 예전 함수를 한 장씩 이어서 부른다. */
+    /* 2026-12-13: 지금 화면에 보이는 문제지 — 「보이는 것 모두 선택」과 [일괄 삭제]가 같은 기준을 쓴다.
+       모아보기 판이면 판에 그려진 줄(hyPaintBoard 가 HY.boardRows 에 둔다),
+       목록이면 목록과 같은 조건(hyRowVisible + 학년 칩). */
+    function hyVisibleNow() {
+      if (HY.boardOn) return (HY.boardRows || []).slice();
+      return (HY.papers || []).filter(function (p) {
+        if (!hyRowVisible(p)) return false;
+        if (HY.grade && (hyGradeOf(p) || '학년 미등록') !== HY.grade) return false;
+        return true;
+      });
+    }
+    /* 고른 것 중 화면에 보이는 것만 — 필터 밖(안 보이는) 줄은 일괄 삭제에서 빼다 */
+    function hySelVisibleCards() {
+      var vis = {};
+      hyVisibleNow().forEach(function (p) { if (p) vis[String(p.card)] = true; });
+      return hySelCards().filter(function (c) { return vis[String(c)]; });
+    }
     function hySelCards() {
       var out = [];
       Object.keys(HY.sel || {}).forEach(function (c) { if (HY.sel[c]) out.push(c); });
@@ -5542,10 +5620,15 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       return Object.keys(by).map(function (k) { return by[k]; });
     }
     function hyPaintSel() {
-      var cards = hySelCards();
+      var cards = hySelVisibleCards();   /* 2026-12-13: 화면에 보이는 것만 센다 */
       var n = cards.length;
+      var hiddenN = hySelCards().length - n;   /* 필터 밖에서 골라 둔 장수(안내만) */
       /* 2026-12-05: 목록 위 [일괄 삭제] 줄과 장수도 함께 맞춘다 */
-      if (hyBulkCnt) { hyBulkCnt.textContent = '선택 ' + n + '장'; hyBulkCnt.className = 'wb-pstate' + (n ? ' wait' : ''); }
+      if (hyBulkCnt) {
+        hyBulkCnt.textContent = '선택 ' + n + '장'
+          + (hiddenN ? ' · 화면 밖 ' + hiddenN + '장' : '');
+        hyBulkCnt.className = 'wb-pstate' + (n ? ' wait' : '');
+      }
       if (hyBulkDel) {
         hyBulkDel.disabled = !n;
         hyBulkDel.textContent = '🗑 일괄 삭제' + (n ? ' ' + n + '장' : '');
@@ -5562,7 +5645,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       hySelBar.appendChild(bNone);
       /* 같은 일을 하는 [일괄 삭제]가 목록 위에 있으므로, 이 칸의 버튼은 예전 이름 그대로 둔다(보조) */
       var bSkip = btn('wb-btn2 ghost', '선택 일반 삭제');
-      bSkip.onclick = function () { hySkipMany(hySelCards(), bSkip); };
+      bSkip.onclick = function () { hySkipMany(hySelVisibleCards(), bSkip); };   /* 2026-12-13: 보이는 것만 */
       hySelBar.appendChild(bSkip);
       var bCmt = btn('wb-btn2 ghost', '선택 공통 코멘트');
       bCmt.onclick = function () { hyBulkCommentBox(); };
@@ -8110,6 +8193,783 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       }).then(function () { St.busy = false; });
     }
 
+    /* ═══════════════ 2026-12-13: 📝 개념 쪽지시험 (1학기 빈칸책자) ═══════════════
+       요청: 유지희 님 측 — 1학기 빈칸책자 답지(5과정 26단원 · 130회차 · 650문항)를 쪽지시험으로.
+       · 화면에 650문항을 내장한다(답지 PDF 26쪽 육안 대조 완료본).
+       · 교사는 학생·과정·단원·회차를 고르고 5문항의 O/X만 눌러 저장한다(문항당 20점 · 100점 만점).
+       · 같은 학생·단원·회차를 다시 보면 1차(초시) / 2차(재시) / N차로 나뉘어 이력이 남는다(덮어쓰지 않음).
+       · 자동 수치: 회차 점수와 80점 통과(✅)/재시(🔄), 「용어·공식 빈칸」/「기본 연산」 정답률 분리,
+         학생별 1학기 단원 진도율과 누적 평균(점수·용어·공식률·기본 연산률).
+       · 라벨 원칙(지희 님 측 지시): 「개념 이해」·「개념 이해도」 같은 표현을 쓰지 않는다.
+         이 시험은 기본 용어·공식을 아예 모르진 않는지 확인하는 「기초 개념 숙지 확인」이고,
+         답지의 [개념] 문항(용어·공식 빈칸·참거짓)은 「용어·공식 빈칸」, [연산]은 「기본 연산」으로 적는다.
+    */
+        var BQ_DATA = {"meta":{"title":"빈칸책자 1학기 쪽지시험 (5과정 26단원 · 130회차 · 650문항)","source":"빈칸책자_답지_학년별1부-6dedb576….pdf (26쪽) · 빈칸책자_1학기_단원표.csv","made":"2026-12-13","kindLabel":{"blank":"용어·공식 빈칸","calc":"기본 연산"},"perRound":5,"pointPerItem":20,"passScore":80,"note":"답지의 [개념] 문항(용어·공식 빈칸, 참·거짓 포함)을 「용어·공식 빈칸」, [연산] 문항을 「기본 연산」으로 표시합니다."},"courses":[{"id":"초5-1","label":"초5-1 · 5학년 1학기","units":[{"no":1,"name":"자연수의 혼합 계산","rounds":[{"round":1,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"앞에서","text":"앞에서"},{"no":2,"tag":"연산","kind":"calc","answer":"30","text":"30"},{"no":3,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"},{"no":4,"tag":"연산","kind":"calc","answer":"3","text":"3"},{"no":5,"tag":"개념","kind":"blank","answer":"곱셈","text":"곱셈"}]},{"round":2,"items":[{"no":1,"tag":"연산","kind":"calc","answer":"22","text":"22"},{"no":2,"tag":"개념","kind":"blank","answer":"나눗셈","text":"나눗셈"},{"no":3,"tag":"개념","kind":"blank","answer":"안","text":"안"},{"no":4,"tag":"연산","kind":"calc","answer":"36","text":"36"},{"no":5,"tag":"개념","kind":"blank","answer":"앞에서","text":"앞에서"}]},{"round":3,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"괄호","text":"괄호"},{"no":2,"tag":"연산","kind":"calc","answer":"60","text":"60"},{"no":3,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"},{"no":4,"tag":"연산","kind":"calc","answer":"9","text":"9"},{"no":5,"tag":"개념","kind":"blank","answer":"달라질","text":"달라질"}]},{"round":4,"items":[{"no":1,"tag":"연산","kind":"calc","answer":"16","text":"16"},{"no":2,"tag":"개념","kind":"blank","answer":"곱셈","text":"곱셈"},{"no":3,"tag":"개념","kind":"blank","answer":"곱셈","text":"곱셈"},{"no":4,"tag":"연산","kind":"calc","answer":"17","text":"17"},{"no":5,"tag":"개념","kind":"blank","answer":"먼저","text":"먼저"}]},{"round":5,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"괄호","text":"괄호"},{"no":2,"tag":"연산","kind":"calc","answer":"20","text":"20"},{"no":3,"tag":"개념","kind":"blank","answer":"3","text":"3"},{"no":4,"tag":"연산","kind":"calc","answer":"21","text":"21"},{"no":5,"tag":"개념","kind":"blank","answer":"5","text":"5"}]}]},{"no":2,"name":"약수와 배수","rounds":[{"round":1,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"약수","text":"약수"},{"no":2,"tag":"연산","kind":"calc","answer":"24","text":"24"},{"no":3,"tag":"개념","kind":"blank","answer":"배수","text":"배수"},{"no":4,"tag":"연산","kind":"calc","answer":"28","text":"28"},{"no":5,"tag":"개념","kind":"blank","answer":"약수","text":"약수"}]},{"round":2,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"공약수","text":"공약수"},{"no":2,"tag":"연산","kind":"calc","answer":"6","text":"6"},{"no":3,"tag":"개념","kind":"blank","answer":"최대공약수","text":"최대공약수"},{"no":4,"tag":"연산","kind":"calc","answer":"6","text":"6"},{"no":5,"tag":"개념","kind":"blank","answer":"정답: 참 (참에 동그라미)","text":"참","tf":"참"}]},{"round":3,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"공배수","text":"공배수"},{"no":2,"tag":"연산","kind":"calc","answer":"12","text":"12"},{"no":3,"tag":"개념","kind":"blank","answer":"최소공배수","text":"최소공배수"},{"no":4,"tag":"연산","kind":"calc","answer":"36","text":"36"},{"no":5,"tag":"개념","kind":"blank","answer":"없다","text":"없다"}]},{"round":4,"items":[{"no":1,"tag":"연산","kind":"calc","answer":"8","text":"8"},{"no":2,"tag":"개념","kind":"blank","answer":"공약수","text":"공약수"},{"no":3,"tag":"개념","kind":"blank","answer":"공배수","text":"공배수"},{"no":4,"tag":"연산","kind":"calc","answer":"24","text":"24"},{"no":5,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"}]},{"round":5,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"1","text":"1"},{"no":2,"tag":"연산","kind":"calc","answer":"5","text":"5"},{"no":3,"tag":"개념","kind":"blank","answer":"최대공약수","text":"최대공약수"},{"no":4,"tag":"연산","kind":"calc","answer":"36","text":"36"},{"no":5,"tag":"개념","kind":"blank","answer":"최소공배수","text":"최소공배수"}]}]},{"no":3,"name":"규칙과 대응","rounds":[{"round":1,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"대응","text":"대응"},{"no":2,"tag":"연산","kind":"calc","answer":"12","text":"12"},{"no":3,"tag":"개념","kind":"blank","answer":"규칙","text":"규칙"},{"no":4,"tag":"연산","kind":"calc","answer":"20","text":"20"},{"no":5,"tag":"개념","kind":"blank","answer":"기호","text":"기호"}]},{"round":2,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"쉽게","text":"쉽게"},{"no":2,"tag":"연산","kind":"calc","answer":"28","text":"28"},{"no":3,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"},{"no":4,"tag":"연산","kind":"calc","answer":"15","text":"15"},{"no":5,"tag":"개념","kind":"blank","answer":"3","text":"3"}]},{"round":3,"items":[{"no":1,"tag":"연산","kind":"calc","answer":"11","text":"11"},{"no":2,"tag":"개념","kind":"blank","answer":"더한","text":"더한"},{"no":3,"tag":"개념","kind":"blank","answer":"4","text":"4"},{"no":4,"tag":"연산","kind":"calc","answer":"20","text":"20"},{"no":5,"tag":"개념","kind":"blank","answer":"규칙","text":"규칙"}]},{"round":4,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"똑같이","text":"똑같이"},{"no":2,"tag":"연산","kind":"calc","answer":"12","text":"12"},{"no":3,"tag":"개념","kind":"blank","answer":"열","text":"열"},{"no":4,"tag":"연산","kind":"calc","answer":"2400","text":"2400"},{"no":5,"tag":"개념","kind":"blank","answer":"정답: 참 (참에 동그라미)","text":"참","tf":"참"}]},{"round":5,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"쉽게","text":"쉽게"},{"no":2,"tag":"연산","kind":"calc","answer":"32","text":"32"},{"no":3,"tag":"개념","kind":"blank","answer":"대응","text":"대응"},{"no":4,"tag":"연산","kind":"calc","answer":"23","text":"23"},{"no":5,"tag":"개념","kind":"blank","answer":"크다","text":"크다"}]}]},{"no":4,"name":"약분과 통분","rounds":[{"round":1,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"같은","text":"같은"},{"no":2,"tag":"연산","kind":"calc","answer":"3/4","text":"3/4"},{"no":3,"tag":"개념","kind":"blank","answer":"약분","text":"약분"},{"no":4,"tag":"연산","kind":"calc","answer":"6/15","text":"6/15"},{"no":5,"tag":"개념","kind":"blank","answer":"기약분수","text":"기약분수"}]},{"round":2,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"통분","text":"통분"},{"no":2,"tag":"연산","kind":"calc","answer":"12","text":"12"},{"no":3,"tag":"개념","kind":"blank","answer":"공통분모","text":"공통분모"},{"no":4,"tag":"연산","kind":"calc","answer":"9","text":"9"},{"no":5,"tag":"개념","kind":"blank","answer":"최소공배수","text":"최소공배수"}]},{"round":3,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"통분","text":"통분"},{"no":2,"tag":"연산","kind":"calc","answer":"7/8","text":"7/8"},{"no":3,"tag":"개념","kind":"blank","answer":"작다","text":"작다"},{"no":4,"tag":"연산","kind":"calc","answer":"2/3","text":"2/3"},{"no":5,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"}]},{"round":4,"items":[{"no":1,"tag":"연산","kind":"calc","answer":"4/6","text":"4/6"},{"no":2,"tag":"개념","kind":"blank","answer":"공약수","text":"공약수"},{"no":3,"tag":"개념","kind":"blank","answer":"같은","text":"같은"},{"no":4,"tag":"연산","kind":"calc","answer":"35","text":"35"},{"no":5,"tag":"개념","kind":"blank","answer":"1","text":"1"}]},{"round":5,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"변하지","text":"변하지"},{"no":2,"tag":"연산","kind":"calc","answer":"15/18","text":"15/18"},{"no":3,"tag":"개념","kind":"blank","answer":"정답: 참 (참에 동그라미)","text":"참","tf":"참"},{"no":4,"tag":"연산","kind":"calc","answer":"2/3","text":"2/3"},{"no":5,"tag":"개념","kind":"blank","answer":"쉽게","text":"쉽게"}]}]},{"no":5,"name":"분수의 덧셈과 뺄셈","rounds":[{"round":1,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"통분","text":"통분"},{"no":2,"tag":"연산","kind":"calc","answer":"7/12","text":"7/12"},{"no":3,"tag":"개념","kind":"blank","answer":"그대로","text":"그대로"},{"no":4,"tag":"연산","kind":"calc","answer":"3/8","text":"3/8"},{"no":5,"tag":"개념","kind":"blank","answer":"기약분수","text":"기약분수"}]},{"round":2,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"분수","text":"분수"},{"no":2,"tag":"연산","kind":"calc","answer":"3과 7/12","text":"3과 7/12"},{"no":3,"tag":"개념","kind":"blank","answer":"올려","text":"올려"},{"no":4,"tag":"연산","kind":"calc","answer":"1과 7/15","text":"1과 7/15"},{"no":5,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"}]},{"round":3,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"빌려","text":"빌려"},{"no":2,"tag":"연산","kind":"calc","answer":"1과 7/12","text":"1과 7/12"},{"no":3,"tag":"개념","kind":"blank","answer":"분수","text":"분수"},{"no":4,"tag":"연산","kind":"calc","answer":"13/24","text":"13/24"},{"no":5,"tag":"개념","kind":"blank","answer":"통분","text":"통분"}]},{"round":4,"items":[{"no":1,"tag":"연산","kind":"calc","answer":"4과 7/12","text":"4과 7/12"},{"no":2,"tag":"개념","kind":"blank","answer":"합","text":"합"},{"no":3,"tag":"개념","kind":"blank","answer":"약분","text":"약분"},{"no":4,"tag":"연산","kind":"calc","answer":"2와 5/8","text":"2와 5/8"},{"no":5,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"}]},{"round":5,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"최소공배수","text":"최소공배수"},{"no":2,"tag":"연산","kind":"calc","answer":"1과 7/10","text":"1과 7/10"},{"no":3,"tag":"개념","kind":"blank","answer":"+","text":"+"},{"no":4,"tag":"연산","kind":"calc","answer":"23/36","text":"23/36"},{"no":5,"tag":"개념","kind":"blank","answer":"어림해","text":"어림해"}]}]},{"no":6,"name":"다각형의 둘레와 넓이","rounds":[{"round":1,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"둘레","text":"둘레"},{"no":2,"tag":"연산","kind":"calc","answer":"30","text":"30"},{"no":3,"tag":"개념","kind":"blank","answer":"변","text":"변"},{"no":4,"tag":"연산","kind":"calc","answer":"26","text":"26"},{"no":5,"tag":"개념","kind":"blank","answer":"정사각형","text":"정사각형"}]},{"round":2,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"세로","text":"세로"},{"no":2,"tag":"연산","kind":"calc","answer":"36","text":"36"},{"no":3,"tag":"개념","kind":"blank","answer":"곱","text":"곱"},{"no":4,"tag":"연산","kind":"calc","answer":"49","text":"49"},{"no":5,"tag":"개념","kind":"blank","answer":"2","text":"2"}]},{"round":3,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"높이","text":"높이"},{"no":2,"tag":"연산","kind":"calc","answer":"60","text":"60"},{"no":3,"tag":"개념","kind":"blank","answer":"수직","text":"수직"},{"no":4,"tag":"연산","kind":"calc","answer":"40","text":"40"},{"no":5,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"}]},{"round":4,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"2","text":"2"},{"no":2,"tag":"연산","kind":"calc","answer":"30","text":"30"},{"no":3,"tag":"개념","kind":"blank","answer":"2","text":"2"},{"no":4,"tag":"연산","kind":"calc","answer":"42","text":"42"},{"no":5,"tag":"개념","kind":"blank","answer":"2","text":"2"}]},{"round":5,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"정사각형","text":"정사각형"},{"no":2,"tag":"연산","kind":"calc","answer":"24","text":"24"},{"no":3,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"},{"no":4,"tag":"연산","kind":"calc","answer":"24","text":"24"},{"no":5,"tag":"개념","kind":"blank","answer":"절반","text":"절반"}]}]}]},{"id":"초6-1","label":"초6-1 · 6학년 1학기","units":[{"no":1,"name":"분수의 나눗셈","rounds":[{"round":1,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"분자","text":"분자"},{"no":2,"tag":"개념","kind":"blank","answer":"곱","text":"곱"},{"no":3,"tag":"개념","kind":"blank","answer":"가","text":"가"},{"no":4,"tag":"연산","kind":"calc","answer":"5/8","text":"5/8"},{"no":5,"tag":"연산","kind":"calc","answer":"1/4","text":"1/4"}]},{"round":2,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"분자","text":"분자"},{"no":2,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"},{"no":3,"tag":"개념","kind":"blank","answer":"나누는","text":"나누는"},{"no":4,"tag":"연산","kind":"calc","answer":"7/5","text":"7/5"},{"no":5,"tag":"연산","kind":"calc","answer":"1/6","text":"1/6"}]},{"round":3,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"1/2","text":"1/2"},{"no":2,"tag":"개념","kind":"blank","answer":"작아","text":"작아"},{"no":3,"tag":"개념","kind":"blank","answer":"나눗","text":"나눗"},{"no":4,"tag":"연산","kind":"calc","answer":"1/3","text":"1/3"},{"no":5,"tag":"연산","kind":"calc","answer":"3/4","text":"3/4"}]},{"round":4,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"약분","text":"약분"},{"no":2,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"},{"no":3,"tag":"개념","kind":"blank","answer":"작아","text":"작아"},{"no":4,"tag":"연산","kind":"calc","answer":"2/9","text":"2/9"},{"no":5,"tag":"연산","kind":"calc","answer":"3/5","text":"3/5"}]},{"round":5,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"분모","text":"분모"},{"no":2,"tag":"개념","kind":"blank","answer":"대","text":"대"},{"no":3,"tag":"개념","kind":"blank","answer":"그 분수(나누어지는 수)","text":"그 분수(나누어지는 수)"},{"no":4,"tag":"연산","kind":"calc","answer":"2/7","text":"2/7"},{"no":5,"tag":"연산","kind":"calc","answer":"1/5","text":"1/5"}]}]},{"no":2,"name":"각기둥과 각뿔","rounds":[{"round":1,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"밑면","text":"밑면"},{"no":2,"tag":"개념","kind":"blank","answer":"직사각형","text":"직사각형"},{"no":3,"tag":"개념","kind":"blank","answer":"꼭짓점","text":"꼭짓점"},{"no":4,"tag":"연산","kind":"calc","answer":"5","text":"5"},{"no":5,"tag":"연산","kind":"calc","answer":"8","text":"8"}]},{"round":2,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"밑면","text":"밑면"},{"no":2,"tag":"개념","kind":"blank","answer":"2","text":"2"},{"no":3,"tag":"개념","kind":"blank","answer":"정답: 참 (참에 동그라미)","text":"참","tf":"참"},{"no":4,"tag":"연산","kind":"calc","answer":"10","text":"10"},{"no":5,"tag":"연산","kind":"calc","answer":"7","text":"7"}]},{"round":3,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"전개도","text":"전개도"},{"no":2,"tag":"개념","kind":"blank","answer":"높이","text":"높이"},{"no":3,"tag":"개념","kind":"blank","answer":"1","text":"1"},{"no":4,"tag":"연산","kind":"calc","answer":"12","text":"12"},{"no":5,"tag":"연산","kind":"calc","answer":"4","text":"4"}]},{"round":4,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"변","text":"변"},{"no":2,"tag":"개념","kind":"blank","answer":"같다","text":"같다"},{"no":3,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"},{"no":4,"tag":"연산","kind":"calc","answer":"9","text":"9"},{"no":5,"tag":"연산","kind":"calc","answer":"10","text":"10"}]},{"round":5,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"옆면","text":"옆면"},{"no":2,"tag":"개념","kind":"blank","answer":"입체","text":"입체"},{"no":3,"tag":"개념","kind":"blank","answer":"오각","text":"오각"},{"no":4,"tag":"연산","kind":"calc","answer":"12","text":"12"},{"no":5,"tag":"연산","kind":"calc","answer":"16","text":"16"}]}]},{"no":3,"name":"소수의 나눗셈","rounds":[{"round":1,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"소수점","text":"소수점"},{"no":2,"tag":"개념","kind":"blank","answer":"0","text":"0"},{"no":3,"tag":"개념","kind":"blank","answer":"곱","text":"곱"},{"no":4,"tag":"연산","kind":"calc","answer":"1.2","text":"1.2"},{"no":5,"tag":"연산","kind":"calc","answer":"3.5","text":"3.5"}]},{"round":2,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"둘","text":"둘"},{"no":2,"tag":"개념","kind":"blank","answer":"소수점","text":"소수점"},{"no":3,"tag":"개념","kind":"blank","answer":"정답: 참 (참에 동그라미)","text":"참","tf":"참"},{"no":4,"tag":"연산","kind":"calc","answer":"0.9","text":"0.9"},{"no":5,"tag":"연산","kind":"calc","answer":"3.25","text":"3.25"}]},{"round":3,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"자연","text":"자연"},{"no":2,"tag":"개념","kind":"blank","answer":"버","text":"버"},{"no":3,"tag":"개념","kind":"blank","answer":"0","text":"0"},{"no":4,"tag":"연산","kind":"calc","answer":"0.49","text":"0.49"},{"no":5,"tag":"연산","kind":"calc","answer":"2.1","text":"2.1"}]},{"round":4,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"소수","text":"소수"},{"no":2,"tag":"개념","kind":"blank","answer":"올","text":"올"},{"no":3,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"},{"no":4,"tag":"연산","kind":"calc","answer":"0.375","text":"0.375"},{"no":5,"tag":"연산","kind":"calc","answer":"4.2","text":"4.2"}]},{"round":5,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"0","text":"0"},{"no":2,"tag":"개념","kind":"blank","answer":"어림","text":"어림"},{"no":3,"tag":"개념","kind":"blank","answer":"나눗","text":"나눗"},{"no":4,"tag":"연산","kind":"calc","answer":"0.75","text":"0.75"},{"no":5,"tag":"연산","kind":"calc","answer":"1.67","text":"1.67"}]}]},{"no":4,"name":"비와 비율","rounds":[{"round":1,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"비","text":"비"},{"no":2,"tag":"개념","kind":"blank","answer":"기준","text":"기준"},{"no":3,"tag":"개념","kind":"blank","answer":"기준","text":"기준"},{"no":4,"tag":"연산","kind":"calc","answer":"3/5","text":"3/5"},{"no":5,"tag":"연산","kind":"calc","answer":"40","text":"40"}]},{"round":2,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"%","text":"%"},{"no":2,"tag":"개념","kind":"blank","answer":"전","text":"전"},{"no":3,"tag":"개념","kind":"blank","answer":"정답: 참 (참에 동그라미)","text":"참","tf":"참"},{"no":4,"tag":"연산","kind":"calc","answer":"25","text":"25"},{"no":5,"tag":"연산","kind":"calc","answer":"40","text":"40"}]},{"round":3,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"크다","text":"크다"},{"no":2,"tag":"개념","kind":"blank","answer":"100","text":"100"},{"no":3,"tag":"개념","kind":"blank","answer":"정가","text":"정가"},{"no":4,"tag":"연산","kind":"calc","answer":"0.4","text":"0.4"},{"no":5,"tag":"연산","kind":"calc","answer":"140","text":"140"}]},{"round":4,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"순서","text":"순서"},{"no":2,"tag":"개념","kind":"blank","answer":"백분","text":"백분"},{"no":3,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"},{"no":4,"tag":"연산","kind":"calc","answer":"30","text":"30"},{"no":5,"tag":"연산","kind":"calc","answer":"75","text":"75"}]},{"round":5,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"분모","text":"분모"},{"no":2,"tag":"개념","kind":"blank","answer":"같다","text":"같다"},{"no":3,"tag":"개념","kind":"blank","answer":"성공","text":"성공"},{"no":4,"tag":"연산","kind":"calc","answer":"80","text":"80"},{"no":5,"tag":"연산","kind":"calc","answer":"1000","text":"1000"}]}]},{"no":5,"name":"여러 가지 그래프","rounds":[{"round":1,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"띠","text":"띠"},{"no":2,"tag":"개념","kind":"blank","answer":"원","text":"원"},{"no":3,"tag":"개념","kind":"blank","answer":"100","text":"100"},{"no":4,"tag":"연산","kind":"calc","answer":"30","text":"30"},{"no":5,"tag":"연산","kind":"calc","answer":"50","text":"50"}]},{"round":2,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"비율","text":"비율"},{"no":2,"tag":"개념","kind":"blank","answer":"넓다","text":"넓다"},{"no":3,"tag":"개념","kind":"blank","answer":"정답: 참 (참에 동그라미)","text":"참","tf":"참"},{"no":4,"tag":"연산","kind":"calc","answer":"20","text":"20"},{"no":5,"tag":"연산","kind":"calc","answer":"40","text":"40"}]},{"round":3,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"넓어","text":"넓어"},{"no":2,"tag":"개념","kind":"blank","answer":"대상","text":"대상"},{"no":3,"tag":"개념","kind":"blank","answer":"띠","text":"띠"},{"no":4,"tag":"연산","kind":"calc","answer":"30","text":"30"},{"no":5,"tag":"연산","kind":"calc","answer":"200","text":"200"}]},{"round":4,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"짧다","text":"짧다"},{"no":2,"tag":"개념","kind":"blank","answer":"기타","text":"기타"},{"no":3,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"},{"no":4,"tag":"연산","kind":"calc","answer":"60","text":"60"},{"no":5,"tag":"연산","kind":"calc","answer":"40","text":"40"}]},{"round":5,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"쉽다(편하다)","text":"쉽다(편하다)"},{"no":2,"tag":"개념","kind":"blank","answer":"50","text":"50"},{"no":3,"tag":"개념","kind":"blank","answer":"비교","text":"비교"},{"no":4,"tag":"연산","kind":"calc","answer":"45","text":"45"},{"no":5,"tag":"연산","kind":"calc","answer":"40","text":"40"}]}]},{"no":6,"name":"직육면체의 부피와 겉넓이","rounds":[{"round":1,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"부피","text":"부피"},{"no":2,"tag":"개념","kind":"blank","answer":"높이","text":"높이"},{"no":3,"tag":"개념","kind":"blank","answer":"겉넓이","text":"겉넓이"},{"no":4,"tag":"연산","kind":"calc","answer":"24","text":"24"},{"no":5,"tag":"연산","kind":"calc","answer":"27","text":"27"}]},{"round":2,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"1","text":"1"},{"no":2,"tag":"개념","kind":"blank","answer":"같다(합동이다)","text":"같다(합동이다)"},{"no":3,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"},{"no":4,"tag":"연산","kind":"calc","answer":"24","text":"24"},{"no":5,"tag":"연산","kind":"calc","answer":"30","text":"30"}]},{"round":3,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"1000000","text":"1000000"},{"no":2,"tag":"개념","kind":"blank","answer":"높이","text":"높이"},{"no":3,"tag":"개념","kind":"blank","answer":"m","text":"m"},{"no":4,"tag":"연산","kind":"calc","answer":"52","text":"52"},{"no":5,"tag":"연산","kind":"calc","answer":"100","text":"100"}]},{"round":4,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"6","text":"6"},{"no":2,"tag":"개념","kind":"blank","answer":"m","text":"m"},{"no":3,"tag":"개념","kind":"blank","answer":"정답: 참 (참에 동그라미)","text":"참","tf":"참"},{"no":4,"tag":"연산","kind":"calc","answer":"150","text":"150"},{"no":5,"tag":"연산","kind":"calc","answer":"72","text":"72"}]},{"round":5,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"같다","text":"같다"},{"no":2,"tag":"개념","kind":"blank","answer":"전개","text":"전개"},{"no":3,"tag":"개념","kind":"blank","answer":"밑","text":"밑"},{"no":4,"tag":"연산","kind":"calc","answer":"5","text":"5"},{"no":5,"tag":"연산","kind":"calc","answer":"42","text":"42"}]}]}]},{"id":"중1-1","label":"중1-1 · 중1 1학기","units":[{"no":1,"name":"소인수분해","rounds":[{"round":1,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"소","text":"소"},{"no":2,"tag":"개념","kind":"blank","answer":"3","text":"3"},{"no":3,"tag":"개념","kind":"blank","answer":"지수","text":"지수"},{"no":4,"tag":"연산","kind":"calc","answer":"2","text":"2"},{"no":5,"tag":"연산","kind":"calc","answer":"6","text":"6"}]},{"round":2,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"아니다","text":"아니다"},{"no":2,"tag":"개념","kind":"blank","answer":"소인수","text":"소인수"},{"no":3,"tag":"개념","kind":"blank","answer":"최대공약수","text":"최대공약수"},{"no":4,"tag":"연산","kind":"calc","answer":"40","text":"40"},{"no":5,"tag":"연산","kind":"calc","answer":"24","text":"24"}]},{"round":3,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"1","text":"1"},{"no":2,"tag":"개념","kind":"blank","answer":"3","text":"3"},{"no":3,"tag":"개념","kind":"blank","answer":"정답: 참 (참에 동그라미)","text":"참","tf":"참"},{"no":4,"tag":"연산","kind":"calc","answer":"2","text":"2"},{"no":5,"tag":"연산","kind":"calc","answer":"6","text":"6"}]},{"round":4,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"작은","text":"작은"},{"no":2,"tag":"개념","kind":"blank","answer":"곱","text":"곱"},{"no":3,"tag":"개념","kind":"blank","answer":"최소공배수","text":"최소공배수"},{"no":4,"tag":"연산","kind":"calc","answer":"14","text":"14"},{"no":5,"tag":"연산","kind":"calc","answer":"45","text":"45"}]},{"round":5,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"},{"no":2,"tag":"개념","kind":"blank","answer":"1","text":"1"},{"no":3,"tag":"개념","kind":"blank","answer":"배수","text":"배수"},{"no":4,"tag":"연산","kind":"calc","answer":"2^3 × 3^2","text":"2³ × 3²"},{"no":5,"tag":"연산","kind":"calc","answer":"864","text":"864"}]}]},{"no":2,"name":"정수와 유리수","rounds":[{"round":1,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"양수","text":"양수"},{"no":2,"tag":"개념","kind":"blank","answer":"정수","text":"정수"},{"no":3,"tag":"개념","kind":"blank","answer":"절댓값","text":"절댓값"},{"no":4,"tag":"연산","kind":"calc","answer":"+4","text":"+4"},{"no":5,"tag":"연산","kind":"calc","answer":"-3","text":"-3"}]},{"round":2,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"유리","text":"유리"},{"no":2,"tag":"개념","kind":"blank","answer":"크다","text":"크다"},{"no":3,"tag":"개념","kind":"blank","answer":"역수","text":"역수"},{"no":4,"tag":"연산","kind":"calc","answer":"-12","text":"-12"},{"no":5,"tag":"연산","kind":"calc","answer":"+4","text":"+4"}]},{"round":3,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"a","text":"a"},{"no":2,"tag":"개념","kind":"blank","answer":"정답: 참 (참에 동그라미)","text":"참","tf":"참"},{"no":3,"tag":"개념","kind":"blank","answer":"반대","text":"반대"},{"no":4,"tag":"연산","kind":"calc","answer":"4","text":"4"},{"no":5,"tag":"연산","kind":"calc","answer":"-4","text":"-4"}]},{"round":4,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"c","text":"c"},{"no":2,"tag":"개념","kind":"blank","answer":"양","text":"양"},{"no":3,"tag":"개념","kind":"blank","answer":"덧","text":"덧"},{"no":4,"tag":"연산","kind":"calc","answer":"1/4","text":"1/4"},{"no":5,"tag":"연산","kind":"calc","answer":"-3/2","text":"-3/2"}]},{"round":5,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"작다","text":"작다"},{"no":2,"tag":"개념","kind":"blank","answer":"정답: 참 (참에 동그라미)","text":"참","tf":"참"},{"no":3,"tag":"개념","kind":"blank","answer":"c","text":"c"},{"no":4,"tag":"연산","kind":"calc","answer":"-10","text":"-10"},{"no":5,"tag":"연산","kind":"calc","answer":"2","text":"2"}]}]},{"no":3,"name":"문자와 식","rounds":[{"round":1,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"숫자","text":"숫자"},{"no":2,"tag":"개념","kind":"blank","answer":"항","text":"항"},{"no":3,"tag":"개념","kind":"blank","answer":"계수","text":"계수"},{"no":4,"tag":"연산","kind":"calc","answer":"3a","text":"3a"},{"no":5,"tag":"연산","kind":"calc","answer":"-5","text":"-5"}]},{"round":2,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"상수","text":"상수"},{"no":2,"tag":"개념","kind":"blank","answer":"차수","text":"차수"},{"no":3,"tag":"개념","kind":"blank","answer":"동류","text":"동류"},{"no":4,"tag":"연산","kind":"calc","answer":"7x","text":"7x"},{"no":5,"tag":"연산","kind":"calc","answer":"3x - 6","text":"3x - 6"}]},{"round":3,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"일차","text":"일차"},{"no":2,"tag":"개념","kind":"blank","answer":"5","text":"5"},{"no":3,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"},{"no":4,"tag":"연산","kind":"calc","answer":"2x - 3","text":"2x - 3"},{"no":5,"tag":"연산","kind":"calc","answer":"5","text":"5"}]},{"round":4,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"a","text":"a"},{"no":2,"tag":"개념","kind":"blank","answer":"값","text":"값"},{"no":3,"tag":"개념","kind":"blank","answer":"바뀐다","text":"바뀐다"},{"no":4,"tag":"연산","kind":"calc","answer":"3x - 5","text":"3x - 5"},{"no":5,"tag":"연산","kind":"calc","answer":"-1","text":"-1"}]},{"round":5,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"정리","text":"정리"},{"no":2,"tag":"개념","kind":"blank","answer":"단항","text":"단항"},{"no":3,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"},{"no":4,"tag":"연산","kind":"calc","answer":"x + 8","text":"x + 8"},{"no":5,"tag":"연산","kind":"calc","answer":"5x/6","text":"5x/6"}]}]},{"no":4,"name":"일차방정식","rounds":[{"round":1,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"등식","text":"등식"},{"no":2,"tag":"개념","kind":"blank","answer":"방정식","text":"방정식"},{"no":3,"tag":"개념","kind":"blank","answer":"항등식","text":"항등식"},{"no":4,"tag":"연산","kind":"calc","answer":"7","text":"7"},{"no":5,"tag":"연산","kind":"calc","answer":"6","text":"6"}]},{"round":2,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"성립한다","text":"성립한다"},{"no":2,"tag":"개념","kind":"blank","answer":"이항","text":"이항"},{"no":3,"tag":"개념","kind":"blank","answer":"0","text":"0"},{"no":4,"tag":"연산","kind":"calc","answer":"6","text":"6"},{"no":5,"tag":"연산","kind":"calc","answer":"9","text":"9"}]},{"round":3,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"푼다","text":"푼다"},{"no":2,"tag":"개념","kind":"blank","answer":"정답: 참 (참에 동그라미)","text":"참","tf":"참"},{"no":3,"tag":"개념","kind":"blank","answer":"성립한다","text":"성립한다"},{"no":4,"tag":"연산","kind":"calc","answer":"4","text":"4"},{"no":5,"tag":"연산","kind":"calc","answer":"5","text":"5"}]},{"round":4,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"미지수","text":"미지수"},{"no":2,"tag":"개념","kind":"blank","answer":"정수","text":"정수"},{"no":3,"tag":"개념","kind":"blank","answer":"최소공배수","text":"최소공배수"},{"no":4,"tag":"연산","kind":"calc","answer":"4","text":"4"},{"no":5,"tag":"연산","kind":"calc","answer":"6","text":"6"}]},{"round":5,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"},{"no":2,"tag":"개념","kind":"blank","answer":"같아진다","text":"같아진다"},{"no":3,"tag":"개념","kind":"blank","answer":"시간","text":"시간"},{"no":4,"tag":"연산","kind":"calc","answer":"12","text":"12"},{"no":5,"tag":"연산","kind":"calc","answer":"7","text":"7"}]}]},{"no":5,"name":"좌표평면과 그래프","rounds":[{"round":1,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"x","text":"x"},{"no":2,"tag":"개념","kind":"blank","answer":"원점","text":"원점"},{"no":3,"tag":"개념","kind":"blank","answer":"y","text":"y"},{"no":4,"tag":"연산","kind":"calc","answer":"2","text":"2"},{"no":5,"tag":"연산","kind":"calc","answer":"10","text":"10"}]},{"round":2,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"x","text":"x"},{"no":2,"tag":"개념","kind":"blank","answer":"0","text":"0"},{"no":3,"tag":"개념","kind":"blank","answer":"일정","text":"일정"},{"no":4,"tag":"연산","kind":"calc","answer":"4","text":"4"},{"no":5,"tag":"연산","kind":"calc","answer":"4","text":"4"}]},{"round":3,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"사분면","text":"사분면"},{"no":2,"tag":"개념","kind":"blank","answer":"원점","text":"원점"},{"no":3,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"},{"no":4,"tag":"연산","kind":"calc","answer":"6","text":"6"},{"no":5,"tag":"연산","kind":"calc","answer":"-4","text":"-4"}]},{"round":4,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"증가","text":"증가"},{"no":2,"tag":"개념","kind":"blank","answer":"증가","text":"증가"},{"no":3,"tag":"개념","kind":"blank","answer":"3","text":"3"},{"no":4,"tag":"연산","kind":"calc","answer":"3","text":"3"},{"no":5,"tag":"연산","kind":"calc","answer":"20","text":"20"}]},{"round":5,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"y","text":"y"},{"no":2,"tag":"개념","kind":"blank","answer":"1/2","text":"1/2"},{"no":3,"tag":"개념","kind":"blank","answer":"정답: 참 (참에 동그라미)","text":"참","tf":"참"},{"no":4,"tag":"연산","kind":"calc","answer":"3","text":"3"},{"no":5,"tag":"연산","kind":"calc","answer":"-6","text":"-6"}]}]}]},{"id":"중2-1","label":"중2-1 · 중2 1학기","units":[{"no":1,"name":"유리수와 순환소수","rounds":[{"round":1,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"순환","text":"순환"},{"no":2,"tag":"연산","kind":"calc","answer":"0.12","text":"0.12"},{"no":3,"tag":"개념","kind":"blank","answer":"유한","text":"유한"},{"no":4,"tag":"개념","kind":"blank","answer":"45","text":"45"},{"no":5,"tag":"연산","kind":"calc","answer":"4/9","text":"4/9"}]},{"round":2,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"유한","text":"유한"},{"no":2,"tag":"개념","kind":"blank","answer":"처음, 끝","text":"처음, 끝"},{"no":3,"tag":"연산","kind":"calc","answer":"5/33","text":"5/33"},{"no":4,"tag":"개념","kind":"blank","answer":"유리","text":"유리"},{"no":5,"tag":"연산","kind":"calc","answer":"0.3̇6̇","text":"0.3̇6̇","note":"순환소수 · 순환마디 36 (0.3636…)"}]},{"round":3,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"순환","text":"순환"},{"no":2,"tag":"연산","kind":"calc","answer":"9/25","text":"9/25"},{"no":3,"tag":"개념","kind":"blank","answer":"990","text":"990"},{"no":4,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"},{"no":5,"tag":"연산","kind":"calc","answer":"4/15","text":"4/15"}]},{"round":4,"items":[{"no":1,"tag":"연산","kind":"calc","answer":"4","text":"4"},{"no":2,"tag":"개념","kind":"blank","answer":"소거","text":"소거"},{"no":3,"tag":"개념","kind":"blank","answer":"0","text":"0"},{"no":4,"tag":"연산","kind":"calc","answer":"4/3","text":"4/3"},{"no":5,"tag":"개념","kind":"blank","answer":"2","text":"2"}]},{"round":5,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"유한","text":"유한"},{"no":2,"tag":"연산","kind":"calc","answer":">","text":">"},{"no":3,"tag":"개념","kind":"blank","answer":"유리","text":"유리"},{"no":4,"tag":"개념","kind":"blank","answer":"무한","text":"무한"},{"no":5,"tag":"연산","kind":"calc","answer":"4/45","text":"4/45"}]}]},{"no":2,"name":"식의 계산","rounds":[{"round":1,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"n − m","text":"n − m"},{"no":2,"tag":"개념","kind":"blank","answer":"더","text":"더"},{"no":3,"tag":"개념","kind":"blank","answer":"계수","text":"계수"},{"no":4,"tag":"연산","kind":"calc","answer":"−12, 3","text":"−12, 3"},{"no":5,"tag":"연산","kind":"calc","answer":"−2x + 5","text":"−2x + 5"}]},{"round":2,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"상수","text":"상수"},{"no":2,"tag":"개념","kind":"blank","answer":"부호","text":"부호"},{"no":3,"tag":"개념","kind":"blank","answer":"곱","text":"곱"},{"no":4,"tag":"연산","kind":"calc","answer":"2","text":"2"},{"no":5,"tag":"연산","kind":"calc","answer":"12 − 3y","text":"12 − 3y"}]},{"round":3,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"지수","text":"지수"},{"no":2,"tag":"개념","kind":"blank","answer":"분배","text":"분배"},{"no":3,"tag":"개념","kind":"blank","answer":"좌변","text":"좌변"},{"no":4,"tag":"연산","kind":"calc","answer":"2","text":"2"},{"no":5,"tag":"연산","kind":"calc","answer":"3","text":"3"}]},{"round":4,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"정답: 참 (참에 동그라미)","text":"참","tf":"참"},{"no":2,"tag":"개념","kind":"blank","answer":"−","text":"−"},{"no":3,"tag":"개념","kind":"blank","answer":"지수","text":"지수"},{"no":4,"tag":"연산","kind":"calc","answer":"4, 6","text":"4, 6"},{"no":5,"tag":"연산","kind":"calc","answer":"4","text":"4"}]},{"round":5,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"1","text":"1"},{"no":2,"tag":"개념","kind":"blank","answer":"동류","text":"동류"},{"no":3,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"},{"no":4,"tag":"연산","kind":"calc","answer":"−3","text":"−3"},{"no":5,"tag":"연산","kind":"calc","answer":"(y + 6)/3","text":"(y + 6)/3"}]}]},{"no":3,"name":"일차부등식","rounds":[{"round":1,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"정답: 참 (참에 동그라미)","text":"참","tf":"참"},{"no":2,"tag":"개념","kind":"blank","answer":"바뀌지 않는다","text":"바뀌지 않는다"},{"no":3,"tag":"연산","kind":"calc","answer":"4","text":"4"},{"no":4,"tag":"개념","kind":"blank","answer":"분배","text":"분배"},{"no":5,"tag":"연산","kind":"calc","answer":"10","text":"10"}]},{"round":2,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"작은","text":"작은"},{"no":2,"tag":"연산","kind":"calc","answer":"−5","text":"−5"},{"no":3,"tag":"개념","kind":"blank","answer":"일차","text":"일차"},{"no":4,"tag":"개념","kind":"blank","answer":"포함","text":"포함"},{"no":5,"tag":"연산","kind":"calc","answer":"3x+4≤19","text":"3x+4≤19"}]},{"round":3,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"<","text":"<"},{"no":2,"tag":"연산","kind":"calc","answer":"−4","text":"−4"},{"no":3,"tag":"개념","kind":"blank","answer":"최소공배수","text":"최소공배수"},{"no":4,"tag":"개념","kind":"blank","answer":"자연수","text":"자연수"},{"no":5,"tag":"연산","kind":"calc","answer":"6","text":"6"}]},{"round":4,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"},{"no":2,"tag":"개념","kind":"blank","answer":"오른","text":"오른"},{"no":3,"tag":"연산","kind":"calc","answer":"4","text":"4"},{"no":4,"tag":"개념","kind":"blank","answer":"포함","text":"포함"},{"no":5,"tag":"연산","kind":"calc","answer":"78","text":"78"}]},{"round":5,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"같다","text":"같다"},{"no":2,"tag":"연산","kind":"calc","answer":"6","text":"6"},{"no":3,"tag":"개념","kind":"blank","answer":"범위","text":"범위"},{"no":4,"tag":"개념","kind":"blank","answer":"≤","text":"≤"},{"no":5,"tag":"연산","kind":"calc","answer":"4","text":"4"}]}]},{"no":4,"name":"연립일차방정식","rounds":[{"round":1,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"순서쌍","text":"순서쌍"},{"no":2,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"},{"no":3,"tag":"개념","kind":"blank","answer":"대입","text":"대입"},{"no":4,"tag":"연산","kind":"calc","answer":"5, 1","text":"5, 1"},{"no":5,"tag":"연산","kind":"calc","answer":"1200, 1000","text":"1200, 1000"}]},{"round":2,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"해","text":"해"},{"no":2,"tag":"개념","kind":"blank","answer":"0","text":"0"},{"no":3,"tag":"개념","kind":"blank","answer":"빼","text":"빼"},{"no":4,"tag":"연산","kind":"calc","answer":"200, 300","text":"200, 300"},{"no":5,"tag":"연산","kind":"calc","answer":"41, 13","text":"41, 13"}]},{"round":3,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"0","text":"0"},{"no":2,"tag":"개념","kind":"blank","answer":"소거","text":"소거"},{"no":3,"tag":"연산","kind":"calc","answer":"3, −2","text":"3, −2"},{"no":4,"tag":"개념","kind":"blank","answer":"같","text":"같"},{"no":5,"tag":"연산","kind":"calc","answer":"47","text":"47"}]},{"round":4,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"해","text":"해"},{"no":2,"tag":"개념","kind":"blank","answer":"어느","text":"어느"},{"no":3,"tag":"개념","kind":"blank","answer":"곱","text":"곱"},{"no":4,"tag":"연산","kind":"calc","answer":"2, 1","text":"2, 1"},{"no":5,"tag":"연산","kind":"calc","answer":"8, 6","text":"8, 6"}]},{"round":5,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"교차","text":"교차"},{"no":2,"tag":"개념","kind":"blank","answer":"줄이","text":"줄이"},{"no":3,"tag":"연산","kind":"calc","answer":"3x − 2","text":"3x − 2"},{"no":4,"tag":"개념","kind":"blank","answer":"정비례","text":"정비례"},{"no":5,"tag":"연산","kind":"calc","answer":"11, 7","text":"11, 7"}]}]},{"no":5,"name":"일차함수","rounds":[{"round":1,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"아니","text":"아니"},{"no":2,"tag":"연산","kind":"calc","answer":"−2x + 4","text":"−2x + 4"},{"no":3,"tag":"개념","kind":"blank","answer":"두","text":"두"},{"no":4,"tag":"개념","kind":"blank","answer":"3","text":"3"},{"no":5,"tag":"연산","kind":"calc","answer":"24","text":"24"}]},{"round":2,"items":[{"no":1,"tag":"연산","kind":"calc","answer":"(3, 0)","text":"(3, 0)"},{"no":2,"tag":"개념","kind":"blank","answer":"같","text":"같"},{"no":3,"tag":"개념","kind":"blank","answer":"함숫값","text":"함숫값"},{"no":4,"tag":"연산","kind":"calc","answer":"−4x + 50","text":"−4x + 50"},{"no":5,"tag":"개념","kind":"blank","answer":"x절편","text":"x절편"}]},{"round":3,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"1","text":"1"},{"no":2,"tag":"연산","kind":"calc","answer":"−3","text":"−3"},{"no":3,"tag":"개념","kind":"blank","answer":"정비례","text":"정비례"},{"no":4,"tag":"연산","kind":"calc","answer":"10","text":"10"},{"no":5,"tag":"개념","kind":"blank","answer":"만족","text":"만족"}]},{"round":4,"items":[{"no":1,"tag":"연산","kind":"calc","answer":"−2x + 5","text":"−2x + 5"},{"no":2,"tag":"개념","kind":"blank","answer":"속력","text":"속력"},{"no":3,"tag":"개념","kind":"blank","answer":"y = −4x + 1","text":"y = −4x + 1"},{"no":4,"tag":"연산","kind":"calc","answer":"(2, 4)","text":"(2, 4)"},{"no":5,"tag":"개념","kind":"blank","answer":"커","text":"커"}]},{"round":5,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"f(x)","text":"f(x)"},{"no":2,"tag":"연산","kind":"calc","answer":"−3/2","text":"−3/2"},{"no":3,"tag":"개념","kind":"blank","answer":"y = 5x + 1","text":"y = 5x + 1"},{"no":4,"tag":"연산","kind":"calc","answer":"−6x + 24","text":"−6x + 24"},{"no":5,"tag":"개념","kind":"blank","answer":"평행","text":"평행"}]}]}]},{"id":"중3-1","label":"중3-1 · 중3 1학기","units":[{"no":1,"name":"실수와 그 계산","rounds":[{"round":1,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"제곱근","text":"제곱근"},{"no":2,"tag":"개념","kind":"blank","answer":"√a","text":"√a"},{"no":3,"tag":"연산","kind":"calc","answer":"7","text":"7"},{"no":4,"tag":"개념","kind":"blank","answer":"무리","text":"무리"},{"no":5,"tag":"연산","kind":"calc","answer":"3√2","text":"3√2"}]},{"round":2,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"0","text":"0"},{"no":2,"tag":"연산","kind":"calc","answer":"5","text":"5"},{"no":3,"tag":"개념","kind":"blank","answer":"없다","text":"없다"},{"no":4,"tag":"연산","kind":"calc","answer":"6","text":"6"},{"no":5,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"}]},{"round":3,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"무한","text":"무한"},{"no":2,"tag":"연산","kind":"calc","answer":"3√2","text":"3√2"},{"no":3,"tag":"개념","kind":"blank","answer":"-a","text":"-a"},{"no":4,"tag":"연산","kind":"calc","answer":"2√3","text":"2√3"},{"no":5,"tag":"개념","kind":"blank","answer":"유리","text":"유리"}]},{"round":4,"items":[{"no":1,"tag":"연산","kind":"calc","answer":"4+√2","text":"4+√2"},{"no":2,"tag":"개념","kind":"blank","answer":"유리화","text":"유리화"},{"no":3,"tag":"개념","kind":"blank","answer":"ab","text":"ab"},{"no":4,"tag":"연산","kind":"calc","answer":"2","text":"2"},{"no":5,"tag":"개념","kind":"blank","answer":"실","text":"실"}]},{"round":5,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"},{"no":2,"tag":"연산","kind":"calc","answer":"0.3","text":"0.3"},{"no":3,"tag":"개념","kind":"blank","answer":"a/b","text":"a/b"},{"no":4,"tag":"연산","kind":"calc","answer":"6√3","text":"6√3"},{"no":5,"tag":"개념","kind":"blank","answer":"2","text":"2"}]}]},{"no":2,"name":"다항식의 곱셈과 인수분해","rounds":[{"round":1,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"2ab","text":"2ab"},{"no":2,"tag":"연산","kind":"calc","answer":"x^2-2x-15","text":"x²-2x-15"},{"no":3,"tag":"개념","kind":"blank","answer":"인수분해","text":"인수분해"},{"no":4,"tag":"연산","kind":"calc","answer":"(x+3)(x+4)","text":"(x+3)(x+4)"},{"no":5,"tag":"개념","kind":"blank","answer":"b^2","text":"b²"}]},{"round":2,"items":[{"no":1,"tag":"연산","kind":"calc","answer":"4x^2-4x+1","text":"4x²-4x+1"},{"no":2,"tag":"개념","kind":"blank","answer":"a+b","text":"a+b"},{"no":3,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"},{"no":4,"tag":"연산","kind":"calc","answer":"3x(x-4)","text":"3x(x-4)"},{"no":5,"tag":"개념","kind":"blank","answer":"공통인수","text":"공통인수"}]},{"round":3,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"a+b","text":"a+b"},{"no":2,"tag":"연산","kind":"calc","answer":"x^2-16","text":"x²-16"},{"no":3,"tag":"연산","kind":"calc","answer":"(x-2)(x-3)","text":"(x-2)(x-3)"},{"no":4,"tag":"개념","kind":"blank","answer":"-","text":"-"},{"no":5,"tag":"개념","kind":"blank","answer":"a^2","text":"a²"}]},{"round":4,"items":[{"no":1,"tag":"연산","kind":"calc","answer":"9801","text":"9801"},{"no":2,"tag":"개념","kind":"blank","answer":"제곱","text":"제곱"},{"no":3,"tag":"연산","kind":"calc","answer":"(2x+3)(x+1)","text":"(2x+3)(x+1)"},{"no":4,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"},{"no":5,"tag":"개념","kind":"blank","answer":"ad+bc","text":"ad+bc"}]},{"round":5,"items":[{"no":1,"tag":"연산","kind":"calc","answer":"3x^2-10x-8","text":"3x²-10x-8"},{"no":2,"tag":"개념","kind":"blank","answer":"제곱","text":"제곱"},{"no":3,"tag":"연산","kind":"calc","answer":"(x+4y)(x-4y)","text":"(x+4y)(x-4y)"},{"no":4,"tag":"개념","kind":"blank","answer":"분배","text":"분배"},{"no":5,"tag":"개념","kind":"blank","answer":"2","text":"2"}]}]},{"no":3,"name":"이차방정식","rounds":[{"round":1,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"이차","text":"이차"},{"no":2,"tag":"연산","kind":"calc","answer":"±3","text":"±3"},{"no":3,"tag":"개념","kind":"blank","answer":"해","text":"해"},{"no":4,"tag":"연산","kind":"calc","answer":"3","text":"3"},{"no":5,"tag":"개념","kind":"blank","answer":"b","text":"b"}]},{"round":2,"items":[{"no":1,"tag":"연산","kind":"calc","answer":"-3","text":"-3"},{"no":2,"tag":"개념","kind":"blank","answer":"p/2","text":"p/2"},{"no":3,"tag":"개념","kind":"blank","answer":"2a","text":"2a"},{"no":4,"tag":"연산","kind":"calc","answer":"±2","text":"±2"},{"no":5,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"}]},{"round":3,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"중","text":"중"},{"no":2,"tag":"연산","kind":"calc","answer":"3","text":"3"},{"no":3,"tag":"연산","kind":"calc","answer":"-7","text":"-7"},{"no":4,"tag":"개념","kind":"blank","answer":"근의 공식","text":"근의 공식"},{"no":5,"tag":"개념","kind":"blank","answer":"일차","text":"일차"}]},{"round":4,"items":[{"no":1,"tag":"연산","kind":"calc","answer":"-4","text":"-4"},{"no":2,"tag":"개념","kind":"blank","answer":"0","text":"0"},{"no":3,"tag":"개념","kind":"blank","answer":"확인","text":"확인"},{"no":4,"tag":"연산","kind":"calc","answer":"4","text":"4"},{"no":5,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"}]},{"round":5,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"√q","text":"√q"},{"no":2,"tag":"연산","kind":"calc","answer":"2±√3","text":"2±√3"},{"no":3,"tag":"개념","kind":"blank","answer":"완전제곱","text":"완전제곱"},{"no":4,"tag":"연산","kind":"calc","answer":"-4","text":"-4"},{"no":5,"tag":"개념","kind":"blank","answer":"2","text":"2"}]}]},{"no":4,"name":"이차함수","rounds":[{"round":1,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"이차","text":"이차"},{"no":2,"tag":"연산","kind":"calc","answer":"18","text":"18"},{"no":3,"tag":"개념","kind":"blank","answer":"포물선","text":"포물선"},{"no":4,"tag":"연산","kind":"calc","answer":"(0, 4)","text":"(0, 4)"},{"no":5,"tag":"개념","kind":"blank","answer":"볼록","text":"볼록"}]},{"round":2,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"(p, q)","text":"(p, q)"},{"no":2,"tag":"연산","kind":"calc","answer":"2","text":"2"},{"no":3,"tag":"개념","kind":"blank","answer":"y축","text":"y축"},{"no":4,"tag":"연산","kind":"calc","answer":"-5","text":"-5"},{"no":5,"tag":"개념","kind":"blank","answer":"좁아","text":"좁아"}]},{"round":3,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"정답: 참 (참에 동그라미)","text":"참","tf":"참"},{"no":2,"tag":"연산","kind":"calc","answer":"(2, 3)","text":"(2, 3)"},{"no":3,"tag":"개념","kind":"blank","answer":"-b/(2a)","text":"-b/(2a)"},{"no":4,"tag":"연산","kind":"calc","answer":"4","text":"4"},{"no":5,"tag":"개념","kind":"blank","answer":"대칭","text":"대칭"}]},{"round":4,"items":[{"no":1,"tag":"연산","kind":"calc","answer":"2x^2-4x+6","text":"2x²-4x+6"},{"no":2,"tag":"개념","kind":"blank","answer":"q","text":"q"},{"no":3,"tag":"개념","kind":"blank","answer":"최댓","text":"최댓"},{"no":4,"tag":"연산","kind":"calc","answer":"-4","text":"-4"},{"no":5,"tag":"개념","kind":"blank","answer":"연립방정식","text":"연립방정식"}]},{"round":5,"items":[{"no":1,"tag":"개념","kind":"blank","answer":"y축","text":"y축"},{"no":2,"tag":"연산","kind":"calc","answer":"(-2, 1)","text":"(-2, 1)"},{"no":3,"tag":"개념","kind":"blank","answer":"정답: 거짓 (거짓에 동그라미)","text":"거짓","tf":"거짓"},{"no":4,"tag":"연산","kind":"calc","answer":"3","text":"3"},{"no":5,"tag":"개념","kind":"blank","answer":"최솟","text":"최솟"}]}]}]}],"students":{"초5-1":["고예준","강건우"],"초6-1":["이소은","이가온","이규민","오유빈"],"중1-1":["성하연","김소은","임하린","박다온"],"중2-1":["육서은","정서윤","배규나","임건형","한유경","박하윤"],"중3-1":["김세중","임채아","최고은","나유진","이오중","임은령","이예은","신지은","임주승","김예진","최현우","최현준","김가연","김현호","김다은","김시헌","강지훈"]}};
+
+        var BQK = 'wmath_blankq_rows_v1';      /* 마지막으로 받은 기록 (즉시 선렌더용) */
+        var BQSK = 'wmath_blankq_sel_v1';      /* 마지막에 고른 과정·단원·회차·학생 */
+        var BQ_PASS = 80, BQ_PT = 20;
+        var BQ_GRADE = { '초5-1': '초5', '초6-1': '초6', '중1-1': '중1', '중2-1': '중2', '중3-1': '중3' };
+        var BQ = {
+          rows: [], loaded: false, loading: null, busy: false,
+          course: '', unitNo: 1, round: 1, student: '', attempt: 1,
+          ox: ['', '', '', '', ''], open: false,
+          dView: 'student', dCourse: '', dStudent: ''
+        };
+
+        function bqCourses() { return (BQ_DATA && BQ_DATA.courses) || []; }
+        function bqCourse(id) {
+          var cs = bqCourses();
+          for (var i = 0; i < cs.length; i++) if (cs[i].id === id) return cs[i];
+          return null;
+        }
+        function bqUnit(no) {
+          var c = bqCourse(BQ.course);
+          if (!c) return null;
+          for (var i = 0; i < c.units.length; i++) if (c.units[i].no === Number(no)) return c.units[i];
+          return null;
+        }
+        function bqRound(no, r) {
+          var u = bqUnit(no);
+          if (!u) return null;
+          for (var i = 0; i < u.rounds.length; i++) if (u.rounds[i].round === Number(r)) return u.rounds[i];
+          return null;
+        }
+        /* 이 과정 명단 — 답지 단원표(33명) + 학생관리 명단에서 같은 학년 이름을 더한다 */
+        function bqStudents(courseId) {
+          var base = (BQ_DATA.students || {})[courseId] || [];
+          var out = base.slice();
+          var g = BQ_GRADE[courseId] || '';
+          (S.students || []).forEach(function (s) {
+            if (!s || !s.name) return;
+            var gd = String(s.grade || '').replace(/\s/g, '');
+            if (g && gd.indexOf(g) !== 0) return;
+            if (out.indexOf(s.name) < 0) out.push(s.name);
+          });
+          return out;
+        }
+        function bqRosterId(courseId, name) {
+          var g = BQ_GRADE[courseId] || '';
+          var hit = (S.students || []).filter(function (s) {
+            return s && s.name === name && (!g || String(s.grade || '').replace(/\s/g, '').indexOf(g) === 0);
+          })[0];
+          return hit ? String(hit.id || '') : '';
+        }
+        function bqId(course, unitNo, round, student, attempt) {
+          return [course, unitNo, round, student, attempt].join('|');
+        }
+        function bqKinds(round) {
+          var r = bqRound(BQ.unitNo, round || BQ.round);
+          if (!r) return 'BCBBC';
+          return r.items.map(function (it) { return it.kind === 'blank' ? 'B' : 'C'; }).join('');
+        }
+        function bqPct(t, n) { return (!n ? 0 : Math.round(t * 100 / n)); }
+        function bqKindsOf(rec) { return String(rec && rec.kinds || '') || 'BCBBC'; }
+
+        /* O/X 5개 → 점수·통과·용어·공식·기본 연산 정답 수 (화면과 서버가 같은 규칙) */
+        function bqScore(ox, kinds) {
+          ox = String(ox || '').toUpperCase();
+          kinds = String(kinds || 'BCBBC').toUpperCase();
+          var s = { score: 0, pass: '재시', blankT: 0, blankN: 0, calcT: 0, calcN: 0,
+                    blankRate: 0, calcRate: 0, ox: ox, done: 0 };
+          for (var i = 0; i < 5; i++) {
+            var ch = ox.charAt(i);
+            var isB = kinds.charAt(i) !== 'C';
+            if (isB) s.blankN++; else s.calcN++;
+            if (ch === 'O' || ch === 'X') {
+              s.done++;
+              if (ch === 'O') {
+                s.score += BQ_PT;
+                if (isB) s.blankT++; else s.calcT++;
+              }
+            }
+          }
+          s.pass = s.score >= BQ_PASS ? '통과' : '재시';
+          s.blankRate = bqPct(s.blankT, s.blankN);
+          s.calcRate = bqPct(s.calcT, s.calcN);
+          return s;
+        }
+
+        function bqNorm(r) {
+          r = r || {};
+          var kinds = String(r.kinds || '').toUpperCase();
+          if (kinds.length !== 5) kinds = 'BCBBC';
+          var sc = bqScore(r.ox, kinds);
+          return {
+            id: String(r.id || bqId(r.course, r.unitNo, r.round, r.student, r.attempt)),
+            date: String(r.date || ''),
+            at: String(r.at || ''),
+            course: String(r.course || ''),
+            unitNo: Number(r.unitNo || 0),
+            unitName: String(r.unitName || ''),
+            round: Number(r.round || 0),
+            attempt: Number(r.attempt || 1),
+            student: String(r.student || ''),
+            studentId: String(r.studentId || ''),
+            kinds: kinds,
+            ox: sc.ox,
+            score: (r.score == null || r.score === '') ? sc.score : Number(r.score),
+            pass: String(r.pass || sc.pass),
+            blankT: (r.blankT == null || r.blankT === '') ? sc.blankT : Number(r.blankT),
+            blankN: (r.blankN == null || r.blankN === '') ? sc.blankN : Number(r.blankN),
+            calcT: (r.calcT == null || r.calcT === '') ? sc.calcT : Number(r.calcT),
+            calcN: (r.calcN == null || r.calcN === '') ? sc.calcN : Number(r.calcN),
+            blankRate: bqPct((r.blankT == null || r.blankT === '') ? sc.blankT : Number(r.blankT),
+                             (r.blankN == null || r.blankN === '') ? sc.blankN : Number(r.blankN)),
+            calcRate: bqPct((r.calcT == null || r.calcT === '') ? sc.calcT : Number(r.calcT),
+                            (r.calcN == null || r.calcN === '') ? sc.calcN : Number(r.calcN)),
+            teacher: String(r.teacher || ''),
+            note: String(r.note || '')
+          };
+        }
+
+        function bqRowsOf(course, student, unitNo, round) {
+          return BQ.rows.filter(function (r) {
+            return r.course === course && r.student === student &&
+                   Number(r.unitNo) === Number(unitNo) && Number(r.round) === Number(round);
+          }).sort(function (a, b) { return a.attempt - b.attempt; });
+        }
+        function bqMaxAttempt(course, student, unitNo, round) {
+          var rs = bqRowsOf(course, student, unitNo, round);
+          return rs.length ? rs[rs.length - 1].attempt : 0;
+        }
+
+        /* ═══════════ 화면 ═══════════ */
+        var bqHost = panelEls.blank;
+        var bqCard = el('div', 'wb-card');
+        bqCard.style.borderTop = '3px solid #12447e';
+        var bqH2 = el('div', 'wb-h2', '📝 개념 쪽지시험 — 1학기 빈칸책자');
+        var bqTag = el('span', 'tag', '기초 개념 숙지 확인');
+        bqH2.appendChild(bqTag);
+        bqCard.appendChild(bqH2);
+        bqCard.appendChild(el('div', 'wb-note',
+          '1학기 빈칸책자 답지의 650문항(5과정 · 26단원 · 130회차)을 그대로 쪽지시험으로 씁니다. '
+          + '답지의 [개념] 문항(용어·공식 빈칸, 참·거짓 포함)은 「용어·공식 빈칸」, [연산] 문항은 「기본 연산」으로 표시합니다. '
+          + '문항당 20점 · 100점 만점이고 80점 이상이면 ✅ 통과, 80점 미만이면 🔄 재시입니다. '
+          + '이 시험은 개념을 다 아는지 보는 시험이 아니라, 기본 용어·공식을 아예 모르진 않는지 확인하는 기초 숙지 체크입니다 — 결과는 어디를 다시 짚을지 정하는 데만 씁니다.'));
+
+        /* 과정 · 단원 · 회차 · 학생 고르기 */
+        var bqPick1 = el('div', 'bq-row');
+        bqPick1.appendChild(el('span', 'lb', '과정'));
+        var bqCourseChips = el('div', 'wb-chips');
+        bqPick1.appendChild(bqCourseChips);
+        var bqPick2 = el('div', 'bq-row');
+        bqPick2.appendChild(el('span', 'lb', '단원'));
+        var bqUnitSel = el('select', 'bq-sel');
+        bqUnitSel.onchange = function () {
+          BQ.unitNo = Number(bqUnitSel.value) || 1;
+          bqPickStudent();
+          bqPaintRound(); bqPaintHist(); bqSaveSel();
+        };
+        bqPick2.appendChild(bqUnitSel);
+        bqPick2.appendChild(el('span', 'lb', '회차'));
+        var bqRoundChips = el('div', 'wb-chips');
+        bqPick2.appendChild(bqRoundChips);
+        bqCard.appendChild(bqPick1);
+        bqCard.appendChild(bqPick2);
+
+        var bqPick3 = el('div', 'bq-row');
+        bqPick3.appendChild(el('span', 'lb', '학생'));
+        var bqStuChips = el('div', 'wb-chips bq-stu');
+        bqPick3.appendChild(bqStuChips);
+        bqCard.appendChild(bqPick3);
+
+        /* 회차 채점 카드 */
+        var bqHead = el('div', 'bq-head');
+        var bqHeadTt = el('span', 'tt', '');
+        var bqScBadge = el('span', 'bq-badge', '점수 –');
+        var bqPassBadge = el('span', 'bq-badge', '–');
+        var bqAttSel = el('select', 'bq-sel');
+        bqAttSel.title = '같은 회차를 다시 보면 2차(재시)·3차로 나뉘어 이력이 남습니다. 지난 기록을 고치려면 그 차수를 고르세요.';
+        bqAttSel.onchange = function () { bqLoadAttempt(Number(bqAttSel.value) || 1); };
+        bqHead.appendChild(bqHeadTt);
+        bqHead.appendChild(bqScBadge);
+        bqHead.appendChild(bqPassBadge);
+        bqHead.appendChild(bqAttSel);
+        bqCard.appendChild(bqHead);
+
+        var bqItemsHost = el('div', 'bq-items');
+        bqCard.appendChild(bqItemsHost);
+
+        var bqLive = el('div', 'bq-live', '');
+        bqCard.appendChild(bqLive);
+
+        var bqTools = el('div', 'bq-row');
+        var bqAllO = btn('wb-btn2 ghost', '전체 O');
+        var bqAllX = btn('wb-btn2 ghost', '전체 X');
+        var bqClear = btn('wb-btn2 ghost', '비우기');
+        var bqSaveBtn = btn('wb-btn2', '💾 저장');
+        bqAllO.onclick = function () { bqFill('O'); };
+        bqAllX.onclick = function () { bqFill('X'); };
+        bqClear.onclick = function () { bqFill(''); };
+        bqSaveBtn.onclick = function () { bqSave(); };
+        bqTools.appendChild(bqAllO); bqTools.appendChild(bqAllX); bqTools.appendChild(bqClear);
+        bqTools.appendChild(bqSaveBtn);
+        bqCard.appendChild(bqTools);
+
+        var bqMsg = el('div', 'wb-note hide');
+        bqCard.appendChild(bqMsg);
+
+        var bqHistTitle = el('div', 'wb-h2', '이 회차 기록');
+        bqHistTitle.style.marginTop = '12px';
+        bqCard.appendChild(bqHistTitle);
+        var bqHistHost = el('div', 'wb-list bq-hist');
+        bqCard.appendChild(bqHistHost);
+
+        bqHost.appendChild(bqCard);
+        /* 시험 자동검증이 화면을 정확히 집을 수 있게 id 를 붙여 둔다(화면 동작에는 영향 없음) */
+        bqCourseChips.id = 'bqCourses'; bqUnitSel.id = 'bqUnits'; bqRoundChips.id = 'bqRounds';
+        bqStuChips.id = 'bqStu'; bqItemsHost.id = 'bqItems'; bqHistHost.id = 'bqHist';
+        bqLive.id = 'bqLive'; bqScBadge.id = 'bqScore'; bqPassBadge.id = 'bqPass';
+        bqAttSel.id = 'bqAttempt'; bqSaveBtn.id = 'bqSave'; bqMsg.id = 'bqMsg'; bqHeadTt.id = 'bqHead';
+
+        function bqSay(msg, kind) {
+          if (!msg) { bqMsg.className = 'wb-note hide'; bqMsg.textContent = ''; return; }
+          bqMsg.className = 'wb-note' + (kind ? ' ' + kind : '');
+          bqMsg.textContent = msg;
+        }
+
+        /* ═══════════ 대시보드 ═══════════ */
+        var bqDCard = el('div', 'wb-card');
+        var bqDH2 = el('div', 'wb-h2', '📊 1학기 진도율 · 누적 평균');
+        bqDH2.appendChild(el('span', 'tag', '학생별 / 전체'));
+        bqDCard.appendChild(bqDH2);
+        bqDCard.appendChild(el('div', 'wb-note',
+          '진도율 = 그 과정의 (단원 × 5회차) 중 한 번이라도 80점 이상을 받은 회차 수 ÷ 전체 회차 수입니다. '
+          + '누적 평균은 회차마다 가장 최근 차수의 결과로 계산합니다(재시로 올린 점수가 반영됩니다). '
+          + '「용어·공식 빈칸」은 회차당 3문항, 「기본 연산」은 회차당 2문항 기준 정답률입니다.'));
+        var bqDRow = el('div', 'bq-row');
+        bqDRow.appendChild(el('span', 'lb', '보기'));
+        var bqDViewChips = el('div', 'wb-chips');
+        var bqDViewStu = btn('wb-chip', '학생별');
+        var bqDViewAll = btn('wb-chip', '전체 학생');
+        bqDViewStu.onclick = function () { BQ.dView = 'student'; bqPaintDash(); };
+        bqDViewAll.onclick = function () { BQ.dView = 'all'; bqPaintDash(); };
+        bqDViewChips.appendChild(bqDViewStu);
+        bqDViewChips.appendChild(bqDViewAll);
+        bqDRow.appendChild(bqDViewChips);
+        var bqDCourseChips = el('div', 'wb-chips');
+        bqDRow.appendChild(bqDCourseChips);
+        bqDCard.appendChild(bqDRow);
+        var bqDStuRow = el('div', 'bq-row');
+        bqDStuRow.appendChild(el('span', 'lb', '학생'));
+        var bqDStuSel = el('select', 'bq-sel');
+        bqDStuSel.onchange = function () { BQ.dStudent = bqDStuSel.value; bqPaintDash(); };
+        bqDStuRow.appendChild(bqDStuSel);
+        var bqDReload = btn('wb-btn2 ghost', '🔄 새로 불러오기');
+        bqDReload.onclick = function () { bqLoad(true); };
+        bqDStuRow.appendChild(bqDReload);
+        bqDCard.appendChild(bqDStuRow);
+        var bqDMsg = el('div', 'wb-note hide');
+        bqDCard.appendChild(bqDMsg);
+        var bqDSum = el('div', 'bq-live', '');
+        bqDCard.appendChild(bqDSum);
+        var bqDHost = el('div', 'bq-scroll hide');
+        bqDCard.appendChild(bqDHost);
+        bqHost.appendChild(bqDCard);
+
+        /* 대시보드 요소 id */
+        bqDViewChips.id = 'bqDView'; bqDCourseChips.id = 'bqDCourses'; bqDStuSel.id = 'bqDStu';
+        bqDHost.id = 'bqDHost'; bqDSum.id = 'bqDSum'; bqDMsg.id = 'bqDMsg';
+
+        function bqDSay(msg, kind) {
+          if (!msg) { bqDMsg.className = 'wb-note hide'; bqDMsg.textContent = ''; return; }
+          bqDMsg.className = 'wb-note' + (kind ? ' ' + kind : '');
+          bqDMsg.textContent = msg;
+        }
+
+        /* ═══════════ 고르기 그리기 ═══════════ */
+        function bqPaintPick() {
+          bqCourseChips.innerHTML = '';
+          bqCourses().forEach(function (c) {
+            var b = btn('wb-chip', c.id);
+            b.classList.toggle('on', c.id === BQ.course);
+            b.onclick = function () {
+              BQ.course = c.id; BQ.unitNo = 1; BQ.round = 1;
+              bqPickStudent();
+              bqPaintPick(); bqPaintRound(); bqPaintHist(); bqSaveSel();
+            };
+            bqCourseChips.appendChild(b);
+          });
+          bqUnitSel.innerHTML = '';
+          var cur = bqCourse(BQ.course);
+          if (cur) {
+            cur.units.forEach(function (u) {
+              var o = el('option', '', u.no + '단원 ' + u.name);
+              o.value = String(u.no);
+              if (u.no === BQ.unitNo) o.selected = true;
+              bqUnitSel.appendChild(o);
+            });
+          }
+          bqRoundChips.innerHTML = '';
+          for (var i = 1; i <= 5; i++) {
+            (function (n) {
+              var b = btn('wb-chip', n + '회차');
+              b.classList.toggle('on', n === BQ.round);
+              b.onclick = function () { BQ.round = n; bqPickStudent(); bqPaintRound(); bqPaintHist(); bqSaveSel(); };
+              bqRoundChips.appendChild(b);
+            })(i);
+          }
+          bqStuChips.innerHTML = '';
+          var list = bqStudents(BQ.course);
+          list.forEach(function (nm) {
+            var b = btn('wb-chip', nm);
+            b.classList.toggle('on', nm === BQ.student);
+            var mx = bqMaxAttempt(BQ.course, nm, BQ.unitNo, BQ.round);
+            if (mx) {
+              var rs = bqRowsOf(BQ.course, nm, BQ.unitNo, BQ.round);
+              var last = rs[rs.length - 1];
+              var sm = el('small', '', last.pass === '통과' ? '✔' : '↻');
+              sm.style.marginLeft = '4px';
+              b.appendChild(sm);
+            }
+            b.onclick = function () {
+              BQ.student = nm;
+              bqPickStudent();
+              bqPaintPick(); bqPaintRound(); bqPaintHist(); bqSaveSel();
+            };
+            bqStuChips.appendChild(b);
+          });
+        }
+        /* 학생이나 회차가 바뀌면 그 회차의 다음 차수(또는 마지막 차수)를 골라 둔다 */
+        function bqPickStudent() {
+          var list = bqStudents(BQ.course);
+          if (list.indexOf(BQ.student) < 0) BQ.student = list[0] || '';
+          var mx = bqMaxAttempt(BQ.course, BQ.student, BQ.unitNo, BQ.round);
+          BQ.attempt = mx + 1;
+          BQ.ox = ['', '', '', '', ''];
+        }
+        function bqSaveSel() {
+          try {
+            localStorage.setItem(BQSK, JSON.stringify({
+              course: BQ.course, unitNo: BQ.unitNo, round: BQ.round, student: BQ.student,
+              dView: BQ.dView, dCourse: BQ.dCourse, dStudent: BQ.dStudent
+            }));
+          } catch (e) { }
+        }
+
+        /* ═══════════ 회차 채점 그리기 ═══════════ */
+        function bqPaintRound() {
+          var u = bqUnit(BQ.unitNo), r = bqRound(BQ.unitNo, BQ.round);
+          bqHeadTt.textContent = BQ.course + ' · ' + (u ? u.no + '단원 ' + u.name : '') + ' · ' + BQ.round + '회차'
+            + (BQ.student ? ' · ' + BQ.student : '');
+          /* 차수 고르기 — 지난 차수는 그 기록을 불러와 고칠 수 있다 */
+          var mx = bqMaxAttempt(BQ.course, BQ.student, BQ.unitNo, BQ.round);
+          var top = Math.max(mx + 1, BQ.attempt, 1);
+          bqAttSel.innerHTML = '';
+          for (var a = 1; a <= Math.min(top, 9); a++) {
+            var o = el('option', '', a === 1 ? '1차(초시)' : a + '차(재시)');
+            o.value = String(a);
+            if (a === BQ.attempt) o.selected = true;
+            bqAttSel.appendChild(o);
+          }
+          bqItemsHost.innerHTML = '';
+          if (!r) return;
+          r.items.forEach(function (it, idx) {
+            var row = el('div', 'bq-item');
+            row.appendChild(el('span', 'no', it.no + '.'));
+            row.appendChild(el('span', 'bq-tag' + (it.kind === 'calc' ? ' calc' : ''),
+              it.kind === 'calc' ? '기본 연산' : '용어·공식 빈칸'));
+            var ans = el('span', 'bq-ans', it.text);
+            if (it.tf) ans.appendChild(el('span', 'tf', '참·거짓 동그라미'));
+            if (it.note) ans.appendChild(el('span', 'tf', it.note));
+            row.appendChild(ans);
+            var box = el('div', 'bq-ox');
+            var bo = btn('bq-o', 'O'), bx = btn('bq-x', 'X');
+            bo.onclick = function () { bqSet(idx, 'O'); };
+            bx.onclick = function () { bqSet(idx, 'X'); };
+            if (BQ.ox[idx] === 'O') bo.classList.add('on');
+            if (BQ.ox[idx] === 'X') bx.classList.add('on');
+            box.appendChild(bo); box.appendChild(bx);
+            row.appendChild(box);
+            bqItemsHost.appendChild(row);
+          });
+          bqPaintLive();
+        }
+
+        function bqSet(idx, v) {
+          BQ.ox[idx] = (BQ.ox[idx] === v) ? '' : v;
+          var rows = bqItemsHost.querySelectorAll('.bq-item');
+          var row = rows[idx];
+          if (row) {
+            var bs = row.querySelectorAll('.bq-o,.bq-x');
+            if (bs[0]) bs[0].classList.toggle('on', BQ.ox[idx] === 'O');
+            if (bs[1]) bs[1].classList.toggle('on', BQ.ox[idx] === 'X');
+          }
+          bqPaintLive();
+        }
+        function bqFill(v) {
+          for (var i = 0; i < 5; i++) BQ.ox[i] = v;
+          bqPaintRound();
+        }
+
+        function bqPaintLive() {
+          var kinds = bqKinds();
+          var sc = bqScore(BQ.ox.join(''), kinds);
+          var left = 5 - sc.done;
+          bqScBadge.textContent = '점수 ' + (sc.done ? sc.score + '점' : '–');
+          bqScBadge.className = 'bq-badge' + (sc.done && sc.score >= BQ_PASS ? ' ok' : '');
+          bqPassBadge.textContent = sc.done ? (sc.pass === '통과' ? '✅ 통과' : '🔄 재시') : 'O/X 입력 전';
+          bqPassBadge.className = 'bq-badge' + (sc.done ? (sc.pass === '통과' ? ' ok' : ' retry') : '');
+          var m = '용어·공식 빈칸 <b>' + sc.blankT + '/' + sc.blankN + '</b> (' + sc.blankRate + '%) · '
+            + '기본 연산 <b>' + sc.calcT + '/' + sc.calcN + '</b> (' + sc.calcRate + '%)';
+          if (left) m += ' · 아직 ' + left + '문항 남음';
+          else m += ' · 점수 <b>' + sc.score + '점</b> (' + (sc.pass === '통과' ? '✅ 통과' : '🔄 재시') + ')';
+          bqLive.innerHTML = m;
+          bqSaveBtn.disabled = !!left || BQ.busy;
+          bqSaveBtn.textContent = BQ.busy ? '저장 중…' : (BQ.attempt > 1 ? '💾 ' + BQ.attempt + '차 저장' : '💾 저장');
+        }
+
+        /* 지난 차수를 고르면 그 기록의 O/X를 그대로 불러온다(고쳐 저장 = 같은 차수 수정) */
+        function bqLoadAttempt(attempt) {
+          BQ.attempt = attempt;
+          var rs = bqRowsOf(BQ.course, BQ.student, BQ.unitNo, BQ.round);
+          var rec = null;
+          rs.forEach(function (x) { if (x.attempt === attempt) rec = x; });
+          if (rec && rec.ox.length === 5) BQ.ox = rec.ox.split('');
+          else BQ.ox = ['', '', '', '', ''];
+          bqPaintRound();
+          if (rec) bqSay(attempt + '차 기록을 불러왔습니다. 고쳐 저장하면 ' + attempt + '차가 수정됩니다(새 차수가 생기지 않습니다).');
+          else bqSay('');
+        }
+
+        function bqPaintHist() {
+          bqHistHost.innerHTML = '';
+          var rs = bqRowsOf(BQ.course, BQ.student, BQ.unitNo, BQ.round);
+          bqHistTitle.textContent = '이 회차 기록 — ' + (BQ.student || '') + ' · ' + BQ.round + '회차';
+          if (!rs.length) {
+            bqHistHost.appendChild(el('div', 'wb-item', '아직 기록이 없습니다. O/X를 눌러 저장하면 1차(초시)로 남습니다.'));
+            return;
+          }
+          rs.forEach(function (rec) {
+            var it = el('div', 'wb-item');
+            var b = el('b', '', rec.attempt === 1 ? '1차(초시)' : rec.attempt + '차(재시)');
+            it.appendChild(b);
+            it.appendChild(el('span', 'mut', ' · ' + rec.score + '점 · '
+              + (rec.pass === '통과' ? '✅ 통과' : '🔄 재시')
+              + ' · 용어·공식 ' + rec.blankT + '/' + rec.blankN + ' (' + rec.blankRate + '%)'
+              + ' · 기본 연산 ' + rec.calcT + '/' + rec.calcN + ' (' + rec.calcRate + '%)'
+              + (rec.at ? ' · ' + rec.at : '') + (rec.teacher ? ' · ' + rec.teacher : '')));
+            var del = btn('del', '🗑 삭제');
+            del.title = '이 기록을 시트에서 지웁니다.';
+            del.onclick = function () { bqDelete(rec); };
+            it.appendChild(del);
+            it.onclick = function (ev) {
+              if (ev && ev.target && ev.target.tagName === 'BUTTON') return;
+              bqLoadAttempt(rec.attempt);
+              bqPaintRound();
+            };
+            bqHistHost.appendChild(it);
+          });
+        }
+
+        /* ═══════════ 서버 ═══════════ */
+        function bqSrvHint(e) {
+          var msg = (e && e.message) || String(e || '');
+          if (/허용되지 않은 함수|NOROUTE|not found|찾을 수 없/i.test(msg)) {
+            return '서버(GAS)에 쪽지시험 함수가 아직 없습니다. WINNERS_개편_20261202.gs 를 새 내용으로 바꾸고 새 버전으로 배포해 주세요. (' + msg + ')';
+          }
+          return msg;
+        }
+        function bqLoad(force) {
+          if (BQ.loading) { if (!force) return BQ.loading; }
+          var p = srv('w62BqList', { pin: pinArg(), admin: S.admin, course: '', student: '' })
+            .then(function (r) {
+              var rows = (r && r.rows) || [];
+              BQ.rows = rows.map(bqNorm);
+              BQ.loaded = true;
+              try { localStorage.setItem(BQK, JSON.stringify(BQ.rows)); } catch (e) { }
+              bqDSay('');
+              bqPaintPick(); bqPaintRound(); bqPaintHist(); bqPaintDash();
+              return BQ.rows;
+            })
+            .catch(function (e) {
+              BQ.loading = null;
+              if (!BQ.rows.length) {
+                bqDSay('기록을 불러오지 못했습니다 — ' + bqSrvHint(e), 'err');
+              } else {
+                bqDSay('기록을 새로 받지 못해 화면에 있던 기록으로 보여 줍니다 — ' + bqSrvHint(e), 'err');
+              }
+              bqPaintDash();
+              return null;
+            })
+            .then(function (x) { BQ.loading = null; return x; });
+          BQ.loading = p;
+          return p;
+        }
+
+        function bqSave() {
+          var ox = BQ.ox.join('');
+          if (ox.length !== 5 || /[^OX]/.test(ox)) { bqSay('5문항의 O/X를 모두 눌러 주세요.', 'err'); return; }
+          if (!BQ.student) { bqSay('학생을 먼저 골라 주세요.', 'err'); return; }
+          var u = bqUnit(BQ.unitNo);
+          BQ.busy = true; bqPaintLive();
+          var arg = {
+            pin: pinArg(), admin: S.admin,
+            course: BQ.course, unitNo: BQ.unitNo, unitName: u ? u.name : '',
+            round: BQ.round, attempt: BQ.attempt, student: BQ.student,
+            studentId: bqRosterId(BQ.course, BQ.student), kinds: bqKinds(),
+            ox: ox, teacher: (S.teacher && S.teacher.name) || ''
+          };
+          srv('w62BqSave', arg).then(function (r) {
+            BQ.busy = false;
+            var rec = bqNorm((r && r.row) || arg);
+            rec.id = String((r && r.row && r.row.id) || rec.id);
+            var hit = -1;
+            for (var i = 0; i < BQ.rows.length; i++) if (BQ.rows[i].id === rec.id) hit = i;
+            if (hit >= 0) BQ.rows[hit] = rec; else BQ.rows.push(rec);
+            try { localStorage.setItem(BQK, JSON.stringify(BQ.rows)); } catch (e) { }
+            bqSay(BQ.student + ' · ' + BQ.unitNo + '단원 ' + (u ? u.name : '') + ' · ' + BQ.round + '회차 '
+              + (rec.attempt === 1 ? '1차(초시)' : rec.attempt + '차(재시)') + ' 저장 — '
+              + rec.score + '점 ' + (rec.pass === '통과' ? '✅ 통과' : '🔄 재시')
+              + ' (용어·공식 ' + rec.blankT + '/' + rec.blankN + ' · 기본 연산 ' + rec.calcT + '/' + rec.calcN + ')', 'ok');
+            /* 다음 차수를 준비해 두고, 대시보드도 새 값으로 그린다
+               (지난 차수를 고쳤을 때도 「이미 있는 가장 큰 차수 + 1」로 잡아야 그 차수를 덮어쓰지 않는다) */
+            BQ.attempt = Math.max(bqMaxAttempt(BQ.course, BQ.student, BQ.unitNo, BQ.round), rec.attempt) + 1;
+            BQ.ox = ['', '', '', '', ''];
+            bqPaintPick(); bqPaintRound(); bqPaintHist(); bqPaintDash();
+            bqSaveSel();
+            bqLoad(true);            /* 다른 선생님이 같은 회차를 봤을 수 있어 조용히 최신으로 맞춘다 */
+          }).catch(function (e) {
+            BQ.busy = false;
+            bqPaintLive();
+            bqSay('저장하지 못했습니다 — ' + bqSrvHint(e), 'err');
+          });
+        }
+
+        function bqDelete(rec) {
+          if (!rec) return;
+          if (!global.confirm(rec.student + ' · ' + rec.round + '회차 ' + (rec.attempt === 1 ? '1차(초시)' : rec.attempt + '차(재시)')
+            + ' 기록(' + rec.score + '점)을 지울까요? 시트에서도 지워집니다.')) return;
+          srv('w62BqDelete', { pin: pinArg(), admin: S.admin, id: rec.id }).then(function () {
+            BQ.rows = BQ.rows.filter(function (x) { return x.id !== rec.id; });
+            try { localStorage.setItem(BQK, JSON.stringify(BQ.rows)); } catch (e) { }
+            bqSay('기록을 지웠습니다.', 'ok');
+            bqPaintRound(); bqPaintHist(); bqPaintPick(); bqPaintDash();
+          }).catch(function (e) {
+            bqSay('지우지 못했습니다 — ' + bqSrvHint(e), 'err');
+          });
+        }
+
+        /* ═══════════ 학생별 집계 ═══════════ */
+        function bqCourseOfStudent(name) {
+          var cs = bqCourses();
+          for (var i = 0; i < cs.length; i++) if (bqStudents(cs[i].id).indexOf(name) >= 0) return cs[i].id;
+          return cs.length ? cs[0].id : '';
+        }
+        function bqStudentStat(courseId, name) {
+          var c = bqCourse(courseId);
+          var st = { course: courseId, student: name, rounds: 0, passed: 0, done: 0, retests: 0,
+                     progress: 0, avgScore: 0, avgBlank: 0, avgCalc: 0, units: [],
+                     tb: 0, nb: 0, tc: 0, nc: 0, sScore: 0 };
+          if (!c) return st;
+          c.units.forEach(function (u) {
+            var ur = { no: u.no, name: u.name, cells: [], passed: 0 };
+            u.rounds.forEach(function (rr) {
+              st.rounds++;
+              var rs = bqRowsOf(courseId, name, u.no, rr.round);
+              st.retests += Math.max(0, rs.length - 1);
+              if (!rs.length) { ur.cells.push(null); return; }
+              var last = rs[rs.length - 1];
+              ur.cells.push(last);
+              st.done++;
+              st.sScore += last.score;
+              st.tb += last.blankT; st.nb += last.blankN;
+              st.tc += last.calcT; st.nc += last.calcN;
+              if (last.pass === '통과') { ur.passed++; st.passed++; }
+            });
+            st.units.push(ur);
+          });
+          st.progress = st.rounds ? Math.round(st.passed * 100 / st.rounds) : 0;
+          st.avgScore = st.done ? Math.round(st.sScore / st.done) : 0;
+          st.avgBlank = bqPct(st.tb, st.nb);
+          st.avgCalc = bqPct(st.tc, st.nc);
+          return st;
+        }
+
+        function bqPaintDash() {
+          bqDViewStu.classList.toggle('on', BQ.dView === 'student');
+          bqDViewAll.classList.toggle('on', BQ.dView === 'all');
+          bqDCourseChips.innerHTML = '';
+          bqDCourseChips.classList.toggle('hide', BQ.dView !== 'all');
+          bqDStuRow.classList.toggle('hide', BQ.dView !== 'student');
+          if (BQ.dView === 'all') {
+            var all = btn('wb-chip', '전체 과정');
+            all.classList.toggle('on', !BQ.dCourse);
+            all.onclick = function () { BQ.dCourse = ''; bqPaintDash(); bqSaveSel(); };
+            bqDCourseChips.appendChild(all);
+            bqCourses().forEach(function (c) {
+              var b = btn('wb-chip', c.id);
+              b.classList.toggle('on', c.id === BQ.dCourse);
+              b.onclick = function () { BQ.dCourse = c.id; bqPaintDash(); bqSaveSel(); };
+              bqDCourseChips.appendChild(b);
+            });
+          }
+
+          bqDHost.innerHTML = '';
+          bqDHost.classList.remove('hide');
+
+          if (BQ.dView === 'student') {
+            /* 학생 고르기 — 과정별 묶음. 고른 이름이 있는 과정을 찾아 그 과정 표를 그린다. */
+            var nm0 = BQ.dStudent || BQ.student;
+            if (!nm0) nm0 = (bqStudents(bqCourses().length ? bqCourses()[0].id : '')[0] || '');
+            var cid = bqCourseOfStudent(nm0);
+            if (!nm0 || bqStudents(cid).indexOf(nm0) < 0) nm0 = (bqStudents(cid)[0] || '');
+            BQ.dStudent = nm0;
+            bqDStuSel.innerHTML = '';
+            bqCourses().forEach(function (c) {
+              var g = el('optgroup');
+              g.label = c.label;
+              bqStudents(c.id).forEach(function (nm) {
+                var o = el('option', '', nm);
+                o.value = nm;
+                if (nm === nm0) o.selected = true;
+                g.appendChild(o);
+              });
+              bqDStuSel.appendChild(g);
+            });
+            try { bqDStuSel.value = nm0; } catch (e) { }
+            var st = bqStudentStat(cid, nm0);
+            bqDSum.innerHTML = '<b>' + cid + ' · ' + nm0 + '</b> — 1학기 진도 <b>' + st.passed + '/' + st.rounds + '회차 ('
+              + st.progress + '%)</b>' + (st.done ? ' · 누적 평균 <b>' + st.avgScore + '점</b> · 용어·공식 <b>'
+              + st.avgBlank + '%</b> · 기본 연산 <b>' + st.avgCalc + '%</b>' : ' · 아직 응시 기록 없음')
+              + (st.retests ? ' · 재시 ' + st.retests + '회' : '');
+            bqDHost.appendChild(bqStudentTable(cid, st));
+            return;
+          }
+
+          /* 전체 학생 */
+          var courses = bqCourses().filter(function (c) { return !BQ.dCourse || c.id === BQ.dCourse; });
+          var totPassed = 0, totRounds = 0, totN = 0, totS = 0, tb = 0, nb = 0, tc = 0, nc = 0;
+          var head = ['과정', '이름', '통과 / 전체 회차', '진도율', '평균 점수', '용어·공식 빈칸', '기본 연산', '재시'];
+          var tbl = el('table', 'bq-tbl');
+          var tr = el('tr');
+          head.forEach(function (h, i) { var th = el('th', i < 2 ? 'l' : '', h); tr.appendChild(th); });
+          var thead = el('thead'); thead.appendChild(tr); tbl.appendChild(thead);
+          var tb2 = el('tbody');
+          courses.forEach(function (c) {
+            var sp = 0, sr = 0, sn = 0, ss = 0, sb = 0, sbn = 0, sc = 0, scn = 0, cnt = 0, retest = 0;
+            bqStudents(c.id).forEach(function (nm) {
+              var st = bqStudentStat(c.id, nm);
+              sp += st.passed; sr += st.rounds; retest += st.retests;
+              if (st.done) {
+                cnt++; sn += st.done; ss += st.sScore;
+                sb += st.tb; sbn += st.nb; sc += st.tc; scn += st.nc;
+              }
+              totPassed += st.passed; totRounds += st.rounds;
+              var r = el('tr');
+              r.appendChild(el('td', 'l', c.id));
+              r.appendChild(el('td', 'l', nm));
+              r.appendChild(el('td', '', st.passed + ' / ' + st.rounds));
+              var tdP = el('td', '');
+              tdP.appendChild(el('span', 'bq-pct', st.progress + '%'));
+              var bar = el('span', 'bq-bar');
+              var bi = el('i'); bi.style.width = st.progress + '%'; bar.appendChild(bi);
+              tdP.appendChild(document.createTextNode(' '));
+              tdP.appendChild(bar);
+              r.appendChild(tdP);
+              r.appendChild(el('td', '', st.done ? st.avgScore + '점' : '–'));
+              r.appendChild(el('td', '', st.done ? st.avgBlank + '%' : '–'));
+              r.appendChild(el('td', '', st.done ? st.avgCalc + '%' : '–'));
+              r.appendChild(el('td', '', st.retests ? st.retests + '회' : '–'));
+              tb2.appendChild(r);
+            });
+            /* 과정 평균 줄 — 응시 기록이 있는 학생만 평균에 넣는다 */
+            var gr = el('tr', 'sum');
+            var g1 = el('td', 'l', c.id + ' 평균');
+            g1.colSpan = 2;
+            gr.appendChild(g1);
+            gr.appendChild(el('td', '', sp + ' / ' + sr + ' (학생 ' + bqStudents(c.id).length + '명)'));
+            gr.appendChild(el('td', '', (sr ? Math.round(sp * 100 / sr) : 0) + '%'));
+            /* 과정 평균 점수 = 학생별 (마지막 차수 점수 합) ÷ 응시 회차 합 — 회차 가중 평균.
+               2026-12-13 교차검증 A-1: 전에는 학생 수(cnt)로 나누어 100점 만점에 140점·200점이 나왔다.
+               st.sScore 를 그대로 더해 서버 w62BqSummary 의 과정 avgScore 와 같은 값이 된다. */
+            gr.appendChild(el('td', '', sn ? Math.round(ss / sn) + '점' : '–'));
+            gr.appendChild(el('td', '', sbn ? bqPct(sb, sbn) + '%' : '–'));
+            gr.appendChild(el('td', '', scn ? bqPct(sc, scn) + '%' : '–'));
+            gr.appendChild(el('td', '', retest ? retest + '회' : '–'));
+            tb2.appendChild(gr);
+          });
+          tbl.appendChild(tb2);
+          bqDHost.appendChild(tbl);
+          var allRounds = 0;
+          bqCourses().forEach(function (c) { allRounds += c.units.length * 5; });
+          bqDSum.innerHTML = (BQ.dCourse || '전체') + ' <b>' + totPassed + '/' + totRounds + '회차</b> 통과 ('
+            + (totRounds ? Math.round(totPassed * 100 / totRounds) : 0) + '%) — 학생별 회차를 모두 더한 값입니다. '
+            + '1학기 회차는 과정별 (단원 × 5)로 모두 ' + allRounds + '개입니다. 학생별 진도율은 위 표에서 보세요.';
+        }
+
+        function bqStudentTable(courseId, st) {
+          var c = bqCourse(courseId);
+          var tbl = el('table', 'bq-tbl');
+          var thead = el('thead'), tr = el('tr');
+          ['단원', '1회차', '2회차', '3회차', '4회차', '5회차', '단원 통과', '단원 평균'].forEach(function (h, i) {
+            tr.appendChild(el('th', i === 0 ? 'l' : '', h));
+          });
+          thead.appendChild(tr); tbl.appendChild(thead);
+          var tbody = el('tbody');
+          st.units.forEach(function (u) {
+            var r = el('tr');
+            r.appendChild(el('td', 'l', u.no + '단원 ' + u.name));
+            var sum = 0, n = 0;
+            u.cells.forEach(function (rec) {
+              var td = el('td');
+              if (!rec) {
+                td.appendChild(el('span', 'rd none', '–'));
+              } else {
+                td.appendChild(el('span', 'rd ' + (rec.pass === '통과' ? 'ok' : 'retry'),
+                  (rec.pass === '통과' ? '✅ ' : '🔄 ') + rec.score));
+                if (rec.attempt > 1) td.appendChild(el('span', 'mut', ' ' + rec.attempt + '차'));
+                td.title = rec.student + ' · ' + rec.round + '회차 · ' + rec.score + '점 · '
+                  + (rec.pass === '통과' ? '통과' : '재시') + ' · 용어·공식 ' + rec.blankT + '/' + rec.blankN
+                  + ' · 기본 연산 ' + rec.calcT + '/' + rec.calcN + (rec.at ? ' · ' + rec.at : '');
+              }
+              sum += rec ? rec.score : 0; if (rec) n++;
+              r.appendChild(td);
+            });
+            r.appendChild(el('td', '', u.passed + ' / 5'));
+            r.appendChild(el('td', '', n ? Math.round(sum / n) + '점' : '–'));
+            tbody.appendChild(r);
+          });
+          tbl.appendChild(tbody);
+          return tbl;
+        }
+
+        /* 탭을 열 때 — 처음 한 번 그리고, 기록은 서버에서 받아 온다 */
+        function bqOpen() {
+          if (!BQ.open) {
+            BQ.open = true;
+            var sel = load(BQSK);
+            var cs = bqCourses();
+            var c0 = sel && bqCourse(sel.course) ? sel.course : (cs.length ? cs[0].id : '');
+            BQ.course = c0;
+            BQ.unitNo = (sel && Number(sel.unitNo)) || 1;
+            BQ.round = (sel && Number(sel.round)) || 1;
+            BQ.student = (sel && sel.student) || '';
+            BQ.dView = (sel && sel.dView) || 'student';
+            BQ.dCourse = (sel && sel.dCourse) || '';
+            BQ.dStudent = (sel && sel.dStudent) || '';
+            var cached = load(BQK);
+            if (cached && cached.length) {
+              try { BQ.rows = cached.map(bqNorm); BQ.loaded = true; } catch (e) { }
+            }
+            bqPickStudent();
+            if (BQ.dStudent && bqStudents(bqCourseOfStudent(BQ.dStudent)).indexOf(BQ.dStudent) < 0) BQ.dStudent = '';
+            bqPaintPick(); bqPaintRound(); bqPaintHist(); bqPaintDash();
+          }
+          if (!BQ.loaded || !BQ.loading) bqLoad(false);
+        }
+
+        /* 「학생관리」 명단은 첫 화면(w62WbRoster)보다 반 박자 늦게 온다. 그 순간 blank 탭을 보고 있었으면
+           학생 칩·회차 머리·이력·대시보드를 새 명단으로 한 번 다시 그린다(교차검증 3-6-4, 2026-12-13).
+           고른 과정·단원·회차·학생과 눌러 둔 O/X 는 건드리지 않고 그리기만 한다. */
+        function bqAfterRoster() {
+          if (!BQ.open) return;
+          if (!BQ.student) bqPickStudent();
+          bqPaintPick(); bqPaintRound(); bqPaintHist(); bqPaintDash();
+        }
+
+
     /* ═══════════════ 탭·부트 ═══════════════ */
     function pinArg() { return S.teacher && S.teacher.pin ? S.teacher.pin : ''; }
 
@@ -8122,6 +8982,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       if (k === 'assign') aLoadList();
       if (k === 'howhy') hyLoad();
       if (k === 'board') wbLoad();
+      if (k === 'blank') bqOpen();
       if (k === 'admin') {
         /* 토큰이 있을 때만 자동으로 불러온다. 빈 칸이면 안내만 (빨간 오류 먼저 띄우지 않음). */
         var tk = (S.admin || (gTok && gTok.value) || '').trim();
@@ -8163,6 +9024,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       /* 2026-12-05: 반 이름에 학년이 없는 학생(예: 복습(866))은 명단 학년을 쓰므로,
          명단이 늦게 와도 학생 레일의 학년 표시가 바로 맞도록 한 번 다시 그린다. */
       try { if (HY.loaded) hyPaint(); } catch (e) { }
+      /* 2026-12-13: 「학생관리」 명단이 늦게 와도 쪽지시험 학생 칩·대시보드가 바로 맞도록 */
+      try { bqAfterRoster(); } catch (e) { }
     }
 
     function boot(startTab) {
