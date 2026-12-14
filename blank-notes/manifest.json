@@ -1,0 +1,1517 @@
+{
+ "source": "빈칸책자 전체 인쇄용 긴 쪽 넘김용 로고-16867981a2b9462caa322f3b4e64235f.pdf",
+ "pageSize": [
+  841.89,
+  595.28
+ ],
+ "note": "4쪽 = 1단원(긴 쪽 넘김 양면 소책자). P1~P3 헤더 오른쪽 이름 2곳, P4 표지 이름 1곳.",
+ "courses": [
+  {
+   "id": "초5-1",
+   "units": [
+    {
+     "no": 1,
+     "name": "자연수의 혼합 계산",
+     "file": "초5-1_1.pdf",
+     "pages": 4,
+     "removedNames": 6,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 4,
+       "align": "center",
+       "x": 631.4,
+       "baseline": 322.0,
+       "size": 40.0,
+       "width": 103.68
+      }
+     ]
+    },
+    {
+     "no": 2,
+     "name": "약수와 배수",
+     "file": "초5-1_2.pdf",
+     "pages": 4,
+     "removedNames": 6,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 4,
+       "align": "center",
+       "x": 631.4,
+       "baseline": 322.0,
+       "size": 40.0,
+       "width": 103.68
+      }
+     ]
+    },
+    {
+     "no": 3,
+     "name": "규칙과 대응",
+     "file": "초5-1_3.pdf",
+     "pages": 4,
+     "removedNames": 6,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 4,
+       "align": "center",
+       "x": 631.4,
+       "baseline": 322.0,
+       "size": 40.0,
+       "width": 103.68
+      }
+     ]
+    },
+    {
+     "no": 4,
+     "name": "약분과 통분",
+     "file": "초5-1_4.pdf",
+     "pages": 4,
+     "removedNames": 6,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 4,
+       "align": "center",
+       "x": 631.4,
+       "baseline": 322.0,
+       "size": 40.0,
+       "width": 103.68
+      }
+     ]
+    },
+    {
+     "no": 5,
+     "name": "분수의 덧셈과 뺄셈",
+     "file": "초5-1_5.pdf",
+     "pages": 4,
+     "removedNames": 6,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 4,
+       "align": "center",
+       "x": 631.4,
+       "baseline": 322.0,
+       "size": 40.0,
+       "width": 103.68
+      }
+     ]
+    },
+    {
+     "no": 6,
+     "name": "다각형의 둘레와 넓이",
+     "file": "초5-1_6.pdf",
+     "pages": 4,
+     "removedNames": 6,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 4,
+       "align": "center",
+       "x": 631.4,
+       "baseline": 322.0,
+       "size": 40.0,
+       "width": 103.68
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "초6-1",
+   "units": [
+    {
+     "no": 1,
+     "name": "분수의 나눗셈",
+     "file": "초6-1_1.pdf",
+     "pages": 4,
+     "removedNames": 6,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 4,
+       "align": "center",
+       "x": 631.4,
+       "baseline": 322.0,
+       "size": 40.0,
+       "width": 103.68
+      }
+     ]
+    },
+    {
+     "no": 2,
+     "name": "각기둥과 각뿔",
+     "file": "초6-1_2.pdf",
+     "pages": 4,
+     "removedNames": 6,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 4,
+       "align": "center",
+       "x": 631.4,
+       "baseline": 322.0,
+       "size": 40.0,
+       "width": 103.68
+      }
+     ]
+    },
+    {
+     "no": 3,
+     "name": "소수의 나눗셈",
+     "file": "초6-1_3.pdf",
+     "pages": 4,
+     "removedNames": 6,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 4,
+       "align": "center",
+       "x": 631.4,
+       "baseline": 322.0,
+       "size": 40.0,
+       "width": 103.68
+      }
+     ]
+    },
+    {
+     "no": 4,
+     "name": "비와 비율",
+     "file": "초6-1_4.pdf",
+     "pages": 4,
+     "removedNames": 6,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 4,
+       "align": "center",
+       "x": 631.4,
+       "baseline": 322.0,
+       "size": 40.0,
+       "width": 103.68
+      }
+     ]
+    },
+    {
+     "no": 5,
+     "name": "여러 가지 그래프",
+     "file": "초6-1_5.pdf",
+     "pages": 4,
+     "removedNames": 6,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 4,
+       "align": "center",
+       "x": 631.4,
+       "baseline": 322.0,
+       "size": 40.0,
+       "width": 103.68
+      }
+     ]
+    },
+    {
+     "no": 6,
+     "name": "직육면체의 부피와 겉넓이",
+     "file": "초6-1_6.pdf",
+     "pages": 4,
+     "removedNames": 6,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 4,
+       "align": "center",
+       "x": 631.4,
+       "baseline": 322.0,
+       "size": 40.0,
+       "width": 103.68
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "중1-1",
+   "units": [
+    {
+     "no": 1,
+     "name": "소인수분해",
+     "file": "중1-1_1.pdf",
+     "pages": 4,
+     "removedNames": 6,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 4,
+       "align": "center",
+       "x": 631.4,
+       "baseline": 322.0,
+       "size": 40.0,
+       "width": 103.68
+      }
+     ]
+    },
+    {
+     "no": 2,
+     "name": "정수와 유리수",
+     "file": "중1-1_2.pdf",
+     "pages": 4,
+     "removedNames": 6,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 4,
+       "align": "center",
+       "x": 631.4,
+       "baseline": 322.0,
+       "size": 40.0,
+       "width": 103.68
+      }
+     ]
+    },
+    {
+     "no": 3,
+     "name": "문자와 식",
+     "file": "중1-1_3.pdf",
+     "pages": 4,
+     "removedNames": 6,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 4,
+       "align": "center",
+       "x": 631.4,
+       "baseline": 322.0,
+       "size": 40.0,
+       "width": 103.68
+      }
+     ]
+    },
+    {
+     "no": 4,
+     "name": "일차방정식",
+     "file": "중1-1_4.pdf",
+     "pages": 4,
+     "removedNames": 6,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 4,
+       "align": "center",
+       "x": 631.4,
+       "baseline": 322.0,
+       "size": 40.0,
+       "width": 103.68
+      }
+     ]
+    },
+    {
+     "no": 5,
+     "name": "좌표평면과 그래프",
+     "file": "중1-1_5.pdf",
+     "pages": 4,
+     "removedNames": 6,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 4,
+       "align": "center",
+       "x": 631.4,
+       "baseline": 322.0,
+       "size": 40.0,
+       "width": 103.68
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "중2-1",
+   "units": [
+    {
+     "no": 1,
+     "name": "유리수와 순환소수",
+     "file": "중2-1_1.pdf",
+     "pages": 4,
+     "removedNames": 6,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 4,
+       "align": "center",
+       "x": 631.4,
+       "baseline": 322.0,
+       "size": 40.0,
+       "width": 103.68
+      }
+     ]
+    },
+    {
+     "no": 2,
+     "name": "식의 계산",
+     "file": "중2-1_2.pdf",
+     "pages": 4,
+     "removedNames": 6,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 4,
+       "align": "center",
+       "x": 631.4,
+       "baseline": 322.0,
+       "size": 40.0,
+       "width": 103.68
+      }
+     ]
+    },
+    {
+     "no": 3,
+     "name": "일차부등식",
+     "file": "중2-1_3.pdf",
+     "pages": 4,
+     "removedNames": 6,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 4,
+       "align": "center",
+       "x": 631.4,
+       "baseline": 322.0,
+       "size": 40.0,
+       "width": 103.68
+      }
+     ]
+    },
+    {
+     "no": 4,
+     "name": "연립일차방정식",
+     "file": "중2-1_4.pdf",
+     "pages": 4,
+     "removedNames": 6,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 4,
+       "align": "center",
+       "x": 631.4,
+       "baseline": 322.0,
+       "size": 40.0,
+       "width": 103.68
+      }
+     ]
+    },
+    {
+     "no": 5,
+     "name": "일차함수",
+     "file": "중2-1_5.pdf",
+     "pages": 4,
+     "removedNames": 6,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 4,
+       "align": "center",
+       "x": 631.4,
+       "baseline": 322.0,
+       "size": 40.0,
+       "width": 103.68
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "중3-1",
+   "units": [
+    {
+     "no": 1,
+     "name": "실수와 그 계산",
+     "file": "중3-1_1.pdf",
+     "pages": 4,
+     "removedNames": 6,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 4,
+       "align": "center",
+       "x": 631.4,
+       "baseline": 322.0,
+       "size": 40.0,
+       "width": 103.68
+      }
+     ]
+    },
+    {
+     "no": 2,
+     "name": "다항식의 곱셈과 인수분해",
+     "file": "중3-1_2.pdf",
+     "pages": 4,
+     "removedNames": 6,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 4,
+       "align": "center",
+       "x": 631.4,
+       "baseline": 322.0,
+       "size": 40.0,
+       "width": 103.68
+      }
+     ]
+    },
+    {
+     "no": 3,
+     "name": "이차방정식",
+     "file": "중3-1_3.pdf",
+     "pages": 4,
+     "removedNames": 6,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 4,
+       "align": "center",
+       "x": 631.4,
+       "baseline": 322.0,
+       "size": 40.0,
+       "width": 103.68
+      }
+     ]
+    },
+    {
+     "no": 4,
+     "name": "이차함수",
+     "file": "중3-1_4.pdf",
+     "pages": 4,
+     "removedNames": 6,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.88,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0,
+       "width": 23.33
+      },
+      {
+       "page": 4,
+       "align": "center",
+       "x": 631.4,
+       "baseline": 322.0,
+       "size": 40.0,
+       "width": 103.68
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -722,6 +722,40 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
   .wb-tblwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
   .wb-tblwrap>.wb-tbl{min-width:520px}
 }
+/* ═══════ 2026-12-14: 📒 개념노트 인쇄(이름·학년·단원) 탭 ═══════ */
+.nt-inp{min-height:44px;border:1px solid #cdd9e6;border-radius:10px;padding:6px 11px;font-size:16px;
+  font-weight:800;background:#fff;color:inherit;font-family:inherit;min-width:160px;letter-spacing:.5px}
+.nt-inp:focus{outline:2px solid #93c5fd;outline-offset:1px}
+.nt-units{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;margin-top:9px}
+.nt-unit{display:flex;gap:9px;align-items:center;border:1px solid #e6edf5;border-radius:11px;padding:9px 11px;
+  background:#fbfdfe;cursor:pointer;font-family:inherit;text-align:left;width:100%;min-height:46px}
+.nt-unit:hover{background:#f4f9ff}
+.nt-unit.on{border-color:#12447e;background:#eff6fd;box-shadow:inset 0 0 0 1px #12447e}
+.nt-unit .chk{width:20px;height:20px;border-radius:6px;border:1.5px solid #b8c9d9;background:#fff;flex:0 0 auto;
+  display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;color:#fff;line-height:1}
+.nt-unit.on .chk{background:#12447e;border-color:#12447e}
+.nt-unit .tt{font-weight:800;font-size:13.5px;color:#1f3b57;line-height:1.3}
+.nt-unit .tt small{display:block;font-size:11.5px;color:#6f8093;font-weight:800;margin-top:1px}
+.nt-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.nt-namebox{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:4px;
+  border:1px solid #e6edf5;background:#f7fbff;border-radius:12px;padding:10px 12px}
+.nt-namebox .lb{font-size:12.5px;font-weight:900;color:#12447e;white-space:nowrap}
+.nt-nameshow{font-size:12.5px;font-weight:800;color:#31536f}
+.nt-warn{font-size:12.5px;font-weight:900;color:#b45309;background:#fff7ed;border:1px solid #fed7aa;
+  border-radius:10px;padding:7px 11px;margin-top:9px;line-height:1.5}
+.nt-warn.hide{display:none}
+.nt-out{margin-top:12px;border:1px solid #e6edf5;border-radius:12px;background:#fbfdfe;padding:11px 12px}
+.nt-out.hide{display:none}
+.nt-out .tt{font-size:14px;font-weight:900;color:#12447e}
+.nt-out .sub{font-size:12.5px;font-weight:800;color:#4a6c88;margin-top:3px;line-height:1.5}
+.nt-prev{margin-top:9px;border:1px dashed #cdd9e6;border-radius:10px;padding:8px;background:#fff}
+.nt-prev img{max-width:100%;height:auto;display:block}
+.nt-prev .cap{font-size:11.5px;font-weight:800;color:#7b8fa4;margin-bottom:5px}
+.nt-busy{font-size:12.5px;font-weight:900;color:#8a4b00;background:#fff7ed;border:1px solid #fed7aa;
+  border-radius:10px;padding:7px 11px;margin-top:9px;line-height:1.5}
+.nt-busy.hide{display:none}
+@media print{.wb-nav,.wb-bar,.wb-tabs{display:none}}
+
 /* 모바일: 주간 누적 현황 — 합계 열을 숨기지 않고 표만 옆으로 밀어 본다 */
 .wb-wbscroll{max-width:100%}
 @media (max-width:560px){
@@ -1620,7 +1654,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       ['paper', '⑤ 오답지 답안입력', '생성된 오답지'],
       ['howhy', '⑥ 하와이매쓰 채점', '출제 · O/X 저장'],
       ['board', '⑦ 주간 누적 현황', '반별 월~금'],
-      ['blank', '📝 개념 쪽지시험', '용어·공식 빈칸 · 기본 연산']
+      ['blank', '📝 개념 쪽지시험', '용어·공식 빈칸 · 기본 연산'],
+      ['notes', '📒 개념노트 인쇄', '이름·학년·단원 → 인쇄']
     ];
     var tabBtns = {};
     tabDefs.forEach(function (t) {
@@ -1637,7 +1672,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 
     var panels = el('div');
     var panelEls = {};
-    ['wrong', 'comment', 'retest', 'assign', 'paper', 'howhy', 'board', 'blank', 'admin'].forEach(function (k) {
+    ['wrong', 'comment', 'retest', 'assign', 'paper', 'howhy', 'board', 'blank', 'notes', 'admin'].forEach(function (k) {
       panelEls[k] = el('div', k === 'wrong' ? '' : 'hide');
       panels.appendChild(panelEls[k]);
     });
@@ -9240,6 +9275,448 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         }
 
 
+    /* ═══════════════ 2026-12-14: 📒 개념노트 인쇄 (이름 · 학년 · 단원 → 자동 인쇄)
+       지희 님 요청: "이름없는 학년별 1부씩 보관해서 내가 이름 치고 학년 선택 후 단원 선택하면 자동으로 인쇄 걸리게".
+       · 빈칸책자(1학기 5과정 26단원)를 이름만 지운 상태로 저장소에 두고(blank-notes/*.pdf),
+         화면에서 이름·과정·단원을 골라 그 자리에 이름을 다시 찍는다.
+       · 1단원 = 원본 4쪽(긴 쪽 넘김 양면 소책자용). 이름 자리는 manifest.json 의 좌표를 그대로 쓴다.
+         P1~P3 헤더 오른쪽 이름(쪽당 2곳) + P4 표지 가운데 이름 = 1단원당 6곳.
+       · 이름은 4배 해상도 캔버스 PNG 로 그려 넣는다 — 한글 폰트를 PDF 에 심지 않으므로 글자가 깨지지 않고
+         파일도 커지지 않는다(12-06 split_stamp 에서 확인한 방법).
+       · 단원을 여러 개 고르면 4쪽씩 이어 붙인 PDF 1개로 만든다(1번 파일 → 바로 인쇄).
+    */
+    var NT_LS = 'wmath_nt_v1';
+    /* 학원 PC 가 종이로 뽑는 폴더 — 요즘은 이 폴더(인쇄확인필요)에서 수동으로 뽑는다(12-12 이후). */
+    var NT_PRINT_FOLDER = 'https://drive.google.com/drive/folders/1H9OxwaN2i2sgXVui05HPSl_TUhwbkXlk';
+    var NT = { course: '', name: '', sel: {}, man: null, manP: null, busy: false,
+               bytes: null, url: null, pages: 0, png: {}, lastName: '' };
+
+    var ntHost = panelEls.notes;
+    var ntCard = el('div', 'wb-card');
+    ntCard.style.borderTop = '3px solid #d97706';
+    var ntH2 = el('div', 'wb-h2', '📒 개념노트 인쇄 — 이름 · 학년 · 단원');
+    ntH2.appendChild(el('span', 'tag', '빈칸책자 5과정 26단원'));
+    ntCard.appendChild(ntH2);
+    ntCard.appendChild(el('div', 'wb-note',
+      '이름이 없는 빈칸책자를 그대로 두고, 학생 이름을 넣어 그 자리에 이름만 다시 찍어 인쇄합니다. '
+      + '1단원은 원본 그대로 4쪽(긴 쪽 넘김 양면 소책자용)이고, 여러 단원을 고르면 4쪽씩 이어 붙인 PDF 하나로 만듭니다. '
+      + '학생마다 이미 뽑아 둔 책이 있어도, 새로 들어온 학생·다시 뽑을 학생만 이름을 넣어 뽑으면 됩니다.'));
+
+    /* ① 이름 */
+    var ntNameBox = el('div', 'nt-namebox');
+    ntNameBox.appendChild(el('span', 'lb', '① 학생 이름'));
+    var ntName = document.createElement('input');
+    ntName.type = 'text';
+    ntName.className = 'nt-inp';
+    ntName.maxLength = 12;
+    ntName.autocomplete = 'off';
+    ntName.setAttribute('aria-label', '학생 이름');
+    ntName.placeholder = '예) 홍길동';
+    ntName.oninput = function () {
+      NT.name = String(ntName.value || '').trim();
+      ntNameShow.textContent = NT.name ? '「' + NT.name + '」 이름으로 찍습니다' : '';
+      ntSay('', '');
+    };
+    ntNameBox.appendChild(ntName);
+    var ntNameShow = el('span', 'nt-nameshow', '');
+    ntNameBox.appendChild(ntNameShow);
+    ntCard.appendChild(ntNameBox);
+
+    /* ② 과정 */
+    var ntPick1 = el('div', 'bq-row');
+    ntPick1.style.marginTop = '12px';
+    ntPick1.appendChild(el('span', 'lb', '② 과정(학년)'));
+    var ntCourseChips = el('div', 'wb-chips');
+    ntCourseChips.id = 'ntCourses';
+    ntPick1.appendChild(ntCourseChips);
+    ntCard.appendChild(ntPick1);
+
+    /* ③ 단원 */
+    var ntPick2 = el('div', 'bq-row');
+    ntPick2.appendChild(el('span', 'lb', '③ 단원'));
+    var ntSelAll = btn('wb-chip', '전체 선택');
+    var ntSelNone = btn('wb-chip', '선택 해제');
+    var ntSelInfo = el('span', 'nt-nameshow', '');
+    ntSelAll.onclick = function () {
+      NT.man && (NT.man.courses || []).forEach(function (c) {
+        if (c.id !== NT.course) return;
+        c.units.forEach(function (u) { NT.sel[u.no] = true; });
+      });
+      ntPaintUnits(); ntSay('', '');
+    };
+    ntSelNone.onclick = function () { NT.sel = {}; ntPaintUnits(); ntSay('', ''); };
+    ntPick2.appendChild(ntSelAll);
+    ntPick2.appendChild(ntSelNone);
+    ntPick2.appendChild(ntSelInfo);
+    ntCard.appendChild(ntPick2);
+
+    var ntUnits = el('div', 'nt-units');
+    ntUnits.id = 'ntUnits';
+    ntCard.appendChild(ntUnits);
+
+    /* ④ 인쇄 */
+    var ntTools = el('div', 'nt-bar');
+    var ntMakeBtn = btn('wb-btn2', '📄 PDF 만들기 (미리보기)');
+    var ntPrintBtn = btn('wb-btn2 print', '🖨️ 자동 인쇄 걸기');
+    ntMakeBtn.onclick = function () { ntRun('make'); };
+    ntPrintBtn.onclick = function () { ntRun('print'); };
+    ntTools.appendChild(ntMakeBtn);
+    ntTools.appendChild(ntPrintBtn);
+    ntCard.appendChild(ntTools);
+
+    var ntBusy = el('div', 'nt-busy hide', '');
+    ntCard.appendChild(ntBusy);
+    var ntWarn = el('div', 'nt-warn hide', '');
+    ntCard.appendChild(ntWarn);
+
+    /* 결과물 */
+    var ntOut = el('div', 'nt-out hide');
+    var ntOutTt = el('div', 'tt', '');
+    var ntOutSub = el('div', 'sub', '');
+    var ntOutBar = el('div', 'nt-bar');
+    var ntSaveBtn = btn('wb-btn2', '📥 PDF 저장');
+    var ntOpenBtn = btn('wb-btn2 ghost', '🔎 새 탭에서 열기');
+    var ntFolderBtn = btn('wb-btn2 ghost', '📂 학원 인쇄 폴더 열기');
+    var ntSendBtn = btn('wb-btn2 print', '🖨️ 학원 프린터로 보내기');
+    ntSaveBtn.onclick = function () { ntDownload(); };
+    ntOpenBtn.onclick = function () { if (NT.url) global.open(NT.url, '_blank'); };
+    ntFolderBtn.onclick = function () { global.open(NT_PRINT_FOLDER, '_blank'); };
+    ntSendBtn.onclick = function () { ntSend(); };
+    ntOutBar.appendChild(ntSaveBtn);
+    ntOutBar.appendChild(ntOpenBtn);
+    ntOutBar.appendChild(ntFolderBtn);
+    ntOutBar.appendChild(ntSendBtn);
+    var ntPrev = el('div', 'nt-prev hide');
+    ntPrev.appendChild(el('div', 'cap', '이름이 찍히는 모습(미리보기) — 실제 PDF 는 이 이름을 4배 해상도로 넣습니다'));
+    var ntPrevImg = document.createElement('img');
+    ntPrevImg.alt = '이름 미리보기';
+    ntPrev.appendChild(ntPrevImg);
+    ntOut.appendChild(ntOutTt);
+    ntOut.appendChild(ntOutSub);
+    ntOut.appendChild(ntOutBar);
+    ntOut.appendChild(ntPrev);
+    ntCard.appendChild(ntOut);
+
+    ntHost.appendChild(ntCard);
+
+    function ntSay(msg, kind) {
+      if (!msg) { ntWarn.className = 'nt-warn hide'; ntWarn.textContent = ''; return; }
+      ntWarn.className = 'nt-warn' + (kind === 'ok' ? '' : '');
+      ntWarn.textContent = msg;
+    }
+    function ntBusySay(msg) {
+      if (!msg) { ntBusy.className = 'nt-busy hide'; ntBusy.textContent = ''; return; }
+      ntBusy.className = 'nt-busy';
+      ntBusy.textContent = msg;
+    }
+
+    /* 과정 칩 — 이름은 「개념 쪽지시험」 탭과 같은 BQ_DATA 과정 목록을 쓴다(같은 26단원). */
+    function ntCourseLabel(id) {
+      var cs = bqCourses();
+      for (var i = 0; i < cs.length; i++) if (cs[i].id === id) return cs[i].label || id;
+      return id;
+    }
+    function ntPaintCourses() {
+      ntCourseChips.innerHTML = '';
+      bqCourses().forEach(function (c) {
+        var b = btn('wb-chip', c.id);
+        b.classList.toggle('on', c.id === NT.course);
+        b.title = c.label || c.id;
+        b.onclick = function () {
+          if (NT.course === c.id) return;
+          NT.course = c.id; NT.sel = {};
+          ntPaintCourses(); ntPaintUnits(); ntNtSave(); ntSay('', '');
+        };
+        ntCourseChips.appendChild(b);
+      });
+    }
+
+    /* 단원 목록 — manifest 의 파일을 그대로 쓴다(원본에서 뽑은 26개) */
+    function ntCourseUnits(cid) {
+      var m = NT.man;
+      if (!m) return null;
+      for (var i = 0; i < (m.courses || []).length; i++) if (m.courses[i].id === cid) return m.courses[i].units;
+      return null;
+    }
+    function ntSelList() {
+      var us = ntCourseUnits(NT.course) || [];
+      return us.filter(function (u) { return !!NT.sel[u.no]; }).map(function (u) { return u.no; })
+        .sort(function (a, b) { return a - b; });
+    }
+    function ntPaintUnits() {
+      ntUnits.innerHTML = '';
+      var us = ntCourseUnits(NT.course);
+      if (!us) { ntUnits.appendChild(el('div', 'wb-status', '단원 목록을 불러오는 중…')); ntSelInfo.textContent = ''; return; }
+      us.forEach(function (u) {
+        var b = btn('nt-unit' + (NT.sel[u.no] ? ' on' : ''), '');
+        var ck = el('span', 'chk', NT.sel[u.no] ? '✓' : '');
+        var tt = el('span', 'tt', u.no + '단원 · ' + u.name);
+        tt.appendChild(el('small', '', '4쪽 · ' + (u.slots ? u.slots.length : 6) + '곳에 이름'));
+        b.appendChild(ck);
+        b.appendChild(tt);
+        b.onclick = function () {
+          if (NT.sel[u.no]) delete NT.sel[u.no]; else NT.sel[u.no] = true;
+          ntPaintUnits(); ntSay('', '');
+        };
+        ntUnits.appendChild(b);
+      });
+      var sel = ntSelList();
+      ntSelInfo.textContent = sel.length ? (sel.length + '개 단원 · ' + (sel.length * 4) + '쪽') : '단원을 하나 이상 골라 주세요';
+    }
+
+    function ntNtSave() {
+      store(NT_LS, { course: NT.course, name: NT.name });
+    }
+
+    function ntManifest() {
+      if (NT.man) return Promise.resolve(NT.man);
+      if (NT.manP) return NT.manP;
+      NT.manP = fetch('blank-notes/manifest.json?v=1', { cache: 'no-store' })
+        .then(function (r) {
+          if (!r.ok) throw new Error('단원 목록을 불러오지 못했습니다 (' + r.status + ')');
+          return r.json();
+        })
+        .then(function (j) { NT.man = j; return j; })
+        .catch(function (e) { NT.manP = null; throw e; });
+      return NT.manP;
+    }
+
+    function ntScript(src, name) {
+      return new Promise(function (res, rej) {
+        var s = document.createElement('script');
+        s.src = src; s.async = true;
+        s.onload = function () {
+          if (global[name]) res(global[name]);
+          else rej(new Error('PDF 도구를 불러오지 못했습니다.'));
+        };
+        s.onerror = function () { rej(new Error('인터넷에서 PDF 도구를 불러오지 못했습니다. 연결을 확인하고 다시 해 주세요.')); };
+        document.head.appendChild(s);
+      });
+    }
+    function ntPdfLib() {
+      if (global.PDFLib) return Promise.resolve(global.PDFLib);
+      return ntScript('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js', 'PDFLib');
+    }
+
+    /* 이름 — 크기별로 4배 해상도 PNG 를 한 번만 만든다(같은 크기는 여러 쪽에 다시 쓴다) */
+    function ntNamePng(size, text) {
+      var key = size + '|' + text;
+      if (NT.png[key]) return NT.png[key];
+      var R = 4;
+      var fs = Math.round(size * R);
+      var fam = '"Pretendard","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR","NanumGothic",system-ui,sans-serif';
+      var cv = document.createElement('canvas');
+      var ctx = cv.getContext('2d');
+      ctx.font = '700 ' + fs + 'px ' + fam;
+      var w = Math.max(1, Math.ceil(ctx.measureText(text).width));
+      var padX = Math.ceil(fs * 0.10), padTop = Math.ceil(fs * 0.16), padBot = Math.ceil(fs * 0.24);
+      cv.width = w + padX * 2;
+      cv.height = fs + padTop + padBot;
+      ctx = cv.getContext('2d');
+      ctx.font = '700 ' + fs + 'px ' + fam;
+      ctx.fillStyle = '#111111';
+      ctx.textBaseline = 'alphabetic';
+      var base = padTop + fs;
+      ctx.fillText(text, padX, base);
+      var out = {
+        b64: cv.toDataURL('image/png').split(',')[1],
+        wPt: cv.width / R,
+        hPt: cv.height / R,
+        baseFromBottomPt: (cv.height - base) / R,
+        png: cv.toDataURL('image/png')
+      };
+      NT.png[key] = out;
+      return out;
+    }
+
+    /* 이 화면에서 만들 PDF 를 브라우저에서 조립한다(서버 없이도 이름·병합이 그대로 된다)
+       ① 필요한 이름 크기를 모아 PNG 로 한 번씩 임베드  ② 단원 순서대로 4쪽씩 복사  ③ 자리에 이름 그리기 */
+    function ntUnitsOf(cid, units) {
+      var us = ntCourseUnits(cid) || [];
+      var out = [];
+      units.forEach(function (no) {
+        for (var i = 0; i < us.length; i++) if (us[i].no === no) { out.push(us[i]); return; }
+      });
+      return out;
+    }
+
+    function ntBuildPdf(name, cid, units) {
+      var lib = null, out = null, embeds = {}, picked = null;
+      picked = ntUnitsOf(cid, units);
+      if (!picked.length) return Promise.reject(new Error('단원을 하나 이상 골라 주세요.'));
+      var sizes = {};
+      picked.forEach(function (u) { (u.slots || []).forEach(function (sl) { sizes[sl.size] = 1; }); });
+      return ntPdfLib().then(function (L) {
+        lib = L;
+        return lib.PDFDocument.create();
+      }).then(function (doc) {
+        out = doc;
+        var chain = Promise.resolve();
+        Object.keys(sizes).forEach(function (sz) {
+          var png = ntNamePng(Number(sz), name);
+          chain = chain.then(function () { return out.embedPng(png.b64); })
+            .then(function (img) { embeds[sz] = img; });
+        });
+        return chain;
+      }).then(function () {
+        var chain = Promise.resolve();
+        picked.forEach(function (u) {
+          chain = chain.then(function () {
+            return fetch('blank-notes/' + encodeURIComponent(u.file), { cache: 'force-cache' })
+              .then(function (r) {
+                if (!r.ok) throw new Error(cid + ' ' + u.no + '단원 파일을 받지 못했습니다 (' + r.status + ')');
+                return r.arrayBuffer();
+              })
+              .then(function (buf) { return lib.PDFDocument.load(buf); })
+              .then(function (src) { return out.copyPages(src, [0, 1, 2, 3]); })
+              .then(function (pages) {
+                var base = out.getPageCount();
+                pages.forEach(function (p) { out.addPage(p); });
+                (u.slots || []).forEach(function (sl) {
+                  var png = ntNamePng(sl.size, name);
+                  var img = embeds[String(sl.size)];
+                  var page = out.getPage(base + (sl.page - 1));
+                  if (!img || !page) return;
+                  var x = sl.align === 'center' ? sl.x - png.wPt / 2 : sl.x - png.wPt;
+                  /* manifest 의 좌표는 위에서부터 잰 값(화면·PDF 뷰어 기준) — pdf-lib 은 아래에서부터 재므로 뒤집는다 */
+                  var y = page.getHeight() - sl.baseline - png.baseFromBottomPt;
+                  page.drawImage(img, { x: x, y: y, width: png.wPt, height: png.hPt });
+                });
+              });
+          });
+        });
+        return chain;
+      }).then(function () {
+        out.setTitle(name + ' · ' + cid + ' 개념노트(빈칸책자)');
+        out.setAuthor('위너스해법영수학원');
+        out.setCreator('WINNERS 수학 웹앱 — 개념노트 인쇄');
+        out.setProducer('WINNERS');
+        return out.save();
+      });
+    }
+    function ntSetResult(bytes, name, cid, units) {
+      if (NT.url) { try { URL.revokeObjectURL(NT.url); } catch (e) { } }
+      NT.bytes = bytes;
+      NT.pages = 4 * units.length;
+      NT.url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+      NT.fileName = '개념노트_' + name + '_' + cid + '_' + units.join('-') + '.pdf';
+      ntOut.className = 'nt-out';
+      ntOutTt.textContent = '✅ ' + name + ' · ' + cid + ' · ' + units.join(', ') + '단원 — ' + NT.pages + '쪽 준비됨';
+      ntOutSub.textContent = '파일 이름: ' + NT.fileName + ' (' + Math.max(1, Math.round(bytes.length / 1024)) + 'KB). '
+        + '아래 [PDF 저장]으로 폰·PC에 내려받거나, [학원 프린터로 보내기]를 누르면 학원 인쇄대기로 올라갑니다.';
+      try {
+        var cover = ntNamePng(40, name);
+        ntPrevImg.src = cover.png;
+        ntPrev.className = 'nt-prev';
+      } catch (e) { ntPrev.className = 'nt-prev hide'; }
+    }
+
+    function ntDownload() {
+      if (!NT.url) { ntSay('먼저 PDF를 만들어 주세요.'); return; }
+      var a = document.createElement('a');
+      a.href = NT.url;
+      a.download = NT.fileName || '개념노트.pdf';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { try { document.body.removeChild(a); } catch (e) { } }, 400);
+      ntSay('PDF를 내려받았습니다. 폰의 「다운로드」 폴더에서 열 수 있습니다.', 'ok');
+    }
+
+    function ntCheck() {
+      var name = String(ntName.value || '').trim();
+      if (!name) { ntSay('① 학생 이름을 먼저 넣어 주세요.'); ntName.focus(); return null; }
+      if (name.length > 8) { ntSay('이름은 8자 이내로 넣어 주세요.'); return null; }
+      if (!NT.course) { ntSay('② 과정(학년)을 골라 주세요.'); return null; }
+      var sel = ntSelList();
+      if (!sel.length) { ntSay('③ 인쇄할 단원을 하나 이상 골라 주세요.'); return null; }
+      if (sel.length > 13) { ntSay('한 번에 13단원(52쪽)까지 만들 수 있습니다. 나눠서 인쇄해 주세요.'); return null; }
+      return { name: name, course: NT.course, units: sel };
+    }
+
+    function ntRun(mode) {
+      if (NT.busy) return;
+      var c = ntCheck();
+      if (!c) return;
+      NT.busy = true;
+      ntMakeBtn.disabled = true; ntPrintBtn.disabled = true;
+      ntOut.className = 'nt-out hide';
+      ntSay('', '');
+      ntBusySay('PDF를 만드는 중… (' + c.course + ' ' + c.units.join(', ') + '단원 · ' + (c.units.length * 4) + '쪽)');
+      ntBuildPdf(c.name, c.course, c.units).then(function (bytes) {
+        ntSetResult(bytes, c.name, c.course, c.units);
+        ntBusySay('');
+        NT.busy = false;
+        ntMakeBtn.disabled = false; ntPrintBtn.disabled = false;
+        ntNtSave();
+        if (mode === 'print') ntSend();
+      }).catch(function (e) {
+        ntBusySay('');
+        NT.busy = false;
+        ntMakeBtn.disabled = false; ntPrintBtn.disabled = false;
+        ntSay('PDF를 만들지 못했습니다 — ' + ((e && e.message) || e));
+      });
+    }
+
+    /* 학원 인쇄대기로 올리기 — 서버 함수(w62NtPrintSave)가 있을 때만. 없으면 그 사실을 그대로 알려 준다. */
+    function ntSend() {
+      if (!NT.bytes) { ntSay('먼저 PDF를 만들어 주세요.'); return; }
+      if (!pinArg() && !S.admin) { ntSay('선생님 핀으로 들어와야 인쇄를 걸 수 있습니다.'); return; }
+      ntSendBtn.disabled = true;
+      ntBusySay('학원 인쇄대기로 올리는 중…');
+      var b64 = ntBytesToB64(NT.bytes);
+      srv('w62NtPrintSave', {
+        pin: pinArg(), admin: S.admin,
+        studentName: NT.name || String(ntName.value || '').trim(),
+        course: NT.course, units: (function () { return ntSelList().join(','); })(),
+        pages: NT.pages, pdfB64: b64, fileName: NT.fileName || ''
+      }).then(function (r) {
+        ntBusySay('');
+        ntSendBtn.disabled = false;
+        ntSay('🖨️ 인쇄를 걸었습니다 — ' + ((r && r.message) || '학원 PC가 곧 인쇄합니다.'), 'ok');
+      }).catch(function (e) {
+        ntBusySay('');
+        ntSendBtn.disabled = false;
+        var msg = String((e && e.message) || e);
+        if (/허용되지 않은|not a function|서버 오류|Unknown function|인쇄 함수/i.test(msg)) {
+          ntSay('지금은 인쇄를 바로 걸 수 없습니다(서버 인쇄 함수 미배포). [📥 PDF 저장]으로 내려받은 뒤 '
+            + '[📂 학원 인쇄 폴더 열기]로 폴더에 올리면 학원 PC에서 뽑을 수 있습니다.', 'ok');
+        } else {
+          ntSay('인쇄를 걸지 못했습니다 — ' + msg);
+        }
+      });
+    }
+    function ntBytesToB64(bytes) {
+      var chunk = 0x8000, parts = [];
+      for (var i = 0; i < bytes.length; i += chunk) {
+        parts.push(String.fromCharCode.apply(null, bytes.subarray(i, i + chunk)));
+      }
+      return global.btoa(parts.join(''));
+    }
+
+    function ntOpen() {
+      var last = load(NT_LS) || {};
+      if (!NT.course) NT.course = last.course || (bqCourses()[0] || {}).id || '';
+      if (!NT.name && last.name && !String(ntName.value || '').trim()) {
+        NT.name = String(last.name);
+        ntName.value = NT.name;
+      }
+      ntNameShow.textContent = NT.name ? '「' + NT.name + '」 이름으로 찍습니다' : '';
+      ntPaintCourses();
+      if (!NT.man && !NT.manP) {
+        ntPaintUnits();
+        ntManifest().then(function () {
+          ntPaintUnits();
+          if (!NT.sel || !Object.keys(NT.sel).length) { }
+          ntSay('', '');
+        }).catch(function (e) {
+          ntUnits.innerHTML = '';
+          ntUnits.appendChild(el('div', 'wb-status', '단원 목록을 불러오지 못했습니다 — ' + ((e && e.message) || e)));
+        });
+      } else {
+        ntPaintUnits();
+      }
+    }
+
     /* ═══════════════ 탭·부트 ═══════════════ */
     function pinArg() { return S.teacher && S.teacher.pin ? S.teacher.pin : ''; }
 
@@ -9253,6 +9730,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       if (k === 'howhy') hyLoad();
       if (k === 'board') wbLoad();
       if (k === 'blank') bqOpen();
+      if (k === 'notes') ntOpen();
       if (k === 'admin') {
         /* 토큰이 있을 때만 자동으로 불러온다. 빈 칸이면 안내만 (빨간 오류 먼저 띄우지 않음). */
         var tk = (S.admin || (gTok && gTok.value) || '').trim();
