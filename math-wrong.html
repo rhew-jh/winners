@@ -741,6 +741,11 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
   border:1px solid #e6edf5;background:#f7fbff;border-radius:12px;padding:10px 12px}
 .nt-namebox .lb{font-size:12.5px;font-weight:900;color:#12447e;white-space:nowrap}
 .nt-nameshow{font-size:12.5px;font-weight:800;color:#31536f}
+/* 과정 칩을 학기별 두 줄로 — 1학기 5개 / 2학기 5개가 한눈에 */
+.nt-sem{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+.nt-sem>em{font-style:normal;font-size:11.5px;font-weight:900;color:#12447e;background:#eef6fd;
+  border:1px solid #dbe9f7;border-radius:7px;padding:3px 7px;min-width:42px;text-align:center}
+.nt-sem .wb-chip{min-height:34px;font-weight:900}
 .nt-warn{font-size:12.5px;font-weight:900;color:#b45309;background:#fff7ed;border:1px solid #fed7aa;
   border-radius:10px;padding:7px 11px;margin-top:9px;line-height:1.5}
 .nt-warn.hide{display:none}
@@ -9277,10 +9282,11 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 
     /* ═══════════════ 2026-12-14: 📒 개념노트 인쇄 (이름 · 학년 · 단원 → 자동 인쇄)
        지희 님 요청: "이름없는 학년별 1부씩 보관해서 내가 이름 치고 학년 선택 후 단원 선택하면 자동으로 인쇄 걸리게".
-       · 빈칸책자(1학기 5과정 26단원)를 이름만 지운 상태로 저장소에 두고(blank-notes/*.pdf),
-         화면에서 이름·과정·단원을 골라 그 자리에 이름을 다시 찍는다.
+       · 빈칸책자(1학기 5과정 26단원 + 2학기 5과정 25단원 = 10과정 51단원)를 이름 없는 상태로
+         저장소에 두고(blank-notes/*.pdf), 화면에서 이름·과정·단원을 골라 그 자리에 이름을 다시 찍는다.
        · 1단원 = 원본 4쪽(긴 쪽 넘김 양면 소책자용). 이름 자리는 manifest.json 의 좌표를 그대로 쓴다.
-         P1~P3 헤더 오른쪽 이름(쪽당 2곳) + P4 표지 가운데 이름 = 1단원당 6곳.
+         1학기: P1~P3 헤더 오른쪽 이름 + P4 표지 가운데 이름 / 2학기: P1·P2 헤더 이름 + P3 왼쪽 헤더 이름
+         + P4 표지 「이름 :」 뒤 밑줄 위 이름 = 1단원당 6곳.
        · 이름은 4배 해상도 캔버스 PNG 로 그려 넣는다 — 한글 폰트를 PDF 에 심지 않으므로 글자가 깨지지 않고
          파일도 커지지 않는다(12-06 split_stamp 에서 확인한 방법).
        · 단원을 여러 개 고르면 4쪽씩 이어 붙인 PDF 1개로 만든다(1번 파일 → 바로 인쇄).
@@ -9295,7 +9301,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     var ntCard = el('div', 'wb-card');
     ntCard.style.borderTop = '3px solid #d97706';
     var ntH2 = el('div', 'wb-h2', '📒 개념노트 인쇄 — 이름 · 학년 · 단원');
-    ntH2.appendChild(el('span', 'tag', '빈칸책자 5과정 26단원'));
+    ntH2.appendChild(el('span', 'tag', '빈칸책자 10과정 51단원'));
     ntCard.appendChild(ntH2);
     ntCard.appendChild(el('div', 'wb-note',
       '이름이 없는 빈칸책자를 그대로 두고, 학생 이름을 넣어 그 자리에 이름만 다시 찍어 인쇄합니다. '
@@ -9411,23 +9417,35 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     }
 
     /* 과정 칩 — 이름은 「개념 쪽지시험」 탭과 같은 BQ_DATA 과정 목록을 쓴다(같은 26단원). */
+    /* 과정 칩 — 빈칸책자 manifest 의 10과정(1학기 5 · 2학기 5). 학기별로 두 줄로 놓는다. */
     function ntCourseLabel(id) {
-      var cs = bqCourses();
+      var cs = (NT.man && NT.man.courses) || [];
       for (var i = 0; i < cs.length; i++) if (cs[i].id === id) return cs[i].label || id;
       return id;
     }
     function ntPaintCourses() {
       ntCourseChips.innerHTML = '';
-      bqCourses().forEach(function (c) {
-        var b = btn('wb-chip', c.id);
-        b.classList.toggle('on', c.id === NT.course);
-        b.title = c.label || c.id;
-        b.onclick = function () {
-          if (NT.course === c.id) return;
-          NT.course = c.id; NT.sel = {};
-          ntPaintCourses(); ntPaintUnits(); ntNtSave(); ntSay('', '');
-        };
-        ntCourseChips.appendChild(b);
+      var courses = (NT.man && NT.man.courses) || [];
+      if (!courses.length) {
+        ntCourseChips.appendChild(el('div', 'wb-status', '과정 목록을 불러오는 중…'));
+        return;
+      }
+      [1, 2].forEach(function (sem) {
+        var row = el('div', 'nt-sem');
+        row.appendChild(el('em', '', sem + '학기'));
+        courses.forEach(function (c) {
+          if ((c.sem || 1) !== sem) return;
+          var b = btn('wb-chip', c.id);
+          b.classList.toggle('on', c.id === NT.course);
+          b.title = (c.label || c.id) + ' · ' + c.units.length + '단원';
+          b.onclick = function () {
+            if (NT.course === c.id) return;
+            NT.course = c.id; NT.sel = {};
+            ntPaintCourses(); ntPaintUnits(); ntNtSave(); ntSay('', '');
+          };
+          row.appendChild(b);
+        });
+        ntCourseChips.appendChild(row);
       });
     }
 
@@ -9472,7 +9490,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     function ntManifest() {
       if (NT.man) return Promise.resolve(NT.man);
       if (NT.manP) return NT.manP;
-      NT.manP = fetch('blank-notes/manifest.json?v=1', { cache: 'no-store' })
+      NT.manP = fetch('blank-notes/manifest.json?v=2', { cache: 'no-store' })
         .then(function (r) {
           if (!r.ok) throw new Error('단원 목록을 불러오지 못했습니다 (' + r.status + ')');
           return r.json();
@@ -9578,7 +9596,9 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
                   var img = embeds[String(sl.size)];
                   var page = out.getPage(base + (sl.page - 1));
                   if (!img || !page) return;
-                  var x = sl.align === 'center' ? sl.x - png.wPt / 2 : sl.x - png.wPt;
+                  /* center = 가운데, left = 왼쪽 끝(표지 「이름 :」 뒤), 그 밖 = 오른쪽 끝 맞춤 */
+                  var x = sl.align === 'center' ? sl.x - png.wPt / 2
+                    : (sl.align === 'left' ? sl.x : sl.x - png.wPt);
                   /* manifest 의 좌표는 위에서부터 잰 값(화면·PDF 뷰어 기준) — pdf-lib 은 아래에서부터 재므로 뒤집는다 */
                   var y = page.getHeight() - sl.baseline - png.baseFromBottomPt;
                   page.drawImage(img, { x: x, y: y, width: png.wPt, height: png.hPt });
@@ -9606,7 +9626,11 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       ntOutSub.textContent = '파일 이름: ' + NT.fileName + ' (' + Math.max(1, Math.round(bytes.length / 1024)) + 'KB). '
         + '아래 [PDF 저장]으로 내려받아 인쇄하거나, [📂 학원 인쇄 폴더 열기]로 폴더에 올려 학원 PC에서 뽑으면 됩니다.';
       try {
-        var cover = ntNamePng(40, name);
+        var big = 20;
+        (ntUnitsOf(cid, units) || []).forEach(function (u) {
+          (u.slots || []).forEach(function (sl) { if (sl.size > big) big = sl.size; });
+        });
+        var cover = ntNamePng(big, name);
         ntPrevImg.src = cover.png;
         ntPrev.className = 'nt-prev';
       } catch (e) { ntPrev.className = 'nt-prev hide'; }
@@ -9717,7 +9741,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 
     function ntOpen() {
       var last = load(NT_LS) || {};
-      if (!NT.course) NT.course = last.course || (bqCourses()[0] || {}).id || '';
+      if (!NT.course) NT.course = last.course || '';
       if (!NT.name && last.name && !String(ntName.value || '').trim()) {
         NT.name = String(last.name);
         ntName.value = NT.name;
@@ -9727,6 +9751,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       if (!NT.man && !NT.manP) {
         ntPaintUnits();
         ntManifest().then(function () {
+          if (!NT.course) NT.course = ((NT.man.courses || [])[0] || {}).id || '';
+          ntPaintCourses();
           ntPaintUnits();
           if (!NT.sel || !Object.keys(NT.sel).length) { }
           ntSay('', '');

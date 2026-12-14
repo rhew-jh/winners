@@ -1,10 +1,14 @@
 {
- "source": "빈칸책자 전체 인쇄용 긴 쪽 넘김용 로고-16867981a2b9462caa322f3b4e64235f.pdf",
+ "source": [
+  "빈칸책자 전체 인쇄용 긴 쪽 넘김용 로고-16867981a2b9462caa322f3b4e64235f.pdf",
+  "빈칸책자 2학기 이름없음-41514166a9c24cbea825079ccebc7552.pdf"
+ ],
  "pageSize": [
   841.89,
   595.28
  ],
- "note": "4쪽 = 1단원(긴 쪽 넘김 양면 소책자). P1~P3 헤더 오른쪽 이름 2곳, P4 표지 이름 1곳.",
+ "note": "4쪽 = 1단원(긴 쪽 넘김 양면 소책자). 1학기: P1~P3 헤더 오른쪽 이름(쪽당 2곳)·P3는 1곳 + P4 표지 가운데 이름. 2학기: P1·P2 헤더 2곳씩·P3 왼쪽 헤더 1곳 + P4 표지 「이름 :」 뒤 밑줄 위 1곳 = 1단원당 6곳.",
+ "made": "2026-12-14",
  "courses": [
   {
    "id": "초5-1",
@@ -348,6 +352,315 @@
        "baseline": 322.0,
        "size": 40.0,
        "width": 103.68
+      }
+     ]
+    }
+   ],
+   "label": "초5-1 · 5학년 1학기",
+   "sem": 1
+  },
+  {
+   "id": "초5-2",
+   "label": "초5-2 · 5학년 2학기",
+   "sem": 2,
+   "units": [
+    {
+     "no": 1,
+     "name": "수의 범위와 어림하기",
+     "file": "초5-2_1.pdf",
+     "pages": 4,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 4,
+       "align": "left",
+       "x": 573.4,
+       "baseline": 318.0,
+       "size": 20.0
+      }
+     ]
+    },
+    {
+     "no": 2,
+     "name": "분수의 곱셈",
+     "file": "초5-2_2.pdf",
+     "pages": 4,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 4,
+       "align": "left",
+       "x": 573.4,
+       "baseline": 318.0,
+       "size": 20.0
+      }
+     ]
+    },
+    {
+     "no": 3,
+     "name": "합동과 대칭",
+     "file": "초5-2_3.pdf",
+     "pages": 4,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 4,
+       "align": "left",
+       "x": 573.4,
+       "baseline": 318.0,
+       "size": 20.0
+      }
+     ]
+    },
+    {
+     "no": 4,
+     "name": "소수의 곱셈",
+     "file": "초5-2_4.pdf",
+     "pages": 4,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 4,
+       "align": "left",
+       "x": 573.4,
+       "baseline": 318.0,
+       "size": 20.0
+      }
+     ]
+    },
+    {
+     "no": 5,
+     "name": "직육면체",
+     "file": "초5-2_5.pdf",
+     "pages": 4,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 4,
+       "align": "left",
+       "x": 573.4,
+       "baseline": 318.0,
+       "size": 20.0
+      }
+     ]
+    },
+    {
+     "no": 6,
+     "name": "평균과 가능성",
+     "file": "초5-2_6.pdf",
+     "pages": 4,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 4,
+       "align": "left",
+       "x": 573.4,
+       "baseline": 318.0,
+       "size": 20.0
       }
      ]
     }
@@ -698,6 +1011,315 @@
       }
      ]
     }
+   ],
+   "label": "초6-1 · 6학년 1학기",
+   "sem": 1
+  },
+  {
+   "id": "초6-2",
+   "label": "초6-2 · 6학년 2학기",
+   "sem": 2,
+   "units": [
+    {
+     "no": 1,
+     "name": "분수의 나눗셈",
+     "file": "초6-2_1.pdf",
+     "pages": 4,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 4,
+       "align": "left",
+       "x": 573.4,
+       "baseline": 318.0,
+       "size": 20.0
+      }
+     ]
+    },
+    {
+     "no": 2,
+     "name": "소수의 나눗셈",
+     "file": "초6-2_2.pdf",
+     "pages": 4,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 4,
+       "align": "left",
+       "x": 573.4,
+       "baseline": 318.0,
+       "size": 20.0
+      }
+     ]
+    },
+    {
+     "no": 3,
+     "name": "공간과 입체",
+     "file": "초6-2_3.pdf",
+     "pages": 4,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 4,
+       "align": "left",
+       "x": 573.4,
+       "baseline": 318.0,
+       "size": 20.0
+      }
+     ]
+    },
+    {
+     "no": 4,
+     "name": "비례식과 비례배분",
+     "file": "초6-2_4.pdf",
+     "pages": 4,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 4,
+       "align": "left",
+       "x": 573.4,
+       "baseline": 318.0,
+       "size": 20.0
+      }
+     ]
+    },
+    {
+     "no": 5,
+     "name": "원의 넓이",
+     "file": "초6-2_5.pdf",
+     "pages": 4,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 4,
+       "align": "left",
+       "x": 573.4,
+       "baseline": 318.0,
+       "size": 20.0
+      }
+     ]
+    },
+    {
+     "no": 6,
+     "name": "원기둥·원뿔·구",
+     "file": "초6-2_6.pdf",
+     "pages": 4,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 4,
+       "align": "left",
+       "x": 573.4,
+       "baseline": 318.0,
+       "size": 20.0
+      }
+     ]
+    }
    ]
   },
   {
@@ -985,6 +1607,265 @@
        "baseline": 322.0,
        "size": 40.0,
        "width": 103.68
+      }
+     ]
+    }
+   ],
+   "label": "중1-1 · 중1 1학기",
+   "sem": 1
+  },
+  {
+   "id": "중1-2",
+   "label": "중1-2 · 중1 2학기",
+   "sem": 2,
+   "units": [
+    {
+     "no": 1,
+     "name": "기본 도형",
+     "file": "중1-2_1.pdf",
+     "pages": 4,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 4,
+       "align": "left",
+       "x": 573.4,
+       "baseline": 318.0,
+       "size": 20.0
+      }
+     ]
+    },
+    {
+     "no": 2,
+     "name": "작도와 합동",
+     "file": "중1-2_2.pdf",
+     "pages": 4,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 4,
+       "align": "left",
+       "x": 573.4,
+       "baseline": 318.0,
+       "size": 20.0
+      }
+     ]
+    },
+    {
+     "no": 3,
+     "name": "평면도형의 성질",
+     "file": "중1-2_3.pdf",
+     "pages": 4,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 4,
+       "align": "left",
+       "x": 573.4,
+       "baseline": 318.0,
+       "size": 20.0
+      }
+     ]
+    },
+    {
+     "no": 4,
+     "name": "입체도형의 성질",
+     "file": "중1-2_4.pdf",
+     "pages": 4,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 4,
+       "align": "left",
+       "x": 573.4,
+       "baseline": 318.0,
+       "size": 20.0
+      }
+     ]
+    },
+    {
+     "no": 5,
+     "name": "자료의 정리와 해석",
+     "file": "중1-2_5.pdf",
+     "pages": 4,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 4,
+       "align": "left",
+       "x": 573.4,
+       "baseline": 318.0,
+       "size": 20.0
       }
      ]
     }
@@ -1278,6 +2159,265 @@
       }
      ]
     }
+   ],
+   "label": "중2-1 · 중2 1학기",
+   "sem": 1
+  },
+  {
+   "id": "중2-2",
+   "label": "중2-2 · 중2 2학기",
+   "sem": 2,
+   "units": [
+    {
+     "no": 1,
+     "name": "삼각형의 성질",
+     "file": "중2-2_1.pdf",
+     "pages": 4,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 4,
+       "align": "left",
+       "x": 573.4,
+       "baseline": 318.0,
+       "size": 20.0
+      }
+     ]
+    },
+    {
+     "no": 2,
+     "name": "사각형의 성질",
+     "file": "중2-2_2.pdf",
+     "pages": 4,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 4,
+       "align": "left",
+       "x": 573.4,
+       "baseline": 318.0,
+       "size": 20.0
+      }
+     ]
+    },
+    {
+     "no": 3,
+     "name": "도형의 닮음",
+     "file": "중2-2_3.pdf",
+     "pages": 4,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 4,
+       "align": "left",
+       "x": 573.4,
+       "baseline": 318.0,
+       "size": 20.0
+      }
+     ]
+    },
+    {
+     "no": 4,
+     "name": "피타고라스 정리",
+     "file": "중2-2_4.pdf",
+     "pages": 4,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 4,
+       "align": "left",
+       "x": 573.4,
+       "baseline": 318.0,
+       "size": 20.0
+      }
+     ]
+    },
+    {
+     "no": 5,
+     "name": "확률",
+     "file": "중2-2_5.pdf",
+     "pages": 4,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 4,
+       "align": "left",
+       "x": 573.4,
+       "baseline": 318.0,
+       "size": 20.0
+      }
+     ]
+    }
    ]
   },
   {
@@ -1508,6 +2648,165 @@
        "baseline": 322.0,
        "size": 40.0,
        "width": 103.68
+      }
+     ]
+    }
+   ],
+   "label": "중3-1 · 중3 1학기",
+   "sem": 1
+  },
+  {
+   "id": "중3-2",
+   "label": "중3-2 · 중3 2학기",
+   "sem": 2,
+   "units": [
+    {
+     "no": 1,
+     "name": "삼각비",
+     "file": "중3-2_1.pdf",
+     "pages": 4,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 4,
+       "align": "left",
+       "x": 573.4,
+       "baseline": 318.0,
+       "size": 20.0
+      }
+     ]
+    },
+    {
+     "no": 2,
+     "name": "원의 성질",
+     "file": "중3-2_2.pdf",
+     "pages": 4,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 4,
+       "align": "left",
+       "x": 573.4,
+       "baseline": 318.0,
+       "size": 20.0
+      }
+     ]
+    },
+    {
+     "no": 3,
+     "name": "통계",
+     "file": "중3-2_3.pdf",
+     "pages": 4,
+     "slots": [
+      {
+       "page": 1,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 1,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 803.89,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 2,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 3,
+       "align": "right",
+       "x": 390.94,
+       "baseline": 40.0,
+       "size": 9.0
+      },
+      {
+       "page": 4,
+       "align": "left",
+       "x": 573.4,
+       "baseline": 318.0,
+       "size": 20.0
       }
      ]
     }
