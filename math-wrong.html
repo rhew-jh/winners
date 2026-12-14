@@ -9451,7 +9451,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         var b = btn('nt-unit' + (NT.sel[u.no] ? ' on' : ''), '');
         var ck = el('span', 'chk', NT.sel[u.no] ? '✓' : '');
         var tt = el('span', 'tt', u.no + '단원 · ' + u.name);
-        tt.appendChild(el('small', '', '4쪽 · ' + (u.slots ? u.slots.length : 6) + '곳에 이름'));
+        b.title = u.no + '단원 ' + u.name + ' — 원본 4쪽, 이름 넣는 자리 ' + (u.slots ? u.slots.length : 6) + '곳';
+        tt.appendChild(el('small', '', '4쪽 · 이름 ' + (u.slots ? u.slots.length : 6) + '곳'));
         b.appendChild(ck);
         b.appendChild(tt);
         b.onclick = function () {
@@ -9603,7 +9604,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       ntOut.className = 'nt-out';
       ntOutTt.textContent = '✅ ' + name + ' · ' + cid + ' · ' + units.join(', ') + '단원 — ' + NT.pages + '쪽 준비됨';
       ntOutSub.textContent = '파일 이름: ' + NT.fileName + ' (' + Math.max(1, Math.round(bytes.length / 1024)) + 'KB). '
-        + '아래 [PDF 저장]으로 폰·PC에 내려받거나, [학원 프린터로 보내기]를 누르면 학원 인쇄대기로 올라갑니다.';
+        + '아래 [PDF 저장]으로 내려받아 인쇄하거나, [📂 학원 인쇄 폴더 열기]로 폴더에 올려 학원 PC에서 뽑으면 됩니다.';
       try {
         var cover = ntNamePng(40, name);
         ntPrevImg.src = cover.png;
@@ -9661,29 +9662,50 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     function ntSend() {
       if (!NT.bytes) { ntSay('먼저 PDF를 만들어 주세요.'); return; }
       if (!pinArg() && !S.admin) { ntSay('선생님 핀으로 들어와야 인쇄를 걸 수 있습니다.'); return; }
+      if (NT.printReady === false) { ntNoServer(); return; }
       ntSendBtn.disabled = true;
-      ntBusySay('학원 인쇄대기로 올리는 중…');
-      var b64 = ntBytesToB64(NT.bytes);
-      srv('w62NtPrintSave', {
-        pin: pinArg(), admin: S.admin,
-        studentName: NT.name || String(ntName.value || '').trim(),
-        course: NT.course, units: (function () { return ntSelList().join(','); })(),
-        pages: NT.pages, pdfB64: b64, fileName: NT.fileName || ''
-      }).then(function (r) {
-        ntBusySay('');
-        ntSendBtn.disabled = false;
-        ntSay('🖨️ 인쇄를 걸었습니다 — ' + ((r && r.message) || '학원 PC가 곧 인쇄합니다.'), 'ok');
-      }).catch(function (e) {
-        ntBusySay('');
-        ntSendBtn.disabled = false;
-        var msg = String((e && e.message) || e);
-        if (/허용되지 않은|not a function|서버 오류|Unknown function|인쇄 함수/i.test(msg)) {
-          ntSay('지금은 인쇄를 바로 걸 수 없습니다(서버 인쇄 함수 미배포). [📥 PDF 저장]으로 내려받은 뒤 '
-            + '[📂 학원 인쇄 폴더 열기]로 폴더에 올리면 학원 PC에서 뽑을 수 있습니다.', 'ok');
-        } else {
-          ntSay('인쇄를 걸지 못했습니다 — ' + msg);
-        }
+      ntBusySay(NT.printReady === false ? '' : '학원 인쇄대기로 올리는 중…');
+      /* 서버에 인쇄 함수가 있는지 먼저 가볍게 물어본다 — 없으면 250KB 를 올리며 기다리게 하지 않는다 */
+      var pre = (NT.printReady === true) ? Promise.resolve(true) : srv('w62NtPrintSave', { pin: pinArg(), admin: S.admin, probe: 1 })
+        .then(function () { NT.printReady = true; return true; })
+        .catch(function (e) {
+          var m = String((e && e.message) || e);
+          if (/허용되지 않은|not a function|Unknown function|is not defined|인쇄 함수/i.test(m)) {
+            NT.printReady = false;
+            return false;
+          }
+          /* 함수는 있는데 다른 이유로 거절(이름 없음 등) — 실제 전송으로 넘어간다 */
+          NT.printReady = true;
+          return true;
+        });
+      pre.then(function (ok) {
+        if (!ok) { ntSendBtn.disabled = false; ntBusySay(''); ntNoServer(); return; }
+        var b64 = ntBytesToB64(NT.bytes);
+        srv('w62NtPrintSave', {
+          pin: pinArg(), admin: S.admin,
+          studentName: NT.name || String(ntName.value || '').trim(),
+          course: NT.course, units: ntSelList().join(','),
+          pages: NT.pages, pdfB64: b64, fileName: NT.fileName || ''
+        }).then(function (r) {
+          ntBusySay('');
+          ntSendBtn.disabled = false;
+          ntSay('🖨️ 인쇄를 걸었습니다 — ' + ((r && r.message) || '학원 PC가 곧 인쇄합니다.'), 'ok');
+        }).catch(function (e) {
+          ntBusySay('');
+          ntSendBtn.disabled = false;
+          var msg = String((e && e.message) || e);
+          if (/허용되지 않은|not a function|Unknown function|인쇄 함수/i.test(msg)) {
+            NT.printReady = false;
+            ntNoServer();
+          } else {
+            ntSay('인쇄를 걸지 못했습니다 — ' + msg);
+          }
+        });
       });
+    }
+    function ntNoServer() {
+      ntSay('지금은 인쇄를 바로 걸 수 없습니다(서버 인쇄 함수 미배포). [📥 PDF 저장]으로 내려받은 뒤 '
+        + '[📂 학원 인쇄 폴더 열기]로 폴더에 올리면 학원 PC에서 뽑을 수 있습니다.', 'ok');
     }
     function ntBytesToB64(bytes) {
       var chunk = 0x8000, parts = [];
