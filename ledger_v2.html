@@ -724,7 +724,7 @@ function gaugeHtml(title, o){
   var over = pct >= 100, warn = pct >= 80 && !over;
   var w = Math.max(0, Math.min(100, pct));
   var delta = '';
-  if (o.delta != null && o.prevLabel){
+  if (o.prev != null && o.prevLabel){
     var dd = o.spent - o.prev;
     delta = '<div class="f" style="margin-top:2px"><span>' + esc(o.prevLabel) + ' ' + wonS(o.prev) + '</span>' +
             '<span class="' + (dd >= 0 ? 'neg' : 'pos') + '">' + (dd >= 0 ? '+' : '−') + wonS(Math.abs(dd)) + '</span></div>';
