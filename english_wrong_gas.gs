@@ -11,6 +11,8 @@
  *                    ②로그인 안내에서 초기 핀 0000 문구 제거
  * 2026-12-12 · v4.1.1 — 「정답 데이터 점검」의 「답지 그림 없음」이 answerImage(본책 쪽 그림)만 보던 것을
  *                      answerKeyImages(정답지 크롭)까지 보도록 고침(천일문 기본 132쪽 → 실제 64쪽)
+ * 2026-12-16 · v4.3 — ①테스트 답지(교사용 정답)에 우리말 해석을 함께 싣는다(새 시트 「영어_해석」)
+ *                      ②「단어시험」 탭에서 단어 시험지를 바로 뽑는다(ewWbWords — WINNERS_단어장목록·항목)
  *
  * 수학 오답함(WINNERS_수학오답함.gs 계열)과 같은 방식으로 맞춘다.
  *  · 화면은 google.script.run(정적 호스팅에서는 bridge.js)으로 아래 함수를 부른다.
@@ -28,7 +30,7 @@
  */
 
 var EW = {
-  VERSION: '2026-12-13.v4.2',
+  VERSION: '2026-12-16.v4.3',
   SHEET_BOOK: '영어_교재데이터',
   SHEET_SCORE: '영어_채점기록',
   SHEET_RETEST: '영어_재출제',
@@ -42,6 +44,11 @@ var EW = {
   SHEET_PRINT: '영어_인쇄요청',
   /* 2단계: 단어시험 직접 입력이 쓰는 기존 학원 시트(읽기·갱신만, 새로 만들지 않는다) */
   SHEET_LEDGER: 'WINNERS_시험지QR원장',
+  /* v4.3: 우리말 해석(테스트 답지용) — bookId | no | 해석  (한 줄 = 한 문항) */
+  SHEET_HAESEK: '영어_해석',
+  /* v4.3: 단어 시험지용 단어장(기존 시트, 읽기만) */
+  SHEET_WORDBOOK: 'WINNERS_단어장목록',
+  SHEET_WORDITEM: 'WINNERS_단어장항목',
   DEFAULT_PIN: '0000',
   LOGIN_FAIL_LIMIT: 15,
   LOGIN_FAIL_SEC: 600,
@@ -1324,6 +1331,7 @@ function ewWbAnswers(a) {
   var list = ewBooks_();
   for (var i = 0; i < list.length; i++) if (list[i].bookId === bid) book = list[i];
   var pages = [];
+  var haeMap = ewHaeseokMap_(bid);
   var keys = Object.keys(r.byPage).sort(function (x, y) { return (parseInt(x, 10) || 0) - (parseInt(y, 10) || 0); });
   for (var k = 0; k < keys.length; k++) {
     var pg = keys[k];
@@ -1339,6 +1347,14 @@ function ewWbAnswers(a) {
       page: pg, label: ewPageLabel_(pg), unit: rec.unit || '',
       nos: uniq,
       answers: rec.answers || {},
+      hae: (function () {
+        var o = {};
+        for (var z = 0; z < uniq.length; z++) {
+          var hv = haeMap[String(uniq[z])];
+          if (hv) o[String(uniq[z])] = hv;
+        }
+        return o;
+      })(),
       answerKeys: rec.answerKeys || {},
       answerKeyImages: rec.answerKeyImages || [],
       answerImage: rec.answerImage || ''
@@ -1682,6 +1698,12 @@ function ewPrintSpec_(a) {
     if (!items.length) throw ewErr_('고른 쪽에 인쇄할 문항이 없습니다. 교재 쪽·문항 데이터를 확인해 주세요.', 'NO_ITEMS');
   }
   items.sort(function (x, y) { return (parseInt(x.page, 10) - parseInt(y.page, 10)) || (x.no - y.no); });
+  /* v4.3 — 교사용 정답 장에 실을 우리말 해석(없는 교재·문항은 비워 둔다) */
+  var haeMap = ewHaeseokMap_(bookId);
+  for (var hn = 0; hn < items.length; hn++) {
+    var hv = haeMap[String(items[hn].no)] || '';
+    if (hv) items[hn].hae = hv;
+  }
   var bp = {};
   for (var it = 0; it < items.length; it++) {
     if (!bp[items[it].page]) bp[items[it].page] = [];
@@ -1842,6 +1864,34 @@ function ewWbPrintMark(a) {
 
 /* ── 렌더 — 두 방식이 지면부터 다르다 ───────────────────────────── */
 /** 지면에 실제로 실린 문제 칸 수 — image 는 이미지 자리, text 는 예문이 있는 문항. */
+/* ═══════════ 6-B. 우리말 해석 (테스트 답지용) ═══════════
+   · 시트 「영어_해석」 — bookId | no | 해석  (한 줄 = 한 문항. 정답처럼 ';'·':' 로 묶지 않는다)
+   · 교사용 정답 장에 정답 아래 우리말 해석을 함께 싣는다.
+   · 해석이 없는 교재·문항은 그냥 정답만 나간다(안전한 폴백). */
+var EW_HAE_MEMO = {};
+function ewHaeseokMap_(bookId) {
+  var bid = ewNorm_(bookId);
+  if (!bid) return {};
+  if (EW_HAE_MEMO[bid]) return EW_HAE_MEMO[bid];
+  var out = {};
+  try {
+    var sh = ewSs_().getSheetByName(EW.SHEET_HAESEK);
+    if (sh) {
+      var v = sh.getDataRange().getValues();
+      for (var i = 1; i < v.length; i++) {
+        var r = v[i] || [];
+        if (!r.length) continue;
+        if (ewNorm_(r[0]) !== bid) continue;
+        var no = String(parseInt(String(r[1]).replace(/[^0-9]/g, ''), 10) || '');
+        var hae = ewNorm_(r[2]);
+        if (no && hae && !out[no]) out[no] = hae;
+      }
+    }
+  } catch (e) { out = {}; }
+  EW_HAE_MEMO[bid] = out;
+  return out;
+}
+
 function ewPrintBodyCount_(spec) {
   var n = 0;
   if (!spec || !spec.items) return 0;
@@ -1939,6 +1989,7 @@ function ewPrintCss_(wide) {
     '.key{page-break-before:always;break-before:page;margin-top:14px;border:1.4px dashed #c08a3e;border-radius:6px;padding:8px 10px;background:#fffaf2}',
     '.key h3{margin:0 0 6px;font-size:12px;color:#8a5a12}',
     '.key .kt{font-size:10.5px;font-weight:800;color:#243b53;line-height:1.7}',
+    '.key .kt .hk{display:block;font-size:10px;font-weight:700;color:#5c7591;line-height:1.6;margin:0 0 5px;padding-left:2px}',
     '.key .kt b{color:#12447e}',
     '.kind{display:inline-block;font-size:9px;font-weight:900;color:#fff;background:#e2622b;padding:2px 7px;border-radius:3px}',
     '.kind-row{text-align:right;margin-bottom:3px}',
@@ -2052,11 +2103,17 @@ function ewPrintDocHtml_(specs, teacher) {
         var arr = byPage[pgk].map(function (x) { return x.no + ':' + (x.answer || '—'); });
         keyLines.push('<b>' + ewEsc_(specs.length > 1 ? (spec.bookTitle + ' ' + pgk + 'p') : (pgk + 'p')) + '</b> '
           + ewEsc_(arr.join('  ')));
+        /* v4.3 — 정답 아래에 우리말 해석을 한 줄 더 (해석이 있는 문항만) */
+        var haeArr = byPage[pgk].filter(function (x) { return !!x.hae; })
+          .map(function (x) { return x.no + ') ' + x.hae; });
+        if (haeArr.length) {
+          keyLines.push('<span class="hk">해석 — ' + ewEsc_(haeArr.join('   ')) + '</span>');
+        }
       }
     }
   }
   if (keyLines.length) {
-    parts.push('<div class="key"><h3>교사용 정답 (학생 배포 시 이 장을 빼세요)</h3><div class="kt">'
+    parts.push('<div class="key"><h3>교사용 정답 · 해석 (학생 배포 시 이 장을 빼세요)</h3><div class="kt">'
       + keyLines.join('<br>') + '</div></div>');
   }
   parts.push('<div class="ft">WINNERS 영어 채점 · ' + ewEsc_(first.modeLabel) + ' · ' + ewEsc_(teacher.name) + '</div>');
@@ -2628,6 +2685,54 @@ function ewWbBookModes(a) {
   });
 }
 
+/* ═══════════ 7-D. 단어 시험지 — WINNERS_단어장목록 / WINNERS_단어장항목 (읽기만) ═══════════
+   · 교사가 단어장을 고르면 그 단어장의 단어(번호·영단어·뜻·단원)를 전부 돌려준다.
+   · 화면(⑥ 단어시험)이 그 단어로 시험지를 만들어 브라우저 인쇄로 바로 뽑는다.
+   · 이 함수는 쓰기가 없다 — 단어장 시트는 초등 태블릿 앱도 함께 쓰므로 건드리지 않는다. */
+function ewWbWords(a) {
+  a = a || {};
+  ewAuth_(a);
+  var want = ewNorm_(a.vocabId);
+  var books = [], items = [], total = {};
+  var shI = null, shB = null;
+  try { shI = ewSs_().getSheetByName(EW.SHEET_WORDITEM); } catch (e) { shI = null; }
+  try { shB = ewSs_().getSheetByName(EW.SHEET_WORDBOOK); } catch (e) { shB = null; }
+  if (shI) {
+    var vi = shI.getDataRange().getValues();
+    for (var i = 1; i < vi.length; i++) {
+      var r = vi[i] || [];
+      var vid = ewNorm_(r[0]);
+      if (!vid) continue;
+      total[vid] = (total[vid] || 0) + 1;
+      if (!want || vid !== want) continue;
+      var word = ewNorm_(r[2]);
+      if (!word) continue;
+      var no = parseInt(String(r[1]).replace(/[^0-9]/g, ''), 10);
+      items.push({ no: isNaN(no) ? items.length + 1 : no, word: word, mean: ewNorm_(r[3]), unit: ewNorm_(r[4]) });
+    }
+  }
+  if (shB) {
+    var vb = shB.getDataRange().getValues();
+    for (var b = 1; b < vb.length; b++) {
+      var rb = vb[b] || [];
+      var id = ewNorm_(rb[0]);
+      if (!id) continue;
+      books.push({ vocabId: id, title: ewNorm_(rb[1]) || id,
+                   total: total[id] || parseInt(ewNorm_(rb[2]), 10) || 0 });
+    }
+  }
+  items.sort(function (x, y) { return x.no - y.no; });
+  var units = [], seen = {};
+  for (var u = 0; u < items.length; u++) {
+    var un = items[u].unit || '';
+    if (!un || seen[un]) continue;
+    seen[un] = 1;
+    units.push({ unit: un, n: items.filter(function (x) { return (x.unit || '') === un; }).length });
+  }
+  return ewOk_({ books: books, vocabId: want, words: items, count: items.length, units: units,
+                 version: EW.VERSION });
+}
+
 /* ═══════════ 8. HTTP 진입점 ═══════════ */
 
 /* 화이트리스트 = 이름 → 함수. 여기 없는 이름은 절대 실행되지 않는다. */
@@ -2664,6 +2769,8 @@ var EW_API = (function () {
     ewWbVocabStudents: ewWbVocabStudents,
     ewWbVocabSave: ewWbVocabSave,
     ewWbVocabList: ewWbVocabList,
+    /* v4.3 — 단어 시험지(단어장 목록·단어) */
+    ewWbWords: ewWbWords,
     /* v4.2 — 방안 C: 인쇄 지면의 문제(비공개 Drive 크롭 이미지 · 교사 핀 인증) */
     ewWbQuestionImages: ewWbQuestionImages,
     ewWbBookModes: ewWbBookModes

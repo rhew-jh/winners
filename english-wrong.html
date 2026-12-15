@@ -4,7 +4,7 @@
 <title>WINNERS 영어 채점</title>
 <!-- 배포: 아래 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣고, 같은 폴더에 bridge.js 를 두면 된다.
      GAS 화면으로 직접 열면 google.script.run 이 있어 이 설정은 쓰이지 않는다. -->
-<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-13.v4.2",imgBase:""};
+<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-16.v4.3",imgBase:""};
 /* 배포할 때 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣는다. bridge.js 가 이 값을 읽는다.
    imgBase 는 답지 그림 경로의 앞부분(예: Drive 폴더를 웹에 공개한 주소). 비우면 교재데이터에 적힌 경로를 그대로 쓴다. */
 window.WINNERS_BRIDGE={mode:"gas",exec:(window.ENGLISH_WRONG_CONFIG.exec||"")};</script>
@@ -210,6 +210,12 @@ a{color:#1769bd}
 .ew-ans .a{border:1px solid #e7eef7;border-radius:9px;padding:5px 7px;background:#fcfdff;font-size:12.5px}
 .ew-ans .a b{color:#12447e;margin-right:4px}
 .ew-ans .a span{font-weight:900;color:#0b6b46;overflow-wrap:anywhere;word-break:keep-all}
+/* v4.3 — 정답 아래 우리말 해석 */
+.ew-ans .a .hae{display:block;margin-top:2px;font-size:11.5px;font-weight:700;color:#5e7b96;line-height:1.45;word-break:keep-all}
+/* v4.3 — 단어 시험지 */
+.ew-wd{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:8px}
+.ew-wd .ew-f{min-width:150px}
+.ew-wd-units{max-height:150px;overflow:auto;border:1px solid #e7eef7;border-radius:10px;padding:6px;background:#fcfdff;margin-top:6px}
 .ew-page{border:1px solid #e7eef7;border-radius:12px;padding:9px 10px;margin-bottom:7px;background:#fff}
 
 /* 인쇄 창(오답지 / 완전한 페이지) */
@@ -276,6 +282,8 @@ a{color:#1769bd}
      영어 예문을 그대로 싣는다(한국어 해석 없이 — 본책과 같다).
    · 2026-12-12: 정답 문자열 파서(ansMap) — 예문 원문의 ';'·':' 를 살리고 ';번호:' 에서만 끊는다
      (서버 english_wrong_gas.gs 의 ewAnsMap_ 과 같은 규칙). 캐시·구버전 서버가 문자열로 줘도 화면이 맞게 읽는다.
+   · 2026-12-16 v4.3: ①테스트 답지(교사용 정답)에 우리말 해석을 함께 싣는다(서버 「영어_해석」 시트 · 답지 보기 탭에도 표시)
+                        ②⑥ 단어시험 탭에 「단어 시험지 뽑기」 — 워드마스터 3종 단어를 골라 A4 시험지·정답지로 바로 인쇄
    ══════════════════════════════════════════════════════════════════════ */
 (function (global) {
   'use strict';
@@ -314,7 +322,8 @@ a{color:#1769bd}
     ewWbRowDel: '기록을 지우는 중…',
     ewWbVocabStudents: '학생 명부를 불러오는 중…',
     ewWbVocabSave: '단어시험을 저장하는 중…',
-    ewWbVocabList: '최근 단어시험을 불러오는 중…'
+    ewWbVocabList: '최근 단어시험을 불러오는 중…',
+    ewWbWords: '단어장을 불러오는 중…'
   };
   function srv(fn, arg) {
     return new Promise(function (res, rej) {
@@ -3285,11 +3294,14 @@ a{color:#1769bd}
       box.appendChild(head);
       var grid = el('div', 'ew-ans');
       var ansOf = ansMap(p.answers);
+      var haeOf = p.hae || {};
       (p.nos || []).forEach(function (no) {
         var cell = el('div', 'a');
         cell.setAttribute('data-no', String(no));
         cell.appendChild(el('b', '', no));
         cell.appendChild(el('span', '', AN.hide ? '••' : (ansOf[String(no)] || '-')));
+        /* v4.3 — 테스트 답지와 같은 우리말 해석(있는 문항만) */
+        if (!AN.hide && haeOf[String(no)]) cell.appendChild(el('span', 'hae', haeOf[String(no)]));
         grid.appendChild(cell);
       });
       box.appendChild(grid);
@@ -3381,6 +3393,7 @@ a{color:#1769bd}
   function buildVocab() {
     var host = panels.vocab;
     host.innerHTML = '';
+    host.appendChild(wdCard());
     var card = el('div', 'ew-card');
     card.appendChild(el('div', 'ew-h2', '단어시험 점수 입력 (초·중·고 전 학년)'));
     card.appendChild(el('div', 'ew-note',
@@ -3547,6 +3560,295 @@ a{color:#1769bd}
     };
     bSave.onclick = vbSave;
     vbCalc();
+  }
+
+  /* ══════════ ⑥-2 단어 시험지 뽑기 (v4.3) ══════════
+     · 왼쪽에서 단어장(워드마스터 3종) → Day(단원)를 고르고 방향만 정하면 A4 시험지가 바로 나온다.
+     · 단어는 서버 ewWbWords 가 「WINNERS_단어장목록·항목」에서 읽어 준다(읽기만 — 그 시트에 쓰지 않는다).
+     · 시험지는 화면이 만들고, 오른쪽 아래 [인쇄]를 누르면 브라우저 인쇄 창이 열린다(자동 인쇄 아님). */
+  var WD = { books: null, vocabId: '', words: [], units: [], picked: {}, dir: 'en2ko', key: false, busy: false, dlg: null };
+  var wdEls = {};
+
+  function wdCard() {
+    var card = el('div', 'ew-card');
+    card.appendChild(el('div', 'ew-h2', '🖨 단어 시험지 뽑기 (워드마스터)'));
+    card.appendChild(el('div', 'ew-note',
+      '단어장과 Day를 고르면 단어 시험지가 바로 나옵니다. [시험지 만들기]를 누르고 종이 미리보기에서 [인쇄]를 누르면 브라우저 인쇄 창이 열립니다.'));
+
+    var row = el('div', 'ew-wd');
+    var fB = el('div', 'ew-f');
+    fB.style.flex = '1 1 260px';
+    fB.appendChild(el('span', '', '단어장'));
+    var selB = document.createElement('select');
+    selB.className = 'ew-in ew-sel';
+    selB.setAttribute('data-k', 'wd-book');
+    selB.appendChild(el('option', '', '불러오는 중…')).value = '';
+    fB.appendChild(selB);
+    row.appendChild(fB);
+
+    var fD = el('div', 'ew-f');
+    fD.appendChild(el('span', '', '방향'));
+    var selD = document.createElement('select');
+    selD.className = 'ew-in ew-sel';
+    selD.setAttribute('data-k', 'wd-dir');
+    [['en2ko', '영어 → 한국어 (뜻 쓰기)'], ['ko2en', '한국어 → 영어 (단어 쓰기)'], ['mix', '섞어서 (문항마다 번갈아)']].forEach(function (m) {
+      var o = document.createElement('option');
+      o.value = m[0]; o.textContent = m[1];
+      selD.appendChild(o);
+    });
+    selD.value = WD.dir;
+    fD.appendChild(selD);
+    row.appendChild(fD);
+
+    var fN = el('div', 'ew-f');
+    fN.style.maxWidth = '130px';
+    fN.appendChild(el('span', '', '문항 수 (빈칸=전체)'));
+    var inN = document.createElement('input');
+    inN.type = 'number';
+    inN.className = 'ew-in';
+    inN.min = '1';
+    inN.max = '300';
+    inN.setAttribute('data-k', 'wd-count');
+    inN.placeholder = '전체';
+    fN.appendChild(inN);
+    row.appendChild(fN);
+    card.appendChild(row);
+
+    var unitHd = el('div', 'ew-note', 'Day / 단원 (아무것도 고르지 않으면 전체)')
+    unitHd.style.marginTop = '10px';
+    card.appendChild(unitHd);
+    var units = el('div', 'ew-chips ew-wd-units');
+    units.setAttribute('data-k', 'wd-units');
+    card.appendChild(units);
+
+    var opt = el('div', 'ew-chips');
+    opt.style.marginTop = '9px';
+    var lk = el('label', 'ew-cbx');
+    var cbk = document.createElement('input');
+    cbk.type = 'checkbox';
+    cbk.checked = !!WD.key;
+    cbk.setAttribute('data-k', 'wd-key');
+    lk.appendChild(cbk);
+    lk.appendChild(document.createTextNode('정답지 함께 (선생님용)'));
+    opt.appendChild(lk);
+    var cnt = el('span', 'ew-count', '');
+    cnt.setAttribute('data-k', 'wd-cnt');
+    opt.appendChild(cnt);
+    card.appendChild(opt);
+
+    var bar = el('div', 'ew-bar-b');
+    var bMake = btn('ew-btn print', '🖨 시험지 만들기');
+    bMake.setAttribute('data-k', 'wd-make');
+    var bReset = btn('ew-btn ghost small', 'Day 선택 지우기');
+    bReset.onclick = function () { WD.picked = {}; wdPaintUnits(); wdPaintCount(); };
+    bar.appendChild(bMake);
+    bar.appendChild(bReset);
+    card.appendChild(bar);
+
+    var msg = el('div', 'ew-note hide');
+    msg.setAttribute('data-k', 'wd-msg');
+    card.appendChild(msg);
+
+    wdEls = { selB: selB, selD: selD, inN: inN, units: units, cbk: cbk, cnt: cnt, msg: msg, bMake: bMake };
+
+    selB.onchange = function () {
+      WD.vocabId = selB.value || '';
+      WD.picked = {};
+      wdLoadWords();
+    };
+    selD.onchange = function () { WD.dir = selD.value; };
+    inN.oninput = function () { wdPaintCount(); };
+    cbk.onchange = function () { WD.key = !!cbk.checked; };
+    bMake.onclick = function () { wdOpen(); };
+
+    wdLoadBooks();
+    return card;
+  }
+
+  function wdSay(msg, err) {
+    if (!wdEls.msg) return;
+    wdEls.msg.textContent = msg || '';
+    wdEls.msg.className = 'ew-note' + (msg ? (err ? ' err' : ' ok') : ' hide');
+  }
+
+  function wdLoadBooks() {
+    if (!wdEls.selB) return;
+    srv('ewWbWords', { pin: pin(), vocabId: '' }).then(function (r) {
+      WD.books = r.books || [];
+      wdEls.selB.innerHTML = '';
+      if (!WD.books.length) {
+        wdEls.selB.appendChild(el('option', '', '등록된 단어장이 없습니다')).value = '';
+        wdSay('단어장 목록(WINNERS_단어장목록)이 비어 있습니다.', true);
+        return;
+      }
+      WD.books.forEach(function (b) {
+        var o = document.createElement('option');
+        o.value = b.vocabId;
+        o.textContent = b.title + ' · ' + b.total + '단어';
+        wdEls.selB.appendChild(o);
+      });
+      WD.vocabId = WD.vocabId || WD.books[0].vocabId;
+      wdEls.selB.value = WD.vocabId;
+      wdLoadWords();
+    }).catch(function (e) {
+      wdEls.selB.innerHTML = '';
+      wdEls.selB.appendChild(el('option', '', '불러오지 못했습니다')).value = '';
+      wdSay('단어장을 불러오지 못했습니다: ' + e.message, true);
+    });
+  }
+
+  function wdLoadWords() {
+    if (!WD.vocabId) return;
+    wdSay('단어를 불러오는 중…', false);
+    srv('ewWbWords', { pin: pin(), vocabId: WD.vocabId }).then(function (r) {
+      WD.words = r.words || [];
+      WD.units = r.units || [];
+      wdSay(WD.words.length ? '' : '이 단어장에는 아직 단어가 없습니다.', !WD.words.length);
+      wdPaintUnits();
+      wdPaintCount();
+    }).catch(function (e) {
+      WD.words = []; WD.units = [];
+      wdPaintUnits(); wdPaintCount();
+      wdSay('단어를 불러오지 못했습니다: ' + e.message, true);
+    });
+  }
+
+  function wdPaintUnits() {
+    if (!wdEls.units) return;
+    wdEls.units.innerHTML = '';
+    if (!WD.units.length) {
+      wdEls.units.appendChild(el('span', 'ew-note', '단원 정보가 없습니다 — 전체 단어로 만듭니다.'));
+      return;
+    }
+    WD.units.forEach(function (u) {
+      var b = btn('ew-chip' + (WD.picked[u.unit] ? ' on' : ''), u.unit + ' (' + u.n + ')');
+      b.onclick = function () {
+        if (WD.picked[u.unit]) delete WD.picked[u.unit]; else WD.picked[u.unit] = true;
+        b.classList.toggle('on', !!WD.picked[u.unit]);
+        wdPaintCount();
+      };
+      wdEls.units.appendChild(b);
+    });
+  }
+
+  function wdPicked() {
+    var has = Object.keys(WD.picked).length > 0;
+    var list = WD.words.filter(function (w) { return !has || WD.picked[w.unit]; });
+    var n = num(wdEls.inN && wdEls.inN.value);
+    if (n > 0 && n < list.length) list = list.slice(0, n);
+    return list;
+  }
+
+  function wdPaintCount() {
+    if (!wdEls.cnt) return;
+    var n = wdPicked().length;
+    wdEls.cnt.textContent = n ? ('시험지 ' + n + '문항') : '';
+  }
+
+  function wdEsc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c];
+    });
+  }
+
+  function wdPaperHtml() {
+    var list = wdPicked();
+    var book = null;
+    (WD.books || []).forEach(function (b) { if (b.vocabId === WD.vocabId) book = b; });
+    var title = book ? book.title : WD.vocabId;
+    var days = Object.keys(WD.picked);
+    var dayTxt = days.length ? days.join(', ') : '전체';
+    var dirTxt = WD.dir === 'ko2en' ? '한국어 → 영어' : (WD.dir === 'mix' ? '섞어서' : '영어 → 한국어');
+    var css = [
+      '@page{size:A4;margin:12mm 11mm}',
+      '*{box-sizing:border-box}',
+      'body{margin:0;font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:#10233a}',
+      '.hd{display:flex;align-items:flex-end;gap:8px;border-bottom:2.4px solid #12447e;padding-bottom:5px;margin-bottom:8px}',
+      '.hd .lg{font-weight:900;font-size:17px;letter-spacing:-.4px;color:#12447e}',
+      '.hd .lg b{color:#e2622b}',
+      '.hd .ti{font-size:14px;font-weight:900;margin-left:2px}',
+      '.hd .meta{margin-left:auto;font-size:10.5px;font-weight:800;color:#3c5a78;text-align:right;line-height:1.4}',
+      '.sub{font-size:11px;font-weight:800;color:#3c5a78;margin:0 0 7px}',
+      '.list{column-count:2;column-gap:9mm}',
+      '.it{display:flex;align-items:flex-end;gap:5px;padding:2.6mm 0;border-bottom:1px dotted #b9c7d4;break-inside:avoid;page-break-inside:avoid}',
+      '.it .n{flex:0 0 7mm;font-size:11px;font-weight:900;color:#12447e}',
+      '.it .q{flex:0 0 46%;font-size:11.5px;font-weight:800;line-height:1.3;word-break:break-word}',
+      '.it .q.ko{font-size:11.5px}',
+      '.it .a{flex:1 1 auto;min-height:5mm;border-bottom:1px solid #9fb2c4}',
+      '.key{page-break-before:always;break-before:page;border:1.4px dashed #c08a3e;border-radius:6px;padding:8px 10px;background:#fffaf2}',
+      '.key h3{margin:0 0 6px;font-size:12px;color:#8a5a12}',
+      '.key .k{column-count:2;column-gap:9mm;font-size:10.5px;font-weight:700;line-height:1.8;color:#243b53}',
+      '.key .k b{color:#12447e}',
+      '.ft{margin-top:8px;font-size:9.5px;color:#7c8b99;text-align:right}'
+    ].join('\n');
+    var rows = [], keys = [];
+    list.forEach(function (w, i) {
+      var dir = WD.dir === 'mix' ? (i % 2 ? 'ko2en' : 'en2ko') : WD.dir;
+      var prompt = dir === 'ko2en' ? (w.mean || '-') : (w.word || '');
+      var answer = dir === 'ko2en' ? w.word : (w.mean || '');
+      rows.push('<div class="it"><span class="n">' + (i + 1) + '</span>'
+        + '<span class="q' + (dir === 'ko2en' ? ' ko' : '') + '">' + wdEsc(prompt) + '</span>'
+        + '<span class="a"></span></div>');
+      keys.push('<b>' + (i + 1) + '</b> ' + wdEsc(w.word) + ' — ' + wdEsc(w.mean || ''));
+    });
+    var p = [];
+    p.push('<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>단어 시험지 — ' + wdEsc(title) + '</title>');
+    p.push('<style>' + css + '</style></head><body>');
+    p.push('<div class="hd"><div class="lg">WINNERS <b>ENGLISH</b></div><div class="ti">단어 시험</div>'
+      + '<div class="meta">' + wdEsc(title) + '<br>' + wdEsc(dayTxt) + ' · ' + list.length + '문항 · ' + wdEsc(dirTxt) + '<br>'
+      + '이름 ______________  날짜 ____________  점수 ______</div></div>');
+    p.push('<div class="sub">' + wdEsc(dayTxt) + ' — 빈칸에 알맞은 답을 쓰세요.</div>');
+    p.push('<div class="list">' + rows.join('') + '</div>');
+    if (WD.key) {
+      p.push('<div class="key"><h3>정답 (선생님용 — 학생 배포 시 이 장을 빼세요)</h3><div class="k">' + keys.join('<br>') + '</div></div>');
+    }
+    p.push('<div class="ft">WINNERS 영어 채점 · 단어 시험지</div>');
+    p.push('</body></html>');
+    return p.join('\n');
+  }
+
+  function wdOpen() {
+    var list = wdPicked();
+    if (!list.length) { wdSay('먼저 단어장과 Day를 골라 주세요.', true); return; }
+    if (WD.busy) return;
+    if (!WD.dlg) {
+      WD.dlg = el('div', 'ew-modal hide');
+      document.body.appendChild(WD.dlg);
+      WD.dlg.onclick = function (e) { if (e.target === WD.dlg) WD.dlg.classList.add('hide'); };
+    }
+    WD.dlg.innerHTML = '';
+    var box = el('div', 'ew-modal-box');
+    box.appendChild(el('div', 'ew-modal-tt', '🖨 단어 시험지 — ' + list.length + '문항'));
+    box.appendChild(el('div', 'ew-modal-sub', '아래 종이 미리보기 그대로 A4로 인쇄됩니다. 브라우저 인쇄 창에서 용지를 A4로 확인해 주세요.'));
+    var bar = el('div', 'ew-bar-b');
+    var bPrint = btn('ew-btn print small', '🖨 인쇄');
+    bPrint.onclick = function () {
+      try {
+        var fr = WD.frame;
+        if (!fr || !fr.contentWindow) { setSay('미리보기를 먼저 불러와 주세요.', 'err'); return; }
+        fr.contentWindow.focus();
+        fr.contentWindow.print();
+      } catch (e) { setSay('인쇄 창을 열지 못했습니다: ' + ((e && e.message) || '오류'), 'err'); }
+    };
+    var bClose = btn('ew-btn ghost small', '닫기');
+    bClose.onclick = function () { WD.dlg.classList.add('hide'); };
+    bar.appendChild(bPrint);
+    bar.appendChild(bClose);
+    box.appendChild(bar);
+    var fr = document.createElement('iframe');
+    fr.className = 'ew-prev';
+    fr.setAttribute('title', '단어 시험지 미리보기');
+    box.appendChild(fr);
+    WD.frame = fr;
+    WD.dlg.appendChild(box);
+    WD.dlg.classList.remove('hide');
+    var html = wdPaperHtml();
+    try {
+      var doc = fr.contentDocument;
+      doc.open(); doc.write(html); doc.close();
+    } catch (e) {
+      fr.setAttribute('srcdoc', html);
+    }
   }
 
   function vbOpen() {

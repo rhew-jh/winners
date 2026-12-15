@@ -147,6 +147,15 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .wb-mr{display:flex;align-items:center;gap:10px;padding:11px 15px 13px;border-bottom:1px solid #e9eff6;
   min-width:0;flex-wrap:wrap}
 .wb-mr.done{background:#f6fbf8}
+/* 2026-12-16 (#68289) — ⚡ 빠른채점: 쪽마다 틀린 번호만 입력해 정오답만 기입하는 줄 */
+.wb-qk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:1 1 300px;min-width:0}
+.wb-qk .wb-qkin{flex:1 1 200px;min-width:150px;min-height:46px;height:46px;text-align:left;padding:0 12px;
+  font-size:17px;font-weight:900;letter-spacing:.02em}
+.wb-qk .wb-qkin.ok{border-color:#9ed3b6;background:#f2fbf6}
+.wb-qk .wb-qkin.warn{border-color:#f0b3aa;background:#fdf4f2}
+.wb-qk .wb-qk-help{flex:0 0 auto;font-size:11.5px;font-weight:800;color:#7b8fa4}
+.wb-qk .wb-btn2{min-height:44px;padding:0 12px;font-weight:900}
+.wb-chip.qk.on{background:#b45309;border-color:#b45309;color:#fff}
 /* 빠른정답 쪽 번호를 누르면 그 줄로 이동 + 잠깐 노란 표시 */
 .wb-mr.flash{background:#fff6cf !important;box-shadow:inset 0 0 0 2px #eab308;transition:background .25s}
 .wb-pg{flex:0 0 64px;font-weight:900;font-size:17px;color:#123a63;display:flex;
@@ -1382,6 +1391,12 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       if (/[?&]mode=paper/.test(q)) return 'paper:' + qpX('sid') + ':' + qpX('prid');
       if (/[?&]mode=student/.test(q)) return 'student';
       if (/[?&]mode=howhy/.test(q)) return 'howhy:' + qpX('card');
+      /* 2026-12-16 (#68284): ?tab=... 로 바로 연 화면은 「선생님 화면의 한 패널」이다.
+         예전에는 이 화면도 탭 키가 teacher 라서 탭바의 「선생님 화면」이 '지금 탭'으로 보이고
+         눌러도 아무 일이 없었다(첫 대시보드로 돌아가지 않던 증상).
+         탭 키를 tab:<패널> 로 따로 두어 「선생님 화면」을 누르면 첫 대시보드로 간다. */
+      var qt = qpX('tab');
+      if (qt) return 'tab:' + qt;
       return 'teacher';
     }
     /* 창 이름 — 같은 키는 언제나 같은 창(중복 탭 없음). 창을 열 때와 이 창의 이름을 맞출 때 같이 쓴다. */
@@ -1509,6 +1524,13 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         a.onclick = function (ev) {
           if (ev) { ev.preventDefault(); }
           if (t.k === cur) return;
+          /* 2026-12-16 (#68284): ?tab=... 로 열린 화면에서 「선생님 화면」을 누르면
+             이 창을 첫 대시보드(math-wrong.html)로 돌린다 — 새 창을 하나 더 만들지 않는다. */
+          if (t.k === 'teacher' && /^tab:/.test(cur)) {
+            try { stashUnsaved(); } catch (e) { }
+            global.location.href = 'math-wrong.html';
+            return;
+          }
           openNamed(t.href, t.k);
         };
         tabsBar.appendChild(a);
@@ -2171,7 +2193,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
               busy: false, student: null, book: null, hw: '', perf: 60,
               dirty: {}, sending: {}, again: false, margin: 'normal', lastPrint: [], pollTimer: null,
               seq: 0, units: {}, minPage: 0, maxPage: 0, rowEls: {}, dropped: 0,
-              rep: {}, tags: {}, tagMode: '', loadedAt: 0 };   /* 2026-11-29: 반복오답·오답태그 */
+              rep: {}, tags: {}, tagMode: '', loadedAt: 0, quickMode: false };   /* 2026-11-29: 반복오답·오답태그 · 2026-12-16: 빠른채점 */
 
     var wHost = panelEls.wrong;
     var LS_LAST = 'wmath_wb_last_v1';   /* 마지막으로 보던 학생·교재 (재로드·탭 복귀 시 복원) */
@@ -2432,6 +2454,18 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     var bQuick = btn('wb-btn2 print', '🖨 방금 틀린 것만 바로 인쇄');
     var againChip = btn('wb-chip', '🔥 또답 체크');
     againChip.title = '오답지에서 또 틀린 문항을 채점할 때 켜 두면 출처가 「또답」으로 기록됩니다';
+    /* 2026-12-16 (#68289) — ⚡ 빠른채점: 켜 두면 쪽마다 틀린 번호만 타자로 넣어 정오답만 기입한다
+       (문항 버튼 · 오답 태그 · 수행력을 감추고 입력·저장에만 집중). */
+    var qkChip = btn('wb-chip qk' + (W.quickMode ? ' on' : ''), '⚡ 빠른채점');
+    qkChip.title = '켜 두면 쪽마다 틀린 번호만 입력해 정오답만 빠르게 기입합니다(예: 3,7,12 · 1-5)';
+    qkChip.onclick = function () {
+      W.quickMode = !W.quickMode;
+      qkChip.classList.toggle('on', W.quickMode);
+      try { renderMatrix(); } catch (e) { }
+      wSay(W.quickMode
+        ? '⚡ 빠른채점 — 쪽마다 「틀린 번호」만 넣고 [저장]을 누르세요. (예: 3,7,12 · 1-5 · 빈칸 = 모두 맞음)'
+        : '빠른채점을 껐습니다 — 문항 버튼으로 돌아갑니다.');
+    };
     var marginSel = document.createElement('select');
     marginSel.className = 'wb-num';
     marginSel.setAttribute('aria-label', '풀이 여백');
@@ -2443,6 +2477,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     var printState = el('span', 'wb-pstate hide');
     wBatch.appendChild(bAll);
     wBatch.appendChild(bQuick);
+    wBatch.appendChild(qkChip);
     wBatch.appendChild(againChip);
     wBatch.appendChild(marginSel);
     wBatch.appendChild(printState);
@@ -2937,6 +2972,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       return line;
     }
     function pageRow(p) {
+      /* 2026-12-16 (#68289) — ⚡ 빠른채점이 켜져 있으면 번호 버튼 대신 「틀린 번호」 입력줄로 그린다 */
+      if (W.quickMode) return quickRow(p);
       var tr = el('div', 'wb-mr');
       var domId = 'wbrow-' + String(p.key).replace(/#/g, '_');
       tr.id = domId;
@@ -3089,6 +3126,98 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         sc.classList.toggle('warn', n > 0);
       }
       updateScore();
+      return tr;
+    }
+
+    /* ⚡ 빠른채점 줄 (2026-12-16 · #68289)
+       문항 버튼 대신 「틀린 번호」 입력칸 하나로 정오답만 기입한다.
+       · "3,7,12" "1-5" "3 7" 모두 읽고, 빈칸이면 모두 ○.
+       · 태그·수행력은 건드리지 않고, 저장은 보통 쪽 저장과 같은 통로(savePage)를 쓴다. */
+    function qkParse(txt, nos) {
+      var out = {}, okSet = {};
+      (nos || []).forEach(function (n) { okSet[String(n)] = 1; });
+      String(txt || '').split(/[,;/\s]+/).forEach(function (tok) {
+        if (!tok) return;
+        if (okSet[tok]) { out[tok] = true; return; }
+        var m = /^(\d+)\s*[-~]\s*(\d+)$/.exec(tok);
+        if (!m) return;
+        var a = parseInt(m[1], 10), b = parseInt(m[2], 10);
+        if (a > b) { var t = a; a = b; b = t; }
+        for (var i = a; i <= b; i++) if (okSet[String(i)]) out[String(i)] = true;
+      });
+      return out;
+    }
+    function quickRow(p) {
+      var tr = el('div', 'wb-mr wb-quick');
+      tr.id = 'wbrow-' + String(p.key).replace(/#/g, '_');
+      tr.setAttribute('data-page', p.page);
+      if (!W.rowEls[p.page]) W.rowEls[p.page] = tr;
+      var saved = W.saved[p.page];
+      if (saved) tr.classList.add('done');
+
+      var pg = el('div', 'wb-pg');
+      pg.appendChild(document.createTextNode(p.label));
+      if (saved) {
+        var byStudent = /학생/.test(String(saved.src || ''));
+        pg.appendChild(el('span', 'st' + (byStudent ? ' stu' : ''), byStudent ? '학생' : (saved.state === '확인필요' ? '확인' : '완료')));
+      }
+      tr.appendChild(pg);
+
+      var mark = W.marks[p.key] || (W.marks[p.key] = {});
+      var box = el('div', 'wb-qk');
+      var inW = document.createElement('input');
+      inW.type = 'text';
+      inW.inputMode = 'numeric';
+      inW.className = 'wb-num wb-qkin';
+      inW.placeholder = '틀린 번호 (예: 3,7,12)';
+      inW.setAttribute('aria-label', p.label + ' 틀린 번호');
+      inW.value = nosOf(mark).join(',');
+      box.appendChild(inW);
+      box.appendChild(el('span', 'wb-qk-help', '빈칸 = 모두 ○'));
+      var bO = btn('wb-btn2', '모두 ○');
+      var bX = btn('wb-btn2', '모두 ✕');
+      box.appendChild(bO);
+      box.appendChild(bX);
+      tr.appendChild(box);
+
+      var sc = el('div', 'wb-sc');
+      tr.appendChild(sc);
+
+      var sv = el('div', 'wb-sv');
+      var saveBtn = btn('wb-save', saved ? (saved.state === '확인필요' ? '확인필요' : '저장됨') : '저장');
+      if (saved) saveBtn.classList.add('ok');
+      if (!p.nos.length) {
+        saveBtn.textContent = '문항없음';
+        saveBtn.disabled = true;
+        saveBtn.title = '이 쪽은 구조 시트에 문항 번호가 없습니다(교재 등록 확인 필요)';
+      }
+      saveBtn.onclick = function () { savePage(p, saveBtn); };
+      sv.appendChild(saveBtn);
+      tr.appendChild(sv);
+
+      function paint() {
+        var n = nosOf(mark).length;
+        sc.textContent = (n ? n : '-') + '/' + p.nos.length;
+        sc.classList.toggle('warn', n > 0);
+        inW.classList.toggle('warn', n > 0);
+        inW.classList.toggle('ok', !n);
+      }
+      function apply(txt) {
+        var m2 = qkParse(txt, p.nos);
+        Object.keys(mark).forEach(function (k) { delete mark[k]; });
+        Object.keys(m2).forEach(function (k) { mark[k] = true; });
+        tr.classList.remove('done');
+        paint();
+        markDirty(p.key);
+      }
+      inW.oninput = function () { apply(inW.value); };
+      inW.onkeydown = function (ev) {
+        if (ev.key === 'Enter') { ev.preventDefault(); savePage(p, saveBtn); }
+      };
+      inW.onfocus = function () { try { inW.select(); } catch (e) { } };
+      bO.onclick = function () { inW.value = ''; apply(''); inW.focus(); };
+      bX.onclick = function () { inW.value = p.nos.join(','); apply(inW.value); inW.focus(); };
+      paint();
       return tr;
     }
 
