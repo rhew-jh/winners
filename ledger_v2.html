@@ -96,7 +96,7 @@
   .gauge{border:1px solid var(--line);border-radius:9px;padding:7px 9px;min-width:0}
   .gauge .t{font-size:10px;font-weight:800;color:var(--muted);display:flex;justify-content:space-between;gap:4px}
   .gauge .a{font-size:14.5px;font-weight:900;letter-spacing:-.03em;margin-top:1px;white-space:nowrap}
-  .gauge .a em{font-size:9.5px;font-style:normal;color:var(--muted);font-weight:700;margin-left:2px}
+  .gauge .a em{font-size:9.5px;font-style:normal;color:var(--muted);font-weight:700;margin-left:5px}
   .bar{height:7px;border-radius:999px;background:#e8edf5;overflow:hidden;margin-top:5px}
   .bar>i{display:block;height:100%;border-radius:999px;background:var(--ok);transition:width .3s}
   .bar.warn>i{background:#f59e0b}
@@ -723,8 +723,7 @@ function gaugeHtml(title, o){
   }
   return '<div class="gauge">' +
     '<div class="t"><span>' + esc(title) + '</span><span>예산 ' + wonS(o.budget) + '</span></div>' +
-    '<div class="a num">' + won(o.spent) + '<em>' + (Math.round(pct * 10) / 10) + '%</em></div>' +
-    '<div class="bar' + (over ? ' over' : (warn ? ' warn' : '')) + '"><i style="width:' + w + '%"></i></div>' +
+    '<div class="a num">' + won(o.spent) + '<em>' + (Math.round(pct * 10) / 10) + '%</em></div>' +    '<div class="bar' + (over ? ' over' : (warn ? ' warn' : '')) + '"><i style="width:' + w + '%"></i></div>' +
     '<div class="f"><span>' + (o.remain >= 0 ? '남은 ' : '초과 ') + '<b class="' + (o.remain >= 0 ? '' : 'neg') + '">' + wonS(Math.abs(o.remain)) + '</b></span>' +
     '<span>' + esc(o.tail || '') + '</span></div>' + delta + '</div>';
 }
@@ -742,13 +741,15 @@ function renderGauges(){
       remain:(F.remain != null ? F.remain : budgetF - spentF), tail:'식비+배달', prev:prevF, prevLabel: S.prev ? S.prev.month : '' });
 
   var w = '';
-  if (Number(L.pct) >= 100) w += '<div class="warnline over">생활비 예산 초과 ' + won(-Number(L.remain)) + '</div>';
-  else if (Number(L.pct) >= 80) w += '<div class="warnline warn">생활비 예산의 ' + Math.round(L.pct) + '% 사용</div>';
-  if (Number(F.pct) >= 100) w += '<div class="warnline over">식비 예산 초과 ' + won(-Number(F.remain)) + '</div>';
-  else if (Number(F.pct) >= 80) w += '<div class="warnline warn">식비 예산의 ' + Math.round(F.pct) + '% 사용</div>';
+  var warns = [];
+  if (Number(L.pct) >= 100) warns.push('생활비 +' + won(-Number(L.remain)));
+  else if (Number(L.pct) >= 80) warns.push('생활비 ' + Math.round(L.pct) + '%');
+  if (Number(F.pct) >= 100) warns.push('식비 +' + won(-Number(F.remain)));
+  else if (Number(F.pct) >= 80) warns.push('식비 ' + Math.round(F.pct) + '%');
+  if (warns.length) w += '<div class="warnline ' + ((Number(L.pct) >= 100 || Number(F.pct) >= 100) ? 'over' : 'warn') + '">예산 초과·주의: ' + warns.join(' · ') + '</div>';
   var lim80 = Number(L.limit80 || 800000);
-  w += '<p class="note">80만 원 알람 기준 ' + won(lim80) + ' · ' + (spentL >= lim80 ? '이미 넘었어요' : won(lim80 - spentL) + ' 남음') +
-       ' · 생활비 범위: 식비·배달·편의점·마트·병원비·약국·옷·생필품 + 주거 중 보일러수리비용·(생활비)</p>';
+  w += '<p class="note">80만 원 알람 기준 ' + won(lim80) + ' · ' + (spentL >= lim80 ? '넘었어요' : won(lim80 - spentL) + ' 남음') +
+       ' · 범위: 식비·배달·편의점·마트·병원비·약국·옷·생필품 + 주거 중 보일러수리비용·(생활비)</p>';
   $('gWarn').innerHTML = w;
 
   var ents = d.entries || [];
@@ -814,6 +815,7 @@ function renderFixed(paidRows, unRows, paidSum, unSum, fx){
 function renderCat(){
   var d = S.data; if (!d) return;
   var cur = (d.categories || []).filter(function(c){ return Number(c.amount) > 0; });
+  cur.sort(function(a, b){ return Number(b.amount) - Number(a.amount); });
   var curSum = cur.reduce(function(s, c){ return s + Number(c.amount); }, 0);
   var varSum = Number((((d.summary || {}).actual) || {}).variable || 0);
   var blankSum = Math.max(0, varSum - curSum);
