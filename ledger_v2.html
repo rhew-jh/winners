@@ -646,7 +646,7 @@ function renderAll(){
 
 /* ================= 월간 ================= */
 function renderMonth(){
-  var d = S.data, a = d.summary || {}, act = a.actual || {}, plan = a.plan || {}, carry = a.carry || {};
+  var d = S.data, a = d.summary || {}, act = a.actual || {}, carry = a.carry || {};
   var inc = d.income || {};
   var fx = d.fixedExpenses || { rows:[], total:0 };
   var rows = fx.rows || [];
@@ -654,14 +654,17 @@ function renderMonth(){
   var unRows = rows.filter(function(r){ return !r.paid; });
   var paidSum = paidRows.reduce(function(s, r){ return s + Number(r.amount || 0); }, 0);
   var unSum = unRows.reduce(function(s, r){ return s + Number(r.amount || 0); }, 0);
-  var income = Number(act.income || inc.total || 0);
-  var variable = Number(act.variable || 0);
-  var expActual = Number(act.expense || (variable + paidSum));
-  var net = Number(act.net != null ? act.net : (income - expActual));
-  var carryAmt = Number(carry.amount || 0);
-  var expPlan = Number(plan.expense != null ? plan.expense : (variable + paidSum + unSum));
-  var expect = Number(plan.net != null ? plan.net : (income - expPlan)) + carryAmt;
+  /* 수입은 ‘이월’을 빼고 센다 (inc.total = 학원매출 + 기타) — 서버의 carryInSum 설정에 휘둘리지 않도록 직접 계산 */
   var academy = Number(inc.academyTotal || 0);
+  var income = Number(inc.total != null ? inc.total : (academy + Number(inc.othersTotal || 0)));
+  var carryAmt = Number(carry.amount || 0);
+  var variable = Number(act.variable || 0);
+  var fixedPaid = Number(act.fixedPaid || paidSum);
+  var expActual = variable + fixedPaid;
+  var net = income - expActual;
+  var fxTotal = Number(fx.total || 0);
+  var unPlanned = Math.max(0, fxTotal - fixedPaid);
+  var expect = net + carryAmt - unPlanned;
   var base19 = 19000000;
   var expect19 = expect + (base19 - academy);
 
@@ -671,7 +674,7 @@ function renderMonth(){
   k += '<div class="kpi"><div class="k">총수입</div><div class="v num pos">' + won(income) + '</div>' +
        '<div class="s">학원매출 ' + wonS(academy) + ' · 기타 ' + wonS(Math.max(0, income - academy)) + '</div></div>';
   k += '<div class="kpi"><div class="k">총지출</div><div class="v num neg">' + won(expActual) + '</div>' +
-       '<div class="s">변동 ' + wonS(variable) + ' · 고정✅ ' + wonS(paidSum) + '</div></div>';
+       '<div class="s">변동 ' + wonS(variable) + ' · 고정✅ ' + wonS(fixedPaid) + '</div></div>';
   k += '<div class="kpi"><div class="k">당월 잔액</div><div class="v num ' + cls(net) + '">' + won(net) + '</div>' +
        '<div class="s">수입 − 실지출</div></div>';
   k += '<div class="kpi"><div class="k">전월 이월</div><div class="v num ' + cls(carryAmt) + '">' + won(carryAmt) + '</div>' +
@@ -679,19 +682,20 @@ function renderMonth(){
   k += '<div class="kpi"><div class="k">이월 반영 잔액</div><div class="v num ' + cls(net + carryAmt) + '">' + won(net + carryAmt) + '</div>' +
        '<div class="s">당월 잔액 + 이월</div></div>';
   k += '<div class="kpi hl"><div class="k">월말 예상 잔액</div><div class="v num ' + cls(expect) + '">' + won(expect) + '</div>' +
-       '<div class="s">미납 고정비 ' + wonS(unSum) + '까지 반영</div></div>';
+       '<div class="s">미납 고정비 ' + wonS(unPlanned) + '까지 반영</div></div>';
   $('kpiMonth').innerHTML = k;
 
   $('calcBox').innerHTML =
     '<table class="t" style="margin-top:6px">' +
-      '<tr><td style="font-weight:700">전월 이월 (' + esc(carry.label || '') + ')</td><td>' + won(carryAmt) + '</td></tr>' +
-      '<tr><td>+ 수입</td><td>' + won(income) + '</td></tr>' +
+      '<tr><td>수입 (학원매출 ' + wonRaw(academy) + ' + 기타 ' + wonRaw(income - academy) + ')</td><td>' + won(income) + '</td></tr>' +
       '<tr><td>− 변동비 (일자 있는 내역)</td><td>' + won(-variable) + '</td></tr>' +
-      '<tr><td>− 고정비 납부 ✅ ' + paidRows.length + '건</td><td>' + won(-paidSum) + '</td></tr>' +
-      '<tr><td>− 미납·예정 고정비 ' + unRows.length + '건</td><td>' + won(-unSum) + '</td></tr>' +
+      '<tr><td>− 고정비 납부 ✅ ' + paidRows.length + '건</td><td>' + won(-fixedPaid) + '</td></tr>' +
+      '<tr class="tot"><td>= 당월 잔액</td><td class="' + cls(net) + '">' + won(net) + '</td></tr>' +
+      '<tr><td>+ 전월 이월 (' + esc(carry.label || '') + ')</td><td>' + won(carryAmt) + '</td></tr>' +
+      '<tr><td>− 미납·예정 고정비 ' + unRows.filter(function(r){ return Number(r.amount); }).length + '건</td><td>' + won(-unPlanned) + '</td></tr>' +
       '<tr class="tot"><td>= 월말 예상 잔액</td><td class="' + cls(expect) + '">' + won(expect) + '</td></tr>' +
     '</table>' +
-    '<p class="note">· 당월 잔액 ' + won(net) + '은 실제로 나간 돈(변동비 + 고정비 ✅)만 뺀 값입니다.<br>' +
+    '<p class="note">· 이월은 당월 수입·지출 계산에서 빼고 마지막에 한 번만 더했습니다.<br>' +
     '· 학원 매출을 1,900만 원으로 보면 월말 예상은 <b class="' + cls(expect19) + '">' + won(expect19) + '</b> (매출 차이 ' + won(base19 - academy) + ' 반영).</p>';
 
   renderGauges();
