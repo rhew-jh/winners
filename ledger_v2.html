@@ -58,6 +58,9 @@
   .badge.view{background:#78350f;color:#fde68a}
   .hbtn{background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:8px;padding:6px 9px;
         font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap}
+  .hbtn .wb{display:none}
+  @media (min-width:520px){ .hbtn .wb{display:inline} }
+  a.hbtn{text-decoration:none;display:inline-flex;align-items:center;background:rgba(255,255,255,.18)}
   .hbtn.pri{background:#2563eb}
   .tabs{display:flex;gap:4px;margin-top:7px;background:rgba(255,255,255,.08);padding:3px;border-radius:9px;max-width:660px}
   .tab{flex:1;border:0;background:transparent;color:#cbd5e1;font-size:12.5px;font-weight:800;padding:7px 4px;
@@ -262,6 +265,8 @@
     <div class="hpad">
       <div class="hrow">
         <div class="brand">우리집 가계부 <span class="badge" id="roleBadge">–</span></div>
+        <a class="hbtn" id="btnSheet" href="https://docs.google.com/spreadsheets/d/1WRam4idGl4ZLLmzgsY1Kl2jtmI24Q7VmB2PuylNBwUs/edit"
+           target="_blank" rel="noopener" title="구글시트(엑셀)로 열기">엑셀<span class="wb">로 보기</span></a>
         <button class="hbtn pri" id="btnAddTop" hidden>+ 지출</button>
         <button class="hbtn" id="btnRefresh">↻</button>
         <button class="hbtn" id="btnLock">잠금</button>
