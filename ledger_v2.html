@@ -59,7 +59,7 @@
   .hbtn{background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:8px;padding:6px 9px;
         font-size:11.5px;font-weight:800;cursor:pointer;white-space:nowrap}
   .hbtn.pri{background:#2563eb}
-  .tabs{display:flex;gap:4px;margin-top:7px;background:rgba(255,255,255,.08);padding:3px;border-radius:9px}
+  .tabs{display:flex;gap:4px;margin-top:7px;background:rgba(255,255,255,.08);padding:3px;border-radius:9px;max-width:660px}
   .tab{flex:1;border:0;background:transparent;color:#cbd5e1;font-size:12.5px;font-weight:800;padding:7px 4px;
        border-radius:7px;cursor:pointer;white-space:nowrap}
   .tab.on{background:#fff;color:var(--navy)}
@@ -433,6 +433,11 @@
    · 탭 3개: 월간 현황 / 연간 현황 / 자산·부채
    · 생활비 예산 150만 원(식비 포함) · 식비 예산 60만 원 — 서버(v33) 값을 그대로 표시
    ================================================================== */
+/* 화면 오류를 모아 두는 자리(검증용) — 눈에 보이는 것은 없습니다 */
+window.__errs = [];
+window.addEventListener('error', function(e){ try { window.__errs.push(String(e.message || (e.error && e.error.message) || 'error')); } catch (x) {} });
+window.addEventListener('unhandledrejection', function(e){ try { window.__errs.push('rejection: ' + String((e.reason && e.reason.message) || e.reason)); } catch (x) {} });
+
 var EXEC = 'https://script.google.com/macros/s/AKfycbxlexvElhVCnfP7ToRGHruQ96cL6814XEz2y4RG4e5ULttH7zmE76sNZ98mZ5U8ThmNJg/exec';
 
 var S = { pin:'', role:'', month:'', months:[], data:null, annual:null, busy:false,
@@ -589,6 +594,7 @@ function fetchPrev(){
     S.prev = {
       month: d.month,
       categories: d.categories || [],
+      variable: Number(((d.summary || {}).actual || {}).variable || 0),
       living: (d.living && d.living.spent) || 0,
       food: (d.food && d.food.spent) || 0
     };
@@ -803,40 +809,57 @@ function renderFixed(paidRows, unRows, paidSum, unSum, fx){
   $('fixedBox').innerHTML = h;
 }
 
-/* ---- 범주별 지출 (전월 대비) ---- */
+/* ---- 범주별 지출 (전월 대비) ----
+   합계는 변동비(일자 있는 내역)와 맞춘다 — 범주가 빈 건은 '범주 없음' 줄로 따로 보여 준다. */
 function renderCat(){
   var d = S.data; if (!d) return;
-  var cats = (d.categories || []).filter(function(c){ return Number(c.amount) > 0; });
-  var prevMap = null;
+  var cur = (d.categories || []).filter(function(c){ return Number(c.amount) > 0; });
+  var curSum = cur.reduce(function(s, c){ return s + Number(c.amount); }, 0);
+  var varSum = Number((((d.summary || {}).actual) || {}).variable || 0);
+  var blankSum = Math.max(0, varSum - curSum);
+  var prevMap = null, prevOnly = [], prevSum = 0, prevBlank = 0;
   if (S.prev && S.prevFor){
     prevMap = {};
-    (S.prev.categories || []).forEach(function(c){ prevMap[c.name] = Number(c.amount || 0); });
     (S.prev.categories || []).forEach(function(c){
-      if (Number(c.amount) > 0 && !cats.some(function(x){ return x.name === c.name; }))
-        cats.push({ name:c.name, amount:0 });
+      var a = Number(c.amount || 0);
+      prevMap[c.name] = a; prevSum += a;
     });
+    prevBlank = Math.max(0, Number(S.prev.variable || 0) - prevSum);
+    prevOnly = (S.prev.categories || []).filter(function(c){
+      return Number(c.amount) > 0 && !cur.some(function(x){ return x.name === c.name; });
+    }).sort(function(a, b){ return Number(b.amount) - Number(a.amount); });
   }
-  cats.sort(function(a, b){ return Number(b.amount) - Number(a.amount); });
-  var tot = cats.reduce(function(s, c){ return s + Number(c.amount); }, 0);
-  $('catSub').textContent = d.month + ' · ' + cats.length + '개 범주 · ' + won(tot) +
+  var tot = curSum + blankSum;
+  $('catSub').textContent = d.month + ' · ' + cur.length + '개 범주 · ' + won(tot) +
     (prevMap ? ' · 전월 ' + esc(S.prevFor) : '');
-  if (!cats.length){ $('catBox').innerHTML = '<p class="none">이 달 지출이 없습니다.</p>'; return; }
-  var max = cats.reduce(function(a, c){ return Math.max(a, Number(c.amount)); }, 1);
+  if (!cur.length && !blankSum){ $('catBox').innerHTML = '<p class="none">이 달 지출이 없습니다.</p>'; return; }
+  function dcell(dl){
+    return '<td class="' + (dl > 0 ? 'neg' : (dl < 0 ? 'pos' : 'muted')) + '">' +
+      (dl === 0 ? '–' : (dl > 0 ? '+' : '−') + wonRaw(Math.abs(dl))) + '</td>';
+  }
   var h = '<table class="t"><thead><tr><th>범주</th><th>이번 달</th>' + (prevMap ? '<th>전월</th><th>증감</th>' : '') + '</tr></thead><tbody>';
-  cats.forEach(function(c){
-    var amt = Number(c.amount), pv = prevMap ? (prevMap[c.name] || 0) : null;
-    var dl = pv == null ? '' : amt - pv;
+  cur.forEach(function(c){
+    var amt = Number(c.amount);
     h += '<tr class="clk" data-catjump="' + esc(c.name) + '">' +
-      '<td><span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--navy);margin-right:4px;vertical-align:1px"></span>' + esc(c.name) +
-        '<div class="bar" style="height:3px;margin-top:2px;width:' + Math.max(8, Math.round(amt / max * 100)) + '%"><i style="width:100%;background:#94a3b8"></i></div></td>' +
+      '<td><span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--navy);margin-right:4px;vertical-align:1px"></span>' + esc(c.name) + '</td>' +
       '<td>' + wonRaw(amt) + '</td>' +
-      (prevMap ? '<td class="muted">' + (pv ? wonRaw(pv) : '–') + '</td>' +
-        '<td class="' + (dl > 0 ? 'neg' : (dl < 0 ? 'pos' : 'muted')) + '">' + (dl === 0 ? '–' : (dl > 0 ? '+' : '−') + wonRaw(Math.abs(dl))) + '</td>' : '') +
+      (prevMap ? '<td class="muted">' + (prevMap[c.name] ? wonRaw(prevMap[c.name]) : '–') + '</td>' + dcell(amt - (prevMap[c.name] || 0)) : '') +
       '</tr>';
   });
-  h += '<tr class="tot"><td>합계</td><td>' + wonRaw(tot) + '</td>' +
-    (prevMap ? '<td>' + wonRaw(Object.keys(prevMap).reduce(function(s, k){ return s + prevMap[k]; }, 0)) + '</td><td></td>' : '') +
-    '</tr></tbody></table>';
+  if (blankSum > 0){
+    h += '<tr data-catjump="미분류"><td><span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#f59e0b;margin-right:4px;vertical-align:1px"></span>범주 없음' +
+      '<span class="cat">아래 확인 카드에서 정리</span></td><td>' + wonRaw(blankSum) + '</td>' +
+      (prevMap ? '<td class="muted">' + (prevBlank ? wonRaw(prevBlank) : '–') + '</td>' + dcell(blankSum - prevBlank) : '') +
+      '</tr>';
+  }
+  h += '<tr class="tot"><td>합계 (변동비)</td><td>' + wonRaw(tot) + '</td>' +
+    (prevMap ? '<td>' + wonRaw(prevSum + prevBlank) + '</td><td></td>' : '') + '</tr></tbody></table>';
+  if (prevOnly.length){
+    h += '<details><summary>전월에만 있던 범주 ' + prevOnly.length + '개</summary><table class="t"><tbody>' +
+      prevOnly.map(function(c){
+        return '<tr class="clk" data-catjump="' + esc(c.name) + '"><td class="muted">' + esc(c.name) + '</td><td class="muted">–</td><td class="muted">' + wonRaw(c.amount) + '</td><td class="pos">−' + wonRaw(c.amount) + '</td></tr>';
+      }).join('') + '</tbody></table></details>';
+  }
   $('catBox').innerHTML = h;
 }
 
@@ -1020,7 +1043,8 @@ function renderYear(){
     cats.map(function(c){
       var share = ctot ? Math.round(Number(c.amount) / ctot * 1000) / 10 : 0;
       return '<tr class="clk" data-catjump="' + esc(c.name) + '">' +
-        '<td>' + esc(c.name) + '<div class="bar" style="height:3px;margin-top:2px;width:' + Math.max(8, Math.round(Number(c.amount) / cmax * 100)) + '%"><i style="width:100%;background:#94a3b8"></i></div></td>' +
+        '<td>' + esc(c.name) + '<span style="display:inline-block;vertical-align:middle;width:46px;height:4px;border-radius:2px;background:#e8edf5;margin-left:6px;overflow:hidden">' +
+          '<i style="display:block;height:100%;width:' + Math.max(4, Math.round(Number(c.amount) / cmax * 100)) + '%;background:#94a3b8"></i></span></td>' +
         '<td>' + wonRaw(c.amount) + '</td><td class="muted">' + share + '%</td></tr>';
     }).join('') + '</tbody></table>' : '<p class="none">없습니다.</p>';
 
