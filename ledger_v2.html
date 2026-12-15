@@ -1026,40 +1026,47 @@ function renderYear(){
   }
   var t = y.totals || {};
   $('yrSub').textContent = (y.year || 2026) + '년 · 이월 빼고 · 고정비 포함 지출';
-  $('yearKpi').innerHTML =
-    '<div class="kpi"><div class="k">연간 총수입</div><div class="v num pos">' + won(t.income) + '</div><div class="s">1~12월 합계</div></div>' +
-    '<div class="kpi"><div class="k">연간 총지출</div><div class="v num neg">' + won(t.expense) + '</div><div class="s">고정비 포함</div></div>' +
-    '<div class="kpi hl"><div class="k">연간 잔액</div><div class="v num ' + cls(t.net) + '">' + won(t.net) + '</div><div class="s">수입 − 지출</div></div>' +
-    '<div class="kpi"><div class="k">연간 적금 누계</div><div class="v num">' + won(t.savings) + '</div><div class="s">월별 저축 칸 합계</div></div>' +
-    '<div class="kpi wide"><div class="k">연간 생활비</div><div class="v num">' + won(t.living) + '</div><div class="s">월별 생활비 합계</div></div>';
-
   var ms = y.months || [];
-  var max = ms.reduce(function(a, m){ return Math.max(a, Number(m.income || 0), Number(m.expense || 0)); }, 1);
-  var ch = '<div class="plot">' + ms.map(function(m){
-    var hi = Math.max(2, Math.round(Number(m.income || 0) / max * 100));
-    var he = Math.max(2, Math.round(Number(m.expense || 0) / max * 100));
-    return '<div class="col' + (m.month === S.month ? ' cur' : '') + '">' +
+  var vals = ms.map(function(m){
+    var inc = Number(m.income || 0), exp = Number(m.expense || 0), net = Number(m.net || 0);
+    var isCur = (S.live && m.month === S.live.month);
+    if (isCur){ inc = S.live.income; exp = S.live.expense; net = S.live.net; }
+    return { month:m.month, inc:inc, exp:exp, net:net, living:Number(m.living || 0), isCur:!!isCur };
+  });
+  var sInc = vals.reduce(function(s, v){ return s + v.inc; }, 0);
+  var sExp = vals.reduce(function(s, v){ return s + v.exp; }, 0);
+  var sLiv = vals.reduce(function(s, v){ return s + v.living; }, 0);
+  var sNet = sInc - sExp;
+  $('yearKpi').innerHTML =
+    '<div class="kpi"><div class="k">연간 총수입</div><div class="v num pos">' + won(sInc) + '</div><div class="s">1~12월 합계</div></div>' +
+    '<div class="kpi"><div class="k">연간 총지출</div><div class="v num neg">' + won(sExp) + '</div><div class="s">고정비 포함</div></div>' +
+    '<div class="kpi hl"><div class="k">연간 잔액</div><div class="v num ' + cls(sNet) + '">' + won(sNet) + '</div><div class="s">수입 − 지출</div></div>' +
+    '<div class="kpi"><div class="k">연간 적금 누계</div><div class="v num">' + won(t.savings) + '</div><div class="s">월별 저축 칸 합계</div></div>' +
+    '<div class="kpi wide"><div class="k">연간 생활비</div><div class="v num">' + won(sLiv) + '</div><div class="s">월별 생활비 합계</div></div>';
+
+  var max = vals.reduce(function(a, v){ return Math.max(a, v.inc, v.exp); }, 1);
+  var ch = '<div class="plot">' + vals.map(function(v){
+    var hi = Math.max(2, Math.round(v.inc / max * 100));
+    var he = Math.max(2, Math.round(v.exp / max * 100));
+    return '<div class="col' + (v.month === S.month ? ' cur' : '') + '">' +
       '<div class="bars"><i class="bi" style="height:' + hi + '%"></i><i class="be" style="height:' + he + '%"></i></div></div>';
   }).join('') + '</div>' +
-  '<div class="lbl">' + ms.map(function(m){ return '<span>' + esc(String(m.month).replace('월','')) + '</span>'; }).join('') + '</div>' +
+  '<div class="lbl">' + vals.map(function(v){ return '<span>' + esc(String(v.month).replace('월','')) + '</span>'; }).join('') + '</div>' +
   '<div class="legend"><span><i class="li"></i>수입</span><span><i class="le"></i>지출</span></div>';
   $('chartBox').innerHTML = ch;
   $('chartMax').innerHTML = '<span>0</span><span>최대 ' + wonS(max) + '</span>';
 
-  var rows = ms.map(function(m){
-    var net = Number(m.net || 0), inc = Number(m.income || 0), exp = Number(m.expense || 0);
-    var isCur = (S.live && m.month === S.live.month);
-    if (isCur){ inc = S.live.income; exp = S.live.expense; net = S.live.net; }
-    return '<tr class="clk' + (m.month === S.month ? ' on' : '') + '" data-gomonth="' + esc(m.month) + '">' +
-      '<td>' + esc(m.month) + (isCur ? ' <span class="cat">지금</span>' : '') + '</td>' +
-      '<td>' + wonRaw(inc) + '</td><td>' + wonRaw(exp) + '</td>' +
-      '<td class="' + cls(net) + '">' + wonRaw(net) + '</td>' +
-      '<td class="muted">' + (Number(m.living) ? wonRaw(m.living) : '–') + '</td></tr>';
+  var rows = vals.map(function(v){
+    return '<tr class="clk' + (v.month === S.month ? ' on' : '') + '" data-gomonth="' + esc(v.month) + '">' +
+      '<td>' + esc(v.month) + (v.isCur ? ' <span class="cat">지금</span>' : '') + '</td>' +
+      '<td>' + wonRaw(v.inc) + '</td><td>' + wonRaw(v.exp) + '</td>' +
+      '<td class="' + cls(v.net) + '">' + wonRaw(v.net) + '</td>' +
+      '<td class="muted">' + (v.living ? wonRaw(v.living) : '–') + '</td></tr>';
   }).join('');
   $('yearTableBox').innerHTML = '<table class="t"><thead><tr><th>월</th><th>수입</th><th>지출</th><th>잔액</th><th>생활비</th></tr></thead>' +
-    '<tbody>' + rows + '<tr class="tot"><td>합계</td><td>' + wonRaw(t.income) + '</td><td>' + wonRaw(t.expense) + '</td>' +
-    '<td class="' + cls(t.net) + '">' + wonRaw(t.net) + '</td><td>' + wonRaw(t.living) + '</td></tr></tbody></table>' +
-    '<p class="note">· 지난 달은 시트 월 합계(고정비 포함 계획) 기준이고, 이번 달은 지금 화면의 실지출(✅ 납부분) 기준이라 월간 탭과 같은 숫자입니다.</p>';
+    '<tbody>' + rows + '<tr class="tot"><td>합계</td><td>' + wonRaw(sInc) + '</td><td>' + wonRaw(sExp) + '</td>' +
+    '<td class="' + cls(sNet) + '">' + wonRaw(sNet) + '</td><td>' + wonRaw(sLiv) + '</td></tr></tbody></table>' +
+    '<p class="note">· 지난 달은 시트 월 합계(고정비 포함 계획) 기준이고, 이번 달 줄은 지금 화면의 실지출(✅ 납부분) 기준입니다. 그래서 합계도 이 표의 달별 숫자를 더한 값입니다.</p>';
 
   var cats = y.categories || [];
   var ctot = cats.reduce(function(s, c){ return s + Number(c.amount || 0); }, 0);
