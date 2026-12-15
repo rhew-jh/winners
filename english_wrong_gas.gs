@@ -30,7 +30,7 @@
  */
 
 var EW = {
-  VERSION: '2026-12-16.v4.3',
+  VERSION: '2026-12-16.v5.0',
   SHEET_BOOK: '영어_교재데이터',
   SHEET_SCORE: '영어_채점기록',
   SHEET_RETEST: '영어_재출제',
@@ -49,6 +49,10 @@ var EW = {
   /* v4.3: 단어 시험지용 단어장(기존 시트, 읽기만) */
   SHEET_WORDBOOK: 'WINNERS_단어장목록',
   SHEET_WORDITEM: 'WINNERS_단어장항목',
+  /* v5.0 — 단어 숙제(공책 사진·발음 녹음) · 누적 단어 테스트 · 폰 자동 인쇄 기록 */
+  SHEET_WORDHW: '영어_단어숙제',
+  SHEET_WORDTEST: '영어_단어테스트',
+  SHEET_AUTOPRINT: '영어_자동인쇄',
   DEFAULT_PIN: '0000',
   LOGIN_FAIL_LIMIT: 15,
   LOGIN_FAIL_SEC: 600,
@@ -91,7 +95,17 @@ var EW_HDR = {
   /* 앞 14열은 수학 인쇄요청과 같은 순서·같은 이름(학원 PC 인쇄 프로그램이 그대로 읽을 수 있게).
      15열부터가 영어 구분열 — 인쇄방식(wrong|page)이 두 인쇄를 가른다. */
   print: ['요청ID', '요청시각', '상태', '학생명', '학생ID', '교재ID', '교재명', '쪽수', '문항번호',
-    '채점선생님', '처리시각', '결과PDF', '비고', '쪽별문항', '과목', '인쇄방식', '문항수', '정답포함', '요청경로']
+    '채점선생님', '처리시각', '결과PDF', '비고', '쪽별문항', '과목', '인쇄방식', '문항수', '정답포함', '요청경로'],
+  /* v5.0 — 학생이 낸 단어 숙제(공책 사진 + 단어 발음 녹음) */
+  wordhw: ['at', 'date', 'submitId', 'studentId', 'studentName', 'grade', 'bookId', 'book', 'day',
+    'photos', 'audios', 'photoIds', 'audioIds', 'folderId', 'words', 'pronOk', 'pronNo', 'pronUnknown',
+    'pronTotal', 'state', 'comment', 'teacher', 'checkedAt', 'memo'],
+  /* v5.0 — 누적 단어 테스트 결과 */
+  wordtest: ['at', 'date', 'studentId', 'studentName', 'grade', 'bookId', 'book', 'dayFrom', 'dayTo',
+    'total', 'correct', 'score', 'wrong', 'seconds', 'src'],
+  /* v5.0 — 폰에서 건 자동 인쇄 기록(인쇄 프로그램과 무관, 이력용) */
+  autoprint: ['at', 'teacher', 'kind', 'studentId', 'studentName', 'book', 'count', 'pages', 'bytes',
+    'name', 'fileId', 'folder', 'from', 'state']
 };
 
 /* 원장( WINNERS_시험지QR원장 ) 19열 — 기존 영어 QR 앱과 같은 순서 */
@@ -477,7 +491,10 @@ function ewEnsure_() {
     [EW.SHEET_HW, EW_HDR.hw],
     [EW.SHEET_COMMENT, EW_HDR.comment],
     [EW.SHEET_TEACHER, EW_HDR.teacher],
-    [EW.SHEET_PRINT, EW_HDR.print]
+    [EW.SHEET_PRINT, EW_HDR.print],
+    [EW.SHEET_WORDHW, EW_HDR.wordhw],
+    [EW.SHEET_WORDTEST, EW_HDR.wordtest],
+    [EW.SHEET_AUTOPRINT, EW_HDR.autoprint]
   ];
   for (var i = 0; i < defs.length; i++) ewSheet_(defs[i][0], defs[i][1]);
   /* 예전에 만든 시트에는 뒤에 붙인 열(answerKeys·answerKeyImages 등)이 없다 — 머리글만 덧붙여 준다. */
@@ -1005,7 +1022,8 @@ function ewUpsertScore_(a) {
 function ewWbHealth(a) {
   var info = { version: EW.VERSION, today: ewToday_(), now: ewNow_(), sheets: {}, students: 0, books: 0 };
   ewEnsure_();
-  var names = [EW.SHEET_BOOK, EW.SHEET_SCORE, EW.SHEET_RETEST, EW.SHEET_HW, EW.SHEET_COMMENT, EW.SHEET_TEACHER, EW.SHEET_PRINT];
+  var names = [EW.SHEET_BOOK, EW.SHEET_SCORE, EW.SHEET_RETEST, EW.SHEET_HW, EW.SHEET_COMMENT, EW.SHEET_TEACHER, EW.SHEET_PRINT,
+    EW.SHEET_WORDHW, EW.SHEET_WORDTEST, EW.SHEET_AUTOPRINT];
   for (var i = 0; i < names.length; i++) {
     var n = 0;
     try {
@@ -1476,6 +1494,23 @@ function ewWbRowDel(a) {
       if (ewNorm_(o.studentId) === sid && ewNorm_(o.at) === at2 && (!bid2 || ewNorm_(o.bookId) === bid2)) { rr.sh.deleteRow(i + 2); n++; }
     }
     return ewOk_({ count: n, message: n ? ('재출제 기록 ' + n + '건을 지웠습니다.') : '지울 재출제를 찾지 못했습니다.' });
+  }
+  if (kind === 'wordhw') {
+    if (!t.admin) throw ewErr_('숙제 기록 삭제는 원장만 할 수 있습니다.', 'AUTH_ADMIN');
+    var subId = ewNorm_(a.submitId);
+    if (!subId) throw ewErr_('어떤 숙제인지 알 수 없습니다.', 'NO_KEY');
+    var rhw = ewRead_(EW.SHEET_WORDHW, EW_HDR.wordhw);
+    var nHW = 0, fid = '';
+    for (i = rhw.rows.length - 1; i >= 0; i--) {
+      o = ewRow_(rhw, rhw.rows[i]);
+      if (ewNorm_(o.submitId) !== subId) continue;
+      fid = ewNorm_(o.folderId);
+      rhw.sh.deleteRow(i + 2);
+      nHW++;
+    }
+    /* 올린 사진·녹음 폴더는 휴지통으로(되살릴 수 있다) */
+    if (fid) { try { DriveApp.getFolderById(fid).setTrashed(true); } catch (eT) { } }
+    return ewOk_({ count: nHW, message: nHW ? ('단어 숙제 ' + nHW + '건을 지웠습니다(사진·녹음은 휴지통).') : '지울 숙제를 찾지 못했습니다.' });
   }
   if (kind === 'vocab') {
     if (!t.admin) throw ewErr_('단어시험 기록 삭제는 원장만 할 수 있습니다.', 'AUTH_ADMIN');
@@ -2733,6 +2768,571 @@ function ewWbWords(a) {
                  version: EW.VERSION });
 }
 
+/* ══════════════════════════════════════════════════════════════════════
+   9. v5.0 (2026-12-16) — 단어 숙제(공책 사진·발음 녹음) · 누적 단어 테스트 · 폰 자동 인쇄
+   · 학생 화면(?mode=wordhw)은 교사 핀이 아니라 「이름 + 출결번호 4자리」로 들어온다.
+     테스트 계정(이름에 「테스트」)은 아무 4자리나 받는다(점검·시연용).
+   · 올린 사진·녹음은 스크립트 계정(rhew0625)의 비공개 Drive 폴더
+     「WINNERS_영어단어숙제/<날짜>/<제출ID>_<이름>」에만 저장한다(공개 저장소에 올리지 않는다).
+   · 「자동 인쇄 걸기」는 화면이 만든 PDF(base64)를 Drive 「학원_인쇄대기」 폴더에 넣는다 —
+     학원 PC 의 PrintAgent_Academy.ps1 이 그 폴더를 10초마다 보고 종이로 뽑는다.
+   ══════════════════════════════════════════════════════════════════════ */
+
+/** 단어장(목록·항목) 읽기 — 화면 여러 곳이 같이 쓴다(읽기 전용). */
+function ewVocabBooks_() {
+  var books = [], items = {}, total = {}, i;
+  var shI = null, shB = null;
+  try { shI = ewSs_().getSheetByName(EW.SHEET_WORDITEM); } catch (e) { shI = null; }
+  try { shB = ewSs_().getSheetByName(EW.SHEET_WORDBOOK); } catch (e) { shB = null; }
+  if (shI) {
+    var vi = shI.getDataRange().getValues();
+    for (i = 1; i < vi.length; i++) {
+      var r = vi[i] || [];
+      var vid = ewNorm_(r[0]);
+      if (!vid) continue;
+      var word = ewNorm_(r[2]);
+      if (!word) continue;
+      total[vid] = (total[vid] || 0) + 1;
+      if (!items[vid]) items[vid] = [];
+      var no = parseInt(String(r[1]).replace(/[^0-9]/g, ''), 10);
+      items[vid].push({ no: isNaN(no) ? items[vid].length + 1 : no, word: word, mean: ewNorm_(r[3]), unit: ewNorm_(r[4]) });
+    }
+  }
+  if (shB) {
+    var vb = shB.getDataRange().getValues();
+    for (i = 1; i < vb.length; i++) {
+      var rb = vb[i] || [];
+      var id = ewNorm_(rb[0]);
+      if (!id) continue;
+      books.push({ vocabId: id, title: ewNorm_(rb[1]) || id, total: total[id] || parseInt(ewNorm_(rb[2]), 10) || 0 });
+    }
+  }
+  for (var k in items) {
+    if (!Object.prototype.hasOwnProperty.call(items, k)) continue;
+    items[k].sort(function (x, y) { return x.no - y.no; });
+  }
+  return { books: books, items: items };
+}
+
+/** 단어장 한 권의 Day 목록(단원) — [{unit, n}] */
+function ewVocabUnits_(items) {
+  var seen = {}, out = [];
+  for (var i = 0; i < (items || []).length; i++) {
+    var u = items[i].unit || '';
+    if (!u || seen[u]) continue;
+    seen[u] = 1;
+    out.push({ unit: u, n: 0 });
+  }
+  for (var j = 0; j < out.length; j++) {
+    var c = 0;
+    for (var q = 0; q < items.length; q++) if ((items[q].unit || '') === out[j].unit) c++;
+    out[j].n = c;
+  }
+  return out;
+}
+
+function ewDayNo_(u) {
+  var m = String(u == null ? '' : u).match(/(\d+)/);
+  return m ? parseInt(m[1], 10) : 0;
+}
+
+/** 학생 확인 — 이름(학생ID) + 출결번호 4자리. 테스트 계정은 통과. */
+function ewHwStudent_(a) {
+  a = a || {};
+  var sid = ewNorm_(a.studentId).toUpperCase();
+  if (!sid) throw ewErr_('학생을 먼저 골라 주세요.', 'NO_STUDENT');
+  var all = ewStudents_(), s = null;
+  for (var i = 0; i < all.length; i++) if (String(all[i].id).toUpperCase() === sid) { s = all[i]; break; }
+  if (!s) throw ewErr_('학생 명단에서 찾지 못했습니다. 이름을 다시 골라 주세요.', 'NO_STUDENT');
+  if (ewIsTestAccount_(s)) return s;
+  var att = String(s.att == null ? '' : s.att).replace(/[^0-9]/g, '');
+  var code = String(a.code == null ? '' : a.code).replace(/[^0-9]/g, '');
+  if (!att) throw ewErr_('출결번호가 등록되어 있지 않습니다 — 선생님께 알려 주세요.', 'NO_CODE');
+  if (code !== att && code !== att.slice(-4)) throw ewErr_('출결번호가 맞지 않아요. 다시 눌러 주세요.', 'BAD_CODE');
+  return s;
+}
+
+/** 숙제 파일을 두는 비공개 Drive 폴더(없으면 만든다) */
+function ewHwRoot_() {
+  var prop = 'EW_HW_FOLDER_ID';
+  var id = ewPropGet_(prop);
+  if (id) {
+    try { return DriveApp.getFolderById(id); } catch (e) { }
+  }
+  var it = DriveApp.getFoldersByName('WINNERS_영어단어숙제');
+  var f = it.hasNext() ? it.next() : DriveApp.createFolder('WINNERS_영어단어숙제');
+  try { PropertiesService.getScriptProperties().setProperty(prop, f.getId()); } catch (e) { }
+  return f;
+}
+
+function ewHwSub_(parent, name) {
+  var it = parent.getFoldersByName(name);
+  if (it.hasNext()) return it.next();
+  return parent.createFolder(name);
+}
+
+function ewHwFolderById_(id) {
+  var f = DriveApp.getFolderById(id);
+  return f;
+}
+
+/** 제출ID — HW-20261216-A1B2 (날짜 + 임의 4자리) */
+function ewHwNewId_() {
+  var d = ewToday_().replace(/-/g, '');
+  var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ2345678923456789';
+  var s = '';
+  for (var i = 0; i < 4; i++) s += chars.charAt(Math.floor(Math.random() * chars.length));
+  return 'HW-' + d + '-' + s;
+}
+
+/** 인쇄대기 폴더 — 「학원_인쇄대기」 */
+var EW_PRINT_FOLDER_ID = '1iYRv8MisdmK6Nq3R3GLXZ7hdulqgzcAs';
+function ewPrintQueueFolder_() {
+  var id = ewPropGet_('EW_PRINT_FOLDER_ID') || EW_PRINT_FOLDER_ID;
+  if (id) {
+    try { return DriveApp.getFolderById(id); } catch (e) { }
+  }
+  var it = DriveApp.getFoldersByName('학원_인쇄대기');
+  if (it.hasNext()) {
+    var f = it.next();
+    try { PropertiesService.getScriptProperties().setProperty('EW_PRINT_FOLDER_ID', f.getId()); } catch (e2) { }
+    return f;
+  }
+  throw ewErr_('Drive 에 「학원_인쇄대기」 폴더를 찾지 못했습니다. 폴더를 확인해 주세요.', 'NO_PRINT_FOLDER');
+}
+
+/* ── ① 학생 화면: 명단·들어가기·단어 ─────────────────────────────── */
+
+/** 학생 화면 명단 — 출결번호는 보내지 않는다(이름·학년·반만). */
+function ewWbHwStudents(a) {
+  var all = ewEnglishOnly_(ewStudents_()).list;
+  var out = [];
+  for (var i = 0; i < all.length; i++) {
+    out.push({ id: all[i].id, name: all[i].name, grade: all[i].grade, cls: all[i].cls });
+  }
+  return ewOk_({ students: out, count: out.length, version: EW.VERSION });
+}
+
+/** 학생 화면 들어가기 — 이름 + 출결번호 → 단어장 목록 · 지난 숙제 Day */
+function ewWbHwLogin(a) {
+  a = a || {};
+  var s = ewHwStudent_(a);
+  var data = ewVocabBooks_();
+  var books = [];
+  for (var i = 0; i < data.books.length; i++) {
+    var b = data.books[i];
+    books.push({ vocabId: b.vocabId, title: b.title, total: b.total,
+                 units: ewVocabUnits_(data.items[b.vocabId] || []) });
+  }
+  /* 지난 숙제에서 낸 Day(단어장별) — 누적 테스트 기본 범위로 쓴다 */
+  var myDays = {}, last = {};
+  try {
+    var rd = ewRead_(EW.SHEET_WORDHW, EW_HDR.wordhw);
+    for (var r = 0; r < rd.rows.length; r++) {
+      var o = ewRow_(rd, rd.rows[r]);
+      if (String(o.studentId).toUpperCase() !== String(s.id).toUpperCase()) continue;
+      if (/삭제|취소/.test(ewNorm_(o.state))) continue;
+      var bid = ewNorm_(o.bookId) || '';
+      var days = String(ewNorm_(o.day) || '').split(',').filter(function (x) { return !!x; });
+      if (bid && days.length) {
+        if (!myDays[bid]) myDays[bid] = [];
+        for (var d = 0; d < days.length; d++) if (myDays[bid].indexOf(days[d]) < 0) myDays[bid].push(days[d]);
+        last = { vocabId: bid, day: days[days.length - 1] };
+      }
+    }
+  } catch (e) { }
+  for (var k in myDays) {
+    if (!Object.prototype.hasOwnProperty.call(myDays, k)) continue;
+    myDays[k].sort(function (x, y) { return ewDayNo_(x) - ewDayNo_(y); });
+  }
+  return ewOk_({ student: { id: s.id, name: s.name, grade: s.grade, cls: s.cls },
+                 books: books, myDays: myDays, last: last, version: EW.VERSION });
+}
+
+/** 고른 Day 들의 단어 */
+function ewWbHwWords(a) {
+  a = a || {};
+  ewHwStudent_(a);
+  var vid = ewNorm_(a.vocabId);
+  var days = a.days;
+  if (Object.prototype.toString.call(days) !== '[object Array]') days = String(days == null ? '' : days).split(',');
+  var want = {};
+  for (var i = 0; i < days.length; i++) { var d = ewNorm_(days[i]); if (d) want[d] = 1; }
+  var data = ewVocabBooks_();
+  var items = data.items[vid] || [];
+  var out = [];
+  for (var j = 0; j < items.length && out.length < 120; j++) {
+    var it = items[j];
+    if (Object.keys(want).length && !want[it.unit]) continue;
+    out.push({ no: it.no, word: it.word, mean: it.mean, unit: it.unit });
+  }
+  return ewOk_({ vocabId: vid, words: out, count: out.length, version: EW.VERSION });
+}
+
+/* ── ② 학생 화면: 파일 올리기 · 마무리 ─────────────────────────── */
+
+function ewWbHwStart(a) {
+  a = a || {};
+  var s = ewHwStudent_(a);
+  var id = ewHwNewId_();
+  var lock = LockService.getScriptLock();
+  var folder = ewLock_(function () {
+    var root = ewHwRoot_();
+    var day = ewHwSub_(root, ewToday_());
+    var name = id + '_' + ewNorm_(s.name).replace(/[\\/:*?"<>|]/g, ' ').slice(0, 20);
+    return ewHwSub_(day, name);
+  });
+  return ewOk_({ submitId: id, folderId: folder.getId(), folder: folder.getName(), at: ewNow_(),
+                 message: '숙제 제출을 준비했습니다.' });
+}
+
+/** 사진·녹음 한 개 올리기 — submitId 폴더에 P01/A01 로 저장 */
+function ewWbHwFile(a) {
+  a = a || {};
+  var submitId = ewNorm_(a.submitId);
+  if (!/^HW-\d{8}-[A-Z0-9]{4}$/.test(submitId)) throw ewErr_('제출 번호가 올바르지 않습니다.', 'BAD_SUBMIT');
+  var b64 = String(a.b64 || '').replace(/^data:[^,]*,/, '');
+  if (!b64) throw ewErr_('올릴 내용이 없습니다.', 'NO_DATA');
+  var bytes = Utilities.base64Decode(b64);
+  if (bytes.length > 12 * 1024 * 1024) throw ewErr_('파일이 너무 큽니다(12MB 초과).', 'TOO_BIG');
+  var kind = ewNorm_(a.kind) === 'audio' ? 'audio' : 'photo';
+  var idx = parseInt(a.idx, 10);
+  if (isNaN(idx) || idx < 0 || idx > 40) idx = 0;
+  var folder = ewHwFolderSearch_(submitId);
+  if (!folder) throw ewErr_('제출 폴더를 찾지 못했습니다 — 처음부터 다시 해 주세요.', 'NO_FOLDER');
+  var no = ('0' + (idx + 1)).slice(-2);
+  var mime = ewNorm_(a.mime) || (kind === 'audio' ? 'audio/webm' : 'image/jpeg');
+  var ext = mime.indexOf('png') >= 0 ? 'png' : (mime.indexOf('jpeg') >= 0 || mime.indexOf('jpg') >= 0 ? 'jpg'
+          : (mime.indexOf('mp4') >= 0 ? 'm4a' : (mime.indexOf('ogg') >= 0 ? 'ogg' : (kind === 'audio' ? 'webm' : 'jpg'))));
+  var name = (kind === 'audio' ? 'A' : 'P') + no + '.' + ext;
+  var blob = Utilities.newBlob(bytes, mime, name);
+  var f = folder.createFile(blob);
+  return ewOk_({ submitId: submitId, fileId: f.getId(), name: name, bytes: bytes.length, kind: kind, idx: idx });
+}
+
+/** submitId 로 제출 폴더 찾기 — 「<날짜>/<submitId>_<이름>」 */
+function ewHwFolderSearch_(submitId) {
+  var root;
+  try { root = ewHwRoot_(); } catch (e) { return null; }
+  var ds = String(submitId).split('-');
+  var ymd = ds.length >= 2 ? ds[1] : '';
+  var dateName = ymd.length === 8 ? (ymd.slice(0, 4) + '-' + ymd.slice(4, 6) + '-' + ymd.slice(6, 8)) : ewToday_();
+  var day = null;
+  var it = root.getFoldersByName(dateName);
+  if (it.hasNext()) day = it.next();
+  if (day) {
+    var subs = day.getFolders();
+    while (subs.hasNext()) {
+      var f = subs.next();
+      if (f.getName().indexOf(submitId) === 0) return f;
+    }
+  }
+  /* 날짜 폴더가 다르면(자정을 넘긴 경우) 루트 아래 전부 훑는다 */
+  var all = root.getFolders();
+  while (all.hasNext()) {
+    var d2 = all.next();
+    var s2 = d2.getFolders();
+    while (s2.hasNext()) {
+      var f2 = s2.next();
+      if (f2.getName().indexOf(submitId) === 0) return f2;
+    }
+  }
+  return null;
+}
+
+/** 숙제 마무리 — 시트 한 줄 + 올린 파일 목록 */
+function ewWbHwFinish(a) {
+  a = a || {};
+  var s = ewHwStudent_(a);
+  var submitId = ewNorm_(a.submitId);
+  if (!/^HW-\d{8}-[A-Z0-9]{4}$/.test(submitId)) throw ewErr_('제출 번호가 올바르지 않습니다.', 'BAD_SUBMIT');
+  var folder = ewHwFolderSearch_(submitId);
+  var photos = [], audios = [];
+  if (folder) {
+    var files = folder.searchFiles('trashed = false');
+    var list = [];
+    while (files.hasNext()) {
+      var f = files.next();
+      var n = f.getName() || '';
+      list.push({ name: n, id: f.getId(), size: f.getSize(), mime: f.getMimeType() || '' });
+    }
+    list.sort(function (x, y) { return String(x.name).localeCompare(String(y.name)); });
+    for (var i = 0; i < list.length; i++) {
+      if (/^P/.test(list[i].name)) photos.push(list[i]);
+      else audios.push(list[i]);
+    }
+  }
+  var words = a.words;
+  if (Object.prototype.toString.call(words) !== '[object Array]') words = [];
+  var clean = [];
+  var okN = 0, noN = 0, unN = 0;
+  for (var w = 0; w < words.length && w < 200; w++) {
+    var x = words[w] || {};
+    var one = { w: ewNorm_(x.w), unit: ewNorm_(x.unit), ok: (x.ok === true ? true : (x.ok === false ? false : null)),
+                heard: ewNorm_(x.heard), score: x.score === '' || x.score == null ? '' : Number(x.score), dur: Number(x.dur) || 0 };
+    if (!one.w) continue;
+    if (one.ok === true) okN++;
+    else if (one.ok === false) noN++;
+    else unN++;
+    clean.push(one);
+  }
+  var rd = ewRead_(EW.SHEET_WORDHW, EW_HDR.wordhw);
+  var row = {
+    at: ewNow_(), date: ewToday_(),
+    submitId: submitId,
+    studentId: s.id, studentName: s.name, grade: s.grade,
+    bookId: ewNorm_(a.bookId), book: ewNorm_(a.book), day: ewNorm_(a.day),
+    photos: photos.length, audios: audios.length,
+    photoIds: photos.map(function (p) { return p.id; }).join(','),
+    audioIds: audios.map(function (p) { return p.id; }).join(','),
+    folderId: folder ? folder.getId() : '',
+    words: JSON.stringify(clean),
+    pronOk: okN, pronNo: noN, pronUnknown: unN, pronTotal: clean.length,
+    state: '제출', comment: '', teacher: '', checkedAt: '', memo: ''
+  };
+  ewLock_(function () { ewAppend_(rd, row); });
+  return ewOk_({
+    submitId: submitId, at: row.at, photos: row.photos, audios: row.audios,
+    pronOk: row.pronOk, pronNo: row.pronNo, pronUnknown: row.pronUnknown, pronTotal: row.pronTotal,
+    day: row.day, message: '숙제를 받았습니다.'
+  });
+}
+
+/* ── ③ 선생님 화면: 목록 · 확인 · 파일 보기 ─────────────────────── */
+
+function ewHwRowOut_(o) {
+  var words = [];
+  try { words = JSON.parse(String(o.words || '[]')); } catch (e) { words = []; }
+  return {
+    id: ewNorm_(o.submitId), at: ewNorm_(o.at), date: ewDateStr_(o.date),
+    studentId: ewNorm_(o.studentId), studentName: ewNorm_(o.studentName), grade: ewNorm_(o.grade),
+    bookId: ewNorm_(o.bookId), book: ewNorm_(o.book), day: ewNorm_(o.day),
+    photos: Number(o.photos) || 0, audios: Number(o.audios) || 0,
+    pronOk: Number(o.pronOk) || 0, pronNo: Number(o.pronNo) || 0, pronUnknown: Number(o.pronUnknown) || 0,
+    pronTotal: Number(o.pronTotal) || 0,
+    state: ewNorm_(o.state) || '제출', comment: ewNorm_(o.comment), teacher: ewNorm_(o.teacher),
+    checkedAt: ewNorm_(o.checkedAt), words: words
+  };
+}
+
+function ewWbHwList(a) {
+  a = a || {};
+  ewAuth_(a);
+  var sid = ewNorm_(a.studentId).toUpperCase();
+  var st = ewNorm_(a.state);
+  var limit = parseInt(a.limit, 10) || 30;
+  var rd = ewRead_(EW.SHEET_WORDHW, EW_HDR.wordhw);
+  var out = [];
+  for (var i = rd.rows.length - 1; i >= 0 && out.length < limit; i--) {
+    var o = ewRow_(rd, rd.rows[i]);
+    if (!ewNorm_(o.submitId)) continue;
+    if (sid && String(o.studentId).toUpperCase() !== sid) continue;
+    if (st && ewNorm_(o.state) !== st) continue;
+    out.push(ewHwRowOut_(o));
+  }
+  return ewOk_({ rows: out, count: out.length, total: rd.rows.length, version: EW.VERSION });
+}
+
+function ewWbHwReview(a) {
+  a = a || {};
+  var t = ewAuth_(a);
+  var id = ewNorm_(a.submitId);
+  var state = ewNorm_(a.state) === '다시올리기' ? '다시올리기' : '확인완료';
+  if (!id) throw ewErr_('어떤 숙제인지 알 수 없습니다.', 'NO_KEY');
+  var rd = ewRead_(EW.SHEET_WORDHW, EW_HDR.wordhw);
+  var hit = -1, cur = null;
+  for (var i = 0; i < rd.rows.length; i++) {
+    var o = ewRow_(rd, rd.rows[i]);
+    if (ewNorm_(o.submitId) === id) { hit = i + 2; cur = o; break; }
+  }
+  if (hit < 0) throw ewErr_('숙제를 찾지 못했습니다(이미 지웠을 수 있습니다).', 'NOT_FOUND');
+  ewLock_(function () {
+    var one = {};
+    for (var k in rd.idx) if (Object.prototype.hasOwnProperty.call(rd.idx, k)) one[k] = cur[k];
+    one.state = state;
+    one.comment = String(a.comment || '').slice(0, 60);
+    one.teacher = t.name || '';
+    one.checkedAt = ewNow_();
+    ewUpdate_(rd, hit, one);
+  });
+  return ewOk_({ submitId: id, state: state, message: (state === '확인완료' ? '확인 완료로 표시했습니다.' : '다시 올리기 요청으로 표시했습니다.') });
+}
+
+/** 사진·녹음 한 개(base64) — 교사 핀 필요 */
+function ewWbHwMedia(a) {
+  a = a || {};
+  ewAuth_(a);
+  var id = ewNorm_(a.submitId);
+  var kind = ewNorm_(a.kind) === 'audio' ? 'audio' : 'photo';
+  var idx = parseInt(a.idx, 10);
+  if (isNaN(idx) || idx < 0) idx = 0;
+  var rd = ewRead_(EW.SHEET_WORDHW, EW_HDR.wordhw);
+  var row = null;
+  for (var i = 0; i < rd.rows.length; i++) {
+    var o = ewRow_(rd, rd.rows[i]);
+    if (ewNorm_(o.submitId) === id) { row = o; break; }
+  }
+  if (!row) throw ewErr_('숙제를 찾지 못했습니다.', 'NOT_FOUND');
+  var ids = String(kind === 'audio' ? row.audioIds : row.photoIds || '').split(',').filter(function (x) { return !!x; });
+  if (!ids.length) throw ewErr_(kind === 'audio' ? '녹음이 없습니다.' : '사진이 없습니다.', 'NO_FILE');
+  if (idx >= ids.length) throw ewErr_('그 번호의 파일이 없습니다.', 'NO_FILE');
+  var f = DriveApp.getFileById(ids[idx]);
+  var blob = f.getBlob();
+  var size = blob.getBytes().length;
+  if (size > 6 * 1024 * 1024) throw ewErr_('파일이 너무 큽니다(6MB 초과) — 화면에서 바로 보기는 어렵습니다.', 'TOO_BIG');
+  return ewOk_({
+    submitId: id, kind: kind, idx: idx, name: f.getName(),
+    mime: blob.getContentType() || (kind === 'audio' ? 'audio/webm' : 'image/jpeg'),
+    b64: Utilities.base64Encode(blob.getBytes()), bytes: size, count: ids.length
+  });
+}
+
+/* ── ④ 누적 단어 테스트 ─────────────────────────────────────────── */
+
+function ewShuffle_(arr) {
+  var a2 = arr.slice();
+  for (var i = a2.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var t = a2[i]; a2[i] = a2[j]; a2[j] = t;
+  }
+  return a2;
+}
+
+function ewWbWordTest(a) {
+  a = a || {};
+  ewHwStudent_(a);
+  var vid = ewNorm_(a.vocabId);
+  var from = ewDayNo_(a.dayFrom), to = ewDayNo_(a.dayTo);
+  if (from && to && from > to) { var t0 = from; from = to; to = t0; }
+  var data = ewVocabBooks_();
+  var items = data.items[vid] || [];
+  var pool = [], all = [];
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i];
+    all.push(it);
+    var dn = ewDayNo_(it.unit);
+    if (from && to && (dn < from || dn > to)) continue;
+    if (!it.word || !it.mean) continue;
+    pool.push(it);
+  }
+  if (!pool.length) pool = all.filter(function (x) { return x.word && x.mean; });
+  var count = parseInt(a.count, 10) || 20;
+  if (count < 5) count = 5;
+  if (count > 50) count = 50;
+  if (count > pool.length) count = pool.length;
+  var picked = ewShuffle_(pool).slice(0, count);
+  var pool2 = pool.length >= 8 ? pool : all.filter(function (x) { return x.word && x.mean; });
+  var qs = [];
+  for (var q = 0; q < picked.length; q++) {
+    var w = picked[q];
+    var ask = (q % 2 === 0) ? 'word' : 'mean';   /* 영어→뜻 / 뜻→영어 를 번갈아 */
+    var right = ask === 'word' ? w.mean : w.word;
+    var wrongs = [], guard = 0;
+    while (wrongs.length < 3 && guard < 200) {
+      guard++;
+      var cand = pool2[Math.floor(Math.random() * pool2.length)];
+      if (!cand) break;
+      var v = ask === 'word' ? cand.mean : cand.word;
+      if (!v || v === right) continue;
+      if (wrongs.indexOf(v) >= 0) continue;
+      wrongs.push(v);
+    }
+    if (wrongs.length < 3) continue;
+    var choices = ewShuffle_([right].concat(wrongs));
+    qs.push({ no: q + 1, word: w.word, mean: w.mean, unit: w.unit, ask: ask,
+              choices: choices, ans: choices.indexOf(right) });
+  }
+  return ewOk_({ vocabularyId: vid, dayFrom: a.dayFrom || '', dayTo: a.dayTo || '',
+                 total: qs.length, questions: qs, version: EW.VERSION });
+}
+
+function ewWbWordTestSave(a) {
+  a = a || {};
+  var s = ewHwStudent_(a);
+  var total = parseInt(a.total, 10) || 0;
+  var correct = parseInt(a.correct, 10) || 0;
+  if (total < 1) throw ewErr_('문항 수가 없습니다.', 'NO_TOTAL');
+  if (correct < 0) correct = 0;
+  if (correct > total) correct = total;
+  var wrong = a.wrong;
+  if (Object.prototype.toString.call(wrong) !== '[object Array]') wrong = [];
+  var wl = [];
+  for (var i = 0; i < wrong.length && i < 60; i++) {
+    var w = wrong[i] || {};
+    wl.push({ word: ewNorm_(w.word), mean: ewNorm_(w.mean) });
+  }
+  var rd = ewRead_(EW.SHEET_WORDTEST, EW_HDR.wordtest);
+  var row = {
+    at: ewNow_(), date: ewToday_(),
+    studentId: s.id, studentName: s.name, grade: s.grade,
+    bookId: ewNorm_(a.vocabId), book: ewNorm_(a.book),
+    dayFrom: ewNorm_(a.dayFrom), dayTo: ewNorm_(a.dayTo),
+    total: total, correct: correct, score: Math.round(correct / total * 100),
+    wrong: JSON.stringify(wl), seconds: parseInt(a.seconds, 10) || 0, src: 'wordhw'
+  };
+  ewLock_(function () { ewAppend_(rd, row); });
+  return ewOk_({ studentId: s.id, total: total, correct: correct, score: row.score,
+                 message: '누적 테스트 결과를 선생님께 보냈습니다.' });
+}
+
+function ewWbWordTestList(a) {
+  a = a || {};
+  ewAuth_(a);
+  var sid = ewNorm_(a.studentId).toUpperCase();
+  var limit = parseInt(a.limit, 10) || 20;
+  var rd = ewRead_(EW.SHEET_WORDTEST, EW_HDR.wordtest);
+  var out = [];
+  for (var i = rd.rows.length - 1; i >= 0 && out.length < limit; i--) {
+    var o = ewRow_(rd, rd.rows[i]);
+    if (sid && String(o.studentId).toUpperCase() !== sid) continue;
+    var wl = [];
+    try { wl = JSON.parse(String(o.wrong || '[]')); } catch (e) { wl = []; }
+    out.push({ at: ewNorm_(o.at), date: ewDateStr_(o.date), studentId: ewNorm_(o.studentId),
+               studentName: ewNorm_(o.studentName), grade: ewNorm_(o.grade),
+               bookId: ewNorm_(o.bookId), book: ewNorm_(o.book),
+               dayFrom: ewNorm_(o.dayFrom), dayTo: ewNorm_(o.dayTo),
+               total: Number(o.total) || 0, correct: Number(o.correct) || 0,
+               score: o.score === '' ? null : Number(o.score), wrong: wl,
+               seconds: Number(o.seconds) || 0 });
+  }
+  return ewOk_({ rows: out, count: out.length, version: EW.VERSION });
+}
+
+/* ── ⑤ 폰에서 학원 프린터로 — PDF 올리기 ────────────────────────── */
+
+/** 화면이 만든 PDF(base64)를 Drive 「학원_인쇄대기」에 올린다. */
+function ewWbAutoPrint(a) {
+  a = a || {};
+  var t = ewAuth_(a);
+  var b64 = String(a.pdfB64 || a.b64 || '').replace(/^data:[^,]*,/, '');
+  if (!b64) throw ewErr_('PDF 내용이 비었습니다. 화면에서 다시 시도해 주세요.', 'NO_PDF');
+  var bytes = Utilities.base64Decode(b64);
+  if (bytes.length < 2000) throw ewErr_('PDF 가 너무 작습니다(만들지 못한 것 같습니다).', 'BAD_PDF');
+  if (bytes.length > 30 * 1024 * 1024) throw ewErr_('PDF 가 너무 큽니다(30MB 초과). 쪽 수를 줄여 주세요.', 'TOO_BIG');
+  var name = String(a.name || '').replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (!name) name = '영어_' + ewToday_() + '.pdf';
+  if (!/\.pdf$/i.test(name)) name += '.pdf';
+  var folder = ewPrintQueueFolder_();
+  var blob = Utilities.newBlob(bytes, 'application/pdf', name);
+  var f = folder.createFile(blob);
+  var meta = a.meta || {};
+  /* 기록 — 어떤 종이를 왜 뽑았는지 남긴다(인쇄 프로그램과는 무관) */
+  try {
+    var rd = ewRead_(EW.SHEET_AUTOPRINT, EW_HDR.autoprint);
+    ewAppend_(rd, {
+      at: ewNow_(), teacher: t.name || '', kind: ewNorm_(meta.kind), studentId: ewNorm_(meta.studentId),
+      studentName: ewNorm_(meta.studentName), book: ewNorm_(meta.book), count: ewNorm_(meta.count),
+      pages: parseInt(a.pages, 10) || 0, bytes: bytes.length, name: name, fileId: f.getId(),
+      folder: folder.getName(), from: ewNorm_(meta.from), state: '대기'
+    });
+  } catch (eLog) { }
+  return ewOk_({
+    fileId: f.getId(), name: name, bytes: bytes.length, pages: parseInt(a.pages, 10) || 0,
+    folder: folder.getName(),
+    message: '「' + name + '」 을(를) 학원 인쇄대기에 올렸습니다. 학원 PC 가 10초마다 보고 뽑습니다.'
+  });
+}
+
 /* ═══════════ 8. HTTP 진입점 ═══════════ */
 
 /* 화이트리스트 = 이름 → 함수. 여기 없는 이름은 절대 실행되지 않는다. */
@@ -2773,7 +3373,21 @@ var EW_API = (function () {
     ewWbWords: ewWbWords,
     /* v4.2 — 방안 C: 인쇄 지면의 문제(비공개 Drive 크롭 이미지 · 교사 핀 인증) */
     ewWbQuestionImages: ewWbQuestionImages,
-    ewWbBookModes: ewWbBookModes
+    ewWbBookModes: ewWbBookModes,
+    /* v5.0 — 단어 숙제(학생 화면·선생님 확인) · 누적 단어 테스트 · 폰 자동 인쇄 */
+    ewWbHwStudents: ewWbHwStudents,
+    ewWbHwLogin: ewWbHwLogin,
+    ewWbHwWords: ewWbHwWords,
+    ewWbHwStart: ewWbHwStart,
+    ewWbHwFile: ewWbHwFile,
+    ewWbHwFinish: ewWbHwFinish,
+    ewWbHwList: ewWbHwList,
+    ewWbHwReview: ewWbHwReview,
+    ewWbHwMedia: ewWbHwMedia,
+    ewWbWordTest: ewWbWordTest,
+    ewWbWordTestSave: ewWbWordTestSave,
+    ewWbWordTestList: ewWbWordTestList,
+    ewWbAutoPrint: ewWbAutoPrint
   };
 })();
 
