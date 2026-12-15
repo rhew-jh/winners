@@ -4,16 +4,17 @@
 <meta charset="utf-8">
 <title>ledger_v2 화면 확인 (임시)</title>
 <style>
-  body{margin:0;background:#334155;font-family:-apple-system,"Malgun Gothic",sans-serif;display:flex;gap:16px;padding:14px;align-items:flex-start}
-  figure{margin:0}
-  figcaption{color:#cbd5e1;font-size:12px;margin-bottom:5px}
-  iframe{border:0;background:#fff;display:block;box-shadow:0 4px 18px rgba(0,0,0,.4)}
+  html,body{margin:0;padding:0;background:#0b1220}
+  iframe{border:0;display:block;background:#fff}
 </style>
 </head>
 <body>
-<figure><figcaption>mobile 390×844</figcaption>
-  <iframe id="fm" src="ledger_v2.html?v=2d" width="390" height="844"></iframe></figure>
-<figure><figcaption>PC 1440×900</figcaption>
-  <iframe id="fp" src="ledger_v2.html?v=2d" width="1440" height="900"></iframe></figure>
+<iframe id="f" src="ledger_v2.html?v=2e" width="390" height="844"></iframe>
+<script>
+  var p = new URLSearchParams(location.search);
+  var w = Number(p.get('w') || 390), h = Number(p.get('h') || 844);
+  var f = document.getElementById('f');
+  f.style.width = w + 'px'; f.style.height = h + 'px';
+</script>
 </body>
 </html>

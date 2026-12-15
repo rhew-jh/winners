@@ -593,7 +593,7 @@ function fetchPrev(){
   var pm = prevMonthName();
   if (!pm){ S.prev = null; S.prevFor = ''; renderCat(); return; }
   if (S.prev && S.prevFor === pm){ renderCat(); return; }
-  api('data', { month: pm }, 40000).then(function(d){
+  api('data', { month: pm }, 60000).then(function(d){
     if (!d || !d.ok) return;
     S.prevFor = pm;
     S.prev = {
@@ -605,7 +605,10 @@ function fetchPrev(){
     };
     renderCat();
     renderGaugeDelta();
-  }).catch(function(){});
+  }).catch(function(){
+    /* 전월 자료는 없어도 화면은 그립니다 — 한 번만 다시 시도 */
+    if (!S.prevRetry){ S.prevRetry = true; setTimeout(function(){ S.prevRetry = false; fetchPrev(); }, 4000); }
+  });
 }
 
 function renderAll(){
