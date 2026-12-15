@@ -768,6 +768,43 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
   .wb-wbscroll>.wb-wbrow{min-width:560px;grid-template-columns:110px repeat(5,68px) 76px}
   .wb-wbscroll>.wb-wbrow>.wb-wbcell.tot{display:block}
 }
+
+/* ═══════ 2026-12-15: ⑥ 하와이매쓰 채점 새 탭 — 왼쪽에 학생·문제지 목록, 오른쪽에 채점 판 ═══════ */
+.hy-page{display:flex;gap:10px;align-items:flex-start}
+.hy-main{flex:1 1 auto;min-width:0}
+.hy-side{flex:0 0 276px;width:276px;background:#fff;border:1px solid var(--line);border-radius:14px;
+  padding:10px 10px 8px;position:sticky;top:8px;max-height:calc(100vh - 22px);display:flex;flex-direction:column}
+.hy-side-hd{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.hy-side-tt{font-size:13.5px;font-weight:900;color:var(--navy);letter-spacing:-.02em}
+.hy-side-n{font-size:11.5px;font-weight:900;color:#7b8fa4}
+.hy-side-tg{display:none}
+.hy-side-tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.hy-side-tools .wb-chip{min-height:30px;padding:0 10px;font-size:12.5px}
+.hy-side-q{display:flex;gap:6px;align-items:center;margin-top:7px}
+.hy-side-q input{flex:1 1 auto;min-width:0;min-height:34px;border:1px solid #cdd9e6;border-radius:9px;
+  padding:4px 9px;font-size:13px;font-weight:800;font-family:inherit;background:#fff;color:inherit}
+.hy-side-list{margin-top:8px;overflow:auto;flex:1 1 auto;min-height:70px;border-top:1px solid var(--line);padding-top:6px;
+  -webkit-overflow-scrolling:touch}
+.hy-side-grp{font-size:11px;font-weight:900;color:#8ea1b3;margin:9px 2px 4px;letter-spacing:.01em}
+.hy-srow{display:block;width:100%;text-align:left;border:1px solid #e6edf5;background:#fbfdfe;border-radius:10px;
+  padding:7px 9px;margin-bottom:5px;cursor:pointer;font-family:inherit;color:inherit;min-height:44px}
+.hy-srow:hover{background:#f2f8ff;border-color:#cfe0f2}
+.hy-srow.on{background:#eff6fd;border-color:#174777;box-shadow:inset 0 0 0 1px #174777}
+.hy-srow.dim{opacity:.72}
+.hy-srow .nm{display:flex;align-items:baseline;gap:5px;font-size:13.5px;font-weight:900;color:#153a5e;line-height:1.25}
+.hy-srow .nm small{font-size:11px;font-weight:800;color:#7b8fa4}
+.hy-srow .sub{font-size:11.5px;font-weight:800;color:#6f8093;margin-top:2px;line-height:1.35;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hy-srow .bd{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+.hy-srow .bd span{font-size:10.5px;font-weight:900;border-radius:20px;padding:1px 7px}
+.hy-side-empty{font-size:12.5px;font-weight:800;color:#7b8fa4;padding:10px 4px;line-height:1.55}
+@media (max-width:900px){
+  .hy-page{display:block}
+  .hy-side{position:static;width:auto;flex:0 0 auto;max-height:none;margin-bottom:8px}
+  .hy-side-tg{display:inline-flex;margin-left:auto}
+  .hy-side.fold .hy-side-list,.hy-side.fold .hy-side-q{display:none}
+  .hy-side-list{max-height:40vh}
+}
 </style>
 </head><body>
 <div class="wb-nav">
@@ -4035,7 +4072,9 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     var HY = { loaded: false, papers: [], counts: {}, classes: [], cls: '', grade: '', showDone: false, busy: false,
                boardOn: false, miss: '', api2: null,
                showFuture: false, showOldDone: false, showSkip: false,
-               dueFilter: '', needOnly: false, teacher: '', wd: '', stu: '', sel: {}, needTotal: null, dueCol: undefined };
+               dueFilter: '', needOnly: false, teacher: '', wds: [], stu: '', sel: {}, needTotal: null, dueCol: undefined };
+    /* 2026-12-15 (지희 님 지시): 요일 칩을 여러 개 함께 고를 수 있게 HY.wd(하나) → HY.wds(배열)로 바꿨다.
+       · [] = 요일 전체. 월·수를 함께 고르면 그 두 요일 문제지만 보인다. */
     var HY_WD = { '1': '월', '2': '화', '3': '수', '4': '목', '5': '금', '6': '토', '0': '일' };
     /* 2026-12-02 개편: 새 GAS 함수(w62HyList2 등)가 아직 배포되지 않았어도 화면이 멈추지 않게
        기존 함수로 물러난다. 한 번 실패하면 그 화면에서는 더 부르지 않는다. */
@@ -4203,7 +4242,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       if (HY.dueFilter === 'future') { if (!hyIsFuture(p)) return false; }
       else if (HY.dueFilter === 'today') { if (hyIsFuture(p)) return false; }
       if (HY.teacher && String(p.teacher || '미채점') !== HY.teacher) return false;
-      if (HY.wd !== '' && hyDueWd(p) !== HY.wd) return false;
+      if (HY.wds && HY.wds.length && HY.wds.indexOf(hyDueWd(p)) < 0) return false;
       if (p.status === '오답완료') return HY.showDone;
       if (hyIsFuture(p)) return HY.showFuture || HY.dueFilter === 'future';
       if (hyIsOld(p) && hyIsFinished(p)) return HY.showOldDone;
@@ -5175,6 +5214,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       var rows = (rowsIn || hyMissRows()).filter(function (p) {
         if (HY.stu && String((p && p.student) || '') !== String(HY.stu)) return false;
         if (HY.grade && (hyGradeOf(p) || '학년 미등록') !== HY.grade) return false;
+        if (HY.wds && HY.wds.length && HY.wds.indexOf(hyDueWd(p)) < 0) return false;   /* 2026-12-15: 요일 칩 */
         return true;
       });
       /* 2026-12-13 (지적 #5): 전에는 「미기입」(결석 제외 전체)과 「미채점」(결석 포함 O/X 안 됨)이
@@ -5426,6 +5466,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         if (!p) return false;
         if (HY.grade && (hyGradeOf(p) || '학년 미등록') !== HY.grade) return false;
         if (HY.stu && String(p.student || '') !== String(HY.stu)) return false;
+        /* 2026-12-15: 요일 칩(여러 개)도 「화면 기준」에 넣는다 — 목록과 숫자가 같은 범위로 세어지게 */
+        if (HY.wds && HY.wds.length && HY.wds.indexOf(hyDueWd(p)) < 0) return false;
         return true;
       });
     }
@@ -5499,16 +5541,26 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
           hyTeacherChips.appendChild(b);
         });
       }
-      /* 요일 칩 — 배부일이 월~금인 문제지만 */
+      /* 요일 칩 — 배부일이 월~금인 문제지만. 2026-12-15: 여러 요일을 함께 고를 수 있다.
+         · 누를 때마다 그 요일이 켜지고 꺼진다(월+수 동시 선택 가능).
+         · 모두 꺼지면 저절로 「요일 전체」로 돌아간다. */
       hyWdChips.innerHTML = '';
       var wds = Object.keys(wdSet).map(Number).sort();
-      if (wds.length > 1 || HY.wd !== '') {
-        var wAll = btn('wb-chip' + (HY.wd === '' ? ' on' : ''), '요일 전체');
-        wAll.onclick = function () { HY.wd = ''; hyPaint(); };
+      HY.wds = (HY.wds || []).filter(function (w) { return typeof w === 'number' && !isNaN(w); });
+      if (wds.length > 1 || HY.wds.length) {
+        var wAll = btn('wb-chip' + (HY.wds.length ? '' : ' on'), '요일 전체');
+        wAll.title = '요일을 하나도 고르지 않은 상태 — 모든 요일의 문제지를 보여 줍니다.\n누르면 고른 요일을 모두 끕니다.';
+        wAll.onclick = function () { HY.wds = []; hyPaint(); };
         hyWdChips.appendChild(wAll);
         wds.forEach(function (w) {
-          var b = btn('wb-chip' + (HY.wd === w ? ' on' : ''), HY_WD[String(w)] || String(w));
-          b.onclick = function () { HY.wd = (HY.wd === w ? '' : w); hyPaint(); };
+          var b = btn('wb-chip' + (HY.wds.indexOf(w) >= 0 ? ' on' : ''), HY_WD[String(w)] || String(w));
+          b.title = (HY_WD[String(w)] || w) + '요일 문제지만 보기 — 여러 요일을 함께 누를 수 있습니다.';
+          b.onclick = function () {
+            var i = HY.wds.indexOf(w);
+            if (i >= 0) HY.wds.splice(i, 1); else HY.wds.push(w);
+            HY.wds.sort(function (a, b2) { return a - b2; });
+            hyPaint();
+          };
           hyWdChips.appendChild(b);
         });
       }
@@ -6310,8 +6362,318 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       return { el: card, marks: marks, say: say };
     }
 
-    /* 새 탭 — 하와이매쓰 채점 화면 (?mode=howhy&card=) */
+    /* ═══════════════ 2026-12-15 (지희 님 지시) 새 탭 — 하와이매쓰 채점 화면 (?mode=howhy&card=)
+       · 「새 탭에서 열 때도 옆에 학생들 목록 보이게」 → 왼쪽에 문제지 목록, 오른쪽에 채점 판.
+       · 목록에서 다른 학생을 누르면 페이지를 새로 고치지 않고 오른쪽 판만 바꾼다
+         (목록 스크롤·검색어 그대로, 주소·제목만 replaceState·document.title 로 갱신).
+       · 목록은 브라우저에 기억해 둔 마지막 목록(LS_HYLIST)을 먼저 그리고 서버로 한 번만 새로 받는다.
+       · 문항 상세(w62HyPaper)는 10분잠시 기억해 두었다가 바로 그리고, 뒤에서 최신으로 맞춘다.  */
+    var hySideList = null, hySideN = null, hySideQ = null, hySideToday = null, hySideAll = null;
+    var hyHeadDate = null, hySt = null, hyHost = null;
+    var hyCurApi = null, hyCurMarks = '';
+    var hyCurPaper = null, hyCurQs = null;
+    var HYS = { papers: [], at: 0, busy: false, err: '', q: '', all: false, cur: '', tabKey: '', seq: 0 };
+    var HY_PC = {};                 /* card → { r: 서버 응답(paper+questions), at } — 잠시 기억 */
+    var HY_PC_TTL = 10 * 60000;
+
+    function hyPcGet(card) {
+      var c = HY_PC[String(card)];
+      if (!c || !c.r) return null;
+      if (Date.now() - Number(c.at || 0) > HY_PC_TTL) { try { delete HY_PC[String(card)]; } catch (e) { } return null; }
+      return c.r;
+    }
+    function hyPcSet(card, r) { if (card && r) HY_PC[String(card)] = { r: r, at: Date.now() }; }
+    function hyPcDrop(card) { try { delete HY_PC[String(card)]; } catch (e) { } }
+    /* 서버가 준 문제지 배열을 화면용으로 다듬는다(제외·결석 표시를 미리 붙여 둔다) */
+    function hyNormPapers(list) {
+      return (list || []).map(function (p) {
+        p = p || {};
+        p.skip = !!(p.skip || p.status === '일반삭제' || p.fill === '제외');
+        p.absent = !!(p.absent || p.fill === '결석');
+        return p;
+      });
+    }
+
+    /* 왼쪽 목록에 보일 문제지 — ⑥ 하와이매쓰 탭의 기본 목록과 같은 기준
+       (제외·일반삭제는 빼고, 기본은 오늘까지 배부된 미완료 · [전체]를 누르면 예정·오답완료까지) */
+    function hySideRows() {
+      var q = String(HYS.q || '').replace(/\s+/g, '').toLowerCase();
+      var out = [];
+      (HYS.papers || []).forEach(function (p) {
+        if (!p) return;
+        if (p.skip) return;
+        var isCur = String(p.card) === String(HYS.cur);
+        if (!HYS.all) {
+          if (p.status === '오답완료' && !isCur) return;
+          if (hyIsFuture(p) && !isCur) return;
+          if (hyIsOld(p) && hyIsFinished(p) && !isCur) return;
+        }
+        if (q) {
+          var hay = (String(p.student || '') + String(p.title || '') + String(hyUnitName(p) || '')).replace(/\s+/g, '').toLowerCase();
+          if (hay.indexOf(q) < 0) return;
+        }
+        out.push(p);
+      });
+      out.sort(function (a, b) {
+        var ga = gradeOrder(hyGradeOf(a) || ''), gb = gradeOrder(hyGradeOf(b) || '');
+        if (ga !== gb) return ga - gb;
+        var c = String(a.student || '').localeCompare(String(b.student || ''), 'ko');
+        return c || String(hyDueIso(a)).localeCompare(String(hyDueIso(b)));
+      });
+      return out;
+    }
+    function hySideRow(p) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      var on = String(p.card) === String(HYS.cur);
+      b.className = 'hy-srow' + (on ? ' on' : '') + ((p.skip || p.status === '오답완료') ? ' dim' : '');
+      b.setAttribute('data-card', String(p.card));
+      var nm = el('div', 'nm', String(p.student || ''));
+      var g = hyGradeOf(p);
+      if (g) nm.appendChild(el('small', '', g));
+      b.appendChild(nm);
+      var subTxt = hyDueUnitText(p) || String(p.title || '');
+      var sub = el('div', 'sub', subTxt);
+      sub.title = String(p.student || '') + ' · ' + String(p.title || '') + (hyDueLabel(p) ? '\n' + hyDueLine(p) : '');
+      b.appendChild(sub);
+      var bd = el('div', 'bd');
+      var stx = el('span', '', hyStatusText(p.status));
+      stx.style.cssText = HY_SC_COLOR[p.status] || '';
+      bd.appendChild(stx);
+      if (p.status === '오답완료') {
+        var dd = el('span', '', '목록에서 빠짐');
+        dd.style.cssText = 'background:#f1f3f6;color:#6b7785';
+        bd.appendChild(dd);
+      } else if (hyDueLabel(p)) {
+        var n = hyDueDiff(p);
+        var dp = el('span', '', n === 0 ? '오늘' : (n > 0 ? n + '일 지남' : '예정'));
+        dp.style.cssText = hyDueCss(p);
+        bd.appendChild(dp);
+      }
+      b.appendChild(bd);
+      b.onclick = function () { hyShowPaper(String(p.card)); };
+      return b;
+    }
+    function hySidePaint() {
+      if (!hySideList) return;
+      var keepTop = hySideList.scrollTop;
+      var rows = hySideRows();
+      if (hySideN) hySideN.textContent = rows.length + '장' + (HYS.busy ? ' · 확인 중…' : '');
+      hySideList.innerHTML = '';
+      if (!rows.length) {
+        hySideList.appendChild(el('div', 'hy-side-empty',
+          HYS.busy ? '목록을 불러오는 중…'
+            : (HYS.err ? '목록을 받지 못했습니다 — ' + HYS.err
+              : (HYS.all ? '보여 줄 문제지가 없습니다.' : '오늘까지 풀 문제지가 없습니다. [전체]를 누르면 예정·끝난 문제지까지 보입니다.'))));
+        return;
+      }
+      var frag = document.createDocumentFragment();
+      var grp = '';
+      rows.forEach(function (p) {
+        var g = hyGradeOf(p) || '학년 미등록';
+        if (g !== grp) { grp = g; frag.appendChild(el('div', 'hy-side-grp', g)); }
+        frag.appendChild(hySideRow(p));
+      });
+      hySideList.appendChild(frag);
+      hySideList.scrollTop = keepTop;
+    }
+    /* 목록에서 지금 보고 있는 문제지 줄만 강조(목록 DOM은 그대로 — 스크롤 위치 유지) */
+    function hySideActive(card) {
+      if (!hySideList) return;
+      var rows = hySideList.querySelectorAll('.hy-srow');
+      var hit = null;
+      for (var i = 0; i < rows.length; i++) {
+        var on = String(rows[i].getAttribute('data-card')) === String(card);
+        rows[i].classList.toggle('on', on);
+        if (on) hit = rows[i];
+      }
+      if (hit) { try { hit.scrollIntoView({ block: 'nearest' }); } catch (e) { } }
+    }
+    /* 저장·오답완료·일반삭제 뒤 — 왼쪽 목록의 그 줄 상태를 바로 맞춘다 */
+    function hySideUpdate(p) {
+      if (!p) return;
+      (HYS.papers || []).forEach(function (x) {
+        if (String(x.card) !== String(p.card)) return;
+        x.status = p.status; x.fill = p.fill; x.skip = p.skip; x.absent = p.absent;
+      });
+      hySidePaint();
+    }
+    function hySideLoad(force) {
+      if (!hySideList) return;
+      if (force) { HYS.err = ''; }
+      if (!HYS.papers.length) {
+        /* 탭을 처음 열 때 — 서버를 기다리지 않고 브라우저에 기억해 둔 목록으로 바로 그린다 */
+        var c = jget(LS_HYLIST);
+        if (c && c.papers && c.papers.length && Date.now() - Number(c.at || 0) < HY_CACHE_MS) {
+          HYS.papers = hyNormPapers(c.papers);
+          HYS.at = Number(c.at || 0);
+          HY.papers = HYS.papers;
+          HY.loaded = true;
+        }
+      }
+      hySidePaint();
+      if (HYS.busy) return;
+      HYS.busy = true;
+      hySidePaint();
+      var arg = { pin: pinArg(), admin: S.admin, cls: '', includeDone: 'Y', all: 1 };
+      if (force) arg.nocache = 1;
+      srv2('w62HyList2', arg, 'w62HyList').then(function (r) {
+        HYS.busy = false; HYS.err = '';
+        HYS.papers = hyNormPapers(r.papers);
+        HYS.at = Date.now();
+        HY.papers = HYS.papers;
+        HY.loaded = true;
+        HY.dueCol = Object.prototype.hasOwnProperty.call(r, 'dueCol') ? String(r.dueCol || '') : undefined;
+        try {
+          jset(LS_HYLIST, { at: HYS.at, papers: HYS.papers, counts: r.counts || {}, classes: r.classes || [],
+            needCheck: (typeof r.needCheck === 'number') ? r.needCheck : null, dueCol: HY.dueCol,
+            hasDueCol: Object.prototype.hasOwnProperty.call(r, 'dueCol') });
+        } catch (e) { }
+        hySidePaint();
+        var cur = hyFindPaper(HYS.cur);
+        if (cur && hyHeadDate) hyHeadDate.textContent = '하와이매쓰 채점' + (hyDueLine(cur) ? ' · ' + hyDueLine(cur) : '');
+        /* 목록이 늦게 도착해 배부일 없이 그려 둔 판이면(아직 손대지 않았을 때만) 배부일을 붙여 다시 그린다 */
+        if (cur && hyCurPaper && !hyCurPaper.due && hyCurQs && hyCurClean()) {
+          hyPaintPaper(hyCurPaper, hyCurQs, HYS.cur, HYS.seq, cur, true);
+        }
+        if (!HYS.cur) {
+          var rows = hySideRows();
+          if (rows.length) hyShowPaper(String(rows[0].card));
+        }
+      }).catch(function (e) {
+        HYS.busy = false; HYS.err = e.message;
+        hySidePaint();
+      });
+    }
+    /* 지금 판에 아직 손대지 않았는지(O/X를 누르지 않았는지) — 최신 값으로 다시 그려도 되는지 판단 */
+    function hyCurClean() { return !!(hyCurApi && hyCurMarks && hyCurApi.marks.join('') === hyCurMarks); }
+    function hyPaperKey(p) {
+      if (!p) return '';
+      return [p.status, p.fill, p.due, p.dueLabel, (p.ox || []).join(''), p.title, p.student].join('|');
+    }
+    /* 다음 1~2명 문항 상세를 미리 받아 둔다 — 누르면 바로 뜨게 */
+    function hyPrefetchNext(card) {
+      var rows = hySideRows();
+      var idx = -1;
+      for (var i = 0; i < rows.length; i++) if (String(rows[i].card) === String(card)) { idx = i; break; }
+      if (idx < 0 || rows.length < 2) return;
+      var targets = rows.slice(idx + 1, idx + 3);
+      if (!targets.length) targets = rows.slice(0, 1);
+      var run = function () {
+        targets.forEach(function (p, k) {
+          var c = String(p.card);
+          if (!c || hyPcGet(c)) return;
+          setTimeout(function () {
+            if (hyPcGet(c)) return;
+            srv('w62HyPaper', { pin: pinArg(), admin: S.admin, card: c })
+              .then(function (r) { if (!hyPcGet(c)) hyPcSet(c, r); }).catch(function () { });
+          }, 400 + k * 500);
+        });
+      };
+      if (global.requestIdleCallback) global.requestIdleCallback(run, { timeout: 3000 });
+      else setTimeout(run, 1200);
+    }
+
+    /* 오른쪽 채점 판 그리기 — 문제지 한 장 */
+    function hyPaintPaper(paper, questions, card, seq, lp, fromCache) {
+      if (seq !== HYS.seq || !hyHost) return;
+      hyHost.innerHTML = '';
+      if (lp) hyMergeDue(paper, lp);
+      var api = hyBuildScoring(paper, questions, {
+        hideBig: true,
+        onSaved: function (p) {
+          document.title = p.student + ' 하와이매쓰' + (hyDueLabel(p) ? ' ' + hyDueUnitText(p) : '');
+          hyPcDrop(p.card);          /* 저장한 문제지는 기억을 버리고 다음에 최신 값으로 */
+          hySideUpdate(p);
+        },
+        onDone: function (p) {
+          if (hySt) { hySt.className = 'wb-status'; hySt.textContent = '오답완료로 정리했습니다. 선생님 화면 목록에서도 빠집니다.'; }
+          hyPcDrop(p.card);
+          hySideUpdate(p);
+        },
+        onSkip: function (p) {
+          if (hySt) { hySt.className = 'wb-status'; hySt.textContent = '일반 삭제로 제외했습니다. 미기입·미채점 목록에서 빠집니다.'; }
+          hyPcDrop(p.card);
+          hySideUpdate(p);
+        }
+      });
+      hyHost.appendChild(api.el);
+      hyCurApi = api;
+      hyCurMarks = api.marks.join('');
+      hyCurPaper = paper; hyCurQs = questions;
+      if (hyHeadDate) hyHeadDate.textContent = '하와이매쓰 채점' + (hyDueLine(paper) ? ' · ' + hyDueLine(paper) : '');
+      document.title = paper.student + ' 하와이매쓰' + (hyDueLabel(paper) ? ' ' + hyDueUnitText(paper) : '');
+      /* 이 창이 보여 주는 문제지 탭 하나만 탭바에 남긴다(전환할 때 지난 줄은 지운다) */
+      var k = 'howhy:' + card;
+      if (HYS.tabKey && HYS.tabKey !== k) { try { tabDel(HYS.tabKey); } catch (e) { } }
+      HYS.tabKey = k;
+      tabAdd(k, hyTabLabel(paper), hyPageHref(card));
+      paintTabs();
+      if (!fromCache) { hySt.className = 'wb-status'; hySt.textContent = ''; }
+      hyPrefetchNext(card);
+    }
+
+    /* 문제지 한 장을 오른쪽 판에 연다 — 페이지는 그대로, 주소·제목·탭 이름만 바꾼다 */
+    function hyShowPaper(card) {
+      card = String(card || '');
+      if (!card || !hyHost) return;
+      if (!S.teacher || (!S.teacher.pin && !S.admin)) {
+        hySt.className = 'wb-status err';
+        hySt.textContent = '선생님 화면에서 핀으로 먼저 들어와 주세요.';
+        return;
+      }
+      var seq = ++HYS.seq;
+      HYS.cur = card;
+      hyCurApi = null; hyCurMarks = ''; hyCurPaper = null; hyCurQs = null;
+      hySideActive(card);
+      try { history.replaceState(null, '', hyPageHref(card)); } catch (e) { }
+      try { global.name = tabName('howhy:' + card); } catch (e) { }
+      var lp0 = hyFindPaper(card);
+      hyHost.innerHTML = '';
+      hySt.className = 'wb-status';
+      hySt.textContent = (lp0 ? String(lp0.student || '') + ' · ' : '') + '불러오는 중…';
+      if (hyHeadDate) hyHeadDate.textContent = '하와이매쓰 채점' + (lp0 && hyDueLine(lp0) ? ' · ' + hyDueLine(lp0) : '');
+      document.title = (lp0 ? String(lp0.student || '') + ' ' : '') + '하와이매쓰';
+      var cached = hyPcGet(card);
+      if (cached) {
+        /* 방금 본 문제지 — 기다리지 않고 바로 그린다 */
+        hyPaintPaper(cached.paper, cached.questions, card, seq, lp0, true);
+        hySt.textContent = '';
+      }
+      srv('w62HyPaper', { pin: pinArg(), admin: S.admin, card: card }).then(function (r) {
+        if (seq !== HYS.seq) return;          /* 그 사이 다른 학생을 눌렀다 — 이 응답은 버린다 */
+        hyPcSet(card, r);
+        var lp = hyFindPaper(card);
+        if (cached) {
+          /* 지난 값으로 그려 둔 판 — 선생님이 O/X를 고치던 중이면 건드리지 않는다 */
+          if (!hyCurClean()) {
+            if (lp && hyPaperKey(cached.paper) !== hyPaperKey(r.paper)) {
+              hySt.className = 'wb-status';
+              hySt.textContent = '최신 상태를 받았습니다 — O/X를 고친 뒤 [저장]하면 지금 화면 값으로 저장됩니다.';
+            }
+            return;
+          }
+          if (hyPaperKey(cached.paper) === hyPaperKey(r.paper) && cached.paper.due === r.paper.due) return;   /* 달라진 것 없음 */
+          hyPaintPaper(r.paper, r.questions, card, seq, lp, false);
+          return;
+        }
+        if (lp) { hyPaintPaper(r.paper, r.questions, card, seq, lp, false); return; }
+        /* 2026-12-03: 목록을 거치지 않고 바로 열렸어도 「배부일」을 보여 준다 */
+        hyDueFor(card).then(function (lp2) { hyPaintPaper(r.paper, r.questions, card, seq, lp2, false); });
+      }).catch(function (e) {
+        if (seq !== HYS.seq) return;
+        if (cached) {
+          hySt.className = 'wb-status';
+          hySt.textContent = '최신 상태를 받지 못했습니다 — 지난 값으로 보여 드립니다. (' + e.message + ')';
+          return;
+        }
+        hySt.className = 'wb-status err';
+        hySt.textContent = e.message;
+      });
+    }
+
     function openHowhyPage(card) {
+      card = String(card || '');
       loginWrap.classList.add('hide');
       app.classList.add('hide');
       try { stuWrap.classList.add('hide'); } catch (e) { }
@@ -6319,47 +6681,79 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       paintTabs();
       /* 2026-12-02 (요구 1 — 열린 탭 이동): 하와이매쓰 창도 들어오자마자 자기 탭 칸을 만들고
          창 이름을 탭 키로 맞춘다(다른 창에서 이 탭을 눌렀을 때 새 창이 하나 더 열리지 않게). */
-      tabAdd('howhy:' + (card || ''), '하와이매쓰', hyPageHref(card));
-      try { global.name = tabName('howhy:' + (card || '')); } catch (e) { }
+      tabAdd('howhy:' + card, '하와이매쓰', hyPageHref(card));
+      HYS.tabKey = 'howhy:' + card;
+      HYS.cur = card;
+      try { global.name = tabName('howhy:' + card); } catch (e) { }
+
+      var page = el('div', 'hy-page');
+
+      /* ── 왼쪽: 학생·문제지 목록 ── */
+      var side = el('div', 'hy-side fold');
+      var hd = el('div', 'hy-side-hd');
+      hd.appendChild(el('div', 'hy-side-tt', '⑥ 하와이매쓰 채점'));
+      hySideN = el('span', 'hy-side-n', '');
+      hd.appendChild(hySideN);
+      var tg = btn('wb-mini hy-side-tg', '👥 목록');
+      tg.onclick = function () {
+        side.classList.toggle('fold');
+        tg.textContent = side.classList.contains('fold') ? '👥 목록' : '👥 접기';
+      };
+      hd.appendChild(tg);
+      side.appendChild(hd);
+      hySideToday = btn('wb-chip on', '오늘까지');
+      hySideAll = btn('wb-chip', '전체');
+      hySideAll.title = '아직 배부일이 아닌 예정 문제지와 끝난(오답완료) 문제지까지 모두 봅니다.';
+      function hySideTools() {
+        hySideToday.classList.toggle('on', !HYS.all);
+        hySideAll.classList.toggle('on', HYS.all);
+      }
+      hySideToday.onclick = function () { HYS.all = false; hySideTools(); hySidePaint(); };
+      hySideAll.onclick = function () { HYS.all = true; hySideTools(); hySidePaint(); };
+      var tools = el('div', 'hy-side-tools');
+      tools.appendChild(hySideToday);
+      tools.appendChild(hySideAll);
+      var cRe = btn('wb-chip', '🔄');
+      cRe.title = '목록을 서버에서 새로 받습니다.';
+      cRe.onclick = function () { hySideLoad(true); };
+      tools.appendChild(cRe);
+      side.appendChild(tools);
+      var qbox = el('div', 'hy-side-q');
+      hySideQ = document.createElement('input');
+      hySideQ.type = 'search';
+      hySideQ.placeholder = '학생 이름 · 단원 찾기';
+      hySideQ.setAttribute('aria-label', '학생 이름이나 단원으로 찾기');
+      hySideQ.oninput = function () { HYS.q = hySideQ.value; hySidePaint(); };
+      qbox.appendChild(hySideQ);
+      side.appendChild(qbox);
+      hySideList = el('div', 'hy-side-list');
+      side.appendChild(hySideList);
+      page.appendChild(side);
+
+      /* ── 오른쪽: 채점 판 ── */
+      var main = el('div', 'hy-main');
       var head = el('div', 'wb-bar');
-      var headDate = el('div', 'wb-date', '하와이매쓰 채점');
-      head.appendChild(headDate);
+      hyHeadDate = el('div', 'wb-date', '하와이매쓰 채점');
+      head.appendChild(hyHeadDate);
       var back = btn('wb-mini', '← 선생님 화면');
       back.onclick = function () { global.location.href = 'math-wrong.html'; };
       head.appendChild(back);
-      root.appendChild(head);
-      var st = el('div', 'wb-status', '불러오는 중…');
-      root.appendChild(st);
-      var host = el('div');
-      root.appendChild(host);
+      main.appendChild(head);
+      hySt = el('div', 'wb-status', '불러오는 중…');
+      main.appendChild(hySt);
+      hyHost = el('div');
+      main.appendChild(hyHost);
+      page.appendChild(main);
+      root.appendChild(page);
+
       if (!S.teacher || (!S.teacher.pin && !S.admin)) {
-        st.className = 'wb-status err';
-        st.textContent = '선생님 화면에서 핀으로 먼저 들어와 주세요.';
+        hySt.className = 'wb-status err';
+        hySt.textContent = '선생님 화면에서 핀으로 먼저 들어와 주세요.';
         return;
       }
-      srv('w62HyPaper', { pin: pinArg(), admin: S.admin, card: card }).then(function (r) {
-        st.textContent = '';
-        /* 2026-12-03: 이 탭이 목록을 거치지 않고 바로 열렸어도 「배부일」을 보여 준다(목록을 한 번 읽어 온다) */
-        hyDueFor(card).then(function (lp) {
-          hyMergeDue(r.paper, lp);
-          var api = hyBuildScoring(r.paper, r.questions, {
-            hideBig: true,
-            onSaved: function (p) { document.title = p.student + ' 하와이매쓰' + (hyDueLabel(p) ? ' ' + hyDueUnitText(p) : ''); },
-            onDone: function () { st.className = 'wb-status'; st.textContent = '오답완료로 정리했습니다. 선생님 화면 목록에서도 빠집니다.'; },
-            onSkip: function () { st.className = 'wb-status'; st.textContent = '일반 삭제로 제외했습니다. 미기입·미채점 목록에서 빠집니다.'; }
-          });
-          host.appendChild(api.el);
-          var dl = lp ? hyDueLine(lp) : '';
-          headDate.textContent = '하와이매쓰 채점' + (dl ? ' · ' + dl : '');
-          document.title = r.paper.student + ' 하와이매쓰' + (hyDueLabel(r.paper) ? ' ' + hyDueUnitText(r.paper) : '');
-          tabAdd('howhy:' + card, hyTabLabel(lp || { student: r.paper.student, title: r.paper.title,
-            due: r.paper.due, dueLabel: r.paper.dueLabel, dueSrc: r.paper.dueSrc, unitName: r.paper.unitName }), hyPageHref(card));
-          paintTabs();
-        });
-      }).catch(function (e) {
-        st.className = 'wb-status err';
-        st.textContent = e.message;
-      });
+      hySideTools();
+      hySideLoad(false);       /* 기억해 둔 목록 먼저 → 서버로 한 번 새로 */
+      if (card) hyShowPaper(card);
     }
 
     /* ═══════════════ ⑦ 주간 누적 현황판 (2026-12-04 지희 님 확정) ═══════════════
