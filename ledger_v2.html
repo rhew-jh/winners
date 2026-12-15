@@ -521,7 +521,7 @@ function tryLogin(){
   var p = pinBuf;
   busy(true);
   S.pin = p;
-  api('data', { month:'', annual:1 }, 60000).then(function(d){
+  api('data', { month:'', annual:1 }, 120000).then(function(d){
     busy(false);
     if (!d || !d.ok){
       S.pin = '';
@@ -573,7 +573,7 @@ function load(month, keep, opts){
   var arg = { month:month };
   if (opts.annual) arg.annual = 1;
   if (opts.fresh) arg.fresh = 1;
-  api('data', arg, opts.annual ? 60000 : 40000).then(function(d){
+  api('data', arg, opts.annual ? 120000 : 90000).then(function(d){
     busy(false);
     if (!d || !d.ok){ toast(d && d.error ? d.error : '불러오지 못했어요'); return; }
     S.data = d; S.month = d.month; S.role = d.role;
@@ -597,7 +597,7 @@ function fetchPrev(){
   var pm = prevMonthName();
   if (!pm){ S.prev = null; S.prevFor = ''; renderCat(); return; }
   if (S.prev && S.prevFor === pm){ renderCat(); return; }
-  api('data', { month: pm }, 60000).then(function(d){
+  api('data', { month: pm }, 90000).then(function(d){
     if (!d || !d.ok) return;
     S.prevFor = pm;
     S.prev = {
@@ -1491,7 +1491,7 @@ $('aSave').addEventListener('click', function(){
   try { saved = sessionStorage.getItem('ledger_pin') || ''; } catch (e) {}
   if (saved){
     pinBuf = saved; S.pin = saved; busy(true);
-    api('data', { month:'', annual:1 }, 60000).then(function(d){
+    api('data', { month:'', annual:1 }, 120000).then(function(d){
       busy(false);
       if (d && d.ok){ S.role = d.role; S.data = d; S.month = ''; S.annual = d.annual || null; enterApp(); }
       else { S.pin = ''; pinBuf = ''; drawDots(); }
