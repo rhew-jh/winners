@@ -87,12 +87,12 @@
   .kpi .v{font-size:15.5px;font-weight:900;letter-spacing:-.035em;margin-top:1px;white-space:nowrap;
           overflow:hidden;text-overflow:ellipsis}
   .kpi .s{font-size:9.5px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .kpi.hl{background:var(--navy);border-color:var(--navy)}
-  .kpi.hl .k{color:#94a3b8}
+  .kpi.hl{background:var(--navy);border-color:var(--navy)}  .kpi.hl .k{color:#94a3b8}
   .kpi.hl .v{color:#fff}
   .kpi.hl .v.neg{color:#fca5a5}
   .kpi.hl .v.pos{color:#bfdbfe}
   .kpi.hl .s{color:#94a3b8}
+  .kpi.wide{grid-column:1/-1;background:#fbfdff}
 
   /* 게이지 */
   .gauges{display:grid;grid-template-columns:1fr 1fr;gap:7px}
@@ -125,14 +125,14 @@
   table.t tr.on td{background:#eff6ff}
 
   /* 고정비 줄 */
-  .fxr{display:flex;align-items:center;gap:7px;padding:5px 0;border-bottom:1px solid var(--line2);width:100%;
-       background:none;border:0;text-align:left;font-family:inherit;color:inherit}
+  .fxr{display:flex;align-items:center;gap:5px;padding:5px 0;border-bottom:1px solid var(--line2);width:100%;
+       background:none;border:0;text-align:left;font-family:inherit;color:inherit;min-width:0}
   .fxr:last-child{border-bottom:0}
-  .fxr .fd{font-size:10px;color:var(--muted);width:24px;flex:none}
-  .fxr .fn{flex:1;min-width:0;font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fxr .fd{font-size:10px;color:var(--muted);width:22px;flex:none}
+  .fxr .fn{flex:1 1 auto;min-width:0;font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .fxr .fn i{font-style:normal;font-size:9.5px;color:var(--muted);margin-left:3px}
-  .fxr .fa{font-size:12px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
-  .fxr .fb{font-size:10px;font-weight:800;padding:2px 5px;border-radius:5px;background:var(--warnbg);color:var(--warn);white-space:nowrap}
+  .fxr .fa{flex:0 0 auto;font-size:11.5px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .fxr .fb{flex:0 0 auto;font-size:9px;font-weight:800;padding:2px 4px;border-radius:5px;background:var(--warnbg);color:var(--warn);white-space:nowrap}
   .fxr .fb.ok{background:var(--okbg);color:var(--ok)}
   .fxr.done .fn{color:var(--ok)}
   .axt{display:flex;gap:5px;padding:0 0 7px 24px;flex-wrap:wrap}
@@ -189,6 +189,7 @@
   .chart .bi{background:var(--pos)}
   .chart .be{background:var(--neg)}
   .chart .mx{display:flex;justify-content:space-between;font-size:9px;color:var(--muted);margin-top:3px}
+  .mx{display:flex;justify-content:space-between;font-size:9px;color:var(--muted);margin-top:3px}
   .chart .lbl{display:flex;gap:2px;margin-top:2px}
   .chart .lbl span{flex:1;text-align:center;font-size:8.5px;color:var(--muted)}
   .chart .col.cur .lbl{color:var(--navy);font-weight:900}
