@@ -3010,8 +3010,20 @@ function ewWbHwFile(a) {
   return ewOk_({ submitId: submitId, fileId: f.getId(), name: name, bytes: bytes.length, kind: kind, idx: idx });
 }
 
-/** submitId 로 제출 폴더 찾기 — 「<날짜>/<submitId>_<이름>」 */
+/** submitId 로 제출 폴더 찾기 — 「<날짜>/<submitId>_<이름>」 (한 번 찾으면 30분 캐시) */
 function ewHwFolderSearch_(submitId) {
+  var c = ewCache_(), ck = 'ewhwf_' + submitId;
+  if (c) {
+    var hit = '';
+    try { hit = c.get(ck) || ''; } catch (e0) { hit = ''; }
+    if (hit) { try { return DriveApp.getFolderById(hit); } catch (e1) { } }
+  }
+  var f0 = ewHwFolderFind_(submitId);
+  if (f0 && c) { try { c.put(ck, f0.getId(), 1800); } catch (e2) { } }
+  return f0;
+}
+
+function ewHwFolderFind_(submitId) {
   var root;
   try { root = ewHwRoot_(); } catch (e) { return null; }
   var ds = String(submitId).split('-');
