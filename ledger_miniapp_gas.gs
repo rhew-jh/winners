@@ -65,7 +65,8 @@ function handle_(action, query, body) {
   if (body) for (var k2 in body) p[k2] = body[k2];
   try {
     if (!tokenOk_(p)) return out_({ ok: false, error: 'BAD_TOKEN', message: '접근 토큰이 맞지 않습니다.' });
-    var sh = sheetFor_(p.month);
+    var isWrite = (action === 'expense' || action === 'income' || action === 'undo');
+    var sh = sheetFor_(p.month, isWrite);
     if (action === 'ping' || action === 'config') return out_(ping_(sh));
     if (action === 'data') return out_(data_(sh));
     if (action === 'expense') return out_(withLock_(function () { return addExpense_(sh, p); }));
@@ -102,13 +103,15 @@ function tokenOk_(p) {
   return String(p.token || '') === t;
 }
 
-function sheetFor_(month) {
+function sheetFor_(month, strict) {
   var ss = ss_();
   var m = parseInt(month, 10);
   if (m) {
     var want = m + '월';
     var hit = ss.getSheetByName(want);
     if (hit) return hit;
+    // 기록할 때는 그 달 탭이 없으면 다른 달에 넣지 않고 멈춘다
+    if (strict) throw new Error(want + ' 탭이 시트에 없습니다. 시트에 ' + want + ' 탭을 먼저 만들고, 그 탭에도 같은 표 머리를 놓아 주세요.');
   }
   var fb = ss.getSheetByName(LM.TAB_FALLBACK);
   if (fb) return fb;
