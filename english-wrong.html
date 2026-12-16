@@ -4,7 +4,7 @@
 <title>WINNERS 영어 채점</title>
 <!-- 배포: 아래 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣고, 같은 폴더에 bridge.js 를 두면 된다.
      GAS 화면으로 직접 열면 google.script.run 이 있어 이 설정은 쓰이지 않는다. -->
-<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-16.v5.1",imgBase:""};
+<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-16.v5.2",imgBase:""};
 /* 배포할 때 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣는다. bridge.js 가 이 값을 읽는다.
    imgBase 는 답지 그림 경로의 앞부분(예: Drive 폴더를 웹에 공개한 주소). 비우면 교재데이터에 적힌 경로를 그대로 쓴다. */
 window.WINNERS_BRIDGE={mode:"gas",exec:(window.ENGLISH_WRONG_CONFIG.exec||"")};</script>
@@ -491,6 +491,11 @@ body.ew-hwbody{background:#eef4fb}
         직전 제출 Day 자동 체크 제거, 모바일 삭제 버튼 크기
      ③ Gemini 2.5 Flash-Lite 실시간 판정 — 공책 사진의 오늘 단어 범위 확인 · 단어 발음 판정
         (키는 서버 스크립트 속성에서만 읽고, 없으면 기존 방식으로 조용히 넘어간다)
+   · 2026-12-16 v5.2(속도·마이크):
+     ① 단어 녹음 마이크 권한 — 첫 녹음에서 허용받은 스트림을 계속 쓰고(단어마다 팝업 없음),
+        화면을 벗어나거나 제출 완료·로그아웃·탭 종료 때만 마이크를 놓는다
+     ② AI 응답 속도 — 녹음을 모노 8kHz 16bit WAV 로 경량화(앞뒤 무음 살짝 자름)
+     ③ 녹음 뒤 AI 판정을 기다리지 않고 바로 다음 단어를 녹음할 수 있다(단어별로 따로 판정)
    ══════════════════════════════════════════════════════════════════════ */
 (function (global) {
   'use strict';
@@ -5034,7 +5039,7 @@ body.ew-hwbody{background:#eef4fb}
              words: [], wmap: {}, photos: [], recs: {}, busy: false, submitId: '', myDays: null, last: {},
              step: 'login', say: null, loading: false };
   var HWE = {};
-  var HWR = { stream: null, mr: null, chunks: [], cur: '', sr: null, heard: [], t0: 0, timer: null, srOK: true, asking: false };
+  var HWR = { stream: null, mr: null, sess: null, cur: '', srOK: true, asking: false, timer: null, seq: 0 };
 
   function hwQ(name) {
     try {
@@ -5046,6 +5051,10 @@ body.ew-hwbody{background:#eef4fb}
 
   function hwStudentBoot() {
     try { document.body.className += ' ew-hwbody'; } catch (e) { }
+    /* 화면을 떠나면(탭 종료·앱 전환) 마이크를 바로 놓는다 */
+    try {
+      global.addEventListener('pagehide', function () { try { hwRecStopAll(); } catch (e) { } });
+    } catch (e) { }
     var r = document.getElementById('ewRoot');
     if (r) r.classList.add('hide');
     var sp = document.getElementById('ewSay');
@@ -5717,35 +5726,78 @@ body.ew-hwbody{background:#eef4fb}
     return out;
   }
 
+  /* ── 마이크 스트림 ──────────────────────────────────────────────
+     한 번 허용받은 MediaStream 을 계속 쓴다(단어마다 getUserMedia 를 다시 부르면
+     안드로이드 크롬이 녹음할 때마다 권한을 다시 묻는다).
+     · 쓰고 있는 스트림이 살아 있으면 그대로 재사용(active / track.readyState !== 'ended')
+     · 닫혔거나 끝난 트랙이면 그때만 다시 요청
+     · 정리는 화면을 벗어나거나 제출 완료·로그아웃·탭 종료 때만(hwRecStopAll) */
+  function hwStreamLive() {
+    var st = HWR.stream;
+    if (!st) return false;
+    try {
+      if (typeof st.active === 'boolean' && !st.active) return false;
+      var ts = st.getTracks ? st.getTracks() : [];
+      if (!ts.length) return false;
+      for (var i = 0; i < ts.length; i++) {
+        if (ts[i] && ts[i].readyState !== 'ended') return true;
+      }
+      return false;
+    } catch (e) { return false; }
+  }
+  function hwStreamStop() {
+    var st = HWR.stream;
+    HWR.stream = null;
+    if (st) { try { st.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { } }
+  }
+  function hwStreamGet() {
+    if (hwStreamLive()) return Promise.resolve(HWR.stream);
+    hwStreamStop();
+    return navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) {
+      HWR.stream = st;
+      try {
+        st.getTracks().forEach(function (t) {
+          t.onended = function () { if (HWR.stream === st) HWR.stream = null; };
+        });
+      } catch (e) { }
+      return st;
+    });
+  }
+
   function hwRecStart(key, w) {
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && global.MediaRecorder)) {
       hwSay('이 브라우저에서는 녹음이 안 됩니다 — 크롬으로 열어 주세요.', 'err');
       return;
     }
+    if (HWR.asking) return;                 /* 첫 권한 요청·스트림 준비 중 중복 시작 막기 */
     HWR.asking = true;
-    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) {
+    hwStreamGet().then(function (st) {
       HWR.asking = false;
-      HWR.stream = st;
-      HWR.chunks = [];
+      /* 녹음 1건의 상태는 sess 에 담는다 — 다음 단어 녹음이 이어져도 서로 섞이지 않는다 */
+      var sess = { key: key, w: w, chunks: [], heard: [], t0: Date.now(), n: ++HWR.seq, done: false, sr: null };
+      HWR.sess = sess;
       HWR.cur = key;
-      HWR.heard = [];
-      HWR.word = w;
-      HWR.t0 = Date.now();
       var mime = hwAudioMime();
       var mr;
       try { mr = new MediaRecorder(st, mime ? { mimeType: mime } : undefined); }
       catch (e) { mr = new MediaRecorder(st); }
       HWR.mr = mr;
-      mr.ondataavailable = function (e) { if (e.data && e.data.size) HWR.chunks.push(e.data); };
-      mr.onstop = function () { hwRecDone(key, w); };
+      mr.ondataavailable = function (e) { if (e.data && e.data.size) sess.chunks.push(e.data); };
+      mr.onstop = function () {
+        if (sess.done) return;
+        sess.done = true;
+        hwRecDone(sess);
+      };
       try { mr.start(); } catch (e) { }
-      hwSrStart(w);
+      hwSrStart(sess);
       hwPaintWords();
       hwSay('듣고 있어요 — 단어를 또박또박 읽어 주세요.');
       if (HWR.timer) clearTimeout(HWR.timer);
       HWR.timer = setTimeout(function () { if (HWR.cur === key) hwRecStop(); }, 6000);
     }).catch(function (e) {
       HWR.asking = false;
+      HWR.cur = '';
+      hwPaintWords();
       hwSay('마이크를 쓸 수 없습니다 — 브라우저 주소창의 자물쇠에서 마이크를 허용해 주세요.', 'err');
     });
   }
@@ -5758,8 +5810,8 @@ body.ew-hwbody{background:#eef4fb}
     return '';
   }
 
-  function hwSrStart(w) {
-    if (!hwSrOK() || !HWR.srOK) return;
+  function hwSrStart(sess) {
+    if (!hwSrOK() || !HWR.srOK || !sess) return;
     try {
       var SR = global.SpeechRecognition || global.webkitSpeechRecognition;
       var sr = new SR();
@@ -5772,7 +5824,7 @@ body.ew-hwbody{background:#eef4fb}
           for (var i = 0; i < ev.results.length; i++) {
             var res = ev.results[i];
             for (var j = 0; j < res.length; j++) {
-              if (res[j] && res[j].transcript) HWR.heard.push(String(res[j].transcript));
+              if (res[j] && res[j].transcript) sess.heard.push(String(res[j].transcript));
             }
           }
         } catch (e) { }
@@ -5783,41 +5835,47 @@ body.ew-hwbody{background:#eef4fb}
         if (/audio-capture|aborted|network/.test(err)) HWR.srOK = false;
       };
       sr.onend = function () { };
-      HWR.sr = sr;
+      sess.sr = sr;
       sr.start();
     } catch (e) {
       HWR.srOK = false;
     }
   }
 
+  /* 녹음만 멈춘다 — 스트림은 살려 둔다(다음 단어에서 다시 쓰고, 권한을 다시 묻지 않는다).
+     AI 판정을 기다리지 않게 잠금(HWR.cur)을 바로 풀어 다음 단어를 곧바로 녹음할 수 있게 한다. */
   function hwRecStop() {
     if (HWR.timer) { clearTimeout(HWR.timer); HWR.timer = null; }
-    try { if (HWR.sr) HWR.sr.stop(); } catch (e) { }
+    var sess = HWR.sess;
+    try { if (sess && sess.sr) sess.sr.stop(); } catch (e) { }
     try { if (HWR.mr && HWR.mr.state !== 'inactive') HWR.mr.stop(); } catch (e) { }
-    if (HWR.stream) {
-      try { HWR.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { }
-      HWR.stream = null;
-    }
+    HWR.mr = null;
+    HWR.cur = '';
+    hwPaintWords();
   }
+  /* 화면을 벗어나거나 제출 완료·로그아웃·탭 종료 — 여기서만 마이크를 놓아 준다 */
   function hwRecStopAll() {
     hwRecStop();
-    HWR.cur = '';
+    HWR.sess = null;
+    hwStreamStop();
   }
 
-  function hwRecDone(key, w) {
-    var chunks = HWR.chunks || [];
-    HWR.chunks = [];
+  function hwRecDone(sess) {
+    var chunks = sess.chunks || [];
+    sess.chunks = [];
+    var key = sess.key, w = sess.w;
     var mime = hwAudioMime() || 'audio/webm';
-    var dur = Math.round((Date.now() - (HWR.t0 || Date.now())) / 100) / 10;
-    /* 음성 인식 결과가 늦게 올 수 있으니 잠깐 기다렸다가 판정한다 */
+    var dur = Math.round((Date.now() - (sess.t0 || Date.now())) / 100) / 10;
+    /* 음성 인식 결과가 늦게 올 수 있으니 잠깐 기다렸다가 판정한다
+       — 이 기다림은 이 녹음에만 걸린다(다른 단어는 그사이 녹음·판정 모두 진행된다) */
     setTimeout(function () {
-      var heard = (HWR.heard || []).slice();
+      var heard = (sess.heard || []).slice();
       /* 음성 인식이 아무 말도 못 알아들었으면(서비스 미연결·조용한 마이크) '틀렸다'가 아니라 '모름'으로 둔다 */
       var heardAny = heard.filter(function (x) { return hwNorm(x); }).length > 0;
       var j = hwJudge(w ? w.word : '', heard);
       var blob = chunks.length ? new Blob(chunks, { type: mime }) : null;
       var url = blob ? URL.createObjectURL(blob) : '';
-      HWR.cur = '';
+      /* HWR.cur 는 건드리지 않는다 — 그사이 다음 단어 녹음이 시작됐을 수 있다 */
       if (!blob) {
         hwSay('녹음이 저장되지 않았습니다 — 다시 눌러 주세요.', 'err');
         hwPaintWords();
@@ -5838,7 +5896,9 @@ body.ew-hwbody{background:#eef4fb}
     }, 700);
   }
 
-  /* 녹음 Blob → 모노 16kHz 16bit WAV base64 (Gemini 가 받는 audio/wav 형식) */
+  /* 녹음 Blob → 모노 8kHz 16bit WAV base64 (Gemini 가 받는 audio/wav 형식)
+     v5.2 — 16kHz → 8kHz 로 낮춰 전송량을 절반으로(사람 말은 8kHz 로도 충분히 들린다),
+     앞뒤 무음은 가볍게 잘라 낸다(말하는 부분은 그대로, 0.06초 여유 + 최소 0.3초는 남김). */
   function hwWavFromBlob(blob) {
     return new Promise(function (resolve) {
       try {
@@ -5858,7 +5918,7 @@ body.ew-hwbody{background:#eef4fb}
               var sr0 = audioBuf.sampleRate, ch0 = audioBuf.numberOfChannels;
               var chData = [];
               for (var c = 0; c < ch0; c++) chData.push(audioBuf.getChannelData(c));
-              var target = 16000;
+              var target = 8000;
               var ratio = sr0 / target;
               var outLen = Math.max(1, Math.round(audioBuf.length / ratio));
               var pcm = new Int16Array(outLen);
@@ -5869,6 +5929,7 @@ body.ew-hwbody{background:#eef4fb}
                 var v = Math.max(-1, Math.min(1, sum / ch0));
                 pcm[i] = v < 0 ? v * 0x8000 : v * 0x7FFF;
               }
+              pcm = hwTrimPcm(pcm, target);
               var bytes = new Uint8Array(44 + pcm.length * 2);
               var dv = new DataView(bytes.buffer);
               function wrStr(o, str) { for (var k = 0; k < str.length; k++) bytes[o + k] = str.charCodeAt(k); }
@@ -5894,6 +5955,28 @@ body.ew-hwbody{background:#eef4fb}
         fr.readAsArrayBuffer(blob);
       } catch (e) { resolve(null); }
     });
+  }
+
+  /* PCM 앞뒤 무음 가볍게 자르기 — 말이 없는 앞뒤만 덜고, 잘못 잘라낼 위험을 줄인다
+     (왼쪽·오른쪽 0.06초 여윈 주고, 남은 길이가 0.3초보다 짧으면 손대지 않은 원래 PCM). */
+  function hwTrimPcm(pcm, rate) {
+    try {
+      var n = pcm.length;
+      if (!n) return pcm;
+      var pk = 0, i;
+      for (i = 0; i < n; i += 3) { var a = pcm[i] < 0 ? -pcm[i] : pcm[i]; if (a > pk) pk = a; }
+      if (!pk) return pcm;                       /* 녹음이 통째로 무음 — 그대로 둔다 */
+      var thr = Math.max(0.008 * 32768, pk * 0.06);
+      var s = 0, e = n - 1;
+      for (; s < n; s++) { if (Math.abs(pcm[s]) >= thr) break; }
+      for (; e > s; e--) { if (Math.abs(pcm[e]) >= thr) break; }
+      if (s >= e) return pcm;
+      var pad = Math.round((rate || 8000) * 0.06);
+      s = Math.max(0, s - pad);
+      e = Math.min(n - 1, e + pad);
+      if (e - s + 1 < (rate || 8000) * 0.3) return pcm;
+      return pcm.subarray ? pcm.subarray(s, e + 1) : pcm.slice(s, e + 1);
+    } catch (e) { return pcm; }
   }
 
   /* 단어 발음 Gemini 판정 — 서버(ewWbHwPronCheck)가 Gemini 에게 녹음과 단어를 보낸다.
@@ -6065,6 +6148,8 @@ body.ew-hwbody{background:#eef4fb}
   /* ── ③ 낸 뒤 ─────────────────────────────────────────────── */
   function hwPaintDone(r) {
     HW.step = 'done';
+    /* 제출을 마쳤으면 녹음할 일이 없다 — 마이크도 놓아 준다 */
+    hwRecStopAll();
     var root = HW.root;
     root.innerHTML = '';
     var top = el('div', 'hw-top');

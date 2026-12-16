@@ -34,7 +34,7 @@
  */
 
 var EW = {
-  VERSION: '2026-12-16.v5.1',
+  VERSION: '2026-12-16.v5.2',
   SHEET_BOOK: '영어_교재데이터',
   SHEET_SCORE: '영어_채점기록',
   SHEET_RETEST: '영어_재출제',
@@ -3410,11 +3410,14 @@ function ewWbWordTestList(a) {
   return ewOk_({ rows: out, count: out.length, version: EW.VERSION });
 }
 
-/* ── ④-B. v5.1 Gemini 실시간 판정 (공책 사진 범위 확인 · 단어 발음) ────────
+/* ── ④-B. v5.1/v5.2 Gemini 실시간 판정 (공책 사진 범위 확인 · 단어 발음) ─────
    · 모델: gemini-flash-lite-latest (generateContent, inline_data 멀티모달)
    · 키: 스크립트 속성 GEMINI_API_KEY 에서만 읽는다. 코드·HTML 에 적지 않는다.
    · 키가 없거나 Gemini 오류(429·네트워크 등)이면 예외를 내지 않고
      available:false / ai:{ok:null} 을 돌려줘 화면이 기존 방식으로 계속 동작하게 한다.
+   · v5.2 속도: thinkingConfig { thinkingLevel: 'minimal' } — thinking 지연·토큰을 거의 없앤다
+     (모델이 이를 거부해 400 이 나면 thinkingConfig 없이 1회 폴백).
+   · v5.2 안정: 503·429 일시 오류는 0.6초 쉬고 1회 자동 재시도.
    ─────────────────────────────────────────────────────────────────────── */
 
 function ewGeminiKey_() {
@@ -3433,25 +3436,47 @@ function ewGeminiParse_(text) {
   return null;
 }
 
+/** generationConfig — v5.2 부터 thinking 을 최소로 (flash-lite 는 thinkingLevel:'minimal' 만 받는다). */
+function ewGeminiGen_(withThinking) {
+  var g = { temperature: 0.1, maxOutputTokens: 1024, responseMimeType: 'application/json' };
+  if (withThinking) g.thinkingConfig = { thinkingLevel: 'minimal' };
+  return g;
+}
+
+/** fetch 1회 + 일시 오류(503·429) 0.6초 후 1회 자동 재시도 → {code, raw} */
+function ewGeminiPost_(url, key, parts, gen) {
+  var payload = JSON.stringify({ contents: [{ role: 'user', parts: parts }], generationConfig: gen });
+  function once() {
+    return UrlFetchApp.fetch(url, {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { 'x-goog-api-key': key },
+      payload: payload,
+      muteHttpExceptions: true
+    });
+  }
+  var res = once();
+  var code = res.getResponseCode();
+  if (code === 503 || code === 429) {
+    /* 과부하·한도 순간 초과는 잠깐 뒤 같은 요청으로 대개 풀린다 */
+    Utilities.sleep(600);
+    res = once();
+    code = res.getResponseCode();
+  }
+  return { code: code, raw: res.getContentText() };
+}
+
 /** Gemini generateContent 호출 — {ok, json, text} 또는 {ok:false, skipped?, error} */
 function ewGeminiCall_(parts) {
   var key = ewGeminiKey_();
   if (!key) return { ok: false, skipped: true, error: 'AI 판정이 설정되지 않았습니다.' };
   var url = EW.GEMINI_ENDPOINT + EW.GEMINI_MODEL + ':generateContent';
-  var body = {
-    contents: [{ role: 'user', parts: parts }],
-    generationConfig: { temperature: 0.1, maxOutputTokens: 1024, responseMimeType: 'application/json' }
-  };
   try {
-    var res = UrlFetchApp.fetch(url, {
-      method: 'post',
-      contentType: 'application/json',
-      headers: { 'x-goog-api-key': key },
-      payload: JSON.stringify(body),
-      muteHttpExceptions: true
-    });
-    var code = res.getResponseCode();
-    var raw = res.getContentText();
+    var r = ewGeminiPost_(url, key, parts, ewGeminiGen_(true));
+    /* 모델이 thinkingConfig 를 거부(400)하면 그것 없이 1회 다시 — 모델 교체 대비 안전장치 */
+    if (r.code === 400) r = ewGeminiPost_(url, key, parts, ewGeminiGen_(false));
+    var code = r.code;
+    var raw = r.raw;
     if (code < 200 || code >= 300) {
       return { ok: false, status: code, error: code === 429 ? 'AI 요청이 잠시 많아요. 조금 뒤 다시 해 주세요.' : ('AI 응답 오류(' + code + ')') };
     }
