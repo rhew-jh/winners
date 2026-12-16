@@ -13,6 +13,10 @@
  *                      answerKeyImages(정답지 크롭)까지 보도록 고침(천일문 기본 132쪽 → 실제 64쪽)
  * 2026-12-16 · v4.3 — ①테스트 답지(교사용 정답)에 우리말 해석을 함께 싣는다(새 시트 「영어_해석」)
  *                      ②「단어시험」 탭에서 단어 시험지를 바로 뽑는다(ewWbWords — WINNERS_단어장목록·항목)
+ * 2026-12-16 · v5.1 — ①학생 단어숙제 PIN(4자리)만 입력하는 로그인 — ewWbHwPinLookup(맞는 학생만 반환, 전체 명단 비노출)
+ *                      ②테스트 계정 판별에 재원상태 「테스트」 포함(STTEST02 로그인), 서버 at 시각 KST 보정(ewAtStr_)
+ *                      ③Gemini 2.5 Flash-Lite 판정 — 공책 사진의 오늘 단어 범위 확인 · 단어 발음 판정
+ *                        (API 키는 스크립트 속성 GEMINI_API_KEY 에서만 읽는다. 키가 없으면 기존 방식으로 조용히 넘어간다)
  *
  * 수학 오답함(WINNERS_수학오답함.gs 계열)과 같은 방식으로 맞춘다.
  *  · 화면은 google.script.run(정적 호스팅에서는 bridge.js)으로 아래 함수를 부른다.
@@ -30,7 +34,7 @@
  */
 
 var EW = {
-  VERSION: '2026-12-16.v5.0',
+  VERSION: '2026-12-16.v5.1',
   SHEET_BOOK: '영어_교재데이터',
   SHEET_SCORE: '영어_채점기록',
   SHEET_RETEST: '영어_재출제',
@@ -78,7 +82,14 @@ var EW = {
   QIMG_ROOT_FOLDER_ID: '',       /* 스크립트 속성이 비어 있을 때 쓰는 기본값(비워 두면 속성만 쓴다) */
   QIMG_BOOKS_PROP: 'EW_QIMG_BOOKS',   /* {"교재ID":"폴더명"} JSON 으로 기본 규칙을 덮어쓸 수 있다 */
   TEXT_BOOKS_PROP: 'EW_TEXT_BOOKS',   /* {"교재ID":true} JSON — 예문 텍스트로 인쇄할 교재 */
-  TEXT_MIN_LEN: 12               /* 이보다 짧은 정답은 문제로 싣지 않는다(객관식 ③ 같은 값) */
+  TEXT_MIN_LEN: 12,              /* 이보다 짧은 정답은 문제로 싣지 않는다(객관식 ③ 같은 값) */
+  /* v5.1 — Gemini 2.5 Flash-Lite 실시간 판정(공책 사진 범위 확인 · 단어 발음).
+     키는 공개 저장소·코드에 적지 않고 스크립트 속성 GEMINI_API_KEY 에서만 읽는다. */
+  GEMINI_MODEL: 'gemini-2.5-flash-lite',
+  GEMINI_PROP: 'GEMINI_API_KEY',
+  GEMINI_ENDPOINT: 'https://generativelanguage.googleapis.com/v1beta/models/',
+  GEMINI_PHOTO_MAX_B64: 2400000,   /* 사진 확인 요청 1장 상한(약 1.8MB 원본) */
+  GEMINI_AUDIO_MAX_B64: 2400000    /* 발음 확인 요청 1개 상한 */
 };
 
 /* 시트 헤더 — 열 순서를 바꾸지 말고 뒤에만 덧붙인다(기존 기록 호환). */
@@ -99,7 +110,7 @@ var EW_HDR = {
   /* v5.0 — 학생이 낸 단어 숙제(공책 사진 + 단어 발음 녹음) */
   wordhw: ['at', 'date', 'submitId', 'studentId', 'studentName', 'grade', 'bookId', 'book', 'day',
     'photos', 'audios', 'photoIds', 'audioIds', 'folderId', 'words', 'pronOk', 'pronNo', 'pronUnknown',
-    'pronTotal', 'state', 'comment', 'teacher', 'checkedAt', 'memo'],
+    'pronTotal', 'state', 'comment', 'teacher', 'checkedAt', 'memo', 'photoAi'],
   /* v5.0 — 누적 단어 테스트 결과 */
   wordtest: ['at', 'date', 'studentId', 'studentName', 'grade', 'bookId', 'book', 'dayFrom', 'dayTo',
     'total', 'correct', 'score', 'wrong', 'seconds', 'src'],
@@ -201,6 +212,45 @@ function ewDateTimeStr_(v) {
     }
   }
   return t && t !== '00:00' ? (d + ' ' + t) : d;
+}
+
+/**
+ * 스프레드시트의 시간대 — 시트가 '2026-12-16 13:43:39' 같은 KST 벽시계 문자열을
+ * 자기 시간대(예: America/Los_Angeles)로 Date 로 바꿔 보관하는 경우가 있다.
+ * 그 Date 를 시트 시간대로 되돌려 표시하면 원래 적은 KST 벽시계가 그대로 나온다.
+ */
+var EW_SHEET_TZ = '';
+function ewSheetTz_() {
+  if (EW_SHEET_TZ) return EW_SHEET_TZ;
+  try { EW_SHEET_TZ = ewSs_().getSpreadsheetTimeZone() || 'Asia/Seoul'; } catch (e) { EW_SHEET_TZ = 'Asia/Seoul'; }
+  return EW_SHEET_TZ;
+}
+
+/**
+ * 시트에서 읽은 'at'·'checkedAt' 같은 시각 값을 화면용 'yyyy-MM-dd HH:mm:ss' (KST 벽시계) 로 돌려준다.
+ *  · Date 이면 시트 시간대로 포맷해 원래 KST 로 적은 시각을 복원한다(2026-12-16 13:43:39).
+ *  · 문자열이면 앞의 yyyy-MM-dd HH:mm:ss 를 그대로 쓰고, JS Date 문자열이면 파싱해 시트 시간대로 바꾼다.
+ *  · v5.0 프런트도 읽을 수 있도록 'Thu Dec 17 2026 ...' 같은 영문 Date 문자열은 돌려보내지 않는다.
+ */
+function ewAtStr_(v) {
+  if (v == null || v === '') return '';
+  var tag = Object.prototype.toString.call(v);
+  if (tag === '[object Date]') {
+    try { return Utilities.formatDate(v, ewSheetTz_(), 'yyyy-MM-dd HH:mm:ss'); } catch (e) { return ''; }
+  }
+  var s = String(v).replace(/\s+/g, ' ').trim();
+  var m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if (m) {
+    return m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2)
+      + (m[4] != null ? ' ' + ('0' + m[4]).slice(-2) + ':' + m[5] + ':' + (m[6] || '00') : '');
+  }
+  if (/GMT|UTC|KST|표준시|^\s*(Mon|Tue|Wed|Thu|Fri|Sat|Sun) /.test(s)) {
+    var d = new Date(s);
+    if (!isNaN(d.getTime())) {
+      try { return Utilities.formatDate(d, ewSheetTz_(), 'yyyy-MM-dd HH:mm:ss'); } catch (e2) { return ''; }
+    }
+  }
+  return s;
 }
 
 function ewNorm_(s) {
@@ -499,6 +549,8 @@ function ewEnsure_() {
   for (var i = 0; i < defs.length; i++) ewSheet_(defs[i][0], defs[i][1]);
   /* 예전에 만든 시트에는 뒤에 붙인 열(answerKeys·answerKeyImages 등)이 없다 — 머리글만 덧붙여 준다. */
   try { ewEnsureCols_(EW.SHEET_BOOK, EW_HDR.book); } catch (eCol) { }
+  /* v5.1: 예전 단어숙제 시트에 뒤에 붙인 열(photoAi)이 없으면 머리글을 덧붙인다. */
+  try { ewEnsureCols_(EW.SHEET_WORDHW, EW_HDR.wordhw); } catch (eCol2) { }
   var props = null;
   try { props = PropertiesService.getScriptProperties(); } catch (e) { props = null; }
   var done = '';
@@ -781,7 +833,9 @@ function ewEnglishCourse_(s) {
   return c.indexOf('영어') >= 0 || c.indexOf('영수') >= 0;
 }
 function ewIsTestAccount_(s) {
-  return String((s && s.name) || '').indexOf('테스트') >= 0;
+  /* 이름에 「테스트」가 있거나, 재원상태가 「테스트」이면 테스트 계정으로 다룬다(STTEST02=영어연동확인). */
+  return String((s && s.name) || '').indexOf('테스트') >= 0
+    || String((s && s.status) || '').indexOf('테스트') >= 0;
 }
 function ewEnglishOnly_(all) {
   all = all || [];
@@ -936,7 +990,7 @@ function ewStateOf_(studentId, bookId) {
       page: pg, nos: nos, rightNos: right, total: total,
       state: ewNorm_(o.state) || (nos.length ? '대기' : '페이지완료'),
       src: ewNorm_(o.src), attitude: ewNorm_(o.attitude),
-      teacher: ewNorm_(o.teacher), at: ewNorm_(o.at), date: ewDateStr_(o.date),
+      teacher: ewNorm_(o.teacher), at: ewAtStr_(o.at), date: ewDateStr_(o.date),
       note: ewNorm_(o.note)
     };
     for (k = 0; k < nos.length; k++) {
@@ -1164,7 +1218,7 @@ function ewWbWrongAll(a) {
       state: ewNorm_(o.state),
       src: ewNorm_(o.src),
       date: ewDateStr_(o.date),
-      at: ewNorm_(o.at)
+      at: ewAtStr_(o.at)
     });
   }
   for (i = 0; i < books.length; i++) {
@@ -1223,7 +1277,7 @@ function ewWbRetestList(a) {
     var o = ewRow_(rd, rd.rows[i]);
     if (sid && ewNorm_(o.studentId) !== sid) continue;
     rows.push({
-      at: ewNorm_(o.at), date: ewDateStr_(o.date),
+      at: ewAtStr_(o.at), date: ewDateStr_(o.date),
       studentId: ewNorm_(o.studentId), student: ewNorm_(o.studentName),
       bookId: ewNorm_(o.bookId), book: ewNorm_(o.bookTitle),
       mode: ewNorm_(o.mode), includeRight: ewNorm_(o.includeRight),
@@ -1271,7 +1325,7 @@ function ewWbCommentList(a) {
     var o = ewRow_(rd, rd.rows[i]);
     if (sid && ewNorm_(o.studentId) !== sid) continue;
     rows.push({
-      at: ewNorm_(o.at), date: ewDateStr_(o.date), studentId: ewNorm_(o.studentId),
+      at: ewAtStr_(o.at), date: ewDateStr_(o.date), studentId: ewNorm_(o.studentId),
       student: ewNorm_(o.studentName), bookId: ewNorm_(o.bookId),
       text: String(o.text == null ? '' : o.text), teacher: ewNorm_(o.teacher)
     });
@@ -1326,7 +1380,7 @@ function ewWbAssignList(a) {
     var o = ewRow_(rd, rd.rows[i]);
     if (sid && ewNorm_(o.studentId) !== sid) continue;
     rows.push({
-      at: ewNorm_(o.at), studentId: ewNorm_(o.studentId), student: ewNorm_(o.studentName),
+      at: ewAtStr_(o.at), studentId: ewNorm_(o.studentId), student: ewNorm_(o.studentName),
       bookId: ewNorm_(o.bookId), book: ewNorm_(o.bookTitle), unit: ewNorm_(o.unit),
       from: ewNorm_(o.from), to: ewNorm_(o.to), nos: ewNorm_(o.nos),
       due: ewDateTimeStr_(o.due), memo: ewNorm_(o.memo), teacher: ewNorm_(o.teacher)
@@ -1847,11 +1901,11 @@ function ewWbPrintList(a) {
     var id = ewNorm_(o['요청ID']);
     if (ids.length && ids.indexOf(id) < 0) continue;
     rows.push({
-      id: id, at: ewNorm_(o['요청시각']), state: ewNorm_(o['상태']),
+      id: id, at: ewAtStr_(o['요청시각']), state: ewNorm_(o['상태']),
       student: ewNorm_(o['학생명']), studentId: ewNorm_(o['학생ID']),
       bookId: ewNorm_(o['교재ID']), book: ewNorm_(o['교재명']),
       pages: ewNorm_(o['쪽수']), nos: ewNorm_(o['문항번호']),
-      teacher: ewNorm_(o['채점선생님']), done: ewNorm_(o['처리시각']), pdf: ewNorm_(o['결과PDF']),
+      teacher: ewNorm_(o['채점선생님']), done: ewAtStr_(o['처리시각']), pdf: ewNorm_(o['결과PDF']),
       note: ewNorm_(o['비고']), byPage: ewNorm_(o['쪽별문항']),
       subject: ewNorm_(o['과목']), mode: ewNorm_(o['인쇄방식']),
       count: parseInt(String(o['문항수']).replace(/[^0-9]/g, ''), 10) || 0,
@@ -1884,7 +1938,7 @@ function ewWbPrintMark(a) {
   if (hit < 0) throw ewErr_('인쇄요청을 찾지 못했습니다: ' + id, 'NO_ROW');
   var state = ewNorm_(a.state) || 'done';
   ewUpdate_(rd, hit, {
-    '요청ID': id, '요청시각': ewNorm_(base['요청시각']), '상태': state,
+    '요청ID': id, '요청시각': ewAtStr_(base['요청시각']), '상태': state,
     '학생명': ewNorm_(base['학생명']), '학생ID': ewNorm_(base['학생ID']),
     '교재ID': ewNorm_(base['교재ID']), '교재명': ewNorm_(base['교재명']),
     '쪽수': ewNorm_(base['쪽수']), '문항번호': ewNorm_(base['문항번호']),
@@ -2471,7 +2525,7 @@ function ewWbVocabList(a) {
       exam_uid: ewNorm_(o.exam_uid), studentId: id, student: ewNorm_(o['학생이름']), grade: ewNorm_(o['학년']),
       date: ewDateStr_(o['시험일']), day: ewNorm_(o['교재명']), total: n, correct: ok, wrong: n - ok,
       score: o['점수'] === '' ? null : Number(o['점수']), state: ewNorm_(o['상태']),
-      noticeState: nt['상태'] || '', alja: nt['알자발송상태'] || '', at: ewNorm_(o['확정일시']) || ewNorm_(o['생성일시'])
+      noticeState: nt['상태'] || '', alja: nt['알자발송상태'] || '', at: ewAtStr_(o['확정일시']) || ewAtStr_(o['생성일시'])
     });
   }
   rows.sort(function (x, y) { return String(y.date + ' ' + y.at).localeCompare(String(x.date + ' ' + x.at)); });
@@ -2770,8 +2824,9 @@ function ewWbWords(a) {
 
 /* ══════════════════════════════════════════════════════════════════════
    9. v5.0 (2026-12-16) — 단어 숙제(공책 사진·발음 녹음) · 누적 단어 테스트 · 폰 자동 인쇄
-   · 학생 화면(?mode=wordhw)은 교사 핀이 아니라 「이름 + 출결번호 4자리」로 들어온다.
-     테스트 계정(이름에 「테스트」)은 아무 4자리나 받는다(점검·시연용).
+   · 학생 화면(?mode=wordhw)은 교사 핀이 아니라 「출결번호(PIN) 4자리」로 들어온다(v5.1).
+     PIN 에 맞는 학생만 ewWbHwPinLookup 이 돌려준다(전체 명단 비노출).
+     테스트 계정(이름 또는 재원상태에 「테스트」)은 출결번호가 없으면 PIN 0000 으로 들어온다(점검·시연용).
    · 올린 사진·녹음은 스크립트 계정(rhew0625)의 비공개 Drive 폴더
      「WINNERS_영어단어숙제/<날짜>/<제출ID>_<이름>」에만 저장한다(공개 저장소에 올리지 않는다).
    · 「자동 인쇄 걸기」는 화면이 만든 PDF(base64)를 Drive 「학원_인쇄대기」 폴더에 넣는다 —
@@ -2903,7 +2958,36 @@ function ewPrintQueueFolder_() {
 
 /* ── ① 학생 화면: 명단·들어가기·단어 ─────────────────────────────── */
 
-/** 학생 화면 명단 — 출결번호는 보내지 않는다(이름·학년·반만). */
+/**
+ * v5.1 학생 화면 PIN 조회 — 4자리 PIN(출결번호)에 맞는 학생만 id·name 만 돌려준다.
+ *  · 전체 명단·전화번호·출결번호 원문은 프런트에 내려보내지 않는다.
+ *  · 테스트 계정(이름 또는 재원상태에 「테스트」) 중 출결번호가 비어 있는 계정은
+ *    PIN 0000 으로만 들어올 수 있다(맞는 실제 학생이 있으면 그 학생이 우선).
+ *    그래야 학생이 PIN 을 잘못 눌렀을 때 0명 안내가 테스트 계정에 가려지지 않는다.
+ *  · 호출 이름: ewWbHwPinLookup({pin:'1234'}) → { students:[{id,name}], count }
+ */
+function ewWbHwPinLookup(a) {
+  a = a || {};
+  var pin = String(a.pin == null ? '' : a.pin).replace(/[^0-9]/g, '');
+  if (!/^[0-9]{4}$/.test(pin)) throw ewErr_('PIN(출결번호) 4자리를 눌러 주세요.', 'BAD_PIN');
+  var list = ewEnglishOnly_(ewStudents_()).list;
+  var exact = [], testAny = [];
+  for (var i = 0; i < list.length; i++) {
+    var s = list[i];
+    var att = String(s.att == null ? '' : s.att).replace(/[^0-9]/g, '');
+    var hit = !!att && (att === pin || att.slice(-4) === pin);
+    if (ewIsTestAccount_(s)) {
+      if (!att) { if (pin === '0000') testAny.push({ id: s.id, name: s.name }); }
+      else if (hit) exact.push({ id: s.id, name: s.name });
+    } else if (hit) {
+      exact.push({ id: s.id, name: s.name });
+    }
+  }
+  var matches = exact.length ? exact : testAny;
+  return ewOk_({ students: matches, count: matches.length, version: EW.VERSION });
+}
+
+/** 학생 화면 명단 — 출결번호는 보내지 않는다(이름·학년·반만). v5.0 프런트 호환용으로 남겨 둔다. */
 function ewWbHwStudents(a) {
   var all = ewEnglishOnly_(ewStudents_()).list;
   var out = [];
@@ -3056,6 +3140,8 @@ function ewHwFolderFind_(submitId) {
 function ewWbHwFinish(a) {
   a = a || {};
   var s = ewHwStudent_(a);
+  /* v5.1: 교사 화면을 아직 안 열었어도 photoAi 열 머리글이 있게 한다. */
+  try { ewEnsureCols_(EW.SHEET_WORDHW, EW_HDR.wordhw); } catch (eCol) { }
   var submitId = ewNorm_(a.submitId);
   if (!/^HW-\d{8}-[A-Z0-9]{4}$/.test(submitId)) throw ewErr_('제출 번호가 올바르지 않습니다.', 'BAD_SUBMIT');
   var folder = ewHwFolderSearch_(submitId);
@@ -3081,12 +3167,21 @@ function ewWbHwFinish(a) {
   for (var w = 0; w < words.length && w < 200; w++) {
     var x = words[w] || {};
     var one = { w: ewNorm_(x.w), unit: ewNorm_(x.unit), ok: (x.ok === true ? true : (x.ok === false ? false : null)),
-                heard: ewNorm_(x.heard), score: x.score === '' || x.score == null ? '' : Number(x.score), dur: Number(x.dur) || 0 };
+                heard: ewNorm_(x.heard), score: x.score === '' || x.score == null ? '' : Number(x.score), dur: Number(x.dur) || 0,
+                src: ewNorm_(x.src).slice(0, 12), note: ewNorm_(x.note).slice(0, 120) };
     if (!one.w) continue;
     if (one.ok === true) okN++;
     else if (one.ok === false) noN++;
     else unN++;
     clean.push(one);
+  }
+  /* 사진별 AI 범위 판정 — [{ok:true|false|null, reason:'...'}] */
+  var paiIn = a.photoAi;
+  if (Object.prototype.toString.call(paiIn) !== '[object Array]') paiIn = [];
+  var pai = [];
+  for (var pi = 0; pi < paiIn.length && pi < 12; pi++) {
+    var pa = paiIn[pi] || {};
+    pai.push({ ok: (pa.ok === true ? true : (pa.ok === false ? false : null)), reason: ewNorm_(pa.reason).slice(0, 120) });
   }
   var rd = ewRead_(EW.SHEET_WORDHW, EW_HDR.wordhw);
   var row = {
@@ -3100,7 +3195,8 @@ function ewWbHwFinish(a) {
     folderId: folder ? folder.getId() : '',
     words: JSON.stringify(clean),
     pronOk: okN, pronNo: noN, pronUnknown: unN, pronTotal: clean.length,
-    state: '제출', comment: '', teacher: '', checkedAt: '', memo: ''
+    state: '제출', comment: '', teacher: '', checkedAt: '', memo: '',
+    photoAi: JSON.stringify(pai)
   };
   ewLock_(function () { ewAppend_(rd, row); });
   return ewOk_({
@@ -3115,15 +3211,18 @@ function ewWbHwFinish(a) {
 function ewHwRowOut_(o) {
   var words = [];
   try { words = JSON.parse(String(o.words || '[]')); } catch (e) { words = []; }
+  var pai = [];
+  try { pai = JSON.parse(String(o.photoAi || '[]')); } catch (e2) { pai = []; }
+  if (Object.prototype.toString.call(pai) !== '[object Array]') pai = [];
   return {
-    id: ewNorm_(o.submitId), at: ewNorm_(o.at), date: ewDateStr_(o.date),
+    id: ewNorm_(o.submitId), at: ewAtStr_(o.at), date: ewDateStr_(o.date),
     studentId: ewNorm_(o.studentId), studentName: ewNorm_(o.studentName), grade: ewNorm_(o.grade),
     bookId: ewNorm_(o.bookId), book: ewNorm_(o.book), day: ewNorm_(o.day),
     photos: Number(o.photos) || 0, audios: Number(o.audios) || 0,
     pronOk: Number(o.pronOk) || 0, pronNo: Number(o.pronNo) || 0, pronUnknown: Number(o.pronUnknown) || 0,
     pronTotal: Number(o.pronTotal) || 0,
     state: ewNorm_(o.state) || '제출', comment: ewNorm_(o.comment), teacher: ewNorm_(o.teacher),
-    checkedAt: ewNorm_(o.checkedAt), words: words
+    checkedAt: ewAtStr_(o.checkedAt), words: words, photoAi: pai
   };
 }
 
@@ -3299,7 +3398,7 @@ function ewWbWordTestList(a) {
     if (sid && String(o.studentId).toUpperCase() !== sid) continue;
     var wl = [];
     try { wl = JSON.parse(String(o.wrong || '[]')); } catch (e) { wl = []; }
-    out.push({ at: ewNorm_(o.at), date: ewDateStr_(o.date), studentId: ewNorm_(o.studentId),
+    out.push({ at: ewAtStr_(o.at), date: ewDateStr_(o.date), studentId: ewNorm_(o.studentId),
                studentName: ewNorm_(o.studentName), grade: ewNorm_(o.grade),
                bookId: ewNorm_(o.bookId), book: ewNorm_(o.book),
                dayFrom: ewNorm_(o.dayFrom), dayTo: ewNorm_(o.dayTo),
@@ -3308,6 +3407,178 @@ function ewWbWordTestList(a) {
                seconds: Number(o.seconds) || 0 });
   }
   return ewOk_({ rows: out, count: out.length, version: EW.VERSION });
+}
+
+/* ── ④-B. v5.1 Gemini 실시간 판정 (공책 사진 범위 확인 · 단어 발음) ────────
+   · 모델: gemini-2.5-flash-lite (generateContent, inline_data 멀티모달)
+   · 키: 스크립트 속성 GEMINI_API_KEY 에서만 읽는다. 코드·HTML 에 적지 않는다.
+   · 키가 없거나 Gemini 오류(429·네트워크 등)이면 예외를 내지 않고
+     available:false / ai:{ok:null} 을 돌려줘 화면이 기존 방식으로 계속 동작하게 한다.
+   ─────────────────────────────────────────────────────────────────────── */
+
+function ewGeminiKey_() {
+  return ewPropGet_(EW.GEMINI_PROP);
+}
+
+/** Gemini JSON 응답 텍스트에서 JSON 객체만 꺼낸다(코드펜스·앞뒤 설명 허용). */
+function ewGeminiParse_(text) {
+  var s = String(text == null ? '' : text).replace(/^\s+|\s+$/g, '');
+  s = s.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').replace(/^\s+|\s+$/g, '');
+  try { return JSON.parse(s); } catch (e) { }
+  var a = s.indexOf('{'), b = s.lastIndexOf('}');
+  if (a >= 0 && b > a) {
+    try { return JSON.parse(s.slice(a, b + 1)); } catch (e2) { }
+  }
+  return null;
+}
+
+/** Gemini generateContent 호출 — {ok, json, text} 또는 {ok:false, skipped?, error} */
+function ewGeminiCall_(parts) {
+  var key = ewGeminiKey_();
+  if (!key) return { ok: false, skipped: true, error: 'AI 판정이 설정되지 않았습니다.' };
+  var url = EW.GEMINI_ENDPOINT + EW.GEMINI_MODEL + ':generateContent';
+  var body = {
+    contents: [{ role: 'user', parts: parts }],
+    generationConfig: { temperature: 0.1, maxOutputTokens: 1024, responseMimeType: 'application/json' }
+  };
+  try {
+    var res = UrlFetchApp.fetch(url, {
+      method: 'post',
+      contentType: 'application/json',
+      headers: { 'x-goog-api-key': key },
+      payload: JSON.stringify(body),
+      muteHttpExceptions: true
+    });
+    var code = res.getResponseCode();
+    var raw = res.getContentText();
+    if (code < 200 || code >= 300) {
+      return { ok: false, status: code, error: code === 429 ? 'AI 요청이 잠시 많아요. 조금 뒤 다시 해 주세요.' : ('AI 응답 오류(' + code + ')') };
+    }
+    var j = null;
+    try { j = JSON.parse(raw); } catch (e) { return { ok: false, error: 'AI 응답을 읽지 못했습니다.' }; }
+    var cand = (j && j.candidates && j.candidates[0]) || null;
+    var out = '';
+    if (cand && cand.content && cand.content.parts) {
+      for (var i = 0; i < cand.content.parts.length; i++) {
+        var pt = cand.content.parts[i];
+        if (pt && !pt.thought && typeof pt.text === 'string') out += pt.text;
+      }
+    }
+    if (!out) return { ok: false, error: 'AI가 답을 비워 보냈습니다.' };
+    return { ok: true, text: out, json: ewGeminiParse_(out) };
+  } catch (e) {
+    return { ok: false, error: 'AI 연결에 실패했습니다.' };
+  }
+}
+
+/** true/false/null 정규화 */
+function ewTriBool_(v) {
+  if (v === true || v === false) return v;
+  var s = String(v == null ? '' : v).replace(/\s+/g, '').toLowerCase();
+  if (s === 'true' || s === 'yes' || s === 'o' || s === '맞음') return true;
+  if (s === 'false' || s === 'no' || s === 'x' || s === '틀림') return false;
+  return null;
+}
+
+/** 공책 사진 범위 확인 — 학생 확인 후 오늘 단어 범위(단어장·Day)와 사진을 Gemini 에게 보여 준다. */
+function ewWbHwPhotoCheck(a) {
+  a = a || {};
+  var s = ewHwStudent_(a);
+  var b64 = String(a.b64 == null ? '' : a.b64).replace(/^data:[^,]*,/, '').replace(/\s+/g, '');
+  var mime = ewNorm_(a.mime) || 'image/jpeg';
+  if (!/^image\//.test(mime)) mime = 'image/jpeg';
+  if (!b64) throw ewErr_('사진 내용이 없습니다.', 'NO_IMAGE');
+  if (b64.length > EW.GEMINI_PHOTO_MAX_B64) throw ewErr_('사진이 너무 큽니다 — 조금 작게 찍어 주세요.', 'TOO_BIG');
+  var vid = ewNorm_(a.vocabId);
+  var days = a.days;
+  if (Object.prototype.toString.call(days) !== '[object Array]') days = String(days == null ? '' : days).split(',');
+  var want = {};
+  for (var i = 0; i < days.length; i++) { var d = ewNorm_(days[i]); if (d) want[d] = 1; }
+  var data = ewVocabBooks_();
+  var items = data.items[vid] || [];
+  var list = [];
+  for (var j = 0; j < items.length && list.length < 120; j++) {
+    if (Object.keys(want).length && !want[items[j].unit]) continue;
+    list.push(items[j]);
+  }
+  if (!vid || !Object.keys(want).length || !list.length) {
+    return ewOk_({ available: false, ai: { ok: null, found: [], reason: '' },
+                   message: 'Day 를 고르면 사진 내용을 확인할 수 있어요.' });
+  }
+  if (!ewGeminiKey_()) {
+    return ewOk_({ available: false, ai: { ok: null, found: [], reason: '' },
+                   message: 'AI 사진 확인이 설정되지 않았습니다.' });
+  }
+  var dayList = Object.keys(want).join(', ') || '전체';
+  var wordsLine = list.map(function (w) { return w.word + (w.mean ? ' (' + w.mean + ')' : ''); }).join(', ');
+  var prompt = '너는 한국 학원의 영어 단어 숙제 검사 도우미다.\n'
+    + '오늘 학생(' + ewNorm_(s.name) + ')이 외운 단어 범위: ' + dayList + '\n'
+    + '단어 목록: ' + wordsLine + '\n'
+    + '첨부된 사진은 학생이 오늘 쓴 공책(또는 종이) 사진이다. 이 사진이 위 오늘 단어 범위의 단어를 쓰거나 연습한 내용인지 판단하라.\n'
+    + '규칙:\n'
+    + '- 사진에서 위 단어들(영어 단어 또는 뜻)이 보이면 ok=true.\n'
+    + '- 사진이 공책·단어 필기가 아니거나, 오늘 단어가 거의 없이 전혀 다른 내용이면 ok=false.\n'
+    + '- 사진이 흐리거나 너무 어두워 판단하기 어려우면 ok=null 로 하고 reason 에 다시 찍을 이유를 적어라.\n'
+    + '반드시 아래 JSON 형식으로만 답하라(다른 말 금지):\n'
+    + '{"ok": true 또는 false 또는 null, "found": ["사진에서 보인 단어"], "reason": "한국어로 짧게(40자 이내)"}';
+  var r = ewGeminiCall_([{ text: prompt }, { inline_data: { mime_type: mime, data: b64 } }]);
+  if (!r.ok) {
+    return ewOk_({ available: true, ai: { ok: null, found: [], reason: '' }, message: r.error || 'AI 확인을 하지 못했습니다.' });
+  }
+  var jj = r.json || {};
+  var okV = ewTriBool_(jj.ok);
+  var found = [];
+  if (Object.prototype.toString.call(jj.found) === '[object Array]') {
+    for (var f = 0; f < jj.found.length && f < 20; f++) {
+      var wf = ewNorm_(jj.found[f]);
+      if (wf) found.push(wf.slice(0, 40));
+    }
+  }
+  var reason = ewNorm_(jj.reason).slice(0, 120);
+  var msg = okV === true ? '오늘 단어 범위와 맞아 보입니다.'
+    : (okV === false ? '오늘 단어와 달라 보입니다 — 다시 찍어 주세요.'
+      : (reason || '사진을 판단하지 못했습니다 — 다시 찍어 주세요.'));
+  return ewOk_({ available: true, ai: { ok: okV, found: found, reason: reason }, message: msg });
+}
+
+/** 단어 발음 판정 — 학생 확인 후 녹음(audio/wav 등)과 목표 단어를 Gemini 에게 보낸다. */
+function ewWbHwPronCheck(a) {
+  a = a || {};
+  ewHwStudent_(a);
+  var word = ewNorm_(a.word);
+  if (!word) throw ewErr_('확인할 단어가 없습니다.', 'NO_WORD');
+  var b64 = String(a.b64 == null ? '' : a.b64).replace(/^data:[^,]*,/, '').replace(/\s+/g, '');
+  if (!b64) throw ewErr_('녹음 내용이 없습니다.', 'NO_AUDIO');
+  if (b64.length > EW.GEMINI_AUDIO_MAX_B64) throw ewErr_('녹음이 너무 깁니다 — 짧게 다시 녹음해 주세요.', 'TOO_BIG');
+  var mime = ewNorm_(a.mime) || 'audio/wav';
+  if (!/^audio\//.test(mime)) mime = 'audio/wav';
+  if (!ewGeminiKey_()) {
+    return ewOk_({ available: false, ai: { ok: null, heard: '', reason: '' },
+                   message: 'AI 발음 확인이 설정되지 않았습니다.' });
+  }
+  var mean = ewNorm_(a.mean);
+  var prompt = '너는 영어 단어 발음 채점 도우미다.\n'
+    + '목표 단어: "' + word + '"' + (mean ? ' (뜻: ' + mean + ')' : '') + '\n'
+    + '첨부된 짧은 녹음은 학생이 이 단어를 영어로 읽은 것이다. 발음이 목표 단어로 알아들을 수 있는 수준인지 판단하라.\n'
+    + '규칙:\n'
+    + '- 목표 단어로 알아들을 수 있으면 ok=true.\n'
+    + '- 전혀 다른 단어로 읽었거나 소리가 거의 들리지 않으면 ok=false.\n'
+    + '- 사소한 억양·발음 차이는 ok=true 로 본다.\n'
+    + '- 판단이 어려우면 ok=null.\n'
+    + '반드시 아래 JSON 형식으로만 답하라(다른 말 금지):\n'
+    + '{"ok": true 또는 false 또는 null, "heard": "들린 영어 단어", "reason": "한국어로 짧게(40자 이내)"}';
+  var r = ewGeminiCall_([{ text: prompt }, { inline_data: { mime_type: mime, data: b64 } }]);
+  if (!r.ok) {
+    return ewOk_({ available: true, ai: { ok: null, heard: '', reason: '' }, message: r.error || 'AI 발음을 확인하지 못했습니다.' });
+  }
+  var jj = r.json || {};
+  var okV = ewTriBool_(jj.ok);
+  var heard = ewNorm_(jj.heard).slice(0, 60);
+  var reason = ewNorm_(jj.reason).slice(0, 120);
+  var msg = okV === true ? '발음이 잘 들립니다.'
+    : (okV === false ? '발음이 불명확해요 — 다시 녹음해 주세요.'
+      : (reason || '발음을 판단하지 못했습니다.'));
+  return ewOk_({ available: true, ai: { ok: okV, heard: heard, reason: reason }, message: msg });
 }
 
 /* ── ⑤ 폰에서 학원 프린터로 — PDF 올리기 ────────────────────────── */
@@ -3388,6 +3659,7 @@ var EW_API = (function () {
     ewWbBookModes: ewWbBookModes,
     /* v5.0 — 단어 숙제(학생 화면·선생님 확인) · 누적 단어 테스트 · 폰 자동 인쇄 */
     ewWbHwStudents: ewWbHwStudents,
+    ewWbHwPinLookup: ewWbHwPinLookup,   /* v5.1 — PIN 4자리로 맞는 학생만 조회 */
     ewWbHwLogin: ewWbHwLogin,
     ewWbHwWords: ewWbHwWords,
     ewWbHwStart: ewWbHwStart,
@@ -3399,6 +3671,9 @@ var EW_API = (function () {
     ewWbWordTest: ewWbWordTest,
     ewWbWordTestSave: ewWbWordTestSave,
     ewWbWordTestList: ewWbWordTestList,
+    /* v5.1 — Gemini 실시간 판정(사진 범위 확인 · 단어 발음) */
+    ewWbHwPhotoCheck: ewWbHwPhotoCheck,
+    ewWbHwPronCheck: ewWbHwPronCheck,
     ewWbAutoPrint: ewWbAutoPrint
   };
 })();
