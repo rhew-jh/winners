@@ -15,7 +15,7 @@
  *                      ②「단어시험」 탭에서 단어 시험지를 바로 뽑는다(ewWbWords — WINNERS_단어장목록·항목)
  * 2026-12-16 · v5.1 — ①학생 단어숙제 PIN(4자리)만 입력하는 로그인 — ewWbHwPinLookup(맞는 학생만 반환, 전체 명단 비노출)
  *                      ②테스트 계정 판별에 재원상태 「테스트」 포함(STTEST02 로그인), 서버 at 시각 KST 보정(ewAtStr_)
- *                      ③Gemini 2.5 Flash-Lite 판정 — 공책 사진의 오늘 단어 범위 확인 · 단어 발음 판정
+ *                      ③Gemini Flash-Lite(latest) 판정 — 공책 사진의 오늘 단어 범위 확인 · 단어 발음 판정
  *                        (API 키는 스크립트 속성 GEMINI_API_KEY 에서만 읽는다. 키가 없으면 기존 방식으로 조용히 넘어간다)
  *
  * 수학 오답함(WINNERS_수학오답함.gs 계열)과 같은 방식으로 맞춘다.
@@ -83,9 +83,10 @@ var EW = {
   QIMG_BOOKS_PROP: 'EW_QIMG_BOOKS',   /* {"교재ID":"폴더명"} JSON 으로 기본 규칙을 덮어쓸 수 있다 */
   TEXT_BOOKS_PROP: 'EW_TEXT_BOOKS',   /* {"교재ID":true} JSON — 예문 텍스트로 인쇄할 교재 */
   TEXT_MIN_LEN: 12,              /* 이보다 짧은 정답은 문제로 싣지 않는다(객관식 ③ 같은 값) */
-  /* v5.1 — Gemini 2.5 Flash-Lite 실시간 판정(공책 사진 범위 확인 · 단어 발음).
+  /* v5.1 — Gemini Flash-Lite(최신 별칭) 실시간 판정(공책 사진 범위 확인 · 단어 발음).
+     gemini-2.5-flash-lite 는 신규 키에서 404 NOT_FOUND 이므로 최신 별칭을 쓴다.
      키는 공개 저장소·코드에 적지 않고 스크립트 속성 GEMINI_API_KEY 에서만 읽는다. */
-  GEMINI_MODEL: 'gemini-2.5-flash-lite',
+  GEMINI_MODEL: 'gemini-flash-lite-latest',
   GEMINI_PROP: 'GEMINI_API_KEY',
   GEMINI_ENDPOINT: 'https://generativelanguage.googleapis.com/v1beta/models/',
   GEMINI_PHOTO_MAX_B64: 2400000,   /* 사진 확인 요청 1장 상한(약 1.8MB 원본) */
@@ -3410,7 +3411,7 @@ function ewWbWordTestList(a) {
 }
 
 /* ── ④-B. v5.1 Gemini 실시간 판정 (공책 사진 범위 확인 · 단어 발음) ────────
-   · 모델: gemini-2.5-flash-lite (generateContent, inline_data 멀티모달)
+   · 모델: gemini-flash-lite-latest (generateContent, inline_data 멀티모달)
    · 키: 스크립트 속성 GEMINI_API_KEY 에서만 읽는다. 코드·HTML 에 적지 않는다.
    · 키가 없거나 Gemini 오류(429·네트워크 등)이면 예외를 내지 않고
      available:false / ai:{ok:null} 을 돌려줘 화면이 기존 방식으로 계속 동작하게 한다.
