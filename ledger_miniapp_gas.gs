@@ -1,13 +1,14 @@
 /**
  * ════════════════════════════════════════════════════════════════════
  * WINNERS 통합가계부 — 미니앱 입력용 GAS 백엔드 (ledger_miniapp_gas.gs)
- * 2026-12-16 · v1 — 지출/입금 실시간 기록 · 조회 · 취소
+ * 2026-12-16 · v2 — 지출/학원입금/가계수입 실시간 기록 · 조회 · 취소
  *
  *  · 대상 시트: 「통합가계부_분류완성_구글시트」의 이번 달 탭(예: 12월)
- *      - 지출  → '가계 지출 내역' (L=일자, N=분류, P=상세, T=금액, 20행부터)
- *      - 입금  → '학원매출 입금표' (신한 AI=일자·AJ=금액·AM=상세 /
- *                                  우리 AK=일자·AL=금액·AN=상세, 30~92행)
- *      - 위 두 표의 소계·합계·분류별 합계 수식은 건드리지 않고 값만 넣는다.
+ *      - 지출      → '가계 지출 내역' (L=일자, N=분류, P=상세, T=금액, 20행부터)
+ *      - 학원입금  → '학원매출 입금표' (신한 AI=일자·AJ=금액·AM=상세 /
+ *                                      우리 AK=일자·AL=금액·AN=상세, 30~92행)
+ *      - 가계수입  → '가계 수입 내역' (L=일자, N=분류, P=상세, S=금액, 10~16행)
+ *      - 위 표들의 소계·합계·분류별 합계 수식은 건드리지 않고 값만 넣는다.
  *
  *  설치 (한 번만, 약 3분)
  *   1) 통합가계부_분류완성_구글시트를 연다
@@ -28,18 +29,21 @@
  */
 
 var LM = {
-  VERSION: '2026-12-16.v1',
+  VERSION: '2026-12-16.v2',
   PROP_SS: 'SS_ID',
   PROP_TOKEN: 'TOKEN',
   TAB_FALLBACK: '12월',
   EXP_FIRST: 20,  EXP_LAST: 400,      // 가계 지출 내역 본문
   DEP_FIRST: 30,  DEP_LAST: 92,       // 학원매출 입금표 본문 (93행 소계)
+  HI_FIRST: 10,   HI_LAST: 16,        // 가계 수입 내역 본문 (Q4 합계 수식이 10~16행을 덮음)
   // 열 번호 (1=A)
   COL_EXP_DATE: 12,  COL_EXP_CAT: 14,  COL_EXP_DETAIL: 16,  COL_EXP_AMT: 20,   // L N P T
   COL_DEP_SH_DATE: 35, COL_DEP_SH_AMT: 36, COL_DEP_SH_DETAIL: 39,               // AI AJ AM
   COL_DEP_WR_DATE: 37, COL_DEP_WR_AMT: 38, COL_DEP_WR_DETAIL: 40,               // AK AL AN
+  COL_HI_DATE: 12, COL_HI_CAT: 14, COL_HI_DETAIL: 16, COL_HI_AMT: 19,           // L N P S
   KIND_EXPENSE: 'expense',
-  KIND_INCOME: 'income'
+  KIND_INCOME: 'income',
+  KIND_HOUSEHOLD: 'household'
 };
 
 /* ───────────── 진입점 ───────────── */
@@ -65,12 +69,13 @@ function handle_(action, query, body) {
   if (body) for (var k2 in body) p[k2] = body[k2];
   try {
     if (!tokenOk_(p)) return out_({ ok: false, error: 'BAD_TOKEN', message: '접근 토큰이 맞지 않습니다.' });
-    var isWrite = (action === 'expense' || action === 'income' || action === 'undo');
+    var isWrite = (action === 'expense' || action === 'income' || action === 'household' || action === 'undo');
     var sh = sheetFor_(p.month, isWrite);
     if (action === 'ping' || action === 'config') return out_(ping_(sh));
     if (action === 'data') return out_(data_(sh));
     if (action === 'expense') return out_(withLock_(function () { return addExpense_(sh, p); }));
     if (action === 'income') return out_(withLock_(function () { return addIncome_(sh, p); }));
+    if (action === 'household') return out_(withLock_(function () { return addHousehold_(sh, p); }));
     if (action === 'undo') return out_(withLock_(function () { return undo_(sh, p); }));
     return out_({ ok: false, error: 'UNKNOWN_ACTION', message: '알 수 없는 요청입니다: ' + action });
   } catch (err) {
@@ -151,13 +156,18 @@ function blank_(v) { return v === '' || v === null || v === undefined; }
 function layout_(sh) {
   var head = sh.getRange(19, 1, 1, 21).getValues()[0]; // 19행: 일자/분류/상세/금액
   var dep = sh.getRange(29, 35, 1, 6).getValues()[0];   // 29행: 신한/금액/우리/금액/상세/상세
+  var hi = sh.getRange(9, 12, 1, 8).getValues()[0];     // 9행 L..S: 일자/분류/상세/금액
   var got = {
     expDate: String(head[LM.COL_EXP_DATE - 1] || '').trim(),
     expCat: String(head[LM.COL_EXP_CAT - 1] || '').trim(),
     expDetail: String(head[LM.COL_EXP_DETAIL - 1] || '').trim(),
     expAmt: String(head[LM.COL_EXP_AMT - 1] || '').trim(),
     shBank: String(dep[0] || '').trim(),
-    wrBank: String(dep[2] || '').trim()
+    wrBank: String(dep[2] || '').trim(),
+    hiDate: String(hi[LM.COL_HI_DATE - 12] || '').trim(),
+    hiCat: String(hi[LM.COL_HI_CAT - 12] || '').trim(),
+    hiDetail: String(hi[LM.COL_HI_DETAIL - 12] || '').trim(),
+    hiAmt: String(hi[LM.COL_HI_AMT - 12] || '').trim()
   };
   var problems = [];
   if (got.expDate !== '일자') problems.push('L19(일자)=' + got.expDate);
@@ -166,6 +176,10 @@ function layout_(sh) {
   if (got.expAmt !== '금액') problems.push('T19(금액)=' + got.expAmt);
   if (got.shBank !== '신한') problems.push('AI29(신한)=' + got.shBank);
   if (got.wrBank !== '우리') problems.push('AK29(우리)=' + got.wrBank);
+  if (got.hiDate !== '일자') problems.push('L9(일자)=' + got.hiDate);
+  if (got.hiCat !== '분류') problems.push('N9(분류)=' + got.hiCat);
+  if (got.hiDetail !== '상세') problems.push('P9(상세)=' + got.hiDetail);
+  if (got.hiAmt !== '금액') problems.push('S9(금액)=' + got.hiAmt);
   return { ok: problems.length === 0, problems: problems };
 }
 
@@ -176,6 +190,16 @@ function nextExpenseRow_(sh) {
   var v = sh.getRange(LM.EXP_FIRST, 12, n, 9).getValues(); // L..T
   for (var i = 0; i < v.length; i++) {
     if (blank_(v[i][0]) && blank_(v[i][2]) && blank_(v[i][4]) && blank_(v[i][8])) return LM.EXP_FIRST + i;
+  }
+  return 0;
+}
+
+function nextHouseholdRow_(sh) {
+  var n = LM.HI_LAST - LM.HI_FIRST + 1;
+  var v = sh.getRange(LM.HI_FIRST, LM.COL_HI_DATE, n, LM.COL_HI_AMT - LM.COL_HI_DATE + 1).getValues(); // L..S
+  for (var i = 0; i < v.length; i++) {
+    // L(0)=일자, N(2)=분류, P(4)=상세, S(7)=금액
+    if (blank_(v[i][0]) && blank_(v[i][2]) && blank_(v[i][4]) && blank_(v[i][7])) return LM.HI_FIRST + i;
   }
   return 0;
 }
@@ -206,7 +230,8 @@ function ping_(sh) {
     free: {
       expense: nextExpenseRow_(sh),
       shinhan: nextDepositRow_(sh, '신한'),
-      woori: nextDepositRow_(sh, '우리')
+      woori: nextDepositRow_(sh, '우리'),
+      household: nextHouseholdRow_(sh)
     }
   };
 }
@@ -248,6 +273,17 @@ function data_(sh) {
     if (wrAmt) recentInc.push(incomeEntry_('우리', row, wrDate, wrDet, wrAmt));
   }
 
+  // 가계수입 내역 최근 8건 (가계 수입 내역 L..S, 10~16행)
+  var hiN = LM.HI_LAST - LM.HI_FIRST + 1;
+  var hiRows = sh.getRange(LM.HI_FIRST, LM.COL_HI_DATE, hiN, LM.COL_HI_AMT - LM.COL_HI_DATE + 1).getValues();
+  var recentHome = [];
+  for (var h = hiRows.length - 1; h >= 0 && recentHome.length < 8; h--) {
+    var hDay = dayNum_(hiRows[h][0]), hCat = String(hiRows[h][2] || '').trim();
+    var hDet = String(hiRows[h][4] || '').trim(), hAmt = num_(hiRows[h][7]);
+    if (!hAmt) continue;
+    recentHome.push({ kind: 'household', row: LM.HI_FIRST + h, day: hDay, category: hCat, detail: hDet, amount: hAmt });
+  }
+
   return {
     ok: true,
     tab: sh.getName(),
@@ -257,13 +293,18 @@ function data_(sh) {
       woori: num_(sh.getRange('AL93').getValue()),
       total: num_(sh.getRange('AJ94').getValue())
     },
+    household: {
+      total: num_(sh.getRange('Q4').getValue())
+    },
     categories: cats,
     recent_expense: recentExp,
     recent_income: recentInc,
+    recent_household: recentHome,
     free: {
       expense: nextExpenseRow_(sh),
       shinhan: nextDepositRow_(sh, '신한'),
-      woori: nextDepositRow_(sh, '우리')
+      woori: nextDepositRow_(sh, '우리'),
+      household: nextHouseholdRow_(sh)
     },
     fetched_at: nowStr_()
   };
@@ -341,6 +382,31 @@ function addIncome_(sh, p) {
   };
 }
 
+function addHousehold_(sh, p) {
+  var lay = layout_(sh);
+  if (!lay.ok) return { ok: false, error: 'LAYOUT', message: '시트 표 구조가 예상과 다릅니다: ' + lay.problems.join(', ') };
+
+  var day = dayNum_(p.day);
+  var cat = String(p.category || '').trim();
+  var det = String(p.detail || '').trim();
+  var amt = num_(p.amount);
+  if (!day) return { ok: false, error: 'BAD_DAY', message: '날짜(일)가 없습니다.' };
+  if (!cat) return { ok: false, error: 'BAD_CATEGORY', message: '분류를 골라 주세요.' };
+  if (!det) det = cat;
+  if (!(amt > 0)) return { ok: false, error: 'BAD_AMOUNT', message: '금액이 0입니다.' };
+
+  var row = nextHouseholdRow_(sh);
+  if (!row) return { ok: false, error: 'NO_SPACE', message: '가계 수입 표(' + LM.HI_FIRST + '~' + LM.HI_LAST + '행)에 빈 줄이 없습니다.' };
+
+  sh.getRange(row, LM.COL_HI_DATE).setValue(day);
+  sh.getRange(row, LM.COL_HI_CAT).setValue(cat);
+  sh.getRange(row, LM.COL_HI_DETAIL).setValue(det);
+  sh.getRange(row, LM.COL_HI_AMT).setValue(amt);
+  SpreadsheetApp.flush();
+
+  return { ok: true, row: row, entry: { kind: 'household', row: row, day: day, category: cat, detail: det, amount: amt } };
+}
+
 function undo_(sh, p) {
   var kind = String(p.kind || '');
   var row = parseInt(p.row, 10);
@@ -355,6 +421,14 @@ function undo_(sh, p) {
     sh.getRange(row, LM.COL_EXP_CAT).clearContent();
     sh.getRange(row, LM.COL_EXP_DETAIL).clearContent();
     sh.getRange(row, LM.COL_EXP_AMT).clearContent();
+  } else if (kind === 'household') {
+    if (row < LM.HI_FIRST || row > LM.HI_LAST) return { ok: false, error: 'BAD_ROW', message: '행 범위를 벗어났습니다.' };
+    var cur3 = num_(sh.getRange(row, LM.COL_HI_AMT).getValue());
+    if (amt && cur3 !== amt) return { ok: false, error: 'MISMATCH', message: '그 행의 금액이 달라 지우지 않았습니다(' + cur3 + '원).' };
+    sh.getRange(row, LM.COL_HI_DATE).clearContent();
+    sh.getRange(row, LM.COL_HI_CAT).clearContent();
+    sh.getRange(row, LM.COL_HI_DETAIL).clearContent();
+    sh.getRange(row, LM.COL_HI_AMT).clearContent();
   } else if (kind === 'income') {
     if (row < LM.DEP_FIRST || row > LM.DEP_LAST) return { ok: false, error: 'BAD_ROW', message: '행 범위를 벗어났습니다.' };
     var bank = String(p.bank || '신한');
