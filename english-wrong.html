@@ -4,7 +4,7 @@
 <title>WINNERS 영어 채점</title>
 <!-- 배포: 아래 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣고, 같은 폴더에 bridge.js 를 두면 된다.
      GAS 화면으로 직접 열면 google.script.run 이 있어 이 설정은 쓰이지 않는다. -->
-<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-16.v5.0",imgBase:""};
+<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-16.v5.1",imgBase:""};
 /* 배포할 때 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣는다. bridge.js 가 이 값을 읽는다.
    imgBase 는 답지 그림 경로의 앞부분(예: Drive 폴더를 웹에 공개한 주소). 비우면 교재데이터에 적힌 경로를 그대로 쓴다. */
 window.WINNERS_BRIDGE={mode:"gas",exec:(window.ENGLISH_WRONG_CONFIG.exec||"")};</script>
@@ -179,6 +179,11 @@ a{color:#1769bd}
   .ew-tbl{display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
   .ew-tbl th,.ew-tbl td{white-space:nowrap}
 }
+.ew-tbtn{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 11px;
+  border-radius:10px;border:1px solid #d3e0ec;background:#fff;color:#2d5470;
+  font-size:12.5px;font-weight:900;font-family:inherit;cursor:pointer;white-space:nowrap}
+.ew-tbtn.del{border-color:#f0b3aa;color:#b3261e}
+.ew-tbtn:disabled{opacity:.5}
 .ew-tbl .ew-tbtn{min-height:26px;padding:0 7px;margin-right:3px;border-radius:7px;border:1px solid #d3e0ec;background:#fff;
   color:#2d5470;font-size:11px;font-weight:900;font-family:inherit;cursor:pointer;white-space:nowrap}
 .ew-tbl .ew-tbtn.del{border-color:#f0b3aa;color:#b3261e}
@@ -366,6 +371,12 @@ body.ew-hwbody{background:#eef4fb}
   background:rgba(255,255,255,.92);color:#0b6b46}
 .hw-ph .tag.bad{background:#fdecea;color:#b3261e}
 .hw-ph .tag.warn{background:#fff6e8;color:#b45309}
+.hw-ph .tag.pend{background:#eef5fc;color:#1f6fd0}
+.hw-ph .tag.ok{background:#e8f5ee;color:#0b6b46}
+.hw-2btn{display:flex;gap:8px;margin-top:12px}
+.hw-2btn .hw-btn{flex:1 1 0;margin-top:0}
+.hw-pick{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.hw-pick .hw-btn{margin-top:0}
 .hw-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:2px dashed #bcd6f2;
   border-radius:12px;background:#f7fbff;color:#1f6fd0;font-weight:900;font-size:12.5px;min-height:96px;cursor:pointer;
   text-align:center;padding:6px}
@@ -428,7 +439,10 @@ body.ew-hwbody{background:#eef4fb}
 .wh-ph img{width:100%;height:100%;object-fit:cover;display:block}
 .wh-ph .ph{display:flex;align-items:center;justify-content:center;height:100%;font-size:11px;font-weight:900;color:#1f6fd0}
 .wh-act{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px;align-items:center}
-.wh-act .ew-btn{min-height:38px;font-size:12.5px;padding:0 11px}
+.wh-act .ew-btn,.wh-act .ew-tbtn{min-height:40px;font-size:12.5px;padding:0 12px}
+@media (max-width:640px){
+  .wh-act .ew-btn,.wh-act .ew-tbtn{min-height:42px;flex:1 1 auto;justify-content:center}
+}
 .wh-cmt{width:100%;min-height:38px;border:1px solid #cdd9e6;border-radius:10px;padding:7px 9px;font-size:13px;
   font-family:inherit;margin-top:7px}
 .wh-pron{font-size:12px;font-weight:800;color:#3c5a78;margin-top:6px;line-height:1.5}
@@ -470,6 +484,13 @@ body.ew-hwbody{background:#eef4fb}
      ③ ⑦ 단어숙제 — 학생이 폰으로 공책 사진 + 단어 발음 녹음을 내고(음성인식으로 발음 즉시 판정),
         선생님은 이 화면에서 사진·녹음을 보고 [확인 완료]/[다시 올리기 요청]을 누른다. 학생 화면은 ?mode=wordhw
      ④ 누적 단어 테스트 — 숙제를 낸 학생이 「여태 외운 단어로 테스트」로 바로 풀고, 결과가 선생님 화면에 모인다
+   · 2026-12-16 v5.1(일괄 수정):
+     ① 학생 단어숙제 PIN 4자리 로그인 — 이름 선택 칸 없이 PIN 조회(ewWbHwPinLookup)로
+        맞는 학생(0/1/2명 이상)만 확인·선택해 입장. 전체 학생 명단은 프런트로 받지 않는다
+     ② 버그 수정 — 테스트 계정(재원상태 테스트) 로그인, 서버 at 시각 KST 보정, ymd() 날짜 파서,
+        직전 제출 Day 자동 체크 제거, 모바일 삭제 버튼 크기
+     ③ Gemini 2.5 Flash-Lite 실시간 판정 — 공책 사진의 오늘 단어 범위 확인 · 단어 발음 판정
+        (키는 서버 스크립트 속성에서만 읽고, 없으면 기존 방식으로 조용히 넘어간다)
    ══════════════════════════════════════════════════════════════════════ */
 (function (global) {
   'use strict';
@@ -511,8 +532,10 @@ body.ew-hwbody{background:#eef4fb}
     ewWbVocabList: '최근 단어시험을 불러오는 중…',
     ewWbWords: '단어장을 불러오는 중…',
     /* v5.0 — 단어 숙제·자동 인쇄·누적 테스트 */
-    ewWbHwStudents: '학생 명단을 불러오는 중…',
+    ewWbHwPinLookup: 'PIN 확인 중…',
     ewWbHwLogin: '학생 확인 중…',
+    ewWbHwPhotoCheck: '사진을 확인하는 중…',
+    ewWbHwPronCheck: '발음을 확인하는 중…',
     ewWbHwDays: '단어장 정보를 불러오는 중…',
     ewWbHwWords: '단어를 불러오는 중…',
     ewWbHwStart: '숙제 제출을 준비하는 중…',
@@ -650,9 +673,25 @@ body.ew-hwbody{background:#eef4fb}
     if (Object.prototype.toString.call(v) === '[object Date]') {
       return v.getFullYear() + '-' + pad2(v.getMonth() + 1) + '-' + pad2(v.getDate());
     }
-    var s = String(v);
-    var m = s.match(/(\d{4})\D{1,2}(\d{1,2})\D{1,2}(\d{1,2})/);
+    var s = String(v).replace(/^\s+|\s+$/g, '');
+    /* 1) 'YYYY-MM-DD ...' ISO 형태 — 맨 앞의 연-월-일만 읽는다 */
+    var m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?!\d)/);
     if (m) return m[1] + '-' + pad2(m[2]) + '-' + pad2(m[3]);
+    /* 2) JS Date 문자열 'Thu Dec 17 2026 06:43:39 GMT+0900 ...' — 첫 자리 숫자(요일·월·일)를
+          연-월-일로 잘못 읽지 않도록 Date 로 파싱해 기기의 한국 시간 기준으로 표시한다.
+          (예전 정규식은 이 문자열에서 '2026 06:43' 을 잡아 '2026-06-43' 처럼 깨졌다) */
+    if (/GMT|UTC|KST|표준시|^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s/.test(s)) {
+      var d = new Date(s);
+      if (!isNaN(d.getTime())) {
+        return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+      }
+    }
+    /* 3) 기타 '2026.12.16' · '2026/12/16' 같은 표기 — 월·일이 말이 될 때만 쓴다 */
+    var m2 = s.match(/(\d{4})\D{1,2}(\d{1,2})\D{1,2}(\d{1,2})(?!\d)/);
+    if (m2) {
+      var mo = parseInt(m2[2], 10), da = parseInt(m2[3], 10);
+      if (mo >= 1 && mo <= 12 && da >= 1 && da <= 31) return m2[1] + '-' + pad2(m2[2]) + '-' + pad2(m2[3]);
+    }
     return s;
   }
   function hhmm(v) {
@@ -4598,7 +4637,7 @@ body.ew-hwbody{background:#eef4fb}
     };
     qrBox.appendChild(bQr);
     card0.appendChild(el('div', 'ew-note',
-      '학생은 자기 이름을 고르고 출결번호 4자리를 눌러 들어갑니다(테스트 계정은 아무 4자리).'));
+      '학생은 선생님께 받은 PIN(출결번호) 4자리만 눌러 들어갑니다. 같은 번호가 겹치면 이름을 한 번 더 고르고, 테스트 계정은 PIN 0000 으로 들어옵니다.'));
     host.appendChild(card0);
 
     /* ② 거르개 + 새로고침 */
@@ -4767,8 +4806,16 @@ body.ew-hwbody{background:#eef4fb}
       p.appendChild(document.createTextNode('발음 통과 '));
       p.appendChild(el('b', Number(x.pronOk) === Number(x.pronTotal) ? 'ok' : 'no', String(x.pronOk || 0)));
       p.appendChild(document.createTextNode(' / ' + x.pronTotal + (x.pronUnknown ? ' · 인식 안 됨 ' + x.pronUnknown : '')));
-      var bad = (x.words || []).filter(function (w) { return w && w.ok === false; });
-      if (bad.length) p.appendChild(document.createTextNode(' — 다시 볼 단어: ' + bad.slice(0, 8).map(function (w) { return w.w; }).join(', ')));
+      var wds = x.words || [];
+      if (wds.some(function (w) { return w && w.src === 'gemini'; })) p.appendChild(document.createTextNode(' · AI 판정'));
+      var bad = wds.filter(function (w) { return w && w.ok === false; });
+      if (bad.length) {
+        p.appendChild(document.createTextNode(' — 다시 볼 단어: ' + bad.slice(0, 8).map(function (w) {
+          return w.w + (w.heard ? '(' + w.heard + ')' : '');
+        }).join(', ')));
+        var badNote = bad.filter(function (w) { return w && w.note; }).slice(0, 3).map(function (w) { return w.note; });
+        if (badNote.length) p.appendChild(document.createTextNode(' [' + badNote.join(' / ') + ']'));
+      }
       box.appendChild(p);
     }
 
@@ -4776,17 +4823,32 @@ body.ew-hwbody{background:#eef4fb}
       var pb = el('div', 'bd');
       pb.appendChild(el('div', 'lb', '공책 사진 — 누르면 크게 봅니다'));
       var row = el('div', 'ew-chips');
+      var pai = x.photoAi || [];
       for (var i = 0; i < x.photos; i++) {
         (function (idx) {
+          var pa = pai[idx] || null;
+          var mark = (pa && pa.ok === true) ? ' ✓' : ((pa && pa.ok === false) ? ' ✕' : '');
           var b = btn('wh-ph', '');
           b.setAttribute('data-k', 'wh-photo');
-          var ph = el('div', 'ph', '사진 ' + (idx + 1));
+          var ph = el('div', 'ph', '사진 ' + (idx + 1) + mark);
           b.appendChild(ph);
           b.onclick = function () { whViewPhoto(x, idx, b); };
           row.appendChild(b);
         })(i);
       }
       pb.appendChild(row);
+      if (pai.length) {
+        var aiTxt = [];
+        for (var ai = 0; ai < pai.length; ai++) {
+          var a = pai[ai] || {};
+          var one = '사진 ' + (ai + 1) + ' ';
+          if (a.ok === true) one += '✓ 오늘 단어 범위 맞음';
+          else if (a.ok === false) one += '✕ 다시 찍기 권장' + (a.reason ? ' (' + a.reason + ')' : '');
+          else one += '확인 못 함';
+          aiTxt.push(one);
+        }
+        pb.appendChild(el('div', 'wh-pron', 'AI 사진 판정: ' + aiTxt.join(' · ')));
+      }
       box.appendChild(pb);
     }
     if (x.audios) {
@@ -4960,11 +5022,12 @@ body.ew-hwbody{background:#eef4fb}
   }
 
   /* ══════════════════════════════════════════════════════════════════
-     🎒 단어 숙제 — 학생 화면 (?mode=wordhw, &s=학생ID 로 이름 미리 고르기)
-     · 폰에서 ① 오늘 외운 단어(Day) 고르기 ② 공책 사진 찍기 ③ 단어 발음 녹음 → 제출
-     · 녹음할 때 브라우저 음성 인식(SpeechRecognition)으로 그 단어가 맞는지 바로 보고,
-       다르게 들리면 「발음이 불명확해요 — 다시 녹음해 주세요」가 뜬다.
-       음성 인식을 못 쓰는 브라우저는 녹음만 하고 ▶ 로 들어 본 뒤 [다시 녹음] 한다.
+     🎒 단어 숙제 — 학생 화면 (?mode=wordhw, v5.1부터 PIN 4자리만 입력)
+     · 폰에서 ① PIN 4자리 → ② 오늘 외운 단어(Day) 고르기 ③ 공책 사진 찍기 ④ 단어 발음 녹음 → 제출
+     · 녹음할 때 Gemini(서버 경유, 키는 스크립트 속성)로 발음을 판정하고, 브라우저 음성 인식이
+       되는 기기에서는 그것도 함께 본다. 다르게 들리면 「발음이 불명확해요 — 다시 녹음해 주세요」.
+     · 공책 사진은 고른 Day 의 단어 범위와 맞는지 Gemini 로 확인해, 다르면 「다시 찍기」를 안내한다.
+       (Gemini 미설정·오류 시에는 기존 저장 방식과 사진 화질 검사만으로 조용히 진행한다)
      · 제출을 마치면 「여태 외운 단어로 누적 테스트 보기」로 이어진다.
      ══════════════════════════════════════════════════════════════════ */
   var HW = { root: null, students: null, student: null, code: '', books: null, vocabId: '', daySel: {},
@@ -4999,38 +5062,45 @@ body.ew-hwbody{background:#eef4fb}
     HW.say.className = 'hw-note' + (kind ? ' ' + kind : '');
   }
 
-  /* ── ① 들어가기 ─────────────────────────────────────────────── */
-  function hwPaintLogin(msg) {
-    var root = HW.root;
-    root.innerHTML = '';
+  /* ── ① 들어가기 — PIN 4자리만 입력 ──────────────────────────────
+     · 이름 선택 칸 없이 PIN(출결번호) 4자리만 누른다.
+     · PIN 에 맞는 학생만 서버(ewWbHwPinLookup)가 돌려준다(전체 명단 비노출).
+       1명: "○○○ 학생 맞나요?" [맞아요]/[아니에요]
+       2명 이상: "누구인가요?" 이름 버튼만
+       0명: 다시 확인 안내 */
+  function hwTopBar(who) {
     var top = el('div', 'hw-top');
     var lg = el('div', 'lg');
     lg.appendChild(document.createTextNode('WINNERS '));
     lg.appendChild(el('b', '', 'WORD'));
     lg.appendChild(document.createTextNode(' 숙제'));
     top.appendChild(lg);
-    root.appendChild(top);
+    if (who) top.appendChild(el('div', 'who', who));
+    return top;
+  }
+
+  function hwPaintLogin(msg) {
+    HW.step = 'login';
+    HW.pendingPin = '';
+    HW.busy = false;
+    var root = HW.root;
+    root.innerHTML = '';
+    root.appendChild(hwTopBar(''));
 
     var card = el('div', 'hw-card');
     card.style.marginTop = '10px';
     card.appendChild(el('div', 'hw-h', '🎒 단어 숙제'));
-    card.appendChild(el('div', 'hw-sub', '이름을 고르고 출결번호 4자리를 눌러 주세요.'));
-
-    var sel = document.createElement('select');
-    sel.className = 'hw-sel';
-    sel.style.marginTop = '10px';
-    sel.setAttribute('data-k', 'hw-student');
-    sel.appendChild(el('option', '', '불러오는 중…')).value = '';
-    card.appendChild(sel);
+    card.appendChild(el('div', 'hw-sub', '선생님께 받은 PIN(출결번호) 4자리를 눌러 주세요.'));
 
     var pinBox = el('div');
-    pinBox.style.marginTop = '10px';
+    pinBox.style.marginTop = '12px';
     var dots = el('div', 'hw-big', '');
     dots.style.letterSpacing = '8px';
-    dots.textContent = '• • • •';
+    dots.setAttribute('data-k', 'hw-dots');
     pinBox.appendChild(dots);
     var pad = el('div', 'ew-pad');
     pad.style.marginTop = '8px';
+    pad.setAttribute('data-k', 'hw-pad');
     card.appendChild(pinBox);
     card.appendChild(pad);
 
@@ -5040,14 +5110,14 @@ body.ew-hwbody{background:#eef4fb}
       for (var i = 0; i < 4; i++) s += (i < code.length ? '●' : '○') + (i < 3 ? ' ' : '');
       dots.textContent = s;
     }
-    /* 위 push 안의 setTimeout 은 4자리를 다 누르면 바로 확인한다 */
     function keyPush(k) {
+      if (HW.busy) return;
       if (k === '지움') { code = code.slice(0, -1); paintDots(); return; }
-      if (k === '↵') { hwLogin(); return; }
+      if (k === '↵') { hwLookup(code); return; }
       if (code.length >= 4) return;
       code += String(k);
       paintDots();
-      if (code.length === 4) setTimeout(hwLogin, 120);
+      if (code.length === 4) setTimeout(function () { hwLookup(code); }, 120);
     }
     [1, 2, 3, 4, 5, 6, 7, 8, 9, '지움', 0, '↵'].forEach(function (k) {
       var b = btn('ew-key' + (k === '↵' ? ' ok' : '') + (k === '지움' ? ' del' : ''), String(k));
@@ -5058,78 +5128,129 @@ body.ew-hwbody{background:#eef4fb}
     HW.say = el('div', 'hw-note');
     if (msg) { HW.say.textContent = msg; HW.say.className = 'hw-note err'; }
     card.appendChild(HW.say);
-    var go = btn('hw-btn', '들어가기');
+    var go = btn('hw-btn', '확인');
+    go.setAttribute('data-k', 'hw-go');
     go.style.marginTop = '10px';
-    go.onclick = function () { hwLogin(); };
+    go.onclick = function () { hwLookup(code); };
     card.appendChild(go);
-    card.appendChild(el('div', 'hw-note', '출결번호를 모르면 학원 선생님께 물어보세요.'));
+    card.appendChild(el('div', 'hw-note', 'PIN 을 모르면 학원 선생님께 물어보세요.'));
     root.appendChild(card);
     paintDots();
 
-    function hwLogin() {
+    function hwLookup(pin) {
       if (HW.busy) return;
-      var sid = sel.value || '';
-      if (!sid) { hwSay('이름을 먼저 골라 주세요.', 'err'); return; }
-      if (code.length < 4) { hwSay('출결번호 4자리를 눌러 주세요.', 'err'); return; }
+      var p = String(pin || '').replace(/[^0-9]/g, '');
+      if (p.length < 4) { hwSay('PIN 4자리를 눌러 주세요.', 'err'); return; }
       HW.busy = true;
+      HW.pendingPin = p;
       hwSay('확인 중…');
-      srv('ewWbHwLogin', { studentId: sid, code: code }).then(function (r) {
+      srv('ewWbHwPinLookup', { pin: p }).then(function (r) {
         HW.busy = false;
-        HW.student = r.student || null;
-        HW.code = code;
-        HW.books = r.books || [];
-        HW.myDays = r.myDays || null;
-        HW.last = r.last || {};
-        if (!HW.student) { hwSay('학생 정보를 받지 못했습니다.', 'err'); return; }
-        try { localStorage.setItem('ew_hw_stu', JSON.stringify({ id: HW.student.id, at: Date.now() })); } catch (e) { }
-        if (HW.last && HW.last.vocabId) HW.vocabId = HW.last.vocabId;
-        else if (HW.books.length) HW.vocabId = HW.books[0].vocabId;
-        HW.daySel = {};
-        if (HW.last && HW.last.day) HW.daySel[HW.last.day] = true;
-        hwPaintForm();
+        var list = (r && r.students) || [];
+        if (!list.length) {
+          code = '';
+          paintDots();
+          hwSay('일치하는 학생이 없어요. PIN(출결번호) 4자리를 다시 확인해 주세요.', 'err');
+          return;
+        }
+        if (list.length === 1) { hwPaintConfirm(list[0], p); return; }
+        hwPaintPick(list, p);
       }).catch(function (e) {
         HW.busy = false;
         code = '';
         paintDots();
-        hwSay(e.message || '출결번호가 맞지 않아요.', 'err');
+        hwSay((e && e.message) || '확인하지 못했습니다. 잠시 뒤 다시 눌러 주세요.', 'err');
       });
     }
+  }
 
-    var want = hwQ('s');
-    srv('ewWbHwStudents', {}).then(function (r) {
-      HW.students = r.students || [];
-      sel.innerHTML = '';
-      var head = document.createElement('option');
-      head.value = '';
-      head.textContent = '— 내 이름 고르기 —';
-      sel.appendChild(head);
-      var byGrade = {}, order = [];
-      HW.students.forEach(function (s) {
-        var g = s.grade || '학년 미등록';
-        if (!byGrade[g]) { byGrade[g] = []; order.push(g); }
-        byGrade[g].push(s);
-      });
-      order.forEach(function (g) {
-        var og = document.createElement('optgroup');
-        og.label = g;
-        byGrade[g].forEach(function (s) {
-          var o = document.createElement('option');
-          o.value = s.id;
-          o.textContent = s.name + (s.cls ? ' · ' + s.cls.split('(')[0] : '');
-          og.appendChild(o);
-        });
-        sel.appendChild(og);
-      });
-      var pre = want || '';
-      if (!pre) {
-        try { var j = JSON.parse(localStorage.getItem('ew_hw_stu') || 'null'); if (j && j.id) pre = j.id; } catch (e) { }
-      }
-      if (pre) sel.value = pre;
+  /* 1명 일치 — "○○○ 학생 맞나요?" */
+  function hwPaintConfirm(stu, pin) {
+    HW.step = 'confirm';
+    HW.busy = false;
+    var root = HW.root;
+    root.innerHTML = '';
+    root.appendChild(hwTopBar(''));
+    var card = el('div', 'hw-card');
+    card.style.marginTop = '10px';
+    card.appendChild(el('div', 'hw-h', '학생 확인'));
+    var q = el('div', 'hw-big');
+    q.style.marginTop = '14px';
+    q.setAttribute('data-k', 'hw-confirm-name');
+    q.appendChild(document.createTextNode((stu.name || '') + ' 학생 맞나요?'));
+    card.appendChild(q);
+    card.appendChild(el('div', 'hw-sub', 'PIN 이 맞는 학생을 찾았어요. 본인 이름이 맞는지 확인해 주세요.'));
+    HW.say = el('div', 'hw-note');
+    card.appendChild(HW.say);
+
+    var row = el('div', 'hw-2btn');
+    var yes = btn('hw-btn', '맞아요');
+    yes.setAttribute('data-k', 'hw-yes');
+    yes.onclick = function () { hwEnter(stu, pin, yes); };
+    var no = btn('hw-btn ghost', '아니에요');
+    no.setAttribute('data-k', 'hw-no');
+    no.onclick = function () { hwPaintLogin('처음부터 다시 눌러 주세요.'); };
+    row.appendChild(yes);
+    row.appendChild(no);
+    card.appendChild(row);
+    root.appendChild(card);
+  }
+
+  /* 2명 이상 일치 — "누구인가요?" 이름 버튼만 */
+  function hwPaintPick(list, pin) {
+    HW.step = 'pick';
+    HW.busy = false;
+    var root = HW.root;
+    root.innerHTML = '';
+    root.appendChild(hwTopBar(''));
+    var card = el('div', 'hw-card');
+    card.style.marginTop = '10px';
+    card.appendChild(el('div', 'hw-h', '누구인가요?'));
+    card.appendChild(el('div', 'hw-sub', '같은 PIN 을 쓰는 친구가 여러 명이에요. 자기 이름을 눌러 주세요.'));
+    HW.say = el('div', 'hw-note');
+    card.appendChild(HW.say);
+    var box = el('div', 'hw-pick');
+    list.forEach(function (s) {
+      var b = btn('hw-btn line', s.name || s.id);
+      b.setAttribute('data-k', 'hw-pick-name');
+      b.onclick = function () { hwEnter(s, pin, b); };
+      box.appendChild(b);
+    });
+    var no = btn('hw-btn ghost', '아니에요, 다시 입력');
+    no.setAttribute('data-k', 'hw-no');
+    no.onclick = function () { hwPaintLogin('처음부터 다시 눌러 주세요.'); };
+    box.appendChild(no);
+    card.appendChild(box);
+    root.appendChild(card);
+  }
+
+  /* 확인한 학생으로 입장 — 서버에 PIN 을 다시 확인하고 단어장·지난 숙제를 받는다 */
+  function hwEnter(stu, pin, btnEl) {
+    if (HW.busy) return;
+    HW.busy = true;
+    if (btnEl) btnEl.disabled = true;
+    hwSay('들어가는 중…');
+    srv('ewWbHwLogin', { studentId: stu.id, code: pin }).then(function (r) {
+      HW.busy = false;
+      if (btnEl) btnEl.disabled = false;
+      HW.student = r.student || null;
+      HW.code = pin;
+      HW.books = r.books || [];
+      HW.myDays = r.myDays || null;
+      HW.last = r.last || {};
+      if (!HW.student) { hwSay('학생 정보를 받지 못했습니다.', 'err'); return; }
+      try { localStorage.setItem('ew_hw_stu', JSON.stringify({ id: HW.student.id, at: Date.now() })); } catch (e) { }
+      if (HW.last && HW.last.vocabId) HW.vocabId = HW.last.vocabId;
+      else if (HW.books.length) HW.vocabId = HW.books[0].vocabId;
+      /* v5.1 — 직전 제출 Day 를 자동 체크하지 않는다. 오늘 외운 Day 를 학생이 직접 고른다. */
+      HW.daySel = {};
+      HW.photos = []; HW.recs = {}; HW.words = []; HW.wmap = {};
+      HW.confirmPartial = false;
+      hwPaintForm();
     }).catch(function (e) {
-      sel.innerHTML = '';
-      sel.appendChild(el('option', '', '명단을 불러오지 못했습니다')).value = '';
-      hwSay('학생 명단을 불러오지 못했습니다 — 인터넷을 확인하고 새로 고쳐 주세요.', 'err');
-      HW.say = HW.say || card.querySelector('.hw-note');
+      HW.busy = false;
+      if (btnEl) btnEl.disabled = false;
+      hwSay((e && e.message) || '들어가지 못했습니다. 다시 시도해 주세요.', 'err');
     });
   }
 
@@ -5212,6 +5333,9 @@ body.ew-hwbody{background:#eef4fb}
     addRow.appendChild(addLabel('사진 찍기', '📷', { capture: true }));
     addRow.appendChild(addLabel('앨범에서', '🖼', { multiple: true }));
     c2.appendChild(addRow);
+    var photoMsg = el('div', 'hw-note');
+    photoMsg.setAttribute('data-k', 'hw-photomsg');
+    c2.appendChild(photoMsg);
     root.appendChild(c2);
 
     /* ③ 발음 녹음 */
@@ -5249,11 +5373,12 @@ body.ew-hwbody{background:#eef4fb}
     root.appendChild(c4);
     HW.say = sum;
 
-    HWE = { selB: selB, units: units, dayNote: dayNote, photos: photos, words: words, bGo: bGo };
+    HWE = { selB: selB, units: units, dayNote: dayNote, photos: photos, photoMsg: photoMsg, words: words, bGo: bGo };
 
     selB.onchange = function () {
       HW.vocabId = selB.value || '';
       HW.daySel = {};
+      hwResetPhotoAi();
       hwPaintUnits();
       hwLoadWords();
     };
@@ -5261,7 +5386,7 @@ body.ew-hwbody{background:#eef4fb}
     hwPaintPhotos();
     hwPaintWords();
     hwPaintSum();
-    if (Object.keys(HW.daySel).length || HW.last.lastDay) hwLoadWords();
+    if (Object.keys(HW.daySel).length) hwLoadWords();
   }
 
   function hwBook() {
@@ -5296,6 +5421,7 @@ body.ew-hwbody{background:#eef4fb}
     if (!HWE.words) return;
     if (!days.length) {
       HW.words = [];
+      hwResetPhotoAi();
       hwPaintWords();
       if (HWE.dayNote) HWE.dayNote.textContent = 'Day 를 고르면 단어 목록이 나옵니다.';
       hwPaintSum();
@@ -5309,6 +5435,7 @@ body.ew-hwbody{background:#eef4fb}
       if (HWE.dayNote) HWE.dayNote.textContent = days.join(', ') + ' · 단어 ' + HW.words.length + '개';
       hwPaintWords();
       hwPaintSum();
+      hwPhotoAiAll();
     }).catch(function (e) {
       HW.words = [];
       if (HWE.dayNote) HWE.dayNote.textContent = '단어를 불러오지 못했습니다 — ' + e.message;
@@ -5317,6 +5444,15 @@ body.ew-hwbody{background:#eef4fb}
   }
 
   function hwKey(w) { return String(w.unit || '') + '|' + String(w.word || ''); }
+
+  function hwPhotoTag(p) {
+    if (p.aiPending) return { cls: ' pend', txt: 'AI 확인 중…' };
+    if (p.ai && p.ai.ok === false) return { cls: ' bad', txt: '다시 찍기' };
+    if (p.ai && p.ai.ok === true) return { cls: ' ok', txt: '오늘 단어 ✓' };
+    if (p.level === 'bad') return { cls: ' bad', txt: p.msg || '다시 찍기' };
+    if (p.level === 'warn') return { cls: ' warn', txt: p.msg || '흐릿할 수 있어요' };
+    return { cls: '', txt: p.msg || '확인됨' };
+  }
 
   function hwPaintPhotos() {
     if (!HWE.photos) return;
@@ -5330,7 +5466,9 @@ body.ew-hwbody{background:#eef4fb}
       var x = btn('x', '×');
       x.onclick = function () { HW.photos.splice(i, 1); hwPaintPhotos(); hwPaintSum(); };
       box.appendChild(x);
-      var tag = el('div', 'tag' + (p.level === 'bad' ? ' bad' : (p.level === 'warn' ? ' warn' : '')), p.msg || '확인됨');
+      var tg = hwPhotoTag(p);
+      var tag = el('div', 'tag' + tg.cls, tg.txt);
+      if (p.ai && p.ai.reason) tag.title = p.ai.reason;
       box.appendChild(tag);
       HWE.photos.appendChild(box);
     });
@@ -5339,6 +5477,74 @@ body.ew-hwbody{background:#eef4fb}
       hint.style.gridColumn = '1 / -1';
       HWE.photos.appendChild(hint);
     }
+    hwPhotoMsg();
+  }
+
+  /* 사진 아래 안내줄 — AI 가 오늘 단어와 맞는지 본 결과를 글로 적는다 */
+  function hwPhotoMsg() {
+    if (!HWE.photoMsg) return;
+    var bits = [], bad = 0;
+    HW.photos.forEach(function (p, i) {
+      if (p.aiPending) { bits.push('사진 ' + (i + 1) + ': AI 가 오늘 단어와 맞는지 보는 중…'); return; }
+      if (p.ai && p.ai.ok === false) {
+        bad++;
+        bits.push('사진 ' + (i + 1) + ': 오늘 단어와 달라 보여요' + (p.ai.reason ? ' — ' + p.ai.reason : '') + '. 다시 찍어 주세요.');
+      } else if (p.ai && p.ai.ok === true) {
+        bits.push('사진 ' + (i + 1) + ': 오늘 단어 범위와 맞아요.');
+      } else if (p.aiAvailable && p.aiNote) {
+        bits.push('사진 ' + (i + 1) + ': ' + p.aiNote);
+      }
+    });
+    HWE.photoMsg.textContent = bits.join('  ');
+    HWE.photoMsg.className = 'hw-note' + (bad ? ' err' : '');
+  }
+
+  function hwPhotoAiKey() {
+    var days = hwSelDays();
+    if (!HW.vocabId || !days.length) return '';
+    return HW.vocabId + '|' + days.slice().sort().join(',');
+  }
+
+  function hwResetPhotoAi() {
+    (HW.photos || []).forEach(function (p) { delete p.ai; p.aiPending = false; p.aiKey = ''; p.aiAvailable = false; p.aiNote = ''; });
+    if (HWE.photos) hwPaintPhotos();
+  }
+
+  function hwPhotoAiAll() {
+    (HW.photos || []).forEach(function (p) { if (!p.aiPending) hwPhotoAi(p); });
+  }
+
+  /* 공책 사진 범위 확인 — 고른 Day 의 단어 목록과 사진이 맞는지 Gemini(서버 경유)로 본다.
+     키가 없거나 서버가 못 하면 available:false 로 오고 기존 화질 검사만 남는다. */
+  function hwPhotoAi(p) {
+    if (!p || p.aiPending) return;
+    var key = hwPhotoAiKey();
+    if (!key || !HW.student || !HW.words.length) { hwPhotoMsg(); return; }
+    if (p.aiKey === key && p.ai !== undefined && p.ai !== null) return;
+    p.aiKey = key;
+    p.aiPending = true;
+    p.ai = null;
+    p.aiAvailable = false;
+    p.aiNote = '';
+    hwPaintPhotos();
+    srv('ewWbHwPhotoCheck', {
+      studentId: HW.student.id, code: HW.code, vocabId: HW.vocabId, days: hwSelDays(),
+      mime: 'image/jpeg', b64: p.b64
+    }).then(function (r) {
+      if (p.aiKey !== key) return;
+      p.aiPending = false;
+      p.ai = (r && r.ai) ? { ok: (r.ai.ok === true ? true : (r.ai.ok === false ? false : null)),
+                             found: r.ai.found || [], reason: r.ai.reason || '' } : { ok: null, found: [], reason: '' };
+      p.aiAvailable = !!(r && r.available);
+      p.aiNote = (r && r.message) || '';
+      hwPaintPhotos();
+    }).catch(function (e) {
+      if (p.aiKey !== key) return;
+      p.aiPending = false;
+      p.ai = null;
+      p.aiNote = (e && e.message) || '';
+      hwPaintPhotos();
+    });
   }
 
   function hwPaintWords() {
@@ -5355,7 +5561,7 @@ body.ew-hwbody{background:#eef4fb}
       var top = el('div', 'top');
       top.appendChild(el('span', 'w', w.word));
       top.appendChild(el('span', 'm', w.mean || ''));
-      var st = el('span', 'st', rec ? (rec.ok === false ? '다시' : (rec.ok === true ? '통과' : '녹음됨')) : '');
+      var st = el('span', 'st', rec ? (rec.aiPending ? 'AI 확인 중' : (rec.ok === false ? '다시' : (rec.ok === true ? '통과' : '녹음됨'))) : '');
       top.appendChild(st);
       row.appendChild(top);
       var bar = el('div', 'bar');
@@ -5389,12 +5595,18 @@ body.ew-hwbody{background:#eef4fb}
       }
       row.appendChild(bar);
       if (rec) {
-        var v = rec.ok === true
-          ? el('div', 'hw-verdict ok', '✓ 발음 확인 — 「' + (rec.heard || w.word) + '」 로 들렸어요.')
-          : (rec.ok === false
-            ? el('div', 'hw-verdict bad', '발음이 불명확해요 — 「' + (rec.heard || '?') + '」 로 들렸습니다. [다시 녹음] 을 눌러 주세요.')
-            : el('div', 'hw-verdict mut', '녹음했습니다 — ▶ 로 들어 보세요. (이 브라우저에서는 발음을 확인하지 못했습니다)'));
-        row.appendChild(v);
+        if (rec.aiPending) {
+          row.appendChild(el('div', 'hw-verdict mut', 'AI 가 발음을 확인하는 중…'));
+        } else {
+          var v = rec.ok === true
+            ? el('div', 'hw-verdict ok', '✓ 발음 확인 — 「' + (rec.heard || w.word) + '」 로 들렸어요.')
+            : (rec.ok === false
+              ? el('div', 'hw-verdict bad', '발음이 불명확해요 — 「' + (rec.heard || '?') + '」 로 들렸습니다.'
+                  + (rec.note ? ' (' + rec.note + ')' : '') + ' [다시 녹음] 을 눌러 주세요.')
+              : el('div', 'hw-verdict mut', '녹음했습니다 — ▶ 로 들어 보세요.'
+                  + (rec.aiNote ? ' (' + rec.aiNote + ')' : ' (발음 판정은 하지 못했습니다)')));
+          row.appendChild(v);
+        }
       }
       HWE.words.appendChild(row);
     });
@@ -5423,9 +5635,11 @@ body.ew-hwbody{background:#eef4fb}
       im.onload = function () {
         var v = hwPhotoCheck(im);
         hwPhotoShrink(im, function (b64, w, h) {
-          HW.photos.push({ url: url, b64: b64, w: w, h: h, level: v.level, msg: v.msg, name: file.name || 'photo' });
+          var p = { url: url, b64: b64, w: w, h: h, level: v.level, msg: v.msg, name: file.name || 'photo' };
+          HW.photos.push(p);
           hwPaintPhotos();
           hwPaintSum();
+          hwPhotoAi(p);
         });
       };
       im.onerror = function () { hwSay('사진을 읽지 못했습니다 — 다른 사진으로 해보세요.', 'err'); };
@@ -5609,14 +5823,118 @@ body.ew-hwbody{background:#eef4fb}
         hwPaintWords();
         return;
       }
-      HW.recs[key] = { blob: blob, url: url, mime: mime.replace(/;.*/, ''), heard: j.heard || (heard[0] || ''),
-                       ok: (hwSrOK() && HWR.srOK && heardAny) ? j.ok : null, score: j.score, dur: dur };
+      var srUsed = !!(hwSrOK() && HWR.srOK && heardAny);
+      var rec = { blob: blob, url: url, mime: mime.replace(/;.*/, ''), heard: j.heard || (heard[0] || ''),
+                  ok: srUsed ? j.ok : null, score: j.score, dur: dur,
+                  src: srUsed ? 'sr' : '', note: '', aiPending: false, aiNote: '' };
+      HW.recs[key] = rec;
       hwPaintWords();
       hwPaintSum();
-      if (HW.recs[key].ok === false) hwSay('발음이 불명확해요 — 「' + (HW.recs[key].heard || '?') + '」 로 들렸습니다. 다시 녹음해 주세요.', 'err');
-      else if (HW.recs[key].ok === true) hwSay('좋아요! 「' + w.word + '」 로 잘 들렸습니다.', 'ok');
+      if (rec.ok === false) hwSay('발음이 불명확해요 — 「' + (rec.heard || '?') + '」 로 들렸습니다. 다시 녹음해 주세요.', 'err');
+      else if (rec.ok === true) hwSay('좋아요! 「' + w.word + '」 로 잘 들렸습니다.', 'ok');
       else hwSay('녹음했습니다 — ▶ 로 들어 보세요.');
+      /* v5.1 — Gemini(서버 경유)로 발음을 다시 판정한다. 키 없음·오류면 위 음성 인식 결과를 그대로 둔다. */
+      hwPronAi(key, w, rec);
     }, 700);
+  }
+
+  /* 녹음 Blob → 모노 16kHz 16bit WAV base64 (Gemini 가 받는 audio/wav 형식) */
+  function hwWavFromBlob(blob) {
+    return new Promise(function (resolve) {
+      try {
+        var AC = global.AudioContext || global.webkitAudioContext;
+        if (!AC) { resolve(null); return; }
+        var fr = new FileReader();
+        fr.onload = function () {
+          var ac = null;
+          try { ac = new AC(); } catch (e0) { resolve(null); return; }
+          var finished = false;
+          function done(audioBuf) {
+            if (finished) return;
+            finished = true;
+            try { ac.close(); } catch (e) { }
+            try {
+              if (!audioBuf || !audioBuf.length) { resolve(null); return; }
+              var sr0 = audioBuf.sampleRate, ch0 = audioBuf.numberOfChannels;
+              var chData = [];
+              for (var c = 0; c < ch0; c++) chData.push(audioBuf.getChannelData(c));
+              var target = 16000;
+              var ratio = sr0 / target;
+              var outLen = Math.max(1, Math.round(audioBuf.length / ratio));
+              var pcm = new Int16Array(outLen);
+              for (var i = 0; i < outLen; i++) {
+                var s0 = Math.min(audioBuf.length - 1, Math.floor(i * ratio));
+                var sum = 0;
+                for (var c2 = 0; c2 < ch0; c2++) sum += (chData[c2][s0] || 0);
+                var v = Math.max(-1, Math.min(1, sum / ch0));
+                pcm[i] = v < 0 ? v * 0x8000 : v * 0x7FFF;
+              }
+              var bytes = new Uint8Array(44 + pcm.length * 2);
+              var dv = new DataView(bytes.buffer);
+              function wrStr(o, str) { for (var k = 0; k < str.length; k++) bytes[o + k] = str.charCodeAt(k); }
+              wrStr(0, 'RIFF'); dv.setUint32(4, 36 + pcm.length * 2, true); wrStr(8, 'WAVE'); wrStr(12, 'fmt ');
+              dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+              dv.setUint32(24, target, true); dv.setUint32(28, target * 2, true);
+              dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
+              wrStr(36, 'data'); dv.setUint32(40, pcm.length * 2, true);
+              for (var q = 0; q < pcm.length; q++) dv.setInt16(44 + q * 2, pcm[q], true);
+              var binary = '', CH = 0x8000;
+              for (var b = 0; b < bytes.length; b += CH) {
+                binary += String.fromCharCode.apply(null, bytes.subarray(b, b + CH));
+              }
+              resolve(global.btoa(binary));
+            } catch (e1) { resolve(null); }
+          }
+          try {
+            var pr = ac.decodeAudioData(fr.result, done, function () { if (!finished) { finished = true; try { ac.close(); } catch (e) { } resolve(null); } });
+            if (pr && pr.then) pr.then(done, function () { if (!finished) { finished = true; try { ac.close(); } catch (e) { } resolve(null); } });
+          } catch (e2) { try { ac.close(); } catch (e3) { } resolve(null); }
+        };
+        fr.onerror = function () { resolve(null); };
+        fr.readAsArrayBuffer(blob);
+      } catch (e) { resolve(null); }
+    });
+  }
+
+  /* 단어 발음 Gemini 판정 — 서버(ewWbHwPronCheck)가 Gemini 에게 녹음과 단어를 보낸다.
+     available:false(키 없음)이면 기존 브라우저 음성 인식 결과를 건드리지 않는다. */
+  function hwPronAi(key, w, rec) {
+    if (!HW.student || !rec || !rec.blob) return;
+    rec.aiPending = true;
+    hwPaintWords();
+    hwWavFromBlob(rec.blob).then(function (b64) {
+      if (!b64) {
+        if (HW.recs[key] === rec) { rec.aiPending = false; rec.aiNote = ''; hwPaintWords(); }
+        return null;
+      }
+      return srv('ewWbHwPronCheck', {
+        studentId: HW.student.id, code: HW.code, word: w.word, mean: w.mean || '',
+        mime: 'audio/wav', b64: b64
+      });
+    }).then(function (r) {
+      if (r == null) return;
+      if (HW.recs[key] !== rec) return;   /* 그 사이 다시 녹음했으면 버린다 */
+      rec.aiPending = false;
+      if (r && r.ai && (r.ai.ok === true || r.ai.ok === false)) {
+        rec.ok = r.ai.ok;
+        rec.src = 'gemini';
+        rec.heard = r.ai.heard || rec.heard || '';
+        rec.note = r.ai.reason || '';
+        rec.score = rec.ok ? 1 : 0;
+        hwPaintWords(); hwPaintSum();
+        if (rec.ok === false) hwSay('발음이 불명확해요 — 「' + (rec.heard || '?') + '」 로 들렸습니다. 다시 녹음해 주세요.', 'err');
+        else hwSay('좋아요! 「' + w.word + '」 로 잘 들렸습니다.', 'ok');
+      } else {
+        /* AI 키 없음·오류 → 기존 음성 인식 결과(있으면) 그대로 두고 조용히 넘어간다 */
+        rec.aiNote = (r && r.available && r.message) ? r.message : '';
+        hwPaintWords();
+      }
+    }).catch(function (e) {
+      if (HW.recs[key] !== rec) return;
+      rec.aiPending = false;
+      rec.aiNote = '';
+      hwPaintWords();
+    });
   }
 
   function hwNorm(s) {
@@ -5681,7 +5999,8 @@ body.ew-hwbody{background:#eef4fb}
     var days = hwSelDays();
     var book = hwBook();
     var words = recs.map(function (r) {
-      return { w: r.word, unit: r.unit || '', ok: r.ok, heard: r.heard || '', score: r.score == null ? '' : r.score, dur: r.rec.dur || 0 };
+      return { w: r.word, unit: r.unit || '', ok: r.ok, heard: r.heard || '', score: r.score == null ? '' : r.score, dur: r.rec.dur || 0,
+               src: r.rec.src || '', note: r.rec.note || (r.rec.aiNote || '') };
     });
     function say(msg) { hwSay(msg); if (HWE.bGo) HWE.bGo.textContent = msg; }
     say('숙제 제출을 준비하는 중…');
@@ -5709,10 +6028,14 @@ body.ew-hwbody{background:#eef4fb}
       return chain;
     }).then(function () {
       say('숙제를 마무리하는 중…');
+      var photoAi = HW.photos.map(function (p) {
+        return { ok: (p.ai && (p.ai.ok === true || p.ai.ok === false)) ? p.ai.ok : null,
+                 reason: (p.ai && p.ai.reason) ? String(p.ai.reason).slice(0, 120) : '' };
+      });
       return srv('ewWbHwFinish', {
         studentId: HW.student.id, code: HW.code, submitId: HW.submitId,
         book: book ? book.title : '', bookId: HW.vocabId, day: days.join(','),
-        photos: HW.photos.length, audios: recs.length, words: words
+        photos: HW.photos.length, audios: recs.length, words: words, photoAi: photoAi
       });
     }).then(function (r) {
       HW.busy = false;
