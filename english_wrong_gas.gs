@@ -17,6 +17,12 @@
  *                      ②테스트 계정 판별에 재원상태 「테스트」 포함(STTEST02 로그인), 서버 at 시각 KST 보정(ewAtStr_)
  *                      ③Gemini Flash-Lite(latest) 판정 — 공책 사진의 오늘 단어 범위 확인 · 단어 발음 판정
  *                        (API 키는 스크립트 속성 GEMINI_API_KEY 에서만 읽는다. 키가 없으면 기존 방식으로 조용히 넘어간다)
+ * 2026-12-17 · v5.2.1 — 발음 판정(ewWbHwPronCheck)을 원어민 채점자 수준으로 엄격화
+ *                      ①끝소리(-l·-r·-f·-v·-t·-d·-p·-b·-k·-g·-s·-th)·음절·강세 빠지면 ok=false
+ *                      ②한국어식 뭉갠 발음 · 비슷한 다른 단어로 읽기 = ok=false, 확신 없으면 false
+ *                      ③모델이 통과시켜도 들린 말이 목표 단어와 철자 유사도 0.7 미만이면 서버에서 false(ewPronSim_)
+ *                      ④reason 에 고칠 점을 한국어 짧게 적게 한다(학생 화면에 그대로 보임)
+ *                      ⑤ EW.VERSION 은 english-wrong.html 과 맞추기 위해 v5.2 그대로 둔다(응답의 rule='strict-v1' 로 확인)
  *
  * 수학 오답함(WINNERS_수학오답함.gs 계열)과 같은 방식으로 맞춘다.
  *  · 화면은 google.script.run(정적 호스팅에서는 bridge.js)으로 아래 함수를 부른다.
@@ -88,6 +94,8 @@ var EW = {
      키는 공개 저장소·코드에 적지 않고 스크립트 속성 GEMINI_API_KEY 에서만 읽는다. */
   GEMINI_MODEL: 'gemini-flash-lite-latest',
   GEMINI_PROP: 'GEMINI_API_KEY',
+  /* v5.2.1 — 발음 판정 규칙 표시(엄격 채점). 응답의 rule 값으로 배포본을 확인할 수 있다. */
+  PRON_RULE: 'strict-v1',
   GEMINI_ENDPOINT: 'https://generativelanguage.googleapis.com/v1beta/models/',
   GEMINI_PHOTO_MAX_B64: 2400000,   /* 사진 확인 요청 1장 상한(약 1.8MB 원본) */
   GEMINI_AUDIO_MAX_B64: 2400000    /* 발음 확인 요청 1개 상한 */
@@ -3567,7 +3575,27 @@ function ewWbHwPhotoCheck(a) {
   return ewOk_({ available: true, ai: { ok: okV, found: found, reason: reason }, message: msg });
 }
 
-/** 단어 발음 판정 — 학생 확인 후 녹음(audio/wav 등)과 목표 단어를 Gemini 에게 보낸다. */
+/** v5.2.1 — 들린 말과 목표 단어의 철자 유사도(0~1). 한글·빈 값처럼 비교할 수 없으면 -1.
+ *  모델이 통과시켜도 "다른 단어로 읽은" 경우를 서버에서 한 번 더 거르는 데 쓴다. */
+function ewPronSim_(heard, word) {
+  function nrm(s) { return String(s == null ? '' : s).toLowerCase().replace(/[^a-z]/g, ''); }
+  var x = nrm(heard), y = nrm(word);
+  if (!x || !y) return -1;
+  var m = x.length, n = y.length, i, j;
+  var prev = [], cur = [];
+  for (j = 0; j <= n; j++) prev[j] = j;
+  for (i = 1; i <= m; i++) {
+    cur[0] = i;
+    for (j = 1; j <= n; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x.charAt(i - 1) === y.charAt(j - 1) ? 0 : 1));
+    }
+    prev = cur.slice();
+  }
+  return 1 - prev[n] / Math.max(m, n);
+}
+
+/** 단어 발음 판정 — 학생 확인 후 녹음(audio/wav 등)과 목표 단어를 Gemini 에게 보낸다.
+ *  v5.2.1 — 채점 기준을 원어민 발음 채점자 수준으로 엄격화(끝소리·음절 누락·다른 단어 = 불통과). */
 function ewWbHwPronCheck(a) {
   a = a || {};
   ewHwStudent_(a);
@@ -3583,16 +3611,24 @@ function ewWbHwPronCheck(a) {
                    message: 'AI 발음 확인이 설정되지 않았습니다.' });
   }
   var mean = ewNorm_(a.mean);
-  var prompt = '너는 영어 단어 발음 채점 도우미다.\n'
+  var prompt = '너는 영어 원어민(미국식) 발음을 아주 엄격하게 채점하는 채점자다.\n'
+    + '한국 학원 학생이 단어 하나를 소리 내어 읽은 짧은 녹음이 첨부되어 있다. 이 학생이 목표 단어를 정확히 발음했는지만 본다.\n'
     + '목표 단어: "' + word + '"' + (mean ? ' (뜻: ' + mean + ')' : '') + '\n'
-    + '첨부된 짧은 녹음은 학생이 이 단어를 영어로 읽은 것이다. 발음이 목표 단어로 알아들을 수 있는 수준인지 판단하라.\n'
-    + '규칙:\n'
-    + '- 목표 단어로 알아들을 수 있으면 ok=true.\n'
-    + '- 전혀 다른 단어로 읽었거나 소리가 거의 들리지 않으면 ok=false.\n'
-    + '- 사소한 억양·발음 차이는 ok=true 로 본다.\n'
-    + '- 판단이 어려우면 ok=null.\n'
+    + '채점 절차:\n'
+    + '1) 먼저 녹음에서 실제로 들린 소리를 보정하지 말고 그대로 적어라 → heard.\n'
+    + '2) 목표 단어의 모든 음절과 핵심 자음·모음이 빠짐없이 정확한지 확인하라. 특히 어말 자음(끝소리) -l, -r, -f, -v, -t, -d, -p, -b, -k, -g, -s, -th, -m, -n, -ng 를 끝까지 발음했는지 본다.\n'
+    + '3) 아래 경우는 반드시 ok=false 다.\n'
+    + '   - 끝소리를 빼먹은 경우: careful 을 "케어푸"처럼 -l 없이 읽음, apple 의 -le 를 뭉갬\n'
+    + '   - 한국어식으로 뭉개거나 자음을 다른 소리로 바꾼 경우(r↔l, f↔p, v↔b, th↔ㅅ·ㄸ, z↔ㅈ)\n'
+    + '   - 음절이 빠지거나 붙은 경우, 강세 위치가 완전히 틀린 경우\n'
+    + '   - 비슷하지만 다른 단어로 읽은 경우(예: walk→work, full→pool, careful→capable)\n'
+    + '   - 뜻은 맞아도 목표 단어가 아닌 말을 한 경우\n'
+    + '4) 원어민이나 영어 교사가 들어도 "이 단어를 정확히 발음했다"고 인정할 수준일 때만 ok=true 다. 핵심 소리가 하나라도 틀렸거나 빠졌으면 ok=false. 확신이 서지 않으면 ok=false 로 판정하라(관대하게 넘기지 말 것).\n'
+    + '5) 억양·말 속도만의 차이는 감점하지 않는다(음소가 정확하면 통과).\n'
+    + '6) 소리가 거의 들리지 않거나 무음이면 ok=null 로 하고 reason 에 다시 녹음하라고 적어라.\n'
+    + '7) ok=false 일 때 reason 에는 학생이 무엇을 고쳐야 하는지 한국어로 짧고 구체적으로 적어라(예: "끝소리 l 발음이 빠졌어요", "f 를 p 로 발음했어요"). 40자 이내.\n'
     + '반드시 아래 JSON 형식으로만 답하라(다른 말 금지):\n'
-    + '{"ok": true 또는 false 또는 null, "heard": "들린 영어 단어", "reason": "한국어로 짧게(40자 이내)"}';
+    + '{"ok": true 또는 false 또는 null, "heard": "들린 영어 단어(보정 없이)", "reason": "한국어로 짧게(40자 이내)"}';
   var r = ewGeminiCall_([{ text: prompt }, { inline_data: { mime_type: mime, data: b64 } }]);
   if (!r.ok) {
     return ewOk_({ available: true, ai: { ok: null, heard: '', reason: '' }, message: r.error || 'AI 발음을 확인하지 못했습니다.' });
@@ -3601,10 +3637,19 @@ function ewWbHwPronCheck(a) {
   var okV = ewTriBool_(jj.ok);
   var heard = ewNorm_(jj.heard).slice(0, 60);
   var reason = ewNorm_(jj.reason).slice(0, 120);
-  var msg = okV === true ? '발음이 잘 들립니다.'
-    : (okV === false ? '발음이 불명확해요 — 다시 녹음해 주세요.'
-      : (reason || '발음을 판단하지 못했습니다.'));
-  return ewOk_({ available: true, ai: { ok: okV, heard: heard, reason: reason }, message: msg });
+  /* v5.2.1 — 모델이 통과시켰어도 들린 말이 목표 단어와 확실히 다르면(철자 유사도 0.7 미만) 통과시키지 않는다 */
+  var sim = ewPronSim_(heard, word);
+  var flipped = false;
+  if (okV === true && sim >= 0 && sim < 0.7) {
+    okV = false;
+    flipped = true;
+    reason = ('"' + heard + '" 로 들렸어요 — ' + (reason || '단어를 다시 확인하고 녹음해 주세요')).slice(0, 120);
+  }
+  var msg = okV === true ? '발음이 정확합니다.'
+    : (okV === false ? ('발음이 정확하지 않아요 — ' + (reason || '다시 녹음해 주세요'))
+      : (reason ? (reason + ' — 다시 녹음해 주세요.') : '발음을 판단하지 못했습니다 — 다시 녹음해 주세요.'));
+  return ewOk_({ available: true, rule: EW.PRON_RULE,
+                 ai: { ok: okV, heard: heard, reason: reason, sim: sim, flipped: flipped }, message: msg });
 }
 
 /* ── ⑤ 폰에서 학원 프린터로 — PDF 올리기 ────────────────────────── */
