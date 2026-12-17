@@ -156,6 +156,9 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .wb-qk .wb-qk-help{flex:0 0 auto;font-size:11.5px;font-weight:800;color:#7b8fa4}
 .wb-qk .wb-btn2{min-height:44px;padding:0 12px;font-weight:900}
 .wb-chip.qk.on{background:#b45309;border-color:#b45309;color:#fff}
+/* 2026-12-17 — 목록 카드의 [⚡ 빠른 채점] 버튼(눈에 띄게) */
+.wb-btn2.qk{background:#b45309;border-color:#b45309;color:#fff;font-weight:900}
+.wb-btn2.qk:active{filter:brightness(.94)}
 /* 빠른정답 쪽 번호를 누르면 그 줄로 이동 + 잠깐 노란 표시 */
 .wb-mr.flash{background:#fff6cf !important;box-shadow:inset 0 0 0 2px #eab308;transition:background .25s}
 .wb-pg{flex:0 0 64px;font-weight:900;font-size:17px;color:#123a63;display:flex;
@@ -5879,6 +5882,13 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       var bScore = btn('wb-btn2', p.status === '채점완료' ? 'O/X 고치기' : 'O/X 채점');
       bScore.onclick = function () { hyOpenScore(p.card); };
       bar.appendChild(bScore);
+      /* 2026-12-17 (지희 님 지시) — [⚡ 빠른 채점]을 [↗ 새 탭에서 크게] 바로 앞에 둔다.
+         누르면 이 문제지의 채점 판이 「틀린 번호만 입력」 모드로 바로 열린다
+         (미제출·기입대기·O·X 저장됨 어느 줄에서나 같은 자리에 보인다). */
+      var bQk = btn('wb-btn2 qk', '⚡ 빠른 채점');
+      bQk.title = '틀린 번호만 입력해 정오답을 한 번에 기입합니다(예: 3,7,12 · 1-5 · 빈칸 = 모두 맞음).';
+      bQk.onclick = function () { hyOpenScore(p.card, { quick: true }); };
+      bar.appendChild(bQk);
       var bBig = btn('wb-btn2 ghost', '↗ 새 탭에서 크게');
       bBig.onclick = function () { hyOpenPage(p); };
       bar.appendChild(bBig);
@@ -6089,13 +6099,16 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       tabAdd(k, hyTabLabel(p), href);
       if (openNamed(href, k)) hySay(p.student + ' · ' + p.title + ' — 새 탭에서 열었습니다. (탭 이름 = 학생 이름 · 배부일 · 단원)');
     }
-    function hyOpenScore(card) {
+    /* openOpt.quick = true 면 채점 판을 「틀린 번호」 입력 모드로 연다 (2026-12-17) */
+    function hyOpenScore(card, openOpt) {
+      openOpt = openOpt || {};
       hyScoreHost.innerHTML = '';
       hyScoreHost.appendChild(el('div', 'wb-status', '문제지 불러오는 중…'));
       srv('w62HyPaper', { pin: pinArg(), admin: S.admin, card: card }).then(function (r) {
         hyMergeDue(r.paper, hyFindPaper(card));
         hyScoreHost.innerHTML = '';
         var api = hyBuildScoring(r.paper, r.questions, {
+          quick: !!openOpt.quick,
           onSaved: function () { hyLoad(true); },
           onDone: function () { hyLoad(true); },
           onSkip: function () { hyLoad(true); }
@@ -6284,6 +6297,71 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       var row = el('div', 'wb-mr');
       row.style.borderBottom = '0';
       row.style.padding = '10px 2px';
+      /* 2026-12-17 (지희 님 지시) — ⚡ 빠른 채점 줄
+         목록 카드의 [⚡ 빠른 채점]으로 열면 문항 버튼 대신 「틀린 번호」 입력칸 하나로
+         정오답만 기입한다. "3,7,12" "1-5" "3번 7번" 모두 읽고, 빈칸이면 모두 ○.
+         저장은 그대로 [O/X 저장] 한 번(같은 저장 통로)이라 안전하다. */
+      var qkNos = questions.map(function (q, i) { return String(q.seq || (i + 1)); });
+      var qkBar = el('div', 'wb-mr wb-quick');
+      qkBar.style.borderBottom = '0';
+      qkBar.style.padding = '6px 2px 8px';
+      var qkChip = btn('wb-chip qk' + (opt.quick ? ' on' : ''), '⚡ 빠른채점');
+      qkChip.title = '켜 두면 이 문제지의 「틀린 번호」만 입력해 정오답을 한 번에 기입합니다.';
+      var qkBox = el('div', 'wb-qk');
+      var qkIn = document.createElement('input');
+      qkIn.type = 'text';
+      qkIn.inputMode = 'numeric';
+      qkIn.className = 'wb-num wb-qkin';
+      qkIn.placeholder = '틀린 번호 (예: 3,7,12)';
+      qkIn.setAttribute('aria-label', paper.student + ' 틀린 번호');
+      var qkAllO = btn('wb-btn2', '모두 ○');
+      var qkCnt = el('span', 'wb-qk-help', '');
+      qkBox.appendChild(qkIn);
+      qkBox.appendChild(el('span', 'wb-qk-help', '빈칸 = 모두 ○'));
+      qkBox.appendChild(qkAllO);
+      qkBox.appendChild(qkCnt);
+      qkBar.appendChild(qkChip);
+      qkBar.appendChild(qkBox);
+      card.appendChild(qkBar);
+      var quick = !!opt.quick;
+      function qkXList() {
+        var out = [];
+        questions.forEach(function (q, i) { if (marks[i] === 'x') out.push(String(q.seq || (i + 1))); });
+        return out;
+      }
+      function qkPaint() {
+        var n = 0;
+        questions.forEach(function (q, i) { if (marks[i] === 'x') n++; });
+        qkCnt.textContent = n ? '틀린 ' + n + '/' + questions.length + '문항' : '모두 맞음 ' + questions.length + '문항';
+        qkIn.classList.toggle('warn', n > 0);
+        qkIn.classList.toggle('ok', !n);
+      }
+      function qkApply(txt) {
+        var want = qkParse(String(txt || '').replace(/번/g, ' '), qkNos);
+        questions.forEach(function (q, i) {
+          var no = String(q.seq || (i + 1));
+          marks[i] = want[no] ? 'x' : 'o';
+          paintMark(i);
+        });
+        qkPaint();
+      }
+      function qkShowOn() {
+        qkChip.classList.toggle('on', quick);
+        qkBox.classList.toggle('hide', !quick);
+        list.classList.toggle('hide', quick);
+        if (quick) { qkIn.value = qkXList().join(','); }
+        qkPaint();
+      }
+      qkIn.oninput = function () { qkApply(qkIn.value); };
+      qkIn.onkeydown = function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); qkApply(qkIn.value); } };
+      qkAllO.onclick = function () { qkIn.value = ''; qkApply(''); try { qkIn.focus(); } catch (e) { } };
+      qkChip.onclick = function () {
+        quick = !quick;
+        qkShowOn();
+        if (quick) { try { qkIn.focus(); } catch (e) { } }
+        say(quick ? '⚡ 빠른 채점 — 틀린 번호만 넣고 [O/X 저장]을 누르세요. (빈칸 = 모두 ○)'
+                  : '빠른 채점을 껐습니다 — 문항 버튼으로 돌아갑니다.');
+      };
       /* 2026-12-02 (피드백 ①): 이 판이 어떻게 채워져 있는지 한 줄로 알려 준다 */
       var oxNote = el('div', 'wb-note');
       oxNote.textContent = hasSavedOx
@@ -6320,6 +6398,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       questions.forEach(function (q, idx) { paintMark(idx); });
       row.appendChild(list);
       card.appendChild(row);
+      qkShowOn();
 
       /* 문제·정답 이미지 (접어 둠) */
       var imgBox = el('div');
