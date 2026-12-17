@@ -197,6 +197,9 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 .wb-mx .wb-empty{grid-column:1 / -1}
 
 /* 카드(코멘트·출제·배정·원장) */
+/* 2026-12-18 (지희 님 지시) — 빠른 채점 판의 「빠른정답」은 아래쪽에 작게·접어서 */
+.wb-ansbox{margin-top:4px}
+.wb-ansbox .wb-anschip{font-size:11.5px !important;padding:2px 7px !important;min-height:0 !important;opacity:.9}
 .wb-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:13px 15px;margin-top:8px}
 .wb-h2{font-size:14.5px;font-weight:900;color:var(--navy);margin:0 0 9px;display:flex;align-items:center;gap:8px}
 .wb-h2 .tag{font-size:11px;font-weight:800;background:var(--teal2);color:#1d7d70;border-radius:20px;padding:2px 8px}
@@ -2971,6 +2974,21 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         box.appendChild(chip);
       });
       if (!(nosArr || p.nos).length) box.appendChild(el('span', 'wb-note', '문항 정보가 없습니다'));
+      /* 2026-12-18 (지희 님 지시) — ⚡ 빠른채점 중에는 정답을 위에 펼쳐 두지 않는다.
+         틀린 번호만 넣어 빠르게 넘기는 화면이라, 정답은 「정답 N개 보기」를 눌렀을 때만 보여 준다. */
+      if (W.quickMode) {
+        var total = (nosArr || p.nos).length;
+        var tg = btn('wb-mini', '정답 ' + total + '개 보기');
+        tg.setAttribute('data-k', 'qk-ansbtn');
+        tg.style.cssText = 'font-size:11px;padding:1px 7px;opacity:.85;margin-left:4px';
+        box.classList.add('hide');
+        tg.onclick = function () {
+          var willOpen = box.classList.contains('hide');
+          box.classList.toggle('hide', !willOpen);
+          tg.textContent = willOpen ? '정답 접기' : ('정답 ' + total + '개 보기');
+        };
+        line.appendChild(tg);
+      }
       line.appendChild(box);
       return line;
     }
@@ -3773,7 +3791,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     var cPick = newPicker({
       book: false,
       hint: '학년 → 학생을 눌러 주세요.',
-      onStudent: function (s) { C.student = s; cLoad(s); }
+      onStudent: function (s) { C.student = s; cLoad(s); cMountBox(); }
     });
     cCard.appendChild(cPick.wrap);
     var cRow = el('div', 'wb-row');
@@ -3788,19 +3806,14 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     cDateWrap.appendChild(cDate);
     cRow.appendChild(cDateWrap);
     cCard.appendChild(cRow);
-    var cText = document.createElement('textarea');
-    cText.className = 'wb-ta';
-    cText.placeholder = '숙제 태도·틀린 부분·다음 시간 준비 등 (학생·날짜별로 저장됩니다)';
-    cText.style.marginTop = '8px';
-    cCard.appendChild(cText);
-    var cBar = el('div', 'wb-bar-b');
-    var cSave = btn('wb-btn2', '코멘트 저장');
-    var cCount = el('span', 'wb-count', '');
-    cBar.appendChild(cSave);
-    cBar.appendChild(cCount);
-    cCard.appendChild(cBar);
-    var cMsg = el('div', 'wb-note hide');
-    cCard.appendChild(cMsg);
+    /* 2026-12-18 (지희 님 지시) — ② 코멘트 탭도 ⑥ 하와이매쓰 채점·① 숙제오답과 **같은 코멘트 상자**를 쓴다.
+       저장되는 곳이 하나(시트 「WINNERS_수학코멘트_v1」 · 학생+날짜 한 줄)라서,
+       어느 화면에서 쓰든 다른 화면에서 그대로 보이고 금요일 알자 주간 문자에도 함께 들어간다. */
+    cCard.appendChild(el('div', 'wb-note',
+      '⑥ 하와이매쓰 채점·① 숙제오답의 「선생님 코멘트」와 같은 곳에 저장됩니다. 어디서 쓰든 서로 그대로 보이고, 금요일 알자 주간 문자에도 함께 들어갑니다.'));
+    var cBoxHost = el('div');
+    cBoxHost.setAttribute('data-k', 'cm-box');
+    cCard.appendChild(cBoxHost);
     cHost.appendChild(cCard);
 
     var cListCard = el('div', 'wb-card');
@@ -3809,28 +3822,20 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     cListCard.appendChild(cList);
     cHost.appendChild(cListCard);
 
-    cText.oninput = function () { cCount.textContent = cText.value.length + '자'; };
-    cSave.onclick = function () {
-      if (!C.student) { cMsg.textContent = '학생을 먼저 골라 주세요.'; cMsg.className = 'wb-note err'; cMsg.classList.remove('hide'); return; }
-      var text = cText.value.trim();
-      if (!text) { cMsg.textContent = '코멘트를 적어 주세요.'; cMsg.className = 'wb-note err'; cMsg.classList.remove('hide'); return; }
-      cSave.disabled = true;
-      srv('w62WbCommentSave', {
-        pin: pinArg(), admin: S.admin, studentId: C.student.id, date: cDate.value || S.today, text: text
-      }).then(function (r) {
-        cSave.disabled = false;
-        cText.value = ''; cCount.textContent = '';
-        cMsg.textContent = r.message;
-        cMsg.className = 'wb-note ok';
-        cMsg.classList.remove('hide');
-        cLoad(C.student);
-      }).catch(function (e) {
-        cSave.disabled = false;
-        cMsg.textContent = e.message;
-        cMsg.className = 'wb-note err';
-        cMsg.classList.remove('hide');
+    function cMountBox() {
+      cBoxHost.innerHTML = '';
+      if (!C.student) {
+        cBoxHost.appendChild(el('div', 'wb-status', '학생을 고르면 그 날의 코멘트를 쓰고 고칠 수 있습니다.'));
+        return;
+      }
+      var box = commentBox({
+        studentId: C.student.id, name: C.student.name, date: cDate.value || S.today,
+        onSaved: function () { cLoad(C.student); }
       });
-    };
+      cBoxHost.appendChild(box.el);
+    }
+    cDate.onchange = function () { cLoad(C.student); cMountBox(); };
+    cMountBox();
     function cLoad(stu) {
       if (!stu) {
         cList.innerHTML = '';
@@ -3848,7 +3853,15 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
             head.appendChild(el('b', '', String(x.date || '').slice(0, 10)));
             head.appendChild(el('span', 'mut', ' · ' + (x.teacher || '') + ' · ' + String(x.at || '').slice(0, 16)));
             it.appendChild(head);
-            it.appendChild(el('div', 'txt', x.text || ''));
+            /* 태그는 칩으로, 직접 쓴 글은 그대로 — ⑥·①에서 붙인 태그도 여기서 보인다 */
+            var tags = x.tags || [];
+            if (tags.length) {
+              var tr = el('div', 'wb-chips');
+              tr.style.margin = '4px 0';
+              tags.forEach(function (t) { var c = el('span', 'wb-chip on', t); c.style.pointerEvents = 'none'; tr.appendChild(c); });
+              it.appendChild(tr);
+            }
+            if (x.note || (!tags.length && x.text)) it.appendChild(el('div', 'txt', x.note || x.text || ''));
             cList.appendChild(it);
           });
         }).catch(function (e) {
@@ -6176,6 +6189,14 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       m[cmtKey(sid, date)] = v;
       store(LS_CMT, m);
     }
+    /* 2026-12-18 — 코멘트 상자는 화면 여러 곳(① 숙제오답 · ② 코멘트 탭 · ⑥ 하와이매쓰 채점)에 있다.
+       한 곳에서 저장하면 같은 학생·날짜의 다른 상자도 서버에서 다시 읽어 맞춘다(어디서 쓰든 서로 보이게). */
+    var CMT_LIVE = [];
+    function cmtNotify(sid, date) {
+      var k = cmtKey(sid, date);
+      CMT_LIVE = CMT_LIVE.filter(function (x) { return x.el && x.el.isConnected; });
+      CMT_LIVE.forEach(function (x) { if (x.key === k) { try { x.reload(); } catch (e) { } } });
+    }
     function commentBox(opt) {
       opt = opt || {};
       var sid = String(opt.studentId || opt.name || '');
@@ -6229,6 +6250,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
           date: date, tags: tags, note: st.note, teacher: (S.teacher && S.teacher.name) || ''
         }).then(function (r) {
           say((r && r.message) || '코멘트를 저장했습니다.', 'ok');
+          cmtNotify(sid, date);
+          if (opt.onSaved) { try { opt.onSaved(r); } catch (e) { } }
         }).catch(function (e) {
           say('서버에 저장하지 못했습니다 — 이 기기에 보관했습니다. 적용 후 [저장]을 한 번 더 눌러 주세요.', 'err');
         });
@@ -6244,7 +6267,10 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         }).catch(function () { });
       }
       reload();
-      return { el: box, reload: reload, get: function () { return { tags: Object.keys(st.tags), note: st.note }; } };
+      var api = { el: box, reload: reload, get: function () { return { tags: Object.keys(st.tags), note: st.note }; } };
+      CMT_LIVE = CMT_LIVE.filter(function (x) { return x.el && x.el.isConnected; });
+      CMT_LIVE.push({ key: cmtKey(sid, date), el: box, reload: reload });
+      return api;
     }
 
     /* 문제지 한 장 — 문항 O/X 판 (패널 안 / 새 탭 공용) */
@@ -6286,14 +6312,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         return hasSavedOx ? '' : 'o';
       });
 
-      var ansLine = el('div', 'wb-note');
-      ansLine.appendChild(el('b', '', '빠른정답'));
-      var ansGrid = el('div');
-      ansGrid.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start;margin-top:6px';
-      questions.forEach(function (q) { ansGrid.appendChild(hyAnsChip(q, paper)); });
-      ansLine.appendChild(ansGrid);
-      card.appendChild(ansLine);
-
+      /* 2026-12-18 (지희 님 지시) — 답지는 위에 두지 않는다. 위에는 번호·O/X 버튼만 두고,
+         빠른정답은 아래쪽에 작게 접어 둔다(빠른 체크 목적). 아래 「빠른정답」 상자에서 만든다. */
       var row = el('div', 'wb-mr');
       row.style.borderBottom = '0';
       row.style.padding = '10px 2px';
@@ -6322,7 +6342,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       qkBox.appendChild(qkCnt);
       qkBar.appendChild(qkChip);
       qkBar.appendChild(qkBox);
-      card.appendChild(qkBar);
+      /* 위에는 번호·O/X 버튼을 먼저, 「틀린 번호」 줄은 그 아래에 (2026-12-18) */
       var quick = !!opt.quick;
       function qkXList() {
         var out = [];
@@ -6348,7 +6368,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       function qkShowOn() {
         qkChip.classList.toggle('on', quick);
         qkBox.classList.toggle('hide', !quick);
-        list.classList.toggle('hide', quick);
+        /* 2026-12-18 — 빠른채점을 켜도 번호·O/X 버튼은 그대로 두고, 「틀린 번호」 줄은 보조로만 둔다 */
         if (quick) { qkIn.value = qkXList().join(','); }
         qkPaint();
       }
@@ -6398,6 +6418,31 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       questions.forEach(function (q, idx) { paintMark(idx); });
       row.appendChild(list);
       card.appendChild(row);
+      /* 「틀린 번호」 줄 — 번호·O/X 버튼 아래에 둔다(위는 번호·O/X만 보이게) */
+      card.appendChild(qkBar);
+
+      /* ── 빠른정답 (아래쪽 · 작게 · 기본은 접힘, 2026-12-18 지희 님 지시) ─────────
+         예전에는 이 답지 칩이 O/X 버튼 **위**에 있어 채점할 때 답이 먼저 보였다.
+         이제는 번호·O/X 버튼만 위에 두고, 답지는 필요할 때만 아래에서 펼친다. */
+      var ansBox = el('div', 'wb-ansbox');
+      var ansLine = el('div', 'wb-note hide');
+      ansLine.setAttribute('data-k', 'hy-qk-ans');
+      ansLine.appendChild(el('b', '', '빠른정답'));
+      var ansGrid = el('div');
+      ansGrid.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;align-items:flex-start;margin-top:4px';
+      questions.forEach(function (q) { ansGrid.appendChild(hyAnsChip(q, paper)); });
+      ansLine.appendChild(ansGrid);
+      var ansToggle = btn('wb-mini', '🔍 빠른정답 보기 (' + questions.length + ')');
+      ansToggle.setAttribute('data-k', 'hy-qk-ansbtn');
+      ansToggle.style.cssText = 'font-size:11.5px;padding:3px 9px;opacity:.88';
+      ansToggle.onclick = function () {
+        var willOpen = ansLine.classList.contains('hide');
+        ansLine.classList.toggle('hide', !willOpen);
+        ansToggle.textContent = willOpen ? '빠른정답 접기' : '🔍 빠른정답 보기 (' + questions.length + ')';
+      };
+      ansBox.appendChild(ansToggle);
+      ansBox.appendChild(ansLine);
+      card.appendChild(ansBox);
       qkShowOn();
 
       /* 문제·정답 이미지 (접어 둠) */
