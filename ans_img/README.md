@@ -69,3 +69,9 @@
 4. `ans-img-test.html`에서 그 쪽·문항을 넣어 실제로 뜨는지 확인
 
 이 폴더는 rhew-jh/winners 저장소에 그대로 배포되므로 학생 얼굴·이름이 찍힌 사진은 넣지 않습니다(답 그림만).
+
+## 4. 영어 — 수능독해 FLOW 답지 그림 (2026-12-18)
+
+`ans_img/suneung_lv1/` · `ans_img/suneung_lv2/` · `ans_img/suneung_lv3/` 에 **158장**(lv1 48 · lv2 55 · lv3 55)을 두었습니다.
+수학과 달리 manifest 를 쓰지 않고, 시트 `영어_교재데이터` 의 `answerImage` 값(`ans_img/suneung_lvN/aNNN.jpg`)을 그대로 불러옵니다.
+411행의 `answerImage` 가 가리키는 158개 경로와 파일 158장이 정확히 일치합니다(남는 파일 0).
