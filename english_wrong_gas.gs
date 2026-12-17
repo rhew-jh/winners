@@ -2535,9 +2535,13 @@ function ewWbVocabSave(a) {
       var fwd = ewVocabForward_(exec, b2, t.name, a.wtoken);
       if (fwd && fwd.ok !== false && (fwd['저장'] || fwd.notice || fwd['안내'])) {
         var nn = fwd['안내'] || {};
+        /* v5.4 — 영어 QR 앱이 그 날 안내 줄을 만들었을 수 있으니, 그 줄에 코멘트가 빠져 있으면 채운다.
+           (이미 들어 있으면 ewNoticeComment_ 가 아무것도 바꾸지 않는다) */
+        var ntF = null;
+        try { ntF = ewCommentNoticeSync_(b.studentId, b.date, '', effComment, t.name); } catch (eNF) { ntF = null; }
         return ewOk_({
           경로: 'WAE3T', 저장: fwd['저장'] || {}, 안내: nn, 안내문: fwd['안내문'] || '',
-          간이: false, '코멘트': effComment, message: ewVocabMsg_(b2, nn)
+          간이: false, '코멘트': effComment, 안내문조정: ntF, message: ewVocabMsg_(b2, nn)
         });
       }
       fwdErr = (fwd && fwd.error) || '영어 QR 앱이 저장 결과를 돌려주지 않았습니다.';
