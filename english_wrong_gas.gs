@@ -3951,6 +3951,9 @@ function ewWbHwPronCheck(a) {
     }
   }
 
+  /* 학생 화면은 ai.heard 를 「…로 들렸습니다」로 보여 준다 — 규칙으로 떨어뜨린 경우엔 짐작한 단어 대신
+     실제로 받아쓴 소리(phon)를 보여 줘야 무엇이 문제인지 보인다. */
+  if (okV === false && stage === 'blind') heard = phon || guess || heard;
   var msg = okV === true ? '발음이 정확합니다.'
     : (okV === false ? ('발음이 정확하지 않아요 — ' + (reason || '다시 녹음해 주세요'))
       : (reason ? (reason + ' — 다시 녹음해 주세요.') : '발음을 판단하지 못했습니다 — 다시 녹음해 주세요.'));
