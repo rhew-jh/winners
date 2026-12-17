@@ -22,7 +22,7 @@
  *                      ②한국어식 뭉갠 발음 · 비슷한 다른 단어로 읽기 = ok=false, 확신 없으면 false
  *                      ③모델이 통과시켜도 들린 말이 목표 단어와 철자 유사도 0.7 미만이면 서버에서 false(ewPronSim_)
  *                      ④reason 에 고칠 점을 한국어 짧게 적게 한다(학생 화면에 그대로 보임)
- *                      ⑤ EW.VERSION 은 english-wrong.html 과 맞추기 위해 v5.2 그대로 둔다(응답의 rule='strict-v1' 로 확인)
+ *                      ⑤ EW.VERSION 을 2026-12-17.v5.2.1 로 표시 — /exec 응답의 version 으로 새 파일이 배포됐는지 확인할 수 있다(화면은 버전을 비교하지 않는다)
  *
  * 수학 오답함(WINNERS_수학오답함.gs 계열)과 같은 방식으로 맞춘다.
  *  · 화면은 google.script.run(정적 호스팅에서는 bridge.js)으로 아래 함수를 부른다.
@@ -40,7 +40,7 @@
  */
 
 var EW = {
-  VERSION: '2026-12-16.v5.2',
+  VERSION: '2026-12-17.v5.2.1',
   SHEET_BOOK: '영어_교재데이터',
   SHEET_SCORE: '영어_채점기록',
   SHEET_RETEST: '영어_재출제',
