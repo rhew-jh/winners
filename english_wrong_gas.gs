@@ -1494,6 +1494,60 @@ function ewCommentNoticeSync_(sid, date, oldText, newText, teacherName) {
   }
 }
 
+/* ── v5.4 · 1회용: 예전에 안내문에만 남아 있는 코멘트를 영어_코멘트로 옮긴다 ─────────
+   · v5.4 전에는 단어시험 코멘트가 안내문 글에만 들어가고 코멘트 시트에는 남지 않았다.
+     그래서 ③ 코멘트·⑥ 칸에서 지난 날짜를 보면 그 문구가 보이지 않는다.
+   · 안내문에서 따옴표 한 줄("...")을 코멘트로 보고, 그 학생·날짜 줄이 아직 없을 때만 넣는다.
+   · ewBackfillCommentsFromNotice()       = 미리보기(아무것도 쓰지 않는다)
+   · ewBackfillCommentsFromNoticeApply()  = 실제로 넣는다(한 번만)
+   두 함수는 HTTP 로 열지 않는다(EW_API 에 없음) — 편집기에서 직접 실행한다. */
+function ewNoticeQuote_(text) {
+  var lines = String(text == null ? '' : text).split('\n');
+  for (var i = lines.length - 1; i >= 0; i--) {
+    var ln = ewNorm_(lines[i]);
+    if (ln.length > 2 && ln.charAt(0) === '"' && ln.charAt(ln.length - 1) === '"') return ln.slice(1, -1);
+  }
+  return '';
+}
+
+function ewBackfillComments_(apply) {
+  var sh = ewSs_().getSheetByName(EW.SHEET_NOTICE) || ewSs_().getSheetByName(EW.SHEET_NOTICE2);
+  if (!sh) return { ok: false, error: '안내 시트를 찾지 못했습니다.' };
+  var rd = ewRead_(sh.getName(), EW_NOTICE_HEAD);
+  var have = {}, crd = ewRead_(EW.SHEET_COMMENT, EW_HDR.comment);
+  for (var c = 0; c < crd.rows.length; c++) {
+    var co = ewRow_(crd, crd.rows[c]);
+    have[ewNorm_(co.studentId).toUpperCase() + '|' + ewDateStr_(co.date)] = true;
+  }
+  var found = [], skipped = 0;
+  for (var i = 0; i < rd.rows.length; i++) {
+    var o = ewRow_(rd, rd.rows[i]);
+    var sid = ewNorm_(o['학생ID']).toUpperCase();
+    var date = ewDateStr_(o['학습일']);
+    if (!sid || !date) continue;
+    var text = String(o['원본자동안내문'] || o['안내문'] || '');
+    var cm = ewNoticeQuote_(text);
+    if (!cm) continue;
+    if (have[sid + '|' + date]) { skipped++; continue; }
+    found.push({ studentId: sid, studentName: ewNorm_(o['학생명']), date: date,
+                 text: cm, state: ewNorm_(o['상태']) });
+  }
+  if (apply) {
+    for (var k = 0; k < found.length; k++) {
+      ewCommentUpsert_(found[k].studentId, found[k].studentName, found[k].date, found[k].text, '안내문에서 옮김');
+    }
+  }
+  return {
+    ok: true, apply: !!apply, count: found.length, skipped: skipped,
+    message: (apply ? '영어_코멘트로 옮겼습니다 ' : '옮길 수 있습니다 ') + found.length
+      + '건 · 이미 코멘트가 있어 건너뜀 ' + skipped + '건',
+    rows: found.slice(0, 200)
+  };
+}
+
+function ewBackfillCommentsFromNotice() { return ewBackfillComments_(false); }
+function ewBackfillCommentsFromNoticeApply() { return ewBackfillComments_(true); }
+
 function ewWbCommentSave(a) {
   a = a || {};
   var t = ewAuth_(a);
