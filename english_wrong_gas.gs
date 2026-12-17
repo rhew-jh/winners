@@ -23,6 +23,13 @@
  *                      ③모델이 통과시켜도 들린 말이 목표 단어와 철자 유사도 0.7 미만이면 서버에서 false(ewPronSim_)
  *                      ④reason 에 고칠 점을 한국어 짧게 적게 한다(학생 화면에 그대로 보임)
  *                      ⑤ EW.VERSION 을 2026-12-17.v5.2.1 로 표시 — /exec 응답의 version 으로 새 파일이 배포됐는지 확인할 수 있다(화면은 버전을 비교하지 않는다)
+ * 2026-12-17 · v5.4 — ⑥ 단어시험의 「선생님 코멘트」를 ③ 코멘트와 한 통로로 묶는다(영어_코멘트 = 학생+날짜 한 줄)
+ *                      ① 단어시험 저장(ewWbVocabSave)이 코멘트도 영어_코멘트에 같이 남긴다(ewCommentUpsert_)
+ *                      ② 안내문(메시지)은 코멘트를 영어_코멘트에서 읽는다(ewCommentText_) — 어느 탭에서 썼든 같은 문구가 들어간다
+ *                      ③ ③ 코멘트 저장·삭제도 그 날 안내문의 코멘트 자리를 맞춰 고친다(ewCommentNoticeSync_) —
+ *                        승인완료·발송제외 안내문은 건드리지 않고 원본자동안내문만 갱신(기존 단어시험 규칙과 같다)
+ *                      ④ ewWbVocabList 가 줄마다 그 날 코멘트를 함께 돌려주고, ewWbCommentList 는 date 로 한 줄만 고를 수 있다
+ *                      ⑤ EW.VERSION 을 2026-12-17.v5.4 로 표시 — /exec?action=ewWbHealth 의 version 으로 재배포 확인
  * 2026-12-17 · v5.3 — 발음 판정을 2단계(blind)로 바꿔 끝소리 뭉갬을 실제로 잡는다
  *                      ①1단계: 목표 단어·뜻을 주지 않고 오디오만 받아쓰기 → {phon(음가 표기), guess(들린 단어), clean}
  *                        (정답을 보고 "알아들었다"고 넘기는 경로를 없앤다)
@@ -49,7 +56,7 @@
  */
 
 var EW = {
-  VERSION: '2026-12-17.v5.3',
+  VERSION: '2026-12-17.v5.4',
   SHEET_BOOK: '영어_교재데이터',
   SHEET_SCORE: '영어_채점기록',
   SHEET_RETEST: '영어_재출제',
@@ -1315,42 +1322,212 @@ function ewWbRetestList(a) {
   return ewOk_({ rows: rows.slice(0, limit), total: rows.length });
 }
 
+/* ═══════════════════════════════════════════════════════════════════
+   ③ 코멘트 저장 통로 (v5.4) — ⑥ 단어시험 탭과 ③ 코멘트 탭이 같이 쓴다
+   · 한 줄 = 학생 + 날짜(하루 한 줄). 같은 날 다시 저장하면 그 줄을 덮어쓴다.
+   · ⑥ 단어시험의 「선생님 코멘트」도 이 통로(ewCommentUpsert_)로 들어와 같은 줄이 된다.
+   · 안내문(메시지)은 이 시트에서 코멘트를 읽는다(ewCommentText_) — 어느 탭에서 썼든 같은 문구가 들어간다.
+   ═══════════════════════════════════════════════════════════════════ */
+
+/** 영어_코멘트에서 학생·날짜 줄을 찾는다 — { row(1부터), o } 또는 null */
+function ewCommentFind_(rd, sid, date) {
+  for (var i = 0; i < rd.rows.length; i++) {
+    var o = ewRow_(rd, rd.rows[i]);
+    if (ewNorm_(o.studentId).toUpperCase() === String(sid).toUpperCase() && ewDateStr_(o.date) === date) {
+      return { row: i + 2, o: o };
+    }
+  }
+  return null;
+}
+
+/**
+ * 코멘트 한 줄 저장(없으면 만들고, 있으면 덮어쓴다).
+ * 돌려주는 값의 oldText 는 덮어쓰기 전 문구다 — 안내문의 코멘트 자리를 찾아 고칠 때 쓴다.
+ */
+function ewCommentUpsert_(sid, studentName, date, text, teacherName) {
+  var rd = ewRead_(EW.SHEET_COMMENT, EW_HDR.comment);
+  var hit = ewCommentFind_(rd, sid, date);
+  var at = ewNow_();
+  var body = {
+    at: at, date: date, studentId: sid, studentName: studentName || '',
+    bookId: hit ? ewNorm_(hit.o.bookId) : '', text: text, teacher: teacherName || '선생님'
+  };
+  if (hit) ewUpdate_(rd, hit.row, body);
+  else rd.sh.appendRow(ewArr_(rd, body));
+  return { at: at, created: !hit, oldText: hit ? String(hit.o.text == null ? '' : hit.o.text) : '' };
+}
+
+/** 영어_코멘트에서 학생·날짜 코멘트 문구만 읽는다(없거나 읽기 실패면 ''). */
+function ewCommentText_(sid, date) {
+  try {
+    var rd = ewRead_(EW.SHEET_COMMENT, EW_HDR.comment);
+    var hit = ewCommentFind_(rd, sid, date);
+    return hit ? String(hit.o.text == null ? '' : hit.o.text).trim() : '';
+  } catch (e) { return ''; }
+}
+
+/** 코멘트 한 줄 지우기 — 지운 문구를 돌려준다(안내문에서 그 문구를 빼는 데 쓴다). */
+function ewCommentDelete_(sid, date) {
+  var rd = ewRead_(EW.SHEET_COMMENT, EW_HDR.comment);
+  var hit = ewCommentFind_(rd, sid, date);
+  if (!hit) return null;
+  var old = String(hit.o.text == null ? '' : hit.o.text);
+  rd.sh.deleteRow(hit.row);
+  return { oldText: old };
+}
+
+/**
+ * 안내문 글에서 코멘트 자리만 바ꐀ다(다른 줄·다른 문구는 건드리지 않는다).
+ *  ① 예전 문구가 따옴표 한 줄로 있으면 그 줄을 바꾸거나 지운다
+ *  ② 아니면 예전 문구와 꼭 같은 글자가 있으면 마지막 것만 바꾼다(다른 앱이 만든 안내문 대비)
+ *  ③ 지울 자리를 못 찾으면 그대로 둔다
+ *  ④ 새 문구만 있고 예전 문구가 없을 때만 「감사합니다.」 앞에 한 줄 넣는다 —
+ *     글에 이미 다른 코멘트(따옴표 한 줄)가 있으면 넣지 않는다(문구가 두 개로 겹치는 것을 막는다)
+ */
+function ewNoticeComment_(text, oldText, newText) {
+  var s = String(text == null ? '' : text);
+  var oldT = String(oldText == null ? '' : oldText).trim();
+  var newT = String(newText == null ? '' : newText).trim();
+  if (!s || oldT === newT) return s;
+  var lines = s.split('\n');
+  var i;
+  if (oldT) {
+    var qOld = '"' + oldT + '"';
+    for (i = 0; i < lines.length; i++) {
+      if (ewNorm_(lines[i]) === qOld) {
+        if (newT) { lines[i] = '"' + newT + '"'; }
+        else {
+          lines.splice(i, 1);
+          if (i < lines.length && ewNorm_(lines[i]) === '') lines.splice(i, 1);
+        }
+        return lines.join('\n');
+      }
+    }
+    if (s.indexOf(oldT) >= 0) {
+      if (newT) {
+        var at2 = s.lastIndexOf(oldT);
+        return s.slice(0, at2) + newT + s.slice(at2 + oldT.length);
+      }
+      var at3 = s.lastIndexOf(oldT);
+      return s.slice(0, at3) + s.slice(at3 + oldT.length);
+    }
+    return s;                     /* 예전 문구 자리를 못 찾았다 — 그대로 둔다(겹쳐 넣지 않는다) */
+  }
+  if (!newT) return s;
+  if (s.indexOf(newT) >= 0) return s;   /* 이미 같은 문구가 들어 있다 */
+  /* 다른 코멘트 자리(따옴표 한 줄)가 이미 있으면 새로 넣지 않는다 */
+  for (i = 0; i < lines.length; i++) {
+    var ln = ewNorm_(lines[i]);
+    if (ln.length > 2 && ln.charAt(0) === '"' && ln.charAt(ln.length - 1) === '"') return s;
+  }
+  var at = -1;
+  for (i = lines.length - 1; i >= 0; i--) {
+    if (/^감사합니다\.?$/.test(ewNorm_(lines[i]))) { at = i; break; }
+  }
+  if (at >= 0) {
+    lines.splice(at, 0, '"' + newT + '"', '');
+    return lines.join('\n');
+  }
+  return s + '\n\n"' + newT + '"';
+}
+
+/**
+ * 그 학생·날짜의 안내( WINNERS_원장일괄안내 ) 한 줄에서 코멘트 자리를 맞춘다.
+ * · 안내 줄이 없으면 아무것도 하지 않는다(코멘트만 남는다 — 다음 단어시험 저장 때 안내문에 들어간다)
+ * · 상태가 승인완료·발송제외면 안내문은 그대로 두고 원본자동안내문만 고친다(기존 단어시험 규칙과 같다)
+ * 돌려주는 값: { touched, approved, note } — note 는 화면에 그대로 보여 줄 한 마디
+ */
+function ewCommentNoticeSync_(sid, date, oldText, newText, teacherName) {
+  var out = { touched: false, approved: false, note: '' };
+  try {
+    var ss = ewSs_();
+    var sh = ss.getSheetByName(EW.SHEET_NOTICE) || ss.getSheetByName(EW.SHEET_NOTICE2);
+    if (!sh) { out.note = '안내 시트를 찾지 못해 안내문은 그대로 두었습니다.'; return out; }
+    var rd = ewRead_(sh.getName(), EW_NOTICE_HEAD);
+    var hit = -1, base = null;
+    for (var i = 0; i < rd.rows.length; i++) {
+      var o = ewRow_(rd, rd.rows[i]);
+      if (ewNorm_(o['학생ID']).toUpperCase() !== String(sid).toUpperCase()) continue;
+      if (ewDateStr_(o['학습일']) !== date) continue;
+      hit = i + 2; base = o;
+    }
+    if (hit < 0) {
+      out.note = '그 날 안내문이 아직 없어 코멘트만 저장했습니다(단어시험을 저장할 때 안내문에 들어갑니다).';
+      return out;
+    }
+    var was = ewNorm_(base['상태']);
+    var approved = was === '승인완료' || was === '발송제외';
+    var autoOld = String(base['원본자동안내문'] == null ? '' : base['원본자동안내문']);
+    var draftOld = String(base['안내문'] == null ? '' : base['안내문']);
+    var autoNew = ewNoticeComment_(autoOld || draftOld, oldText, newText);
+    var draftNew = approved ? draftOld : ewNoticeComment_(draftOld, oldText, newText);
+    /* 바뀐 것이 없으면 그 줄을 건드리지 않는다(이미 승인된 안내문의 수정시각을 흔들지 않게) */
+    if (autoOld === autoNew && draftOld === draftNew) { out.note = ''; return out; }
+    /* 새 문구를 넣을 자리를 못 찾았으면 안내문은 건드리지 않는다(코멘트 시트에만 남긴다) */
+    var want = String(newText == null ? '' : newText).trim();
+    if (want && autoNew.indexOf(want) < 0 && draftNew.indexOf(want) < 0) {
+      out.note = '안내문에서 코멘트 자리를 찾지 못해 안내문은 그대로 두었습니다 — ⑥ 단어시험에서 그 날 점수를 다시 저장하면 안내문이 새로 만들어집니다.';
+      return out;
+    }
+    if (!want && autoOld === autoNew && draftOld === draftNew) {
+      out.note = '안내문에는 그 코멘트가 없어 손대지 않았습니다.';
+      return out;
+    }
+    var at = ewNow_();
+    var row = {
+      '학생ID': ewNorm_(base['학생ID']), '학습일': ewDateStr_(base['학습일']), '학생명': ewNorm_(base['학생명']),
+      '안내문': draftNew, '상태': was, '최종수정시각': at, '수정자': teacherName || '자동',
+      '승인시각': ewNorm_(base['승인시각']), '승인자': ewNorm_(base['승인자']),
+      '원본자동안내문': autoNew, '초안기준해시': ewVocabHash_(autoNew), '검증버전': ewNorm_(base['검증버전']) || 'elem-notice-v1',
+      '알자발송상태': ewNorm_(base['알자발송상태']) || '대기',
+      '알자전송일시': ewNorm_(base['알자전송일시']), '알자발송메모': ewNorm_(base['알자발송메모'])
+    };
+    ewUpdate_(rd, hit, row);
+    out.touched = true; out.approved = approved;
+    out.note = approved
+      ? '그 날 안내문이 ' + was + ' 상태라 안내문은 그대로 두고 원본자동안내문만 맞췄습니다.'
+      : '그 날 안내문(승인대기)에도 코멘트를 맞춰 넣었습니다.';
+    return out;
+  } catch (e) {
+    out.note = '안내문 반영은 건너뛰었습니다(' + String((e && e.message) || e) + ').';
+    return out;
+  }
+}
+
 function ewWbCommentSave(a) {
   a = a || {};
   var t = ewAuth_(a);
-  var sid = ewNorm_(a.studentId);
+  var sid = ewNorm_(a.studentId).toUpperCase();
   if (!sid) throw ewErr_('학생을 골라 주세요.', 'NO_STUDENT');
   var text = ewNorm_(a.text);
   if (!text) throw ewErr_('코멘트를 적어 주세요.', 'NO_TEXT');
-  var rd = ewRead_(EW.SHEET_COMMENT, EW_HDR.comment);
   var date = ewDateStr_(a.date) || ewToday_();
-  var body = {
-    at: ewNow_(), date: date, studentId: sid, studentName: ewNorm_(a.studentName),
-    bookId: ewNorm_(a.bookId), text: text, teacher: t.name
-  };
   /* 같은 학생·같은 날 코멘트는 덮어쓴다(하루 한 줄). */
-  var found = -1;
-  for (var i = 0; i < rd.rows.length; i++) {
-    var o = ewRow_(rd, rd.rows[i]);
-    if (ewNorm_(o.studentId) === sid && ewDateStr_(o.date) === date) found = i + 2;
-  }
-  if (found > 0) ewUpdate_(rd, found, body);
-  else rd.sh.appendRow(ewArr_(rd, body));
-  return ewOk_({ message: ewNorm_(a.studentName || sid) + ' · ' + date + ' 코멘트 저장', at: body.at, date: date });
+  var up = ewCommentUpsert_(sid, ewNorm_(a.studentName), date, text, t.name);
+  /* 그 날 안내문(메시지)의 코멘트 자리도 같은 문구로 맞춘다 */
+  var nt = ewCommentNoticeSync_(sid, date, up.oldText, text, t.name);
+  return ewOk_({
+    message: ewNorm_(a.studentName || sid) + ' · ' + date + ' 코멘트 저장'
+      + (nt.touched ? ' · 안내문 반영' : '') + (nt.note ? ' — ' + nt.note : ''),
+    at: up.at, date: date, text: text, created: up.created,
+    notice: nt, note: nt.note
+  });
 }
 
 function ewWbCommentList(a) {
   a = a || {};
   ewAuth_(a);
   var rd = ewRead_(EW.SHEET_COMMENT, EW_HDR.comment);
-  var sid = ewNorm_(a.studentId);
+  var sid = ewNorm_(a.studentId).toUpperCase();
+  var want = ewDateStr_(a.date);
   var limit = parseInt(String(a.limit || 40), 10) || 40;
   var rows = [];
   for (var i = 0; i < rd.rows.length; i++) {
     var o = ewRow_(rd, rd.rows[i]);
-    if (sid && ewNorm_(o.studentId) !== sid) continue;
+    if (sid && ewNorm_(o.studentId).toUpperCase() !== sid) continue;
+    if (want && ewDateStr_(o.date) !== want) continue;
     rows.push({
-      at: ewAtStr_(o.at), date: ewDateStr_(o.date), studentId: ewNorm_(o.studentId),
+      at: ewAtStr_(o.at), date: ewDateStr_(o.date), studentId: ewNorm_(o.studentId).toUpperCase(),
       student: ewNorm_(o.studentName), bookId: ewNorm_(o.bookId),
       text: String(o.text == null ? '' : o.text), teacher: ewNorm_(o.teacher)
     });
@@ -1548,11 +1725,20 @@ function ewWbRowDel(a) {
     var date = ewDateStr_(a.date) || ewDateStr_(a.at);
     if (!sid || !date) throw ewErr_('어떤 코멘트인지 알 수 없습니다.', 'NO_KEY');
     var rc = ewRead_(EW.SHEET_COMMENT, EW_HDR.comment);
+    var oldCmt = '';
     for (i = rc.rows.length - 1; i >= 0; i--) {
       o = ewRow_(rc, rc.rows[i]);
-      if (ewNorm_(o.studentId) === sid && ewDateStr_(o.date) === date) { rc.sh.deleteRow(i + 2); n++; }
+      if (ewNorm_(o.studentId).toUpperCase() === sid && ewDateStr_(o.date) === date) {
+        oldCmt = String(o.text == null ? '' : o.text);
+        rc.sh.deleteRow(i + 2); n++;
+      }
     }
-    return ewOk_({ count: n, message: n ? (date + ' 코멘트 ' + n + '건을 지웠습니다.') : '지울 코멘트를 찾지 못했습니다.' });
+    /* v5.4 — 그 날 안내문(초안)의 코멘트 자리에서도 같은 문구를 뺀다 */
+    var ntDel = null;
+    if (n && oldCmt) ntDel = ewCommentNoticeSync_(sid, date, oldCmt, '', t.name);
+    return ewOk_({ count: n,
+      message: n ? (date + ' 코멘트 ' + n + '건을 지웠습니다.' + (ntDel && ntDel.touched ? ' · 안내문 코멘트도 뺐습니다.' : ''))
+                : '지울 코멘트를 찾지 못했습니다.' });
   }
   if (kind === 'assign') {
     var at = ewNorm_(a.at), bid = ewNorm_(a.bookId);
@@ -2322,17 +2508,36 @@ function ewWbVocabSave(a) {
   a = a || {};
   var t = ewAuth_(a);
   var b = ewVocabBody_(a);
+  /* v5.4 — 코멘트는 ③ 코멘트와 같은 통로(영어_코멘트 한 줄)에 먼저 남긴다.
+     · 글자를 적었으면 그 문구로 덮어쓴다(예전 문구는 안내문 코멘트 자리를 찾는 데 쓴다).
+     · 빈칸인데 화면이 그 날 코멘트를 불러온 뒤였다면(cmKnown) 지운 것으로 본다. */
+  var cmUp = null;
+  var cmKnown = !!(a.cmKnown || a.commentKnown || a['코멘트확인']);
+  if (b.comment) {
+    cmUp = ewCommentUpsert_(b.studentId, b.stu.name, b.date, b.comment, t.name);
+  } else if (cmKnown) {
+    cmUp = ewCommentDelete_(b.studentId, b.date);
+  }
+  /* 안내문(메시지)에 들어갈 코멘트 — 어느 탭에서 썼든 영어_코멘트의 지금 문구를 쓴다 */
+  var effComment = ewCommentText_(b.studentId, b.date);
+  if (!effComment) effComment = b.comment;
+  var b2 = { stu: b.stu, studentId: b.studentId, date: b.date, total: b.total, correct: b.correct,
+             day: b.day, comment: effComment };
+  if (cmUp) {
+    /* 그 날 안내문(초안)의 코멘트 자리도 같은 문구로 맞춘다 — WAE3T 로 넘길 때도 여기서 먼저 맞춘다 */
+    ewCommentNoticeSync_(b.studentId, b.date, cmUp.oldText, b.comment, t.name);
+  }
   var exec = ewProp_('WAE3T_EXEC');
   var fwdErr = '';
   if (exec) {
     /* 1순위: 기존 영어 QR 앱의 검증된 저장·안내 경로로 그대로 넘긴다 */
     try {
-      var fwd = ewVocabForward_(exec, b, t.name, a.wtoken);
+      var fwd = ewVocabForward_(exec, b2, t.name, a.wtoken);
       if (fwd && fwd.ok !== false && (fwd['저장'] || fwd.notice || fwd['안내'])) {
         var nn = fwd['안내'] || {};
         return ewOk_({
           경로: 'WAE3T', 저장: fwd['저장'] || {}, 안내: nn, 안내문: fwd['안내문'] || '',
-          간이: false, message: ewVocabMsg_(b, nn)
+          간이: false, '코멘트': effComment, message: ewVocabMsg_(b2, nn)
         });
       }
       fwdErr = (fwd && fwd.error) || '영어 QR 앱이 저장 결과를 돌려주지 않았습니다.';
@@ -2341,10 +2546,10 @@ function ewWbVocabSave(a) {
       fwdErr = String((eF && eF.message) || eF);
     }
   }
-  var out = ewVocabDirect_(b, t.name);
+  var out = ewVocabDirect_(b2, t.name);
   return ewOk_({
     경로: '직접기록', 저장: out['저장'], 안내: out['안내'], 안내문: out['안내문'], 간이: true,
-    전달오류: fwdErr, message: ewVocabMsg_(b, out['안내'])
+    전달오류: fwdErr, '코멘트': effComment, message: ewVocabMsg_(b2, out['안내'])
   });
 }
 
@@ -2536,6 +2741,16 @@ function ewWbVocabList(a) {
     }
   } catch (eN) { notices = {}; }
   var rows = [];
+  /* v5.4 — 그 날 ③ 코멘트(영어_코멘트)도 함께 돌려준다 — 목록에서 어떤 코멘트를 썼는지 바로 보이게 */
+  var cmts = {};
+  try {
+    var crd = ewRead_(EW.SHEET_COMMENT, EW_HDR.comment);
+    for (var c = 0; c < crd.rows.length; c++) {
+      var co = ewRow_(crd, crd.rows[c]);
+      var ck = ewNorm_(co.studentId).toUpperCase() + '|' + ewDateStr_(co.date);
+      cmts[ck] = { text: String(co.text == null ? '' : co.text), teacher: ewNorm_(co.teacher), at: ewAtStr_(co.at) };
+    }
+  } catch (eC) { cmts = {}; }
   for (var i = 0; i < rd.rows.length; i++) {
     var o = ewRow_(rd, rd.rows[i]);
     if (ewNorm_(o['시험유형']) !== EW.VOCAB_TYPE) continue;
@@ -2546,11 +2761,13 @@ function ewWbVocabList(a) {
     try { parse = JSON.parse(String(o['오답번호JSON'] || '{}')) || {}; } catch (eP) { parse = {}; }
     var ok = parse['맞은개수'] != null ? Number(parse['맞은개수']) : Math.round(n * Number(o['점수'] || 0) / 100);
     var nt = notices[id + '|' + ewDateStr_(o['시험일'])] || {};
+    var cm = cmts[id + '|' + ewDateStr_(o['시험일'])] || null;
     rows.push({
       exam_uid: ewNorm_(o.exam_uid), studentId: id, student: ewNorm_(o['학생이름']), grade: ewNorm_(o['학년']),
       date: ewDateStr_(o['시험일']), day: ewNorm_(o['교재명']), total: n, correct: ok, wrong: n - ok,
       score: o['점수'] === '' ? null : Number(o['점수']), state: ewNorm_(o['상태']),
-      noticeState: nt['상태'] || '', alja: nt['알자발송상태'] || '', at: ewAtStr_(o['확정일시']) || ewAtStr_(o['생성일시'])
+      noticeState: nt['상태'] || '', alja: nt['알자발송상태'] || '', at: ewAtStr_(o['확정일시']) || ewAtStr_(o['생성일시']),
+      comment: cm ? cm.text : '', commentTeacher: cm ? cm.teacher : '', commentAt: cm ? cm.at : ''
     });
   }
   rows.sort(function (x, y) { return String(y.date + ' ' + y.at).localeCompare(String(x.date + ' ' + x.at)); });

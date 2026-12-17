@@ -40,7 +40,7 @@
 <title>WINNERS 영어 채점</title>
 <!-- 배포: 아래 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣고, 같은 폴더에 bridge.js 를 두면 된다.
      GAS 화면으로 직접 열면 google.script.run 이 있어 이 설정은 쓰이지 않는다. -->
-<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-17.v5.3",imgBase:""};
+<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-17.v5.4",imgBase:""};
 /* 배포할 때 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣는다. bridge.js 가 이 값을 읽는다.
    imgBase 는 답지 그림 경로의 앞부분(예: Drive 폴더를 웹에 공개한 주소). 비우면 교재데이터에 적힌 경로를 그대로 쓴다. */
 window.WINNERS_BRIDGE={mode:"gas",exec:(window.ENGLISH_WRONG_CONFIG.exec||"")};</script>
@@ -494,6 +494,9 @@ body.ew-hwbody{background:#eef4fb}
 /* 자동 인쇄 상태 */
 .ew-apbar{display:flex;flex-direction:column;gap:6px;margin-top:8px}
 .ew-apbar .ew-btn{width:100%}
+/* v5.4 — 「최근 단어시험 입력」의 ③ 코멘트 칸 */
+.ew-cmcell{max-width:280px;white-space:pre-wrap;word-break:break-word;line-height:1.35}
+@media (max-width:520px){.ew-cmcell{max-width:170px}}
 </style>
 </head><body>
 <div class="ew">
@@ -535,6 +538,12 @@ body.ew-hwbody{background:#eef4fb}
         화면을 벗어나거나 제출 완료·로그아웃·탭 종료 때만 마이크를 놓는다
      ② AI 응답 속도 — 녹음을 모노 8kHz 16bit WAV 로 경량화(앞뒤 무음 살짝 자름)
      ③ 녹음 뒤 AI 판정을 기다리지 않고 바로 다음 단어를 녹음할 수 있다(단어별로 따로 판정)
+   · 2026-12-17 v5.4(코멘트 한 통로):
+     ① ⑥ 단어시험 밑 「선생님 코멘트」와 ③ 코멘트 탭이 같은 곳(영어_코멘트 · 학생+날짜 한 줄)에 저장된다 —
+        단어시험에서 저장하면 ③ 코멘트 목록에도 그대로 뜨고, ③ 에서 고치면 단어시험 칸에도 그 문구가 뜬다
+     ② 학생·날짜를 고르면 그 날 저장된 코멘트를 서버에서 불러와 칸에 채운다(수정·재저장 가능)
+     ③ 「최근 단어시험 입력」에 그 날 코멘트를 함께 보여 주고 [불러오기]로 칸에 되살릴 수 있다
+     ④ 코멘트를 지우면(빈칸으로 저장) 그 날 안내문(메시지)의 코멘트 자리에서도 빠진다
    ══════════════════════════════════════════════════════════════════════ */
 (function (global) {
   'use strict';
@@ -1013,6 +1022,8 @@ body.ew-hwbody{background:#eef4fb}
       VB.student = s;
       vbEls.selStu.value = s.id;
       if (typeof vbCalc === 'function') vbCalc();
+      /* v5.4 — 단어시험 화면을 보고 있을 때는 그 학생의 ③ 코멘트로 칸을 바꾼다 */
+      if (S.tab === 'vocab' && typeof vbLoadComment === 'function') vbLoadComment(false);
     }
     try { jset('ew_stu_v1', s ? s.id : ''); } catch (e) { }
     return s;
@@ -2978,7 +2989,8 @@ body.ew-hwbody{background:#eef4fb}
     host.innerHTML = '';
     var card = el('div', 'ew-card');
     card.appendChild(el('div', 'ew-h2', '선생님 코멘트'));
-    card.appendChild(el('div', 'ew-note', '학생·날짜별로 한 줄씩 저장됩니다. 같은 날 다시 저장하면 덮어씁니다.'));
+    card.appendChild(el('div', 'ew-note', '학생·날짜별로 한 줄씩 저장됩니다. 같은 날 다시 저장하면 덮어씁니다. '
+      + '⑥ 단어시험 밑 「선생님 코멘트」와 같은 줄(영어_코멘트)을 쓰므로, 어느 쪽에서 쓰든 서로 그대로 보이고 그 날 안내문(메시지)에도 들어갑니다.'));
     var row = el('div', 'ew-row');
     row.style.marginTop = '8px';
     var fStu = el('div', 'ew-f');
@@ -3041,9 +3053,13 @@ body.ew-hwbody{background:#eef4fb}
         date: ymd(inDate.value) || todayYmd(), text: text
       }).then(function (r) {
         bSave.disabled = false;
+        var savedDate = ymd(inDate.value) || todayYmd();
+        var savedSid = CM.student.id;
         ta.value = ''; cnt.textContent = '0자';
         cmSay((r && r.message) || '저장 완료', 'ok');
         cmLoad();
+        /* ⑥ 단어시험 칸에도 같은 문구를 바로 보여 준다(같은 학생·날짜일 때만) */
+        vbExternalComment(savedSid, savedDate, text, (r && r.at) || '');
       }).catch(function (e) {
         bSave.disabled = false;
         cmSay(e.message, 'err');
@@ -3091,6 +3107,7 @@ body.ew-hwbody{background:#eef4fb}
           srv('ewWbRowDel', { pin: pin(), kind: 'comment', studentId: x.studentId, date: ymd(x.date) }).then(function (rr) {
             cmSay(rr.message || '지웠습니다.', 'ok');
             cmLoad();
+            vbExternalComment(x.studentId, ymd(x.date), '', '');
           }).catch(function (e) { cmSay(e.message, 'err'); });
         }));
         it.appendChild(bar);
@@ -3684,7 +3701,9 @@ body.ew-hwbody{background:#eef4fb}
        WINNERS_원장일괄안내_v1968 에 당일 안내를 「승인대기 · 알자 대기」로 올린다(문자 자동발송 없음).
      · 명부는 전 학년 — 학년 필터·이름 검색으로 고른다. */
   var VB = { students: null, student: null, date: '', total: 30, correct: '', day: '', comment: '',
-             q: '', grade: '', warn: '' };
+             q: '', grade: '', warn: '',
+             /* v5.4 — 이 칸이 어느 학생·날짜의 ③ 코멘트를 보여 주고 있는지(cmKey)와 불러왔는지(cmLoaded) */
+             cmKey: '', cmLoaded: false, cmMeta: null, cmSeq: 0, cmDirty: false };
   var vbEls = {};
 
   function buildVocab() {
@@ -3793,10 +3812,15 @@ body.ew-hwbody{background:#eef4fb}
     var ta = document.createElement('textarea');
     ta.className = 'ew-ta';
     ta.setAttribute('data-k', 'vb-comment');
-    ta.placeholder = '선생님 코멘트 (선택 · 500자) — 안내문 맨 아래에 그대로 들어갑니다';
+    ta.placeholder = '선생님 코멘트 (선택 · 500자) — 안내문 맨 아래에 그대로 들어갑니다. ③ 코멘트와 같은 줄에 저장됩니다.';
     ta.style.marginTop = '9px';
     ta.maxLength = 500;
     card.appendChild(ta);
+    /* v5.4 — 이 칸은 ③ 코멘트와 같은 곳(영어_코멘트 · 학생+날짜 한 줄)을 쓴다. 그 날 저장된 문구를 보여 준다. */
+    var cmNote = el('div', 'ew-note', '');
+    cmNote.setAttribute('data-k', 'vb-cm-note');
+    cmNote.style.marginTop = '4px';
+    card.appendChild(cmNote);
 
     var bar = el('div', 'ew-bar-b');
     var bSave = btn('ew-btn', '저장 + 학부모 안내(승인대기) 반영');
@@ -3831,7 +3855,7 @@ body.ew-hwbody{background:#eef4fb}
 
     vbEls = { inQ: inQ, selStu: selStu, inDate: inDate, grades: grades, inDay: inDay, inTot: inTot,
               inOk: inOk, chips: chips, calc: calc, ta: ta, bSave: bSave, cnt: cnt, msg: msg,
-              res: res, badges: badges, pre: pre, list: list, warn: warn };
+              res: res, badges: badges, pre: pre, list: list, warn: warn, cmNote: cmNote };
 
     inQ.oninput = function () { VB.q = inQ.value; vbFillStudents(); };
     selStu.onchange = function () {
@@ -3840,8 +3864,9 @@ body.ew-hwbody{background:#eef4fb}
       (VB.students || []).forEach(function (s) { if (String(s.id) === id) VB.student = s; });
       if (VB.student) setStudent(VB.student.id);
       vbCalc();
+      vbLoadComment(false);
     };
-    inDate.onchange = function () { VB.date = inDate.value; };
+    inDate.onchange = function () { VB.date = inDate.value; vbLoadComment(false); };
     inDay.oninput = function () { VB.day = inDay.value; };
     inTot.oninput = function () {
       VB.total = num(inTot.value);
@@ -3853,6 +3878,7 @@ body.ew-hwbody{background:#eef4fb}
     inOk.oninput = function () { VB.correct = inOk.value; vbCalc(); };
     ta.oninput = function () {
       VB.comment = ta.value;
+      VB.cmDirty = true;          /* 사람이 쓴 글 — 늦게 온 조회 응답이 덮어쓰지 않는다 */
       cnt.textContent = ta.value.length + '자';
     };
     bSave.onclick = vbSave;
@@ -4177,10 +4203,109 @@ body.ew-hwbody{background:#eef4fb}
     }
   }
 
+  /* ══════════ ⑥ 단어시험 ↔ ③ 코멘트 (v5.4) ══════════
+     · 둘은 같은 곳(영어_코멘트 · 학생+날짜 한 줄)을 쓴다.
+     · 학생·날짜를 고르면 그 날 문구를 서버에서 불러와 칸에 채운다(수정·재저장 가능).
+     · ③ 코멘트에서 저장·삭제하면 이 칸도 같은 문구로 바뀐다. */
+  function vbDateVal() {
+    var v = vbEls.inDate ? vbEls.inDate.value : '';
+    return v ? (ymd(v) || v) : (S.today || '');
+  }
+  function vbCommentKey() {
+    return String(VB.student ? VB.student.id : '') + '|' + vbDateVal();
+  }
+  function vbPaintComment(row) {
+    var n = vbEls.cmNote;
+    if (!n) return;
+    var msg = '', cls = 'ew-note';
+    if (row && row.loading) {
+      msg = '그 날 ③ 코멘트를 확인하는 중…';
+    } else if (row && row.err) {
+      msg = '③ 코멘트를 불러오지 못했습니다: ' + row.err + ' — 여기에 쓴 코멘트는 저장할 때 ③ 코멘트에 남습니다.';
+      cls += ' err';
+    } else if (row && row.text) {
+      msg = '③ 코멘트에 저장된 문구입니다' + (row.at ? ' · ' + atLabel(row.at) : '') + (row.teacher ? ' · ' + row.teacher : '')
+        + ' — 고쳐서 저장하면 ③ 코멘트의 같은 줄이 바뀝니다.';
+      cls += ' ok';
+    } else if (!VB.student) {
+      msg = '학생을 고르면 그 날 ③ 코멘트를 함께 불러옵니다.';
+    } else {
+      msg = '이 날짜에 저장된 ③ 코멘트가 없습니다 — 여기에 쓰고 저장하면 ③ 코멘트에 같은 줄로 남습니다.';
+    }
+    n.textContent = msg;
+    n.className = cls;
+  }
+  function vbSetCommentBox(text) {
+    if (!vbEls.ta) return;
+    if (document.activeElement === vbEls.ta) return;   /* 지금 쓰고 있는 글자는 건드리지 않는다 */
+    vbEls.ta.value = text || '';
+    VB.comment = vbEls.ta.value;
+    VB.cmDirty = false;                                /* 불러온 문구 — 사람이 쓴 것이 아니다 */
+    if (vbEls.cnt) vbEls.cnt.textContent = vbEls.ta.value.length + '자';
+  }
+  function vbLoadComment(force) {
+    if (!vbEls.cmNote) return;
+    var date = vbDateVal();
+    if (!VB.student || !date) { VB.cmKey = ''; VB.cmLoaded = false; vbPaintComment(null); return; }
+    var key = vbCommentKey();
+    if (!force && VB.cmLoaded && VB.cmKey === key) return;
+    if (key !== VB.cmKey) VB.cmDirty = false;           /* 학생·날짜를 바꿨다 — 이제 그 날 문구를 보여 준다 */
+    var sid = VB.student.id;
+    var seq = ++VB.cmSeq;
+    var boxBefore = vbEls.ta ? vbEls.ta.value : '';   /* 응답이 오기 전 칸에 있던 글 */
+    vbPaintComment({ loading: true });
+    srv('ewWbCommentList', { pin: pin(), studentId: sid, date: date, limit: 10 }).then(function (r) {
+      if (seq !== VB.cmSeq) return;
+      var rows = r.rows || [];
+      var row = null;
+      for (var i = 0; i < rows.length; i++) {
+        if (ymd(rows[i].date) === date
+          && String(rows[i].studentId || '').toUpperCase() === String(sid).toUpperCase()) { row = rows[i]; break; }
+      }
+      VB.cmKey = key; VB.cmLoaded = true; VB.cmMeta = row;
+      /* 응답을 기다리는 사이 선생님이 칸에 글을 썼으면 그 글을 지우지 않는다 */
+      var typed = VB.cmDirty || (vbEls.ta && vbEls.ta.value !== boxBefore);
+      if (!typed) vbSetCommentBox(row ? (row.text || '') : '');
+      vbPaintComment(row);
+    }).catch(function (e) {
+      if (seq !== VB.cmSeq) return;
+      VB.cmLoaded = false;
+      vbPaintComment({ err: e.message });
+    });
+  }
+  /* ③ 코멘트 탭에서 저장·삭제한 문구를 이 칸에도 보여 준다(같은 학생·날짜일 때만) */
+  function vbExternalComment(sid, date, text, at) {
+    if (!vbEls.cmNote) return;
+    var key = String(sid || '') + '|' + ymd(date);
+    if (key !== vbCommentKey()) return;
+    VB.cmKey = key; VB.cmLoaded = true; VB.cmDirty = false;
+    vbSetCommentBox(text || '');
+    vbPaintComment(text ? { text: text, at: at || '' } : null);
+  }
+  /* 「최근 단어시험 입력」의 [불러오기] — 그 줄의 학생·날짜·③ 코멘트를 위 칸으로 */
+  function vbTakeComment(x) {
+    var id = String(x.studentId || '').toUpperCase();
+    var s = null;
+    (VB.students || []).forEach(function (e) { if (String(e.id).toUpperCase() === id) s = e; });
+    if (s) { VB.student = s; vbEls.selStu.value = s.id; setStudent(s.id); }
+    if (x.date) { vbEls.inDate.value = ymd(x.date); VB.date = vbEls.inDate.value; }
+    VB.cmSeq++;                                   /* 늦게 오는 조회 응답은 버린다 */
+    VB.cmKey = vbCommentKey(); VB.cmLoaded = true; VB.cmDirty = false; VB.cmMeta = { text: x.comment || '' };
+    vbEls.ta.value = x.comment || '';
+    VB.comment = vbEls.ta.value;
+    vbEls.cnt.textContent = vbEls.ta.value.length + '자';
+    vbPaintComment(x.comment ? { text: x.comment, at: x.commentAt || '', teacher: x.commentTeacher || '' } : null);
+    vbCalc();
+    try { vbEls.ta.focus(); } catch (e) { }
+    vbSay('그 날 ③ 코멘트를 위 칸으로 불러왔습니다 — 고친 뒤 저장하면 ③ 코멘트의 같은 줄이 바뀝니다.', 'ok');
+  }
+
   function vbOpen() {
     if (vbEls.inDate && !vbEls.inDate.value) vbEls.inDate.value = S.today || '';
     if (!VB.students) vbLoadStudents();
     vbLoadList();
+    /* v5.4 — 그 학생·날짜에 ③ 코멘트가 있으면 칸에 채운다 */
+    vbLoadComment(false);
   }
 
   function vbLoadStudents() {
@@ -4296,15 +4421,22 @@ body.ew-hwbody{background:#eef4fb}
     if (correct === '' || num(correct) > total) { vbSay('맞은 개수는 0~' + total + ' 사이여야 합니다.', 'err'); return; }
     vbEls.bSave.disabled = true;
     vbEls.bSave.textContent = '저장 중…';
+    var savedCmt = (vbEls.ta.value || '').trim();
+    /* 이 칸이 그 날 코멘트를 불러온 뒤였다면 빈칸은 「지운 것」으로 본다(cmKnown) */
+    var cmKnown = (VB.cmLoaded && VB.cmKey === vbCommentKey()) ? 1 : 0;
     srv('ewWbVocabSave', {
       pin: pin(), studentId: VB.student.id, studentName: VB.student.name,
       '학습일': vbEls.inDate.value || S.today, '총문항수': total, '맞은개수': num(correct),
-      day: vbEls.inDay.value || '', '코멘트': vbEls.ta.value || ''
+      day: vbEls.inDay.value || '', '코멘트': savedCmt, cmKnown: cmKnown
     }).then(function (r) {
       vbEls.bSave.disabled = false;
       vbEls.bSave.textContent = '저장 + 학부모 안내(승인대기) 반영';
-      vbSay(r.message || '저장 완료', 'ok');
+      vbSay((r.message || '저장 완료') + (savedCmt ? ' · 코멘트도 ③ 코멘트에 저장' : ''), 'ok');
       vbShowResult(r);
+      /* 저장한 코멘트 상태를 이 화면에도 기억해 둔다 — ③ 코멘트와 같은 줄이 됐다 */
+      VB.cmKey = vbCommentKey(); VB.cmLoaded = true; VB.cmDirty = false;
+      vbPaintComment(savedCmt ? { text: savedCmt, at: (r && r.at) || '' } : null);
+      if (cmEls.list) cmLoad();
       vbLoadList(true);
     }).catch(function (e) {
       vbEls.bSave.disabled = false;
@@ -4335,7 +4467,7 @@ body.ew-hwbody{background:#eef4fb}
       if (!rows.length) { vbEls.list.appendChild(el('div', 'ew-status', '아직 단어시험 입력 기록이 없습니다.')); return; }
       var t = el('table', 'ew-tbl');
       var th = document.createElement('tr');
-      ['학습일', '학생', '학년', 'Day', '점수', '안내', '알자', ''].forEach(function (x) { th.appendChild(el('th', '', x)); });
+      ['학습일', '학생', '학년', 'Day', '점수', '코멘트(③)', '안내', '알자', ''].forEach(function (x) { th.appendChild(el('th', '', x)); });
       t.appendChild(th);
       rows.forEach(function (x) {
         var tr = document.createElement('tr');
@@ -4345,6 +4477,17 @@ body.ew-hwbody{background:#eef4fb}
         tr.appendChild(el('td', '', x.day || ''));
         tr.appendChild(el('td', '', (x.correct != null ? x.correct : '') + ' / ' + (x.total || 0)
           + (x.score != null ? ' · ' + x.score + '점' : '')));
+        /* v5.4 — 그 날 ③ 코멘트를 그대로 보여 준다(누르면 위 칸으로 불러온다) */
+        var tdC = el('td', 'ew-cmcell', x.comment || '—');
+        if (x.comment) {
+          tdC.title = x.comment + (x.commentTeacher ? ' · ' + x.commentTeacher : '')
+            + (x.commentAt ? ' · ' + atLabel(x.commentAt) : '');
+          var bTake = btn('ew-btn ghost small', '불러오기');
+          bTake.style.marginTop = '3px';
+          bTake.onclick = function () { vbTakeComment(x); };
+          tdC.appendChild(bTake);
+        }
+        tr.appendChild(tdC);
         tr.appendChild(el('td', '', x.noticeState || ''));
         tr.appendChild(el('td', '', x.alja || ''));
         var td = el('td', '');
