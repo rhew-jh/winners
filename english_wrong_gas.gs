@@ -47,7 +47,7 @@
  *  · 인증은 수학과 같은 선생님 핀(4자리). 핀은 「영어_교사」 시트에서 읽는다.
  *  · 학생 명단은 학원 공통 「학생관리」(+「WINNERS_원장일괄안내」 보강)를 읽는다.
  *  · 쓰기는 아래 영어 전용 시트에만 한다(수학·영어 기존 시트는 건드리지 않음):
- *      영어_교재데이터 / 영어_채점기록 / 영어_재출제 / 영어_숙제배정 / 영어_코멘트 / 영어_교사
+ *      영어_교재데이터 / 영어_채점기록 / 영어_재출제 / 영어_숙제배정 / 영어_코멘트 / 영어_교사 / 영어_단어장
  *
  * 설치: 학원 스프레드시트에 붙인 GAS 프로젝트(또는 스크립트 속성
  *       ENGLISH_SHEET_ID)에 이 파일 하나를 넣고 웹앱으로 배포하면 된다.
@@ -56,13 +56,14 @@
  */
 
 var EW = {
-  VERSION: '2026-12-17.v5.4',
+  VERSION: '2026-12-18.v5.5',
   SHEET_BOOK: '영어_교재데이터',
   SHEET_SCORE: '영어_채점기록',
   SHEET_RETEST: '영어_재출제',
   SHEET_HW: '영어_숙제배정',
   SHEET_COMMENT: '영어_코멘트',
   SHEET_TEACHER: '영어_교사',
+  SHEET_VOCAB: '영어_단어장',   /* 수능독해 FLOW 3권 단어장 — 단어시험 범위 불러오기(수능독해 FLOW 병합) */
   SHEET_STUDENT: '학생관리',
   SHEET_NOTICE: 'WINNERS_원장일괄안내_v1968',
   SHEET_NOTICE2: 'WINNERS_원장일괄안내',
@@ -135,6 +136,9 @@ var EW_HDR = {
   hw: ['at', 'studentId', 'studentName', 'bookId', 'bookTitle', 'unit', 'from', 'to', 'nos', 'due', 'memo', 'teacher'],
   comment: ['at', 'date', 'studentId', 'studentName', 'bookId', 'text', 'teacher'],
   teacher: ['name', 'pin', 'slot', 'scope', 'admin', 'active', 'memo'],
+  /* 수능독해 FLOW 단어장(출판사 제공 단어장 PDF에서 옮긴 목록).
+     bookId·unitNo·readingNo 로 범위를 잡고, no 순서가 그 READING 안의 단어 차례다. */
+  vocab: ['bookId', 'level', 'unitNo', 'unit', 'readingNo', 'reading', 'no', 'word', 'pron', 'pos', 'meaning', 'note'],
   /* 앞 14열은 수학 인쇄요청과 같은 순서·같은 이름(학원 PC 인쇄 프로그램이 그대로 읽을 수 있게).
      15열부터가 영어 구분열 — 인쇄방식(wrong|page)이 두 인쇄를 가른다. */
   print: ['요청ID', '요청시각', '상태', '학생명', '학생ID', '교재ID', '교재명', '쪽수', '문항번호',
@@ -573,6 +577,7 @@ function ewEnsure_() {
     [EW.SHEET_HW, EW_HDR.hw],
     [EW.SHEET_COMMENT, EW_HDR.comment],
     [EW.SHEET_TEACHER, EW_HDR.teacher],
+    [EW.SHEET_VOCAB, EW_HDR.vocab],
     [EW.SHEET_PRINT, EW_HDR.print],
     [EW.SHEET_WORDHW, EW_HDR.wordhw],
     [EW.SHEET_WORDTEST, EW_HDR.wordtest],
@@ -2867,6 +2872,11 @@ function ewQimgFolderFor_(bookId) {
   var key = ewQKey_(bookId);
   if (over[key]) return String(over[key]);
   if (!key) return '';
+  /* 수능독해 FLOW 1~3 (교재 ID 예: 수능독해FLOW_LEVEL1 / suneung-flow-level2) */
+  if (/수능독해|suneung/.test(key)) {
+    var sf = key.match(/level\s*([123])/) || key.match(/lv\s*([123])/) || key.match(/flow\s*([123])/) || key.match(/([123])\s*권/);
+    if (sf) return 'suneung_lv' + sf[1];
+  }
   var lv = '';
   var m = key.match(/level\s*([23])/) || key.match(/lv\s*([23])/) || key.match(/n제\s*([23])/);
   if (m) lv = m[1];
@@ -4312,6 +4322,8 @@ var EW_API = (function () {
     ewWbVocabList: ewWbVocabList,
     /* v4.3 — 단어 시험지(단어장 목록·단어) */
     ewWbWords: ewWbWords,
+    /* 수능독해 FLOW — 단어장 범위 불러오기 */
+    ewWbVocabWords: ewWbVocabWords,
     /* v4.2 — 방안 C: 인쇄 지면의 문제(비공개 Drive 크롭 이미지 · 교사 핀 인증) */
     ewWbQuestionImages: ewWbQuestionImages,
     ewWbBookModes: ewWbBookModes,
@@ -4335,6 +4347,57 @@ var EW_API = (function () {
     ewWbAutoPrint: ewWbAutoPrint
   };
 })();
+
+/**
+ * 수능독해 FLOW — 단어장 범위 불러오기.
+ *   입력: { pin, bookId?, unitNo?, readingNo? }   (pin 은 교사 인증 — 다른 조회와 같다)
+ *   출력: { ok, books:[{bookId,title,levels:[{level,label}]}], units:[{unitNo,unit}],
+ *          readings:[{readingNo,reading}], words:[{no,word,pron,pos,meaning,note}], count }
+ *   · 시트 「영어_단어장」 한 장만 읽는다. 없으면 빈 목록(NO_VOCAB) — 화면은 안내만 띄운다.
+ */
+function ewWbVocabWords(a) {
+  a = a || {};
+  ewAuth_(a);
+  var rd;
+  try { rd = ewRead_(EW.SHEET_VOCAB, EW_HDR.vocab); } catch (e) { rd = { rows: [] }; }
+  var bid = ewNorm_(a.bookId);
+  var un = ewNorm_(a.unitNo);
+  var rn = ewNorm_(a.readingNo);
+  var books = [], bookSeen = {}, units = [], unitSeen = {}, readings = [], readSeen = {}, words = [];
+  /* 교재명 — 「영어_교재데이터」의 bookTitle 이 있으면 그 이름을 쓴다(화면·시험지 제목). */
+  var titles = {};
+  try {
+    var brd = ewRead_(EW.SHEET_BOOK, EW_HDR.book);
+    for (var bi = 0; bi < brd.rows.length; bi++) {
+      var bo = ewRow_(brd, brd.rows[bi]);
+      var bk = ewNorm_(bo.bookId), bt = ewNorm_(bo.bookTitle);
+      if (bk && bt && !titles[bk]) titles[bk] = bt;
+    }
+  } catch (eT) { titles = {}; }
+  for (var i = 0; i < rd.rows.length; i++) {
+    var o = ewRow_(rd, rd.rows[i]);
+    var b = ewNorm_(o.bookId);
+    if (!b) continue;
+    if (!bookSeen[b]) { bookSeen[b] = 1; books.push({ bookId: b, level: ewNorm_(o.level), title: titles[b] || b }); }
+    if (bid && b !== bid) continue;
+    var u = ewNorm_(o.unitNo);
+    if (!u) continue;
+    var uk = b + '|' + u;
+    if (!unitSeen[uk]) { unitSeen[uk] = 1; units.push({ unitNo: u, unit: ewNorm_(o.unit) }); }
+    if (un && u !== un) continue;
+    var r = ewNorm_(o.readingNo);
+    var rk = uk + '|' + r;
+    if (!readSeen[rk]) { readSeen[rk] = 1; readings.push({ readingNo: r, reading: ewNorm_(o.reading) }); }
+    if (rn && r !== rn) continue;
+    words.push({ no: parseInt(String(o.no).replace(/[^0-9]/g, ''), 10) || (words.length + 1),
+      word: ewNorm_(o.word), pron: ewNorm_(o.pron), pos: ewNorm_(o.pos),
+      meaning: ewNorm_(o.meaning), note: ewNorm_(o.note) });
+  }
+  words.sort(function (x, y) { return x.no - y.no; });
+  units.sort(function (x, y) { return (parseInt(x.unitNo, 10) || 0) - (parseInt(y.unitNo, 10) || 0); });
+  readings.sort(function (x, y) { return (parseInt(x.readingNo, 10) || 0) - (parseInt(y.readingNo, 10) || 0); });
+  return ewOk_({ books: books, units: units, readings: readings, words: words, count: words.length, empty: words.length ? '' : 'NO_VOCAB' });
+}
 
 function ewJson_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
