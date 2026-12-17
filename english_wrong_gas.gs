@@ -23,6 +23,15 @@
  *                      ③모델이 통과시켜도 들린 말이 목표 단어와 철자 유사도 0.7 미만이면 서버에서 false(ewPronSim_)
  *                      ④reason 에 고칠 점을 한국어 짧게 적게 한다(학생 화면에 그대로 보임)
  *                      ⑤ EW.VERSION 을 2026-12-17.v5.2.1 로 표시 — /exec 응답의 version 으로 새 파일이 배포됐는지 확인할 수 있다(화면은 버전을 비교하지 않는다)
+ * 2026-12-17 · v5.3 — 발음 판정을 2단계(blind)로 바꿔 끝소리 뭉갬을 실제로 잡는다
+ *                      ①1단계: 목표 단어·뜻을 주지 않고 오디오만 받아쓰기 → {phon(음가 표기), guess(들린 단어), clean}
+ *                        (정답을 보고 "알아들었다"고 넘기는 경로를 없앤다)
+ *                      ②2단계: 서버 규칙 — 목표 단어의 어말 자음(-l·-r·-f·-v·-t·-d·-p·-b·-k·-g·-s·-th·-m·-n·-ng)이
+ *                        받아쓴 phon 의 마지막 음절에 없거나 음절이 크게 빠지면 모델에게 묻지 않고 false (ewPronCodaOk_·ewPronSylls_)
+ *                      ③3단계: 규칙으로 못 가릴 때만 목표 단어+받아쓰기를 함께 준 엄격 채점 1회 — 모델 호출은 최대 2회
+ *                      ④발음 판정 모델만 gemini-2.5-flash 로 올리고 thinking low/budget 512 (404·403 → flash-lite 자동 폴백,
+ *                        EW_PRON_MODEL 속성으로 교체 가능). 사진 확인(ewWbHwPhotoCheck)은 flash-lite 그대로
+ *                      ⑤ EW.VERSION 을 2026-12-17.v5.3 으로 표시 — /exec?action=ewWbHealth 의 version 으로 재배포 확인
  *
  * 수학 오답함(WINNERS_수학오답함.gs 계열)과 같은 방식으로 맞춘다.
  *  · 화면은 google.script.run(정적 호스팅에서는 bridge.js)으로 아래 함수를 부른다.
@@ -40,7 +49,7 @@
  */
 
 var EW = {
-  VERSION: '2026-12-17.v5.2.1',
+  VERSION: '2026-12-17.v5.3',
   SHEET_BOOK: '영어_교재데이터',
   SHEET_SCORE: '영어_채점기록',
   SHEET_RETEST: '영어_재출제',
@@ -92,10 +101,17 @@ var EW = {
   /* v5.1 — Gemini Flash-Lite(최신 별칭) 실시간 판정(공책 사진 범위 확인 · 단어 발음).
      gemini-2.5-flash-lite 는 신규 키에서 404 NOT_FOUND 이므로 최신 별칭을 쓴다.
      키는 공개 저장소·코드에 적지 않고 스크립트 속성 GEMINI_API_KEY 에서만 읽는다. */
-  GEMINI_MODEL: 'gemini-flash-lite-latest',
+  GEMINI_MODEL: 'gemini-flash-lite-latest',   /* 공책 사진 범위 확인(ewWbHwPhotoCheck) — v5.3 에서도 그대로 */
   GEMINI_PROP: 'GEMINI_API_KEY',
-  /* v5.2.1 — 발음 판정 규칙 표시(엄격 채점). 응답의 rule 값으로 배포본을 확인할 수 있다. */
-  PRON_RULE: 'strict-v1',
+  /* v5.3 — 발음 판정만 상위 flash 모델로 올린다(목표 단어를 주지 않는 받아쓰기 1단계 + 채점 3단계).
+     404/403(모델 미지원)이면 GEMINI_MODEL(flash-lite)로 자동 폴백하고 PRON_MODEL_DOWN_PROP 에 기억한다.
+     모델은 스크립트 속성 EW_PRON_MODEL 로 바꿀 수 있다(예: gemini-2.5-flash / gemini-flash-latest). */
+  PRON_MODEL_DEFAULT: 'gemini-2.5-flash',
+  PRON_MODEL_FALLBACK: 'gemini-flash-lite-latest',
+  PRON_MODEL_PROP: 'EW_PRON_MODEL',
+  PRON_MODEL_DOWN_PROP: 'EW_PRON_MODEL_DOWN',
+  /* v5.3 — 발음 판정 규칙 표시(blind 2단계). 응답의 rule·stage 값으로 배포본을 확인할 수 있다. */
+  PRON_RULE: 'blind-v2',
   GEMINI_ENDPOINT: 'https://generativelanguage.googleapis.com/v1beta/models/',
   GEMINI_PHOTO_MAX_B64: 2400000,   /* 사진 확인 요청 1장 상한(약 1.8MB 원본) */
   GEMINI_AUDIO_MAX_B64: 2400000    /* 발음 확인 요청 1개 상한 */
@@ -3575,8 +3591,8 @@ function ewWbHwPhotoCheck(a) {
   return ewOk_({ available: true, ai: { ok: okV, found: found, reason: reason }, message: msg });
 }
 
-/** v5.2.1 — 들린 말과 목표 단어의 철자 유사도(0~1). 한글·빈 값처럼 비교할 수 없으면 -1.
- *  모델이 통과시켜도 "다른 단어로 읽은" 경우를 서버에서 한 번 더 거르는 데 쓴다. */
+/** 들린 말과 목표 단어의 철자 유사도(0~1). 한글·빈 값처럼 비교할 수 없으면 -1.
+ *  모델이 통과시켜도 "다른 단어로 읽은" 경우를 서버에서 한 번 더 거르는 데 쓴다(v5.2.1). */
 function ewPronSim_(heard, word) {
   function nrm(s) { return String(s == null ? '' : s).toLowerCase().replace(/[^a-z]/g, ''); }
   var x = nrm(heard), y = nrm(word);
@@ -3594,8 +3610,240 @@ function ewPronSim_(heard, word) {
   return 1 - prev[n] / Math.max(m, n);
 }
 
-/** 단어 발음 판정 — 학생 확인 후 녹음(audio/wav 등)과 목표 단어를 Gemini 에게 보낸다.
- *  v5.2.1 — 채점 기준을 원어민 발음 채점자 수준으로 엄격화(끝소리·음절 누락·다른 단어 = 불통과). */
+/* ── v5.3 · 발음 판정 2단계(blind) 도우미 ───────────────────────────────
+   1단계(모델) = 목표 단어를 알려 주지 않고 오디오만 받아쓰기 → phon(들린 음가) · guess(들린 단어)
+   2단계(서버) = 끝소리·음절 규칙 검사 — 하나라도 빠지면 false (모델에게 묻지 않는다)
+   3단계(모델, 규칙으로 못 가릴 때만) = 목표 단어 + 1단계 결과를 준 깐깐한 채점
+   모델 호출은 최대 2회 — 끝소리·음절이 빠진 녹음은 1회로 끝낸다.
+   ─────────────────────────────────────────────────────────────────────── */
+
+/* 발음 판정 모델 — 사진 확인(flash-lite)과 달리 상위 flash 로 올린다.
+   스크립트 속성 EW_PRON_MODEL 로 바꿀 수 있고, 404/403 이면 flash-lite 로 자동 폴백해 기억한다. */
+function ewPronModel_() {
+  if (ewPropGet_(EW.PRON_MODEL_DOWN_PROP) === '1') return EW.PRON_MODEL_FALLBACK;
+  return ewPropGet_(EW.PRON_MODEL_PROP) || EW.PRON_MODEL_DEFAULT;
+}
+
+/** 상위 모델을 이 키로 못 쓴 경우를 기억한다(다음 호출부터 flash-lite 로 바로 간다). */
+function ewPronModelDown_() {
+  try { PropertiesService.getScriptProperties().setProperty(EW.PRON_MODEL_DOWN_PROP, '1'); } catch (e) { }
+}
+
+/** 발음 판정용 generationConfig — 2.5 계열은 thinkingBudget, 별칭(lite 등)은 thinkingLevel.
+ *  모델이 이 설정을 거부(400)하면 ewPronCall_ 이 thinking 없이 1회 다시 부른다. */
+function ewPronGen_(model) {
+  var g = { temperature: 0.1, maxOutputTokens: 1200, responseMimeType: 'application/json' };
+  var m = String(model || '');
+  if (/gemini-2\.5/.test(m)) g.thinkingConfig = { thinkingBudget: 512 };
+  else if (/lite/.test(m)) g.thinkingConfig = { thinkingLevel: 'minimal' };
+  else g.thinkingConfig = { thinkingLevel: 'low' };
+  return g;
+}
+
+/** 발음 판정 전용 Gemini 호출 — 모델 상향 + 404/403 flash-lite 폴백 + thinking 거부(400) 1회 폴백.
+ *  돌려주는 모양은 ewGeminiCall_ 과 같다({ok, json, text, model} 또는 {ok:false, error}). */
+function ewPronCall_(parts) {
+  var key = ewGeminiKey_();
+  if (!key) return { ok: false, skipped: true, error: 'AI 판정이 설정되지 않았습니다.' };
+  function run(mdl, gen) {
+    var url = EW.GEMINI_ENDPOINT + mdl + ':generateContent';
+    var r = ewGeminiPost_(url, key, parts, gen);
+    return { model: mdl, code: r.code, raw: r.raw };
+  }
+  function parse(r) {
+    var j = null;
+    try { j = JSON.parse(r.raw); } catch (e) { return { ok: false, error: 'AI 응답을 읽지 못했습니다.' }; }
+    var cand = (j && j.candidates && j.candidates[0]) || null;
+    var out = '';
+    if (cand && cand.content && cand.content.parts) {
+      for (var i = 0; i < cand.content.parts.length; i++) {
+        var pt = cand.content.parts[i];
+        if (pt && !pt.thought && typeof pt.text === 'string') out += pt.text;
+      }
+    }
+    if (!out) return { ok: false, error: 'AI가 답을 비워 보냈습니다.' };
+    return { ok: true, text: out, json: ewGeminiParse_(out), model: r.model };
+  }
+  try {
+    var model = ewPronModel_();
+    var r = run(model, ewPronGen_(model));
+    /* 이 키로 그 모델을 못 쓰는 경우(404 NOT_FOUND · 403) → flash-lite 로 폴백하고 기억한다 */
+    if ((r.code === 404 || r.code === 403) && model !== EW.PRON_MODEL_FALLBACK) {
+      ewPronModelDown_();
+      r = run(EW.PRON_MODEL_FALLBACK, ewPronGen_(EW.PRON_MODEL_FALLBACK));
+    }
+    /* thinking 설정을 모델이 거부(400) → thinking 없이 1회 */
+    if (r.code === 400) {
+      var g2 = ewPronGen_(r.model);
+      delete g2.thinkingConfig;
+      r = run(r.model, g2);
+    }
+    if (r.code < 200 || r.code >= 300) {
+      return { ok: false, status: r.code, model: r.model,
+               error: r.code === 429 ? 'AI 요청이 잠시 많아요. 조금 뒤 다시 해 주세요.' : ('AI 응답 오류(' + r.code + ')') };
+    }
+    var outp = parse(r);
+    outp.model = r.model;
+    return outp;
+  } catch (e) {
+    return { ok: false, error: 'AI 연결에 실패했습니다.' };
+  }
+}
+
+/* 한글 자모 → 소리 분류. 받침(끝소리)을 그대로 살린다. */
+var EW_PRON_CHO = ['g', 'kk', 'n', 'd', 'tt', 'r', 'm', 'p', 'pp', 's', 'ss', '', 'j', 'jj', 'ch', 'k', 't', 'p', 'h'];
+var EW_PRON_JONG = ['', 'k', 'k', 'k', 'n', 'n', 'n', 't', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'l', 'm', 'p', 'p', 't', 't', 'ng', 't', 't', 'k', 't', 'p', 't'];
+
+/** 영문 철자 하나 → 소리 분류(모음은 'V', 자음은 소문자 분류) */
+function ewPronLetterClass_(ch) {
+  var s = String(ch == null ? '' : ch).toLowerCase();
+  if (/[aeiouy]/.test(s)) return 'V';
+  if (s === 'c' || s === 'q' || s === 'x') return 'k';
+  return s;
+}
+
+/** 초성 기호 정리(된소리는 예사소리로 본다) */
+function ewPronChoCls_(cho) {
+  if (cho === 'kk' || cho === 'k') return 'k';
+  if (cho === 'tt' || cho === 't') return 't';
+  if (cho === 'pp' || cho === 'p') return 'p';
+  if (cho === 'ss' || cho === 's') return 's';
+  if (cho === 'jj' || cho === 'j') return 'j';
+  return cho;
+}
+
+/** 음가 표기 한 덩어리 → 소리 분류 배열(모음 'V'). th·sh·ch·ph·ng·ck 같은 두 글자 소리는 한 분류로 본다. */
+function ewPronChunk_(chunk) {
+  var s = String(chunk == null ? '' : chunk).toLowerCase().replace(/[^a-z]/g, '');
+  var out = [], i = 0;
+  while (i < s.length) {
+    var two = s.substr(i, 2), one = s.charAt(i), cls = '';
+    if (two === 'th') cls = 'th';
+    else if (two === 'sh') cls = 'sh';
+    else if (two === 'ch') cls = 'ch';
+    else if (two === 'ph') cls = 'f';
+    else if (two === 'ng') cls = 'ng';
+    else if (two === 'ck') cls = 'k';
+    else {
+      if (one === 'c') cls = /[eiy]/.test(s.charAt(i + 1)) ? 's' : 'k';
+      else cls = ewPronLetterClass_(one);
+      if (cls) out.push(cls);
+      i += 1;
+      continue;
+    }
+    out.push(cls);
+    i += 2;
+  }
+  return out;
+}
+
+/** 음가 표기 → {syls:[[소리 분류…]…], n:음절 수}. 하이픈·공백·한글 음절을 경계로 본다. 모음은 'V'. */
+function ewPronSylls_(phon) {
+  var raw = String(phon == null ? '' : phon);
+  var chunks = [], i, k;
+  if (/[\s\-_,·\/|]/.test(raw)) chunks = raw.split(/[\s\-_,·\/|]+/);
+  else if (/[\uac00-\ud7a3]/.test(raw)) chunks = raw.split('');
+  else chunks = [raw];
+  var syls = [];
+  for (i = 0; i < chunks.length; i++) {
+    var c = String(chunks[i] || '');
+    if (!c) continue;
+    var toks = [];
+    for (k = 0; k < c.length; k++) {
+      var ch = c.charAt(k), code = ch.charCodeAt(0);
+      if (code >= 0xAC00 && code <= 0xD7A3) {
+        var idx = code - 0xAC00;
+        var onc = EW_PRON_CHO[Math.floor(idx / 588)];
+        var coc = EW_PRON_JONG[idx % 28];
+        if (onc) toks.push(ewPronChoCls_(onc));
+        toks.push('V');
+        if (coc) toks.push(coc);
+      } else if (/[a-z]/i.test(ch)) {
+        var m2 = /^(th|sh|ch|ph|ng|ck|wh|qu)/i.exec(c.slice(k));
+        if (m2) {
+          var d = m2[1].toLowerCase();
+          toks.push(d === 'ph' ? 'f' : (d === 'ck' ? 'k' : d));
+          k += 1;
+        } else {
+          var cls1 = ewPronChunk_(ch);
+          if (cls1.length) toks.push(cls1[0]);
+        }
+      }
+    }
+    var keep = [];
+    for (k = 0; k < toks.length; k++) if (toks[k]) keep.push(toks[k]);
+    if (keep.length) syls.push(keep);
+  }
+  var n = syls.length;
+  if (syls.length <= 1) {
+    /* 하이픈 없는 한 덩어리는 모음 묶음 수로 음절을 센다 */
+    var groups = 0, prevV = false;
+    var lat = raw.toLowerCase().replace(/[^a-z]/g, '');
+    for (i = 0; i < lat.length; i++) {
+      var v = /[aeiouy]/.test(lat.charAt(i));
+      if (v && !prevV) groups++;
+      prevV = v;
+    }
+    n = groups || n;
+  }
+  return { syls: syls, n: n };
+}
+
+/** 목표 단어의 끝소리(어말 자음) 분류 후보. 모음으로 끝나면 빈 배열. */
+function ewPronCodaOf_(word) {
+  var w = String(word == null ? '' : word).toLowerCase().replace(/[^a-z]/g, '');
+  if (!w) return [];
+  if (/([^aeiouy])le$/.test(w)) return ['l'];                        /* apple · table — 끝 -le 는 /l/ */
+  if (/e$/.test(w) && w.length >= 3 && !/[aeiouy]e$/.test(w)) w = w.slice(0, -1);  /* 묵음 e */
+  if (!w) return [];
+  var t3 = w.slice(-3), t2 = w.slice(-2);
+  if (t3 === 'igh') return ['t'];
+  if (t2 === 'th') return ['th'];
+  if (t2 === 'sh') return ['sh'];
+  if (t2 === 'ch') return ['ch'];
+  if (t2 === 'ph') return ['f'];
+  if (t2 === 'ng') return ['ng'];
+  if (t2 === 'ck') return ['k'];
+  var lastCh = w.charAt(w.length - 1);
+  if (lastCh === 'x') return ['k', 's'];
+  var c = ewPronLetterClass_(lastCh);
+  if (c === 'V') return [];
+  /* 같은 소리로 들리는 짝은 함께 인정한다(복수 -s 는 /z/, -ed 는 /t/ 로 나기도 한다) */
+  if (c === 's') return ['s', 'z'];
+  if (c === 'z') return ['z', 's'];
+  if (c === 't') return ['t', 'd'];
+  if (c === 'd') return ['d', 't'];
+  return [c];
+}
+
+/** 목표 단어의 끝소리가 1단계 phon 의 마지막 음절 안에 실제로 있는지. */
+function ewPronCodaOk_(phon, word) {
+  var want = ewPronCodaOf_(word);
+  if (!want.length) return { need: '', ok: true };
+  var p = ewPronSylls_(phon);
+  if (!p.syls.length) return { need: want[0], ok: false };
+  var last = p.syls[p.syls.length - 1] || [];
+  var ok = false;
+  for (var i = 0; i < want.length; i++) if (last.indexOf(want[i]) >= 0) ok = true;
+  return { need: want[0], ok: ok };
+}
+
+/** 목표 단어의 음절 수(철자 기준 어림값) — 음절이 크게 빠진 녹음을 거르는 데만 쓴다. */
+function ewPronSylOfWord_(word) {
+  var w = String(word == null ? '' : word).toLowerCase().replace(/[^a-z]/g, '');
+  if (!w) return 1;
+  var n = 0, prevV = false, i;
+  for (i = 0; i < w.length; i++) {
+    var v = /[aeiouy]/.test(w.charAt(i));
+    if (v && !prevV) n++;
+    prevV = v;
+  }
+  if (/e$/.test(w) && w.length >= 3 && n > 1 && !/[^aeiouy]le$/.test(w)) n--;
+  return Math.max(1, n);
+}
+
+/** 단어 발음 판정 — v5.3: ①목표 단어를 주지 않는 받아쓰기 ②서버 규칙(끝소리·음절) ③필요할 때만 채점(최대 2회 호출).
+ *  응답 모양(available·ai.ok·ai.heard·ai.reason·message)은 v5.2 와 같아 화면(english-wrong.html)은 고치지 않는다. */
 function ewWbHwPronCheck(a) {
   a = a || {};
   ewHwStudent_(a);
@@ -3607,49 +3855,110 @@ function ewWbHwPronCheck(a) {
   var mime = ewNorm_(a.mime) || 'audio/wav';
   if (!/^audio\//.test(mime)) mime = 'audio/wav';
   if (!ewGeminiKey_()) {
-    return ewOk_({ available: false, ai: { ok: null, heard: '', reason: '' },
+    return ewOk_({ available: false, rule: EW.PRON_RULE, stage: 'blind',
+                   ai: { ok: null, heard: '', phon: '', guess: '', reason: '', sim: -1, flipped: false },
                    message: 'AI 발음 확인이 설정되지 않았습니다.' });
   }
   var mean = ewNorm_(a.mean);
-  var prompt = '너는 영어 원어민(미국식) 발음을 아주 엄격하게 채점하는 채점자다.\n'
-    + '한국 학원 학생이 단어 하나를 소리 내어 읽은 짧은 녹음이 첨부되어 있다. 이 학생이 목표 단어를 정확히 발음했는지만 본다.\n'
-    + '목표 단어: "' + word + '"' + (mean ? ' (뜻: ' + mean + ')' : '') + '\n'
-    + '채점 절차:\n'
-    + '1) 먼저 녹음에서 실제로 들린 소리를 보정하지 말고 그대로 적어라 → heard.\n'
-    + '2) 목표 단어의 모든 음절과 핵심 자음·모음이 빠짐없이 정확한지 확인하라. 특히 어말 자음(끝소리) -l, -r, -f, -v, -t, -d, -p, -b, -k, -g, -s, -th, -m, -n, -ng 를 끝까지 발음했는지 본다.\n'
-    + '3) 아래 경우는 반드시 ok=false 다.\n'
-    + '   - 끝소리를 빼먹은 경우: careful 을 "케어푸"처럼 -l 없이 읽음, apple 의 -le 를 뭉갬\n'
-    + '   - 한국어식으로 뭉개거나 자음을 다른 소리로 바꾼 경우(r↔l, f↔p, v↔b, th↔ㅅ·ㄸ, z↔ㅈ)\n'
-    + '   - 음절이 빠지거나 붙은 경우, 강세 위치가 완전히 틀린 경우\n'
-    + '   - 비슷하지만 다른 단어로 읽은 경우(예: walk→work, full→pool, careful→capable)\n'
-    + '   - 뜻은 맞아도 목표 단어가 아닌 말을 한 경우\n'
-    + '4) 원어민이나 영어 교사가 들어도 "이 단어를 정확히 발음했다"고 인정할 수준일 때만 ok=true 다. 핵심 소리가 하나라도 틀렸거나 빠졌으면 ok=false. 확신이 서지 않으면 ok=false 로 판정하라(관대하게 넘기지 말 것).\n'
-    + '5) 억양·말 속도만의 차이는 감점하지 않는다(음소가 정확하면 통과).\n'
-    + '6) 소리가 거의 들리지 않거나 무음이면 ok=null 로 하고 reason 에 다시 녹음하라고 적어라.\n'
-    + '7) ok=false 일 때 reason 에는 학생이 무엇을 고쳐야 하는지 한국어로 짧고 구체적으로 적어라(예: "끝소리 l 발음이 빠졌어요", "f 를 p 로 발음했어요"). 40자 이내.\n'
+  var audio = { inline_data: { mime_type: mime, data: b64 } };
+
+  /* ── 1단계: 목표 단어를 알려 주지 않는 순수 받아쓰기 ───────────────── */
+  var p1 = '너는 영어 듣기 받아쓰기를 하는 사람이다. 너는 아직 어떤 단어인지 알지 못한다.\n'
+    + '첨부된 오디오는 한국 학생이 영어 단어 하나를 소리 내어 읽은 아주 짧은 녹음이다.\n'
+    + '목표 단어도, 뜻도, 단어 목록도 주어지지 않는다. 정답을 짐작해 채워 넣지 말고 실제로 들린 소리만 적어라.\n'
+    + '규칙:\n'
+    + '1) 들린 소리를 음가 표기로 phon 에 적어라. 발음기호(IPA)는 쓰지 말고 영문 소문자와 하이픈만 쓰며, 음절마다 하이픈(-)으로 나눈다. 예: "ker-pul", "a-pl", "weo-keu". 한국어로 들리면 한글로 적어도 된다(예: "케어푸").\n'
+    + '2) 어말(끝) 자음 소리를 절대 빼지 말고 들린 그대로 적어라. 끝소리가 들리지 않으면 억지로 붙이지 말고 적지 않는다.\n'
+    + '3) 들린 소리와 가장 비슷한 영어 단어 하나를 guess 에 적어라. 모르겠으면 빈 문자열로 둔다.\n'
+    + '4) 무음·잡음이라 영어 단어로 알아듣지 못하면 clean=false, phon="", guess="" 로 하고 reason 에 이유를 적어라.\n'
+    + '5) clean 은 영어 단어 하나가 또렷하게 들렸으면 true, 아니면 false 다.\n'
     + '반드시 아래 JSON 형식으로만 답하라(다른 말 금지):\n'
-    + '{"ok": true 또는 false 또는 null, "heard": "들린 영어 단어(보정 없이)", "reason": "한국어로 짧게(40자 이내)"}';
-  var r = ewGeminiCall_([{ text: prompt }, { inline_data: { mime_type: mime, data: b64 } }]);
-  if (!r.ok) {
-    return ewOk_({ available: true, ai: { ok: null, heard: '', reason: '' }, message: r.error || 'AI 발음을 확인하지 못했습니다.' });
+    + '{"phon": "들린 소리(음가 표기)", "guess": "들린 영어 단어(모르면 빈 문자열)", "clean": true 또는 false, "reason": "한국어로 짧게(40자 이내)"}';
+  var r1 = ewPronCall_([{ text: p1 }, audio]);
+  if (!r1.ok) {
+    return ewOk_({ available: true, rule: EW.PRON_RULE, stage: 'blind',
+                   ai: { ok: null, heard: '', phon: '', guess: '', reason: '', sim: -1, flipped: false },
+                   message: r1.error || 'AI 발음을 확인하지 못했습니다.' });
   }
-  var jj = r.json || {};
-  var okV = ewTriBool_(jj.ok);
-  var heard = ewNorm_(jj.heard).slice(0, 60);
-  var reason = ewNorm_(jj.reason).slice(0, 120);
-  /* v5.2.1 — 모델이 통과시켰어도 들린 말이 목표 단어와 확실히 다르면(철자 유사도 0.7 미만) 통과시키지 않는다 */
+  var j1 = r1.json || {};
+  var phon = String(j1.phon == null ? '' : j1.phon).replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '').slice(0, 80);
+  var guess = ewNorm_(j1.guess).slice(0, 60);
+  var clean = ewTriBool_(j1.clean);
+  var r1reason = ewNorm_(j1.reason).slice(0, 120);
+  var heard = guess || phon;
+
+  /* ── 2단계: 서버가 끝소리·음절을 직접 검사 ─────────────────────────── */
+  var coda = ewPronCodaOk_(phon || guess, word);
+  var pinfo = ewPronSylls_(phon);
+  var nWord = ewPronSylOfWord_(word);
   var sim = ewPronSim_(heard, word);
-  var flipped = false;
-  if (okV === true && sim >= 0 && sim < 0.7) {
+  var shortSyl = (nWord >= 3 && pinfo.n > 0 && pinfo.n <= nWord - 2);
+  var okV = null, reason = '', stage = 'blind', flipped = false;
+
+  if (!phon && !guess) {
+    /* 1단계가 아무것도 적지 못했다(무음·잡음·응답 형식 오류) — 학생을 떨어뜨리지 않고 다시 녹음받는다 */
+    okV = null;
+    reason = clean === false ? (r1reason || '소리가 거의 안 들려요') : '받아쓰기를 하지 못했어요';
+  } else if (!coda.ok) {
     okV = false;
-    flipped = true;
-    reason = ('"' + heard + '" 로 들렸어요 — ' + (reason || '단어를 다시 확인하고 녹음해 주세요')).slice(0, 120);
+    reason = ('끝소리 ' + coda.need + ' 발음이 들리지 않았어요' + (phon ? ' ("' + phon + '" 로 들림)' : '')).slice(0, 120);
+  } else if (shortSyl) {
+    okV = false;
+    reason = ('음절이 빠졌어요 ("' + (phon || heard) + '" 로 들림) — 단어를 끝까지 읽어 주세요').slice(0, 120);
+  } else if (sim >= 0.85 && clean !== false) {
+    /* 받아쓴 단어가 목표 단어와 사실상 같다(철자 흔들림 포함) + 끝소리·음절이 살아 있다 → 통과 */
+    okV = true;
+  } else {
+    /* ── 3단계: 목표 단어 + 1단계 받아쓰기를 함께 준 깐깐한 채점(두 번째이자 마지막 호출) ── */
+    var p2 = '너는 영어 원어민(미국식) 발음을 아주 엄격하게 채점하는 채점자다.\n'
+      + '한국 학원 학생이 단어 하나를 소리 내어 읽은 짧은 녹음이 첨부되어 있다. 이 학생이 목표 단어를 정확히 발음했는지만 본다.\n'
+      + '목표 단어: "' + word + '"' + (mean ? ' (뜻: ' + mean + ')' : '') + '\n'
+      + '참고 — 목표 단어를 모르는 사람이 같은 녹음을 받아쓴 결과: 받아쓴 소리 phon="' + phon + '", 들린 단어 guess="' + (guess || '') + '"\n'
+      + '채점 절차:\n'
+      + '1) 녹음에서 실제로 들린 소리를 보정하지 말고 그대로 적어라 → heard. 받아쓰기(phon)와 크게 다르면 녹음을 우선한다.\n'
+      + '2) 목표 단어의 모든 음절과 핵심 자음·모음이 빠짐없이 정확한지 확인하라. 특히 어말 자음(끝소리) -l, -r, -f, -v, -t, -d, -p, -b, -k, -g, -s, -th, -m, -n, -ng 를 끝까지 발음했는지 본다.\n'
+      + '3) 아래 경우는 반드시 ok=false 다.\n'
+      + '   - 끝소리를 빼먹은 경우: careful 을 "케어푸"처럼 -l 없이 읽음, apple 의 -le 를 뭉갬\n'
+      + '   - 한국어식으로 뭉개거나 자음을 다른 소리로 바꾼 경우(r↔l, f↔p, v↔b, th↔ㅅ·ㄸ, z↔ㅈ)\n'
+      + '   - 음절이 빠지거나 붙은 경우, 강세 위치가 완전히 틀린 경우\n'
+      + '   - 비슷하지만 다른 단어로 읽은 경우(예: walk→work, full→pool, careful→capable)\n'
+      + '   - 뜻은 맞아도 목표 단어가 아닌 말을 한 경우\n'
+      + '4) 원어민이나 영어 교사가 들어도 "이 단어를 정확히 발음했다"고 인정할 수준일 때만 ok=true 다. 핵심 소리가 하나라도 틀렸거나 빠졌으면 ok=false. 확신이 서지 않으면 ok=false 로 판정하라(관대하게 넘기지 말 것).\n'
+      + '5) 억양·말 속도만의 차이는 감점하지 않는다(음소가 정확하면 통과).\n'
+      + '6) 소리가 거의 들리지 않거나 무음이면 ok=null 로 하고 reason 에 다시 녹음하라고 적어라.\n'
+      + '7) ok=false 일 때 reason 에는 학생이 무엇을 고쳐야 하는지 한국어로 짧고 구체적으로 적어라(예: "끝소리 l 발음이 빠졌어요", "f 를 p 로 발음했어요"). 40자 이내.\n'
+      + '반드시 아래 JSON 형식으로만 답하라(다른 말 금지):\n'
+      + '{"ok": true 또는 false 또는 null, "heard": "들린 영어 단어(보정 없이)", "reason": "한국어로 짧게(40자 이내)"}';
+    var r2 = ewPronCall_([{ text: p2 }, audio]);
+    stage = 'judge';
+    if (!r2.ok) {
+      return ewOk_({ available: true, rule: EW.PRON_RULE, stage: 'judge',
+                     ai: { ok: null, heard: heard, phon: phon, guess: guess, reason: r2.error || '', sim: sim, flipped: false },
+                     message: r2.error || 'AI 발음을 확인하지 못했습니다.' });
+    }
+    var j2 = r2.json || {};
+    okV = ewTriBool_(j2.ok);
+    var heard2 = ewNorm_(j2.heard).slice(0, 60);
+    var reason2 = ewNorm_(j2.reason).slice(0, 120);
+    if (heard2) heard = heard2;
+    reason = reason2;
+    sim = ewPronSim_(heard, word);
+    /* 모델이 통과시켜도 들린 말이 목표 단어와 확실히 다르면(철자 유사도 0.7 미만) 통과시키지 않는다 */
+    if (okV === true && sim >= 0 && sim < 0.7) {
+      okV = false;
+      flipped = true;
+      reason = ('"' + heard + '" 로 들렸어요 — ' + (reason || '단어를 다시 확인하고 녹음해 주세요')).slice(0, 120);
+    }
   }
+
   var msg = okV === true ? '발음이 정확합니다.'
     : (okV === false ? ('발음이 정확하지 않아요 — ' + (reason || '다시 녹음해 주세요'))
       : (reason ? (reason + ' — 다시 녹음해 주세요.') : '발음을 판단하지 못했습니다 — 다시 녹음해 주세요.'));
-  return ewOk_({ available: true, rule: EW.PRON_RULE,
-                 ai: { ok: okV, heard: heard, reason: reason, sim: sim, flipped: flipped }, message: msg });
+  return ewOk_({ available: true, rule: EW.PRON_RULE, stage: stage,
+                 ai: { ok: okV, heard: heard, phon: phon, guess: guess, reason: reason,
+                       sim: sim, flipped: flipped, coda: coda.need, codaOk: coda.ok,
+                       syls: pinfo.n, wordSyls: nWord, model: r1.model },
+                 message: msg });
 }
 
 /* ── ⑤ 폰에서 학원 프린터로 — PDF 올리기 ────────────────────────── */
