@@ -18,7 +18,10 @@
                     w62WbCommentSave: 1, w62WbAssignSave: 1, w62StSavePage: 1,
                     w62AdmSetScopes: 1, w62AdmSetTeachers: 1, save: 1, publish: 1,
                     setTeacher: 1, setToken: 1, setPhotoEngine: 1, waeWbSavePage: 1,
-                    w62FpSet: 1, w62TagSet: 1, w62CacheClear: 1 };
+                    w62FpSet: 1, w62TagSet: 1, w62CacheClear: 1,
+                    /* v5.6 ⑧ 내신프린트 — 한 번만 실행돼야 하는 쓰기(재시도 금지) */
+                    ewWbNaesinCreate: 1, ewWbNaesinAddQuestions: 1, ewWbNaesinDelete: 1,
+                    ewWbNaesinDeleteAll: 1, ewWbNaesinSeed: 1 };
   function isWrite(name) { return !!(WRITE_FNS[name] || /Save|save/.test(String(name || ''))); }
 
   function bridgeKey() {
