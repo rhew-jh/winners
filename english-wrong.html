@@ -40,7 +40,7 @@
 <title>WINNERS 영어 채점</title>
 <!-- 배포: 아래 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣고, 같은 폴더에 bridge.js 를 두면 된다.
      GAS 화면으로 직접 열면 google.script.run 이 있어 이 설정은 쓰이지 않는다. -->
-<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-18.v5.9",imgBase:""};
+<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-18.v5.10",imgBase:""};
 /* 배포할 때 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣는다. bridge.js 가 이 값을 읽는다.
    imgBase 는 답지 그림 경로의 앞부분(예: Drive 폴더를 웹에 공개한 주소). 비우면 교재데이터에 적힌 경로를 그대로 쓴다. */
 window.WINNERS_BRIDGE={mode:"gas",exec:(window.ENGLISH_WRONG_CONFIG.exec||"")};</script>
@@ -459,6 +459,18 @@ body.ew-hwbody{background:#eef4fb}
   font-size:11.5px;line-height:1.5;color:#9a3412}
 .hw-note.err{color:#b3261e;background:#fdecea;border-radius:10px;padding:8px 10px}
 .hw-note.ok{color:#0b6b46;background:#e8f5ee;border-radius:10px;padding:8px 10px}
+/* v5.10 — 글씨 불량 거절 + 다시 찍어 올리기 · 배정 숙제 카드 */
+.hw-reject{background:#fff1f0;border:2px solid #e53935;border-radius:14px;padding:12px;text-align:center;margin-top:8px;grid-column:1 / -1}
+.hw-reject-msg{color:#b91c1c;font-size:14.5px;font-weight:900;line-height:1.5}
+.hw-retake-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:56px;margin-top:10px;
+  border-radius:14px;border:1.5px solid #e53935;background:#e53935;color:#fff;font-size:17.5px;font-weight:900;cursor:pointer}
+.hw-retake-alt{display:inline-block;margin-top:8px;font-size:12.5px;font-weight:800;color:#1f6fd0;cursor:pointer;text-decoration:underline}
+.hw-assign-banner{background:#eef5fc;border:1.5px solid #9bc2ea;border-radius:14px;padding:11px 12px;margin-top:10px}
+.hw-assign-banner .t{font-size:14.5px;font-weight:900;color:#12447e}
+.hw-assign-banner .s{font-size:12.5px;color:#3c5a78;margin-top:3px;line-height:1.5}
+.hw-hwtag{font-size:11.5px;font-weight:900;border-radius:999px;padding:3px 8px;background:#eef5fc;color:#12447e}
+.hw-hwtag.word{background:#fff3e6;color:#9a4a06}
+.hw-hwtag.done{background:#e8f5ee;color:#0b6b46}
 .hw-big{font-size:22px;font-weight:900;color:#12447e;text-align:center}
 .hw-done{text-align:center;padding:6px 0 2px}
 .hw-done .ico{font-size:44px;line-height:1}
@@ -681,7 +693,9 @@ body.ew-hwbody{background:#eef4fb}
     ewWbStudentPages: '쪽 목록을 불러오는 중…',
     ewWbStudentNaesin: '내신프린트를 불러오는 중…',
     ewWbStudentGradePhoto: 'AI 가 사진을 읽고 채점하는 중…',
-    ewWbStudentPhoto: '제출 사진을 받는 중…'
+    ewWbStudentPhoto: '제출 사진을 받는 중…',
+    /* v5.10 — 배정된 숙제 보기 */
+    ewWbStudentHomework: '배정된 숙제를 불러오는 중…'
   };
   function srv(fn, arg) {
     return new Promise(function (res, rej) {
@@ -3312,7 +3326,8 @@ body.ew-hwbody{background:#eef4fb}
   }
 
   /* ══════════ ④ 숙제배정 ══════════ */
-  var AS = { picked: {}, book: null };
+  /* v5.10 — 유형(교재 숙제 / 단어 숙제)을 골라 배정한다. 단어 숙제는 단어장 + Day(들) */
+  var AS = { picked: {}, book: null, kind: 'book', vocabBooks: null, vocabId: '', vocabUnits: null, days: {} };
   var asEls = {};
 
   function buildAssign() {
@@ -3320,7 +3335,7 @@ body.ew-hwbody{background:#eef4fb}
     host.innerHTML = '';
     var card = el('div', 'ew-card');
     card.appendChild(el('div', 'ew-h2', '숙제 배정'));
-    card.appendChild(el('div', 'ew-note', '학생(여러 명 선택) · 교재 학년 · 교재 · 범위를 골라 배정합니다.'));
+    card.appendChild(el('div', 'ew-note', '학생(여러 명 선택) · 숙제 유형(교재 숙제 / 단어 숙제) · 범위를 골라 배정합니다.'));
     var fStuHead = el('div', 'ew-row');
     fStuHead.style.marginTop = '8px';
     var bAll = btn('ew-btn ghost small', '표시된 학생 전체');
@@ -3332,6 +3347,19 @@ body.ew-hwbody{background:#eef4fb}
     box.style.marginTop = '6px';
     card.appendChild(box);
 
+    /* v5.10 — 숙제 유형: 📚 교재 숙제 / 📖 단어 숙제 */
+    var kindRow = el('div', 'ew-chips');
+    kindRow.style.marginTop = '10px';
+    var bKBook = btn('ew-chip' + (AS.kind === 'book' ? ' on' : ''), '📚 교재 숙제');
+    bKBook.setAttribute('data-k', 'as-kind-book');
+    var bKWord = btn('ew-chip' + (AS.kind === 'word' ? ' on' : ''), '📖 단어 숙제');
+    bKWord.setAttribute('data-k', 'as-kind-word');
+    kindRow.appendChild(bKBook); kindRow.appendChild(bKWord);
+    card.appendChild(kindRow);
+
+    /* ── 교재 숙제 (기존 그대로) ── */
+    var bookBox = el('div');
+    bookBox.setAttribute('data-k', 'as-book-box');
     var row = el('div', 'ew-row');
     row.style.marginTop = '8px';
     var fBook = el('div', 'ew-f');
@@ -3351,7 +3379,7 @@ body.ew-hwbody{background:#eef4fb}
     selUnit.setAttribute('data-k', 'as-unit');
     fUnit.appendChild(selUnit);
     row.appendChild(fUnit);
-    card.appendChild(row);
+    bookBox.appendChild(row);
 
     var row2 = el('div', 'ew-row');
     row2.style.marginTop = '8px';
@@ -3365,12 +3393,42 @@ body.ew-hwbody{background:#eef4fb}
     var inFrom = document.createElement('input'); inFrom.type = 'number'; inFrom.className = 'ew-in'; inFrom.placeholder = '시작쪽'; inFrom.setAttribute('data-k', 'as-from');
     var inTo = document.createElement('input'); inTo.type = 'number'; inTo.className = 'ew-in'; inTo.placeholder = '끝쪽'; inTo.setAttribute('data-k', 'as-to');
     var inNos = document.createElement('input'); inNos.className = 'ew-in'; inNos.placeholder = '문항 (예: 1-10, 12)'; inNos.setAttribute('data-k', 'as-nos');
-    var inDue = document.createElement('input'); inDue.type = 'date'; inDue.className = 'ew-in'; inDue.setAttribute('data-k', 'as-due');
     row2.appendChild(field('시작쪽', inFrom, '96px'));
     row2.appendChild(field('끝쪽', inTo, '96px'));
     row2.appendChild(field('문항', inNos, '190px'));
-    row2.appendChild(field('마감일', inDue, '170px'));
-    card.appendChild(row2);
+    bookBox.appendChild(row2);
+    card.appendChild(bookBox);
+
+    /* ── 단어 숙제 (v5.10): 단어장 + Day 칩 ── */
+    var wordBox = el('div');
+    wordBox.setAttribute('data-k', 'as-word-box');
+    wordBox.style.marginTop = '8px';
+    var wRow = el('div', 'ew-row');
+    var fVocab = el('div', 'ew-f');
+    fVocab.style.flex = '1 1 260px';
+    fVocab.appendChild(el('span', '', '단어장'));
+    var selVocab = document.createElement('select');
+    selVocab.className = 'ew-in ew-sel';
+    selVocab.setAttribute('data-k', 'as-vocab');
+    fVocab.appendChild(selVocab);
+    wRow.appendChild(fVocab);
+    wordBox.appendChild(wRow);
+    var daysBox = el('div', 'ew-chips');
+    daysBox.style.marginTop = '6px';
+    daysBox.setAttribute('data-k', 'as-days');
+    wordBox.appendChild(daysBox);
+    var wordNote = el('div', 'ew-note');
+    wordNote.setAttribute('data-k', 'as-wordnote');
+    wordNote.textContent = '단어장을 고르면 Day 를 고를 수 있어요.';
+    wordBox.appendChild(wordNote);
+    card.appendChild(wordBox);
+
+    /* ── 공통: 마감일 · 메모 ── */
+    var row3 = el('div', 'ew-row');
+    row3.style.marginTop = '8px';
+    var inDue = document.createElement('input'); inDue.type = 'date'; inDue.className = 'ew-in'; inDue.setAttribute('data-k', 'as-due');
+    row3.appendChild(field('마감일', inDue, '170px'));
+    card.appendChild(row3);
 
     var inMemo = document.createElement('input');
     inMemo.className = 'ew-in';
@@ -3386,6 +3444,7 @@ body.ew-hwbody{background:#eef4fb}
     bar.appendChild(bSave);
     card.appendChild(bar);
     var msg = el('div', 'ew-note hide');
+    msg.setAttribute('data-k', 'as-msg');
     card.appendChild(msg);
     host.appendChild(card);
 
@@ -3396,12 +3455,26 @@ body.ew-hwbody{background:#eef4fb}
     host.appendChild(listCard);
 
     asEls = { box: box, selBook: selBook, selUnit: selUnit, inFrom: inFrom, inTo: inTo, inNos: inNos,
-              inDue: inDue, inMemo: inMemo, bSave: bSave, msg: msg, list: list, cnt: cntStu, bAll: bAll, bNone: bNone };
+              inDue: inDue, inMemo: inMemo, bSave: bSave, msg: msg, list: list, cnt: cntStu, bAll: bAll, bNone: bNone,
+              bKBook: bKBook, bKWord: bKWord, bookBox: bookBox, wordBox: wordBox,
+              selVocab: selVocab, daysBox: daysBox, wordNote: wordNote };
 
     selBook.onchange = function () {
       AS.book = bookById(selBook.value);
       fillUnitOptions();
       if (AS.book) { inFrom.value = AS.book.pageFrom || ''; inTo.value = AS.book.pageTo || ''; }
+    };
+    bKBook.onclick = function () { if (AS.kind !== 'book') { AS.kind = 'book'; asPaintKind(); } };
+    bKWord.onclick = function () {
+      if (AS.kind !== 'word') { AS.kind = 'word'; asPaintKind(); }
+      asLoadVocabBooks();
+    };
+    selVocab.onchange = function () {
+      AS.vocabId = selVocab.value || '';
+      AS.vocabUnits = null;
+      AS.days = {};
+      asPaintDays();
+      if (AS.vocabId) asLoadVocabDays(AS.vocabId);
     };
     bAll.onclick = function () {
       AS.picked = {};
@@ -3416,6 +3489,96 @@ body.ew-hwbody{background:#eef4fb}
       asTally();
     };
     bSave.onclick = asSave;
+    asPaintKind();
+  }
+
+  function asPaintKind() {
+    var w = AS.kind === 'word';
+    if (asEls.bookBox) asEls.bookBox.classList.toggle('hide', w);
+    if (asEls.wordBox) asEls.wordBox.classList.toggle('hide', !w);
+    if (asEls.bKBook) asEls.bKBook.classList.toggle('on', !w);
+    if (asEls.bKWord) asEls.bKWord.classList.toggle('on', w);
+    if (w) asLoadVocabBooks();
+  }
+
+  function asLoadVocabBooks(cb) {
+    if (AS.vocabBooks) { asFillVocabSel(); if (cb) cb(); return; }
+    if (asEls.selVocab) {
+      asEls.selVocab.innerHTML = '';
+      asEls.selVocab.appendChild(el('option', '', '단어장 불러오는 중…')).value = '';
+    }
+    srv('ewWbWords', { pin: pin() }).then(function (r) {
+      AS.vocabBooks = r.books || [];
+      asFillVocabSel();
+      if (cb) cb();
+    }).catch(function (e) {
+      if (asEls.wordNote) asEls.wordNote.textContent = (e && e.message) || '단어장을 불러오지 못했습니다.';
+      if (cb) cb();
+    });
+  }
+
+  function asFillVocabSel() {
+    var sel = asEls.selVocab;
+    if (!sel) return;
+    sel.innerHTML = '';
+    var o0 = el('option', '', '— 단어장 선택 —'); o0.value = '';
+    sel.appendChild(o0);
+    (AS.vocabBooks || []).forEach(function (b) {
+      var o = document.createElement('option');
+      o.value = b.vocabId;
+      o.textContent = b.title + ' · ' + (b.total || 0) + '단어';
+      sel.appendChild(o);
+    });
+    sel.value = AS.vocabId || '';
+    if (AS.vocabId && !AS.vocabUnits) asLoadVocabDays(AS.vocabId);
+    else asPaintDays();
+  }
+
+  function asLoadVocabDays(vocabId) {
+    if (!asEls.daysBox) return;
+    asEls.daysBox.innerHTML = '';
+    asEls.daysBox.appendChild(el('span', 'ew-note', 'Day 불러오는 중…'));
+    srv('ewWbWords', { pin: pin(), vocabId: vocabId }).then(function (r) {
+      if (AS.vocabId !== vocabId) return;
+      AS.vocabUnits = r.units || [];
+      asPaintDays();
+    }).catch(function (e) {
+      if (AS.vocabId !== vocabId) return;
+      AS.vocabUnits = null;
+      if (asEls.wordNote) asEls.wordNote.textContent = (e && e.message) || 'Day 를 불러오지 못했습니다.';
+    });
+  }
+
+  function asPaintDays() {
+    var box = asEls.daysBox;
+    if (!box) return;
+    box.innerHTML = '';
+    if (!AS.vocabId) {
+      box.appendChild(el('span', 'ew-note', '단어장을 고르면 Day 목록이 나옵니다.'));
+      if (asEls.wordNote) asEls.wordNote.textContent = '';
+      return;
+    }
+    if (!AS.vocabUnits) { box.appendChild(el('span', 'ew-note', 'Day 불러오는 중…')); return; }
+    var totalN = 0, pickedN = 0;
+    AS.vocabUnits.forEach(function (u) {
+      var on = !!AS.days[u.unit];
+      var c = btn('ew-chip' + (on ? ' on' : ''), u.unit + ' (' + u.n + ')');
+      c.setAttribute('data-k', 'as-day-chip');
+      c.setAttribute('data-day', u.unit);
+      c.onclick = function () {
+        if (AS.days[u.unit]) delete AS.days[u.unit]; else AS.days[u.unit] = true;
+        asPaintDays();
+      };
+      box.appendChild(c);
+      totalN += (u.n || 0);
+      if (on) pickedN += (u.n || 0);
+    });
+    var picked = Object.keys(AS.days || {});
+    if (asEls.wordNote) {
+      asEls.wordNote.textContent = picked.length
+        ? ('고른 Day: ' + picked.join(', ') + ' · 단어 ' + pickedN + '개')
+        : ('Day 를 골라 주세요 (전체 ' + totalN + '단어).');
+    }
   }
 
   function asReset() {
@@ -3427,6 +3590,8 @@ body.ew-hwbody{background:#eef4fb}
     if (asEls.inDue) asEls.inDue.value = '';
     if (asEls.inMemo) asEls.inMemo.value = '';
     if (asEls.selUnit) asEls.selUnit.value = '';
+    AS.days = {};
+    asPaintDays();
     asTally();
   }
 
@@ -3489,16 +3654,28 @@ body.ew-hwbody{background:#eef4fb}
   function asSave() {
     var ids = Object.keys(AS.picked || {});
     if (!ids.length) { asSay('배정할 학생을 골라 주세요.', 'err'); return; }
-    AS.book = bookById(asEls.selBook.value);
-    if (!AS.book) { asSay('교재를 골라 주세요.', 'err'); return; }
+    var payload = { pin: pin(), studentIds: ids, due: asEls.inDue.value, memo: asEls.inMemo.value };
+    if (AS.kind === 'word') {
+      if (!AS.vocabId) { asSay('단어장을 골라 주세요.', 'err'); return; }
+      var days = Object.keys(AS.days || {});
+      if (!days.length) { asSay('단어 숙제 Day 를 하나 이상 골라 주세요.', 'err'); return; }
+      var vb = null;
+      (AS.vocabBooks || []).forEach(function (b) { if (b.vocabId === AS.vocabId) vb = b; });
+      payload.kind = 'word';
+      payload.vocabId = AS.vocabId;
+      payload.vocabTitle = vb ? vb.title : '';
+      payload.days = days;
+    } else {
+      AS.book = bookById(asEls.selBook.value);
+      if (!AS.book) { asSay('교재를 골라 주세요.', 'err'); return; }
+      payload.kind = 'book';
+      payload.bookId = AS.book.bookId; payload.bookTitle = AS.book.title;
+      payload.unit = asEls.selUnit.value || '';
+      payload.from = asEls.inFrom.value; payload.to = asEls.inTo.value;
+      payload.nos = asEls.inNos.value;
+    }
     asEls.bSave.disabled = true;
-    srv('ewWbAssignSave', {
-      pin: pin(), studentIds: ids,
-      bookId: AS.book.bookId, bookTitle: AS.book.title,
-      unit: asEls.selUnit.value || '',
-      from: asEls.inFrom.value, to: asEls.inTo.value,
-      nos: asEls.inNos.value, due: asEls.inDue.value, memo: asEls.inMemo.value
-    }).then(function (r) {
+    srv('ewWbAssignSave', payload).then(function (r) {
       asEls.bSave.disabled = false;
       asSay((r && r.message) || '배정 저장 완료', 'ok');
       asReset();
@@ -3509,6 +3686,22 @@ body.ew-hwbody{background:#eef4fb}
     });
   }
 
+  function asAssignRangeTxt(x) {
+    if (x.kind === 'word') return (x.days || []).join(', ');
+    return (x.unit ? x.unit + ' · ' : '') + rangeTxt(x.from, x.to) + (x.nos ? ' · ' + x.nos + '번' : '');
+  }
+  function asAssignState(x) {
+    if (x.done) return { t: '완료', cls: 'ok' };
+    if (x.kind === 'word') {
+      var dd = (x.doneDays || []).length;
+      if (dd) return { t: dd + '/' + (x.totalDays || (x.days || []).length || 1) + '일 제출', cls: 'part' };
+    } else {
+      var dp = (x.donePages || []).length;
+      if (dp) return { t: dp + '/' + (x.totalPages || 1) + '쪽 제출', cls: 'part' };
+    }
+    return { t: '미완료', cls: '' };
+  }
+
   function asLoadList() {
     if (!asEls.list) return;
     srv('ewWbAssignList', { pin: pin(), limit: 25 }).then(function (r) {
@@ -3517,40 +3710,64 @@ body.ew-hwbody{background:#eef4fb}
       if (!rows.length) { asEls.list.appendChild(el('div', 'ew-status', '아직 배정한 숙제가 없습니다.')); return; }
       var t = el('table', 'ew-tbl');
       var th = document.createElement('tr');
-      ['배정', '학생', '교재', '단원·범위', '마감', '메모', ''].forEach(function (x) { th.appendChild(el('th', '', x)); });
+      ['배정', '유형', '학생', '교재/단어장', '범위', '마감', '메모', '상태', ''].forEach(function (x) { th.appendChild(el('th', '', x)); });
       t.appendChild(th);
       rows.forEach(function (x) {
         var tr = document.createElement('tr');
+        tr.setAttribute('data-k', 'as-row');
+        tr.setAttribute('data-kind', x.kind || 'book');
+        tr.setAttribute('data-state', x.done ? 'done' : 'todo');
         tr.appendChild(el('td', '', atLabel(x.at) || String(x.at || '').slice(5, 16)));
+        tr.appendChild(el('td', '', x.kind === 'word' ? '단어 숙제' : '교재 숙제'));
         tr.appendChild(el('td', '', stuLabel(stuById(x.studentId)) || x.student || ''));
-        tr.appendChild(el('td', '', x.book || ''));
-        var rng = (x.unit ? x.unit + ' · ' : '') + rangeTxt(x.from, x.to) + (x.nos ? ' · ' + x.nos + '번' : '');
-        tr.appendChild(el('td', '', rng));
+        tr.appendChild(el('td', '', x.kind === 'word' ? (x.vocabTitle || x.vocabId || '') : (x.book || '')));
+        tr.appendChild(el('td', '', asAssignRangeTxt(x)));
         tr.appendChild(el('td', '', dtLabel(x.due) || '—'));
         tr.appendChild(el('td', '', x.memo || ''));
+        var stt = asAssignState(x);
+        var tdSt = el('td', '', stt.t);
+        tdSt.setAttribute('data-k', 'as-state');
+        if (stt.cls === 'ok') tdSt.style.color = '#0b6b46';
+        else if (stt.cls === 'part') tdSt.style.color = '#b45309';
+        tr.appendChild(tdSt);
         var td = el('td', '');
         var bEdit = btn('ew-tbtn', '수정');
+        bEdit.setAttribute('data-k', 'as-edit');
         bEdit.onclick = function () {
-          var bk = bookById(x.bookId);
-          if (bk) { AS.book = bk; asEls.selBook.value = bk.bookId; fillUnitOptions(); }
-          if (x.unit) asEls.selUnit.value = x.unit;
-          asEls.inFrom.value = x.from || '';
-          asEls.inTo.value = x.to || '';
-          asEls.inNos.value = x.nos || '';
-          asEls.inDue.value = ymd(x.due) || '';
-          asEls.inMemo.value = x.memo || '';
           AS.picked = {}; AS.picked[x.studentId] = true;
           Array.prototype.forEach.call(asEls.box.querySelectorAll('input[type=checkbox]'), function (cb) { cb.checked = !!AS.picked[cb.value]; });
           asTally();
+          asEls.inDue.value = ymd(x.due) || '';
+          asEls.inMemo.value = x.memo || '';
+          if (x.kind === 'word') {
+            AS.kind = 'word';
+            AS.vocabId = x.vocabId || '';
+            AS.vocabUnits = null;
+            AS.days = {};
+            (x.days || []).forEach(function (d) { AS.days[d] = true; });
+            asPaintKind();
+          } else {
+            AS.kind = 'book';
+            var bk = bookById(x.bookId);
+            if (bk) { AS.book = bk; asEls.selBook.value = bk.bookId; fillUnitOptions(); }
+            if (x.unit) asEls.selUnit.value = x.unit;
+            asEls.inFrom.value = x.from || '';
+            asEls.inTo.value = x.to || '';
+            asEls.inNos.value = x.nos || '';
+            asPaintKind();
+          }
           asSay('불러왔습니다 — 고친 뒤 「배정 저장」을 누르면 새 줄로 저장됩니다. (원래 줄은 삭제)', 'ok');
         };
         td.appendChild(bEdit);
-        td.appendChild(delBtn('삭제', function () {
-          srv('ewWbRowDel', { pin: pin(), kind: 'assign', at: x.at, studentId: x.studentId, bookId: x.bookId }).then(function (rr) {
+        var bDel = delBtn('삭제', function () {
+          srv('ewWbRowDel', { pin: pin(), kind: 'assign', at: x.at, studentId: x.studentId, bookId: x.bookId || '',
+                              assignKind: x.kind || 'book', vocabId: x.vocabId || '' }).then(function (rr) {
             asSay(rr.message || '지웠습니다.', 'ok');
             asLoadList();
           }).catch(function (e) { asSay(e.message, 'err'); });
-        }));
+        });
+        bDel.setAttribute('data-k', 'as-del');
+        td.appendChild(bDel);
         tr.appendChild(td);
         t.appendChild(tr);
       });
@@ -5650,7 +5867,9 @@ body.ew-hwbody{background:#eef4fb}
      ══════════════════════════════════════════════════════════════════ */
   var HW = { root: null, students: null, student: null, code: '', books: null, vocabId: '', daySel: {},
              words: [], wmap: {}, photos: [], recs: {}, busy: false, submitId: '', myDays: null, last: {},
-             step: 'login', say: null, loading: false, inStudent: false };
+             step: 'login', say: null, loading: false, inStudent: false,
+             /* v5.10 — 배정된 단어 숙제 · 글씨 불량 거절 안내 · 배정 숙제 배지 */
+             assign: null, rejectMsg: '', hwRows: [], hwPending: 0, hwLoaded: false };
   var HWE = {};
   var HWR = { stream: null, mr: null, sess: null, cur: '', srOK: true, asking: false, timer: null, seq: 0 };
 
@@ -5887,9 +6106,21 @@ body.ew-hwbody{background:#eef4fb}
       else if (HW.books.length) HW.vocabId = HW.books[0].vocabId;
       /* v5.1 — 직전 제출 Day 를 자동 체크하지 않는다. 오늘 외운 Day 를 학생이 직접 고른다. */
       HW.daySel = {};
+      /* v5.10 — 배정된 단어 숙제로 들어왔으면 그 단어장·Day 를 미리 골라 둔다 */
+      if (HW.assign && HW.assign.kind === 'word') {
+        var av = String(HW.assign.vocabId || '');
+        var hasV = false;
+        for (var avi = 0; avi < (HW.books || []).length; avi++) if (HW.books[avi].vocabId === av) hasV = true;
+        if (hasV) {
+          HW.vocabId = av;
+          (HW.assign.days || []).forEach(function (d) { HW.daySel[d] = true; });
+        }
+      }
       HW.photos = []; HW.recs = {}; HW.words = []; HW.wmap = {};
+      HW.rejectMsg = '';
       HW.confirmPartial = false;
       hwPaintForm();
+      hwLoadMine(function () { hwPaintBadges(); });
     }).catch(function (e) {
       HW.busy = false;
       if (btnEl) btnEl.disabled = false;
@@ -5912,6 +6143,28 @@ body.ew-hwbody{background:#eef4fb}
     root.appendChild(top);
     var tipForm = hwInAppHint();
     if (tipForm) root.appendChild(tipForm);
+
+    /* v5.10 — 배정된 단어 숙제 배너 + 「📋 배정된 숙제 보기」 버튼 */
+    if (HW.assign && HW.assign.kind === 'word') {
+      var ban = el('div', 'hw-assign-banner');
+      ban.setAttribute('data-k', 'hw-assign-banner');
+      ban.appendChild(el('div', 't', '📋 배정된 단어 숙제'));
+      ban.appendChild(el('div', 's', hwAssignTxt(HW.assign)));
+      root.appendChild(ban);
+    }
+    var cHw = el('div', 'hw-card');
+    cHw.style.marginTop = '10px';
+    cHw.style.padding = '10px';
+    var bHwOpen = btn('hw-btn ghost', '📋 배정된 숙제 보기');
+    bHwOpen.setAttribute('data-k', 'hw-hw-open');
+    bHwOpen.style.minHeight = '46px';
+    bHwOpen.style.fontSize = '14.5px';
+    var bdgOpen = el('span', '', hwBadgeTxt(hwPendingNow()));
+    bdgOpen.setAttribute('data-hw-badge', '');
+    bHwOpen.appendChild(bdgOpen);
+    bHwOpen.onclick = function () { if (HW.inStudent) stuHwListOpen(); else hwListOpen(); };
+    cHw.appendChild(bHwOpen);
+    root.appendChild(cHw);
 
     /* ① 단어 (단어장 · Day) */
     var c1 = el('div', 'hw-card');
@@ -5967,6 +6220,7 @@ body.ew-hwbody{background:#eef4fb}
       inp.style.display = 'none';
       if (opt && opt.capture) inp.setAttribute('capture', 'environment');
       if (opt && opt.multiple) inp.multiple = true;
+      inp.setAttribute('data-k', opt && opt.capture ? 'hw-photo-cam' : 'hw-photo-file');
       inp.onchange = function () {
         var fs = Array.prototype.slice.call(inp.files || []);
         inp.value = '';
@@ -6013,6 +6267,7 @@ body.ew-hwbody{background:#eef4fb}
     bOut.setAttribute('data-k', 'hw-out');
     bOut.onclick = function () {
       HW.student = null; HW.code = ''; HW.photos = []; HW.recs = {}; HW.words = []; HW.daySel = {};
+      HW.assign = null; HW.rejectMsg = ''; HW.hwRows = []; HW.hwPending = 0; HW.hwLoaded = false;
       hwRecStopAll();
       if (HW.inStudent) {   /* v5.9 — ?mode=student 안에서 연 단어숙제는 활동 선택으로 돌아간다 */
         HW.inStudent = false; HW.root = null;
@@ -6025,10 +6280,16 @@ body.ew-hwbody{background:#eef4fb}
     root.appendChild(c4);
     HW.say = sum;
 
-    HWE = { selB: selB, units: units, dayNote: dayNote, photos: photos, photoMsg: photoMsg, words: words, bGo: bGo };
+    HWE = { selB: selB, units: units, dayNote: dayNote, photos: photos, photoMsg: photoMsg, words: words, bGo: bGo, addRow: addRow };
 
     selB.onchange = function () {
       HW.vocabId = selB.value || '';
+      /* v5.10 — 배정된 단어 숙제에서 다른 단어장으로 바꾸면 배정 표시를 지운다 */
+      if (HW.assign && String(HW.assign.vocabId || '') !== HW.vocabId) {
+        HW.assign = null;
+        var bn = document.querySelector('[data-k="hw-assign-banner"]');
+        if (bn && bn.parentNode) bn.parentNode.removeChild(bn);
+      }
       HW.daySel = {};
       hwResetPhotoAi();
       hwPaintUnits();
@@ -6109,6 +6370,11 @@ body.ew-hwbody{background:#eef4fb}
   function hwPaintPhotos() {
     if (!HWE.photos) return;
     HWE.photos.innerHTML = '';
+    /* v5.10 — 글씨를 알아볼 수 없어 거절된 사진은 비우고 [📷 다시 찍어 올리기] 를 크게 띄운다 */
+    if (HW.rejectMsg) {
+      HWE.photos.appendChild(hwRetakePanel(HW.rejectMsg, 'hw', function (file) { hwPhotoAdd(file); }));
+    }
+    if (HWE.addRow) HWE.addRow.classList.toggle('hide', !!HW.rejectMsg);
     HW.photos.forEach(function (p, i) {
       var box = el('div', 'hw-ph');
       var im = document.createElement('img');
@@ -6124,7 +6390,7 @@ body.ew-hwbody{background:#eef4fb}
       box.appendChild(tag);
       HWE.photos.appendChild(box);
     });
-    if (!HW.photos.length) {
+    if (!HW.photos.length && !HW.rejectMsg) {
       var hint = el('div', 'hw-note', '아직 사진이 없습니다.');
       hint.style.gridColumn = '1 / -1';
       HWE.photos.appendChild(hint);
@@ -6185,10 +6451,16 @@ body.ew-hwbody{background:#eef4fb}
     }).then(function (r) {
       if (p.aiKey !== key) return;
       p.aiPending = false;
+      /* v5.10 — 글씨가 흐리거나 날려 판독이 어려우면 그 사진을 버리고 다시 찍기 안내를 띄운다 */
+      if (r && (r.rejected === true || (r.ai && r.ai.unreadable === true))) {
+        hwDropRejectedPhoto(p, (r && r.message) || HW_REJECT_MSG);
+        return;
+      }
       p.ai = (r && r.ai) ? { ok: (r.ai.ok === true ? true : (r.ai.ok === false ? false : null)),
                              found: r.ai.found || [], reason: r.ai.reason || '' } : { ok: null, found: [], reason: '' };
       p.aiAvailable = !!(r && r.available);
       p.aiNote = (r && r.message) || '';
+      if (p.ai && p.ai.ok === true) HW.rejectMsg = '';
       hwPaintPhotos();
     }).catch(function (e) {
       if (p.aiKey !== key) return;
@@ -6196,6 +6468,214 @@ body.ew-hwbody{background:#eef4fb}
       p.ai = null;
       p.aiNote = (e && e.message) || '';
       hwPaintPhotos();
+    });
+  }
+
+  /* ══════════════════════════════════════════════════════════════════
+     v5.10 — 글씨 불량 재업로드 루프 · 📋 배정된 숙제 보기 · 숙제 완료 표시
+     ══════════════════════════════════════════════════════════════════ */
+  var HW_REJECT_MSG = '글씨를 알아보기 어려워요. 다시 깔끔하게 써서 찍어 주세요!';
+
+  /* 글씨 불량 거절 — 기존 사진 입력을 비우고 크게 [📷 다시 찍어 올리기] 버튼을 띄운다 */
+  function hwRetakePanel(msg, pfx, onFile) {
+    var box = el('div', 'hw-reject');
+    box.setAttribute('data-k', pfx + '-reject');
+    box.style.gridColumn = '1 / -1';
+    box.appendChild(el('div', 'hw-reject-msg', msg || HW_REJECT_MSG));
+    var lab = el('label', 'hw-retake-btn');
+    lab.setAttribute('data-k', pfx + '-retake-btn');
+    lab.appendChild(el('span', '', '📷'));
+    lab.appendChild(document.createTextNode(' 다시 찍어 올리기'));
+    var inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment');
+    inp.style.display = 'none';
+    inp.setAttribute('data-k', pfx + '-retake');
+    inp.onchange = function () { var f = inp.files && inp.files[0]; inp.value = ''; if (f) onFile(f); };
+    lab.appendChild(inp);
+    box.appendChild(lab);
+    var lab2 = el('label', 'hw-retake-alt');
+    lab2.textContent = '🖼 앨범에서 고르기';
+    var inp2 = document.createElement('input');
+    inp2.type = 'file'; inp2.accept = 'image/*';
+    inp2.style.display = 'none';
+    inp2.setAttribute('data-k', pfx + '-retake-file');
+    inp2.onchange = function () { var f = inp2.files && inp2.files[0]; inp2.value = ''; if (f) onFile(f); };
+    lab2.appendChild(inp2);
+    box.appendChild(lab2);
+    return box;
+  }
+
+  function hwDropRejectedPhoto(p, msg) {
+    var i = HW.photos.indexOf(p);
+    if (i >= 0) HW.photos.splice(i, 1);
+    HW.rejectMsg = msg || HW_REJECT_MSG;
+    hwPaintPhotos();
+    hwPaintSum();
+  }
+
+  function hwBadgeTxt(n) { n = Number(n) || 0; return n > 0 ? (' (' + n + ')') : ''; }
+  function hwPendingNow() {
+    if (HW.inStudent && STU.student) return STU.hwLoaded ? STU.hwPending : (HW.hwLoaded ? HW.hwPending : 0);
+    return HW.hwLoaded ? HW.hwPending : 0;
+  }
+  function hwPaintBadges() {
+    var t = hwBadgeTxt(hwPendingNow());
+    var els = document.querySelectorAll('[data-hw-badge]');
+    for (var i = 0; i < els.length; i++) els[i].textContent = t;
+  }
+  function hwLoadMine(cb) {
+    if (!HW.student) { if (cb) cb({ rows: [], pending: 0 }); return; }
+    if (HW.inStudent && STU.student && STU.hwLoaded && String(STU.student.id) === String(HW.student.id)) {
+      HW.hwRows = STU.hwRows; HW.hwPending = STU.hwPending; HW.hwLoaded = true;
+      if (cb) cb({ rows: HW.hwRows, pending: HW.hwPending });
+      return;
+    }
+    srv('ewWbStudentHomework', { studentId: HW.student.id, code: HW.code }).then(function (r) {
+      HW.hwRows = r.rows || []; HW.hwPending = Number(r.pending) || 0; HW.hwLoaded = true;
+      if (STU.student && String(STU.student.id) === String(HW.student.id)) {
+        STU.hwRows = HW.hwRows; STU.hwPending = HW.hwPending; STU.hwLoaded = true;
+      }
+      if (cb) cb(r);
+    }).catch(function (e) {
+      HW.hwLoaded = true;
+      if (cb) cb({ rows: [], pending: 0, error: (e && e.message) || '' });
+    });
+  }
+  function stuHwRange(row) {
+    if (!row) return '';
+    if (row.kind === 'word') return (row.days || []).join(', ');
+    var bits = [];
+    if (row.unit) bits.push(row.unit);
+    if (row.from || row.to) bits.push(String(row.from || row.to) + (row.to && row.to !== row.from ? '~' + row.to : '') + '쪽');
+    if (row.nos) bits.push(row.nos + '번');
+    return bits.join(' · ');
+  }
+  function hwAssignTxt(row) {
+    if (!row) return '';
+    var bits = [];
+    if (row.kind === 'word') {
+      bits.push(row.vocabTitle || row.vocabId || '단어장');
+      bits.push((row.days || []).join(', '));
+    } else {
+      bits.push(row.book || row.bookId || '교재');
+      var rng = stuHwRange(row);
+      if (rng) bits.push(rng);
+    }
+    if (row.due) bits.push('마감 ' + (dtLabel(row.due) || row.due));
+    if (row.memo) bits.push(row.memo);
+    return bits.join(' · ');
+  }
+  function hwAssignMark(assign, marks) {
+    if (!assign) return null;
+    var list = marks || [];
+    for (var i = 0; i < list.length; i++) if (String(list[i].at) === String(assign.at)) return list[i];
+    return null;
+  }
+
+  /* 배정 숙제 목록(공용) — 학생 화면(?mode=student)과 단어숙제 화면(?mode=wordhw)이 같이 쓴다 */
+  function stuHwListBody(root, r, opt) {
+    opt = opt || {};
+    var pfx = opt.prefix || 'stu';
+    var head = el('div', 'hw-card');
+    head.style.marginTop = '10px';
+    head.setAttribute('data-k', pfx + '-hw-head');
+    head.appendChild(el('div', 'hw-h', '📋 배정된 숙제'));
+    var pending = (r && r.pending != null) ? Number(r.pending) : hwPendingNow();
+    var sub = pending > 0
+      ? ('아직 안 한 배정 숙제가 ' + pending + '개 있어요. 누르면 바로 그 숙제 화면으로 가요.')
+      : ((r && (r.rows || []).length) ? '배정된 숙제를 모두 했어요!' : '지금 배정된 숙제가 없어요.');
+    head.appendChild(el('div', 'hw-sub', sub));
+    var brow = el('div', 'hw-2btn');
+    var bRef = btn('hw-btn ghost', '🔄 새로고침');
+    bRef.setAttribute('data-k', pfx + '-hw-refresh');
+    bRef.onclick = function () { if (opt.onRefresh) opt.onRefresh(); };
+    var bBack = btn('hw-btn ghost', opt.backLabel || '← 돌아가기');
+    bBack.setAttribute('data-k', opt.backK || (pfx + '-hw-back'));
+    bBack.onclick = function () { if (opt.onBack) opt.onBack(); };
+    brow.appendChild(bRef); brow.appendChild(bBack);
+    head.appendChild(brow);
+    root.appendChild(head);
+    if (r && r.error) root.appendChild(el('div', 'hw-note err', r.error));
+    var rows = (r && r.rows) || [];
+    if (!rows.length) {
+      var empty = el('div', 'hw-card');
+      empty.setAttribute('data-k', pfx + '-hw-empty');
+      empty.appendChild(el('div', 'hw-note', '선생님이 배정한 숙제가 아직 없어요.'));
+      root.appendChild(empty);
+      return;
+    }
+    rows.forEach(function (row) {
+      var c = el('div', 'hw-card');
+      c.style.marginTop = '10px';
+      c.setAttribute('data-k', pfx + '-hw-item');
+      c.setAttribute('data-kind', row.kind);
+      c.setAttribute('data-done', row.done ? '1' : '0');
+      var hh = el('div', 'hw-h');
+      hh.appendChild(el('span', 'hw-hwtag' + (row.kind === 'word' ? ' word' : ''), row.kind === 'word' ? '📖 단어 숙제' : '📚 교재 숙제'));
+      if (row.done) hh.appendChild(el('span', 'hw-hwtag done', '✓ 완료'));
+      c.appendChild(hh);
+      var title = row.kind === 'word'
+        ? ((row.vocabTitle || row.vocabId || '단어장') + ' · ' + (row.days || []).join(', '))
+        : ((row.book || row.bookId || '교재') + (stuHwRange(row) ? ' · ' + stuHwRange(row) : ''));
+      var t = el('div', '', title);
+      t.style.cssText = 'font-size:15.5px;font-weight:900;color:#12447e;margin-top:6px;line-height:1.4';
+      c.appendChild(t);
+      var bits = [];
+      if (row.due) bits.push('마감 ' + (dtLabel(row.due) || row.due));
+      if (row.memo) bits.push(row.memo);
+      if (row.done && row.doneAt) bits.push('완료 ' + (atLabel(row.doneAt) || row.doneAt));
+      c.appendChild(el('div', 'hw-sub', bits.join(' · ') || '기한 없음'));
+      if (!row.done) {
+        var stTxt = '';
+        if (row.kind === 'word' && (row.doneDays || []).length) {
+          stTxt = '일부 제출 ' + (row.doneDays || []).length + '/' + (row.totalDays || 1) + '일 — 남은 Day: ' + (row.remainingDays || []).join(', ');
+        } else if (row.kind !== 'word' && (row.donePages || []).length) {
+          stTxt = '일부 제출 ' + (row.donePages || []).length + '/' + (row.totalPages || 1) + '쪽 — 남은 쪽: ' + (row.remainingPages || []).join(', ');
+        }
+        if (stTxt) c.appendChild(el('div', 'hw-note err', stTxt));
+      }
+      var b = btn('hw-btn' + (row.done ? ' ghost' : ' warm'),
+        row.done ? '🔄 다시 하기' : (row.kind === 'word' ? '📝 이 단어 숙제 하러 가기' : '📷 이 교재 숙제 사진 찍기'));
+      b.setAttribute('data-k', pfx + '-hw-go');
+      b.style.marginTop = '10px';
+      b.onclick = function () { if (opt.onPick) opt.onPick(row); };
+      c.appendChild(b);
+      root.appendChild(c);
+    });
+  }
+
+  /* 단어숙제만 바로 여는 ?mode=wordhw — 배정 숙제 목록 */
+  function hwListOpen() {
+    if (!HW.student) { hwPaintLogin(); return; }
+    HW.step = 'hwlist';
+    var root = HW.root;
+    root.innerHTML = '';
+    root.appendChild(hwTopBar((HW.student.name || '') + (HW.student.grade ? ' · ' + HW.student.grade : '')));
+    var ld = el('div', 'hw-card');
+    ld.style.marginTop = '10px';
+    ld.appendChild(el('div', 'hw-note', '배정된 숙제를 불러오는 중…'));
+    root.appendChild(ld);
+    hwLoadMine(function (r) { if (HW.step === 'hwlist') hwPaintHwList(r || {}); });
+  }
+  function hwPaintHwList(r) {
+    var root = HW.root;
+    root.innerHTML = '';
+    root.appendChild(hwTopBar((HW.student.name || '') + (HW.student.grade ? ' · ' + HW.student.grade : '')));
+    stuHwListBody(root, r, {
+      prefix: 'hw', backLabel: '← 단어숙제로 돌아가기', backK: 'hw-hwlist-back',
+      onBack: function () { HW.step = 'form'; hwPaintForm(); },
+      onRefresh: function () { hwListOpen(); },
+      onPick: function (row) {
+        if (row.kind === 'word') {
+          HW.assign = row;
+          HW.step = 'form';
+          hwEnter(HW.student, HW.code, null);
+        } else {
+          /* 교재 숙제 — 학생 화면의 사진 자동채점으로 넘어간다 */
+          HW.inStudent = true;
+          stuAdoptFromHw(function () { stuOpenAssignBook(row); });
+        }
+      }
     });
   }
 
@@ -6280,6 +6760,7 @@ body.ew-hwbody{background:#eef4fb}
     if (!file) return;
     if (HW.photos.length >= 8) { hwSay('사진은 8장까지 올릴 수 있습니다.', 'err'); return; }
     if (!/^image\//.test(file.type || '')) { hwSay('사진 파일만 올릴 수 있습니다.', 'err'); return; }
+    HW.rejectMsg = '';   /* v5.10 — 다시 찍어 올린 사진이 들어오면 거절 안내를 거둔다 */
     var rd = new FileReader();
     rd.onload = function () {
       var url = String(rd.result || '');
@@ -6718,6 +7199,7 @@ body.ew-hwbody{background:#eef4fb}
   function hwSubmit(btnEl) {
     if (HW.busy) return;
     if (!HW.student) { hwSay('먼저 학생을 골라 주세요.', 'err'); return; }
+    if (HW.rejectMsg) { hwSay(HW.rejectMsg, 'err'); return; }   /* v5.10 — 다시 찍기 안내 중에는 낼 수 없다 */
     if (!HW.photos.length) { hwSay('공책 사진을 한 장 이상 올려 주세요.', 'err'); return; }
     var recs = hwRecList();
     if (!recs.length) { hwSay('단어 발음을 하나 이상 녹음해 주세요.', 'err'); return; }
@@ -6764,6 +7246,7 @@ body.ew-hwbody{background:#eef4fb}
       say('숙제를 마무리하는 중…');
       var photoAi = HW.photos.map(function (p) {
         return { ok: (p.ai && (p.ai.ok === true || p.ai.ok === false)) ? p.ai.ok : null,
+                 unreadable: false,
                  reason: (p.ai && p.ai.reason) ? String(p.ai.reason).slice(0, 120) : '' };
       });
       return srv('ewWbHwFinish', {
@@ -6826,13 +7309,35 @@ body.ew-hwbody{background:#eef4fb}
     c.appendChild(sum);
     if (r.day) c.appendChild(el('div', 'hw-note', '오늘 낸 범위: ' + r.day));
 
+    /* v5.10 — 배정된 단어 숙제 제출 표시 */
+    var mk = hwAssignMark(HW.assign, r.hwMarks);
+    if (mk) {
+      if (HW.assign) {
+        HW.assign.done = !!mk.done;
+        HW.assign.doneDays = mk.doneDays || [];
+        HW.assign.remainingDays = mk.remainingDays || [];
+        HW.assign.totalDays = mk.totalDays || HW.assign.totalDays;
+      }
+      var abox = el('div', 'hw-note ' + (mk.done ? 'ok' : 'err'));
+      abox.setAttribute('data-k', 'hw-done-assign');
+      abox.style.fontWeight = '900';
+      abox.textContent = mk.done
+        ? ('📋 배정된 단어 숙제 제출 완료!' + ((mk.doneDays || []).length ? ' (' + (mk.doneDays || []).join(', ') + ')' : ''))
+        : ('📋 배정된 단어 숙제 일부 제출 — 남은 Day: ' + (mk.remainingDays || []).join(', '));
+      c.appendChild(abox);
+    }
+
     var bTest = btn('hw-btn warm', '📝 여태 외운 단어로 누적 테스트 보기');
     bTest.style.marginTop = '12px';
     bTest.onclick = function () { wtOpen(); };
     c.appendChild(bTest);
     var bMore = btn('hw-btn ghost', '오늘 숙제 더 올리기');
-    bMore.onclick = function () { HW.photos = []; HW.recs = {}; hwPaintForm(); };
+    bMore.onclick = function () { HW.photos = []; HW.recs = {}; HW.rejectMsg = ''; hwPaintForm(); };
     c.appendChild(bMore);
+    var bHwList = btn('hw-btn ghost', '📋 배정된 숙제 보기');
+    bHwList.setAttribute('data-k', 'hw-done-hwlist');
+    bHwList.onclick = function () { if (HW.inStudent) stuHwListOpen(); else hwListOpen(); };
+    c.appendChild(bHwList);
     if (HW.inStudent) {
       var bBackAct = btn('hw-btn ghost', '← 활동 선택으로');
       bBackAct.setAttribute('data-k', 'hw-back-act');
@@ -6841,6 +7346,8 @@ body.ew-hwbody{background:#eef4fb}
     }
     root.appendChild(c);
     HW.say = null;
+    /* v5.10 — 배정 숙제 배지 갱신 */
+    hwLoadMine(function () { hwPaintBadges(); });
   }
 
   /* ══════════════════════════════════════════════════════════════════
@@ -10461,7 +10968,9 @@ body.ew-hwbody{background:#eef4fb}
   var STU = { root: null, step: 'login', pin: '', busy: false, student: null, pendingPin: '',
               books: [], prefs: [], kind: 'book', bookId: '', pages: [], page: '', pagesFor: '',
               naesin: null, naesinLoading: false, nsGrade: '', nsUnit: '', examId: '',
-              photo: null, result: null, say: null, els: {} };
+              photo: null, result: null, say: null, els: {},
+              /* v5.10 — 배정된 숙제 · 글씨 불량 거절 안내 */
+              assign: null, rejectMsg: '', hwRows: [], hwPending: 0, hwLoaded: false, hwError: '' };
   try { global.EW_STU = STU; } catch (eStu) { }
 
   function stuIsMode() { return /^student$/i.test(hwQ('mode') || ''); }
@@ -10662,17 +11171,23 @@ body.ew-hwbody{background:#eef4fb}
       STU.naesin = null; STU.naesinLoading = false;
       STU.nsGrade = ''; STU.nsUnit = ''; STU.examId = '';
       STU.photo = null; STU.result = null;
+      STU.assign = null; STU.rejectMsg = '';
+      STU.hwRows = []; STU.hwPending = 0; STU.hwLoaded = false; STU.hwError = '';
       /* 지정 교재가 있으면 첫 권을 미리 골라 둔다(우선 표시) */
       var firstPref = '';
       for (var i = 0; i < STU.books.length; i++) if (STU.books[i].pref) { firstPref = STU.books[i].bookId; break; }
       if (firstPref) STU.bookId = firstPref;
       stuPaintHome();
+      /* v5.10 — 배정된 숙제(미완료 건수)를 미리 받아 활동 선택 화면 배지에 표시 */
+      stuHwLoad(function () {
+        if (STU.step === 'home' && STU.student && String(STU.student.id) === String(stu.id)) stuPaintHome();
+      });
     }).catch(function (e) {
       STU.busy = false;
       if (btnEl) btnEl.disabled = false;
       var msg = (e && e.message) || '들어가지 못했습니다. 다시 시도해 주세요.';
       if (/지원하지 않는|NOROUTE|is not a function/.test(msg)) {
-        msg = '학생 화면 서버(GAS v5.9)가 아직 배포되지 않았어요 — 선생님께 알려 주세요.';
+        msg = '학생 화면 서버(GAS v5.10)가 아직 배포되지 않았어요 — 선생님께 알려 주세요.';
       }
       stuSay(msg, 'err');
     });
@@ -10686,6 +11201,26 @@ body.ew-hwbody{background:#eef4fb}
     var root = STU.root;
     root.innerHTML = '';
     root.appendChild(stuTopBar((STU.student.name || '') + (STU.student.grade ? ' · ' + STU.student.grade : '')));
+    /* v5.10 — 📋 배정된 숙제 보기 (미완료 건수 배지) */
+    var cHw = el('div', 'hw-card');
+    cHw.style.marginTop = '10px';
+    cHw.setAttribute('data-k', 'stu-hw-card');
+    cHw.appendChild(el('div', 'hw-h', '📋 배정된 숙제'));
+    var hwSub = STU.hwError
+      ? ('배정된 숙제를 불러오지 못했어요 — ' + STU.hwError)
+      : (STU.hwPending > 0
+        ? ('아직 안 한 배정 숙제가 ' + STU.hwPending + '개 있어요. 눌러서 바로 시작해요.')
+        : (STU.hwLoaded ? ((STU.hwRows || []).length ? '배정된 숙제를 모두 했어요!' : '지금 배정된 숙제가 없어요.') : '선생님이 배정한 숙제를 불러오는 중…'));
+    cHw.appendChild(el('div', 'hw-sub', hwSub));
+    var bHw = btn('hw-btn' + (STU.hwPending > 0 ? ' warm' : ' line'), '📋 배정된 숙제 보기');
+    bHw.setAttribute('data-k', 'stu-hw-open');
+    bHw.style.marginTop = '9px';
+    var bdgHw = el('span', '', hwBadgeTxt(STU.hwPending));
+    bdgHw.setAttribute('data-hw-badge', '');
+    bHw.appendChild(bdgHw);
+    bHw.onclick = function () { stuHwListOpen(); };
+    cHw.appendChild(bHw);
+    root.appendChild(cHw);
     var c1 = el('div', 'hw-card');
     c1.style.marginTop = '10px';
     c1.appendChild(el('div', 'hw-h', '무엇을 할까요?'));
@@ -10712,17 +11247,100 @@ body.ew-hwbody{background:#eef4fb}
   }
 
   /* 단어숙제 — 기존 ?mode=wordhw 화면(hwPaintForm)을 학생 화면 안에 그대로 연다 */
-  function stuOpenWordHw() {
+  function stuOpenWordHw(assignRow) {
     if (!STU.student) { stuPaintLogin(); return; }
     HW.inStudent = true;
     HW.root = STU.root;
     HW.busy = false;
     HW.say = null;
+    HW.assign = (assignRow && assignRow.kind === 'word') ? assignRow : null;
+    HW.rejectMsg = '';
     STU.root.innerHTML = '';
     var ld = loadingBlock('불러오는 중…');
     STU.root.appendChild(ld);
     HW.say = ld;
     hwEnter(STU.student, STU.pin, null);
+  }
+
+  /* ── v5.10 — 📋 배정된 숙제 보기 (학생 화면) ─────────────────── */
+  function stuHwLoad(cb) {
+    if (!STU.student) { if (cb) cb({ rows: [], pending: 0 }); return; }
+    var sid = STU.student.id;
+    srv('ewWbStudentHomework', { studentId: sid, code: STU.pin }).then(function (r) {
+      if (!STU.student || String(STU.student.id) !== String(sid)) return;
+      STU.hwRows = r.rows || []; STU.hwPending = Number(r.pending) || 0; STU.hwLoaded = true; STU.hwError = '';
+      if (HW.student && String(HW.student.id) === String(sid)) {
+        HW.hwRows = STU.hwRows; HW.hwPending = STU.hwPending; HW.hwLoaded = true;
+      }
+      if (cb) cb(r);
+    }).catch(function (e) {
+      STU.hwLoaded = true;
+      STU.hwError = (e && e.message) || '배정 숙제를 불러오지 못했어요.';
+      if (cb) cb({ rows: [], pending: 0, error: STU.hwError });
+    });
+  }
+
+  function stuHwListOpen() {
+    if (!STU.student) { stuPaintLogin(); return; }
+    STU.step = 'hwlist';
+    var root = STU.root;
+    root.innerHTML = '';
+    root.appendChild(stuTopBar((STU.student.name || '') + (STU.student.grade ? ' · ' + STU.student.grade : '')));
+    var ld = el('div', 'hw-card');
+    ld.style.marginTop = '10px';
+    ld.appendChild(el('div', 'hw-note', '배정된 숙제를 불러오는 중…'));
+    root.appendChild(ld);
+    stuHwLoad(function (r) { if (STU.step === 'hwlist') stuPaintHwList(r || {}); });
+  }
+
+  function stuPaintHwList(r) {
+    var root = STU.root;
+    root.innerHTML = '';
+    root.appendChild(stuTopBar((STU.student.name || '') + (STU.student.grade ? ' · ' + STU.student.grade : '')));
+    stuHwListBody(root, r, {
+      prefix: 'stu', backLabel: '← 활동 선택으로', backK: 'stu-hw-back',
+      onBack: function () { stuPaintHome(); },
+      onRefresh: function () { stuHwListOpen(); },
+      onPick: function (row) {
+        if (row.kind === 'word') stuHwOpenWord(row);
+        else stuOpenAssignBook(row);
+      }
+    });
+  }
+
+  function stuOpenAssignBook(row) {
+    STU.assign = row;
+    STU.kind = 'book';
+    STU.bookId = row.bookId || '';
+    STU.page = '';
+    STU.pages = [];
+    STU.pagesFor = '';
+    STU.photo = null; STU.result = null; STU.rejectMsg = '';
+    stuPaintKind();
+  }
+
+  function stuHwOpenWord(row) {
+    stuOpenWordHw(row);
+  }
+
+  /* 단어숙제만 여는 ?mode=wordhw 에서 교재 숙제를 눌렀을 때 — 학생 화면(STU)을 같은 화면에 얹는다 */
+  function stuAdoptFromHw(cb) {
+    STU.root = HW.root;
+    STU.student = HW.student;
+    STU.pin = HW.code;
+    STU.kind = 'book'; STU.photo = null; STU.result = null; STU.rejectMsg = '';
+    STU.assign = null; STU.pages = []; STU.page = ''; STU.pagesFor = '';
+    STU.naesin = null; STU.naesinLoading = false; STU.nsGrade = ''; STU.nsUnit = ''; STU.examId = '';
+    srv('ewWbStudentBooks', { studentId: HW.student.id, code: HW.code }).then(function (r) {
+      STU.student = r.student || STU.student;
+      STU.books = r.books || [];
+      STU.prefs = r.prefs || [];
+      if (cb) cb();
+    }).catch(function (e) {
+      HW.inStudent = false; HW.step = 'form';
+      hwPaintForm();
+      hwSay((e && e.message) || '학생 화면을 열지 못했습니다.', 'err');
+    });
   }
 
   function stuResetToLogin() {
@@ -10736,6 +11354,21 @@ body.ew-hwbody{background:#eef4fb}
     var root = STU.root;
     root.innerHTML = '';
     root.appendChild(stuTopBar((STU.student.name || '') + (STU.student.grade ? ' · ' + STU.student.grade : '')));
+
+    /* v5.10 — 배정된 교재 숙제로 들어온 경우 배너 */
+    if (STU.assign && STU.assign.kind === 'book') {
+      var ca = el('div', 'hw-card');
+      ca.style.marginTop = '10px';
+      ca.setAttribute('data-k', 'stu-assign-banner');
+      ca.appendChild(el('div', 'hw-h', '📋 배정된 교재 숙제'));
+      ca.appendChild(el('div', 'hw-sub', hwAssignTxt(STU.assign)));
+      if (STU.assign.done) ca.appendChild(el('div', 'hw-note ok', '✓ 이미 완료한 숙제예요. 다시 찍어도 됩니다.'));
+      else if ((STU.assign.donePages || []).length) {
+        ca.appendChild(el('div', 'hw-note err', '일부 제출 ' + (STU.assign.donePages || []).length + '/'
+          + (STU.assign.totalPages || 1) + '쪽 — 남은 쪽: ' + (STU.assign.remainingPages || []).join(', ')));
+      }
+      root.appendChild(ca);
+    }
 
     var c1 = el('div', 'hw-card');
     c1.style.marginTop = '10px';
@@ -10772,6 +11405,10 @@ body.ew-hwbody{background:#eef4fb}
     bSw.onclick = function () { stuResetToLogin(); };
     c4.appendChild(bHome);
     c4.appendChild(bSw);
+    var bHwList = btn('hw-btn ghost', '📋 배정된 숙제 보기');
+    bHwList.setAttribute('data-k', 'stu-kind-hwlist');
+    bHwList.onclick = function () { stuHwListOpen(); };
+    c4.appendChild(bHwList);
     root.appendChild(c4);
   }
 
@@ -10788,7 +11425,18 @@ body.ew-hwbody{background:#eef4fb}
     srv('ewWbStudentPages', { studentId: STU.student.id, code: STU.pin, bookId: bookId }).then(function (r) {
       if (STU.pagesFor !== bookId || STU.step !== 'kind' || STU.bookId !== bookId) return;
       STU.pages = r.pages || [];
+      /* v5.10 — 배정된 교재 숙제면 그 쪽 범위 안에서 첫 미제출 쪽을 자동 선택 */
+      if (STU.assign && STU.assign.kind === 'book' && String(STU.assign.bookId) === String(bookId) && !STU.page) {
+        var allowed = stuAssignPages(STU.assign, STU.pages);
+        var donePg = (STU.assign.donePages || []).map(String);
+        var pick = '';
+        for (var pk = 0; pk < allowed.length; pk++) if (donePg.indexOf(String(allowed[pk])) < 0) { pick = String(allowed[pk]); break; }
+        if (!pick && allowed.length) pick = String(allowed[0]);
+        if (!pick && STU.pages.length) pick = String(STU.pages[0].page);
+        STU.page = pick;
+      }
       stuRenderSelector(STU.els.selCard);
+      stuRefreshReady();
     }).catch(function (e) {
       if (STU.pagesFor !== bookId || STU.step !== 'kind' || STU.bookId !== bookId) return;
       STU.pages = [];
@@ -10798,6 +11446,24 @@ body.ew-hwbody{background:#eef4fb}
         STU.els.selNote.className = 'hw-note err';
       }
     });
+  }
+
+  /* v5.10 — 배정 숙제의 쪽 범위(from~to) 안에 있는 쪽 목록. 범위 안에 쪽이 없으면 전체 쪽 */
+  function stuAssignPages(row, pages) {
+    var f = parseInt(String(row && row.from != null ? row.from : '').replace(/[^0-9]/g, ''), 10) || 0;
+    var t = parseInt(String(row && row.to != null ? row.to : '').replace(/[^0-9]/g, ''), 10) || 0;
+    var out = [];
+    (pages || []).forEach(function (pg) {
+      var n = parseInt(String(pg.page).replace(/[^0-9]/g, ''), 10) || 0;
+      if (!f && !t) { out.push(String(pg.page)); return; }
+      var lo = f || t, hi = t || f;
+      if (lo > hi) { var x = lo; lo = hi; hi = x; }
+      if (n >= lo && n <= hi) out.push(String(pg.page));
+    });
+    if (!out.length && (f || t)) {
+      (pages || []).forEach(function (pg) { out.push(String(pg.page)); });
+    }
+    return out;
   }
 
   function stuLoadNaesin() {
@@ -10839,10 +11505,22 @@ body.ew-hwbody{background:#eef4fb}
       selB.value = STU.bookId || '';
       selB.onchange = function () {
         STU.bookId = selB.value || '';
+        if (STU.assign && String(STU.assign.bookId || '') !== String(STU.bookId)) {
+          /* v5.10 — 배정된 교재가 아닌 다른 교재를 고르면 배정 표시를 지운다 */
+          STU.assign = null; STU.photo = null; STU.rejectMsg = '';
+          stuPaintKind();
+          return;
+        }
         stuLoadPages(STU.bookId);
       };
       host.appendChild(selB);
 
+      var asg = (STU.assign && STU.assign.kind === 'book' && String(STU.assign.bookId) === String(STU.bookId)) ? STU.assign : null;
+      var pageList = STU.pages || [];
+      if (asg) {
+        var allowedP = stuAssignPages(asg, STU.pages || []).map(String);
+        pageList = pageList.filter(function (pg) { return allowedP.indexOf(String(pg.page)) >= 0; });
+      }
       var selP = document.createElement('select');
       selP.className = 'hw-sel';
       selP.style.marginTop = '8px';
@@ -10850,11 +11528,13 @@ body.ew-hwbody{background:#eef4fb}
       var loading = !!(STU.bookId && STU.pagesFor === STU.bookId && !STU.pages.length);
       selP.appendChild(el('option', '',
         !STU.bookId ? '— 교재를 먼저 고르세요 —'
-          : (loading ? '쪽 불러오는 중…' : (STU.pages.length ? '— 쪽 선택 —' : '이 교재에는 쪽 정보가 없습니다')))).value = '';
-      (STU.pages || []).forEach(function (pg) {
+          : (loading ? '쪽 불러오는 중…'
+            : (pageList.length ? (asg ? '— 배정된 쪽 고르기 —' : '— 쪽 선택 —') : '이 교재에는 쪽 정보가 없습니다')))).value = '';
+      pageList.forEach(function (pg) {
         var o = document.createElement('option');
         o.value = String(pg.page);
-        o.textContent = pg.label + (pg.unit ? ' · ' + pg.unit : '') + ' · ' + pg.count + '문항';
+        o.textContent = pg.label + (pg.unit ? ' · ' + pg.unit : '') + ' · ' + pg.count + '문항'
+          + (asg && (asg.donePages || []).map(String).indexOf(String(pg.page)) >= 0 ? ' ✓제출' : '');
         selP.appendChild(o);
       });
       selP.value = STU.page || '';
@@ -10963,6 +11643,10 @@ body.ew-hwbody{background:#eef4fb}
     host.innerHTML = '';
     host.appendChild(el('div', 'hw-h', '② 문제지 사진'));
     host.appendChild(el('div', 'hw-sub', '푼 문제지 한 쪽(또는 한 자료)을 밝게, 비스듬하지 않게 찍어 주세요. 글씨가 잘 보여야 AI 가 읽을 수 있어요.'));
+    /* v5.10 — 글씨를 알아볼 수 없어 거절되었으면 사진 입력을 비우고 [📷 다시 찍어 올리기] 를 크게 띄운다 */
+    if (STU.rejectMsg) {
+      host.appendChild(hwRetakePanel(STU.rejectMsg, 'stu', function (file) { stuPhotoAdd(file); }));
+    }
     if (STU.photo) {
       var wrap = el('div', 'hw-photos');
       wrap.style.gridTemplateColumns = '1fr';
@@ -11009,7 +11693,7 @@ body.ew-hwbody{background:#eef4fb}
     }
     addRow.appendChild(addLabel(STU.photo ? '다시 찍기' : '사진 찍기', '📷', { capture: true }));
     addRow.appendChild(addLabel(STU.photo ? '다른 사진' : '앨범에서', '🖼', {}));
-    host.appendChild(addRow);
+    if (!STU.rejectMsg) host.appendChild(addRow);
 
     var bGo = btn('hw-btn warm', '🤖 AI 채점 받기');
     bGo.setAttribute('data-k', 'stu-grade');
@@ -11042,7 +11726,7 @@ body.ew-hwbody{background:#eef4fb}
       else ready = true;
     }
     if (STU.photo && STU.photo.level === 'bad') { ready = false; why = STU.photo.msg + ' — 다시 찍어 주세요.'; }
-    if (!STU.photo) { ready = false; if (!why) why = '문제지 사진을 찍어 올려 주세요.'; }
+    if (!STU.photo) { ready = false; if (!why) why = STU.rejectMsg ? '다시 찍어 올려 주세요.' : '문제지 사진을 찍어 올려 주세요.'; }
     if (STU.els && STU.els.bGo) STU.els.bGo.disabled = !ready;
     if (STU.els && STU.els.photoMsg) {
       STU.els.photoMsg.textContent = ready ? '준비 완료! [🤖 AI 채점 받기] 를 눌러 주세요.' : (why || '사진과 범위를 고르면 채점을 시작합니다.');
@@ -11053,6 +11737,7 @@ body.ew-hwbody{background:#eef4fb}
   /* 사진 → 브라우저에서 적정 크기로 리사이즈·압축한 뒤 서버로 보낸다(hwPhotoShrink 재사용, 최대 1600px JPEG) */
   function stuPhotoAdd(file) {
     if (!file) return;
+    STU.rejectMsg = '';   /* v5.10 — 다시 찍어 올린 사진이 들어오면 거절 안내를 거둔다 */
     if (!/^image\//.test(file.type || '')) {
       if (STU.els.gradeMsg) { STU.els.gradeMsg.textContent = '사진 파일만 올릴 수 있습니다.'; STU.els.gradeMsg.className = 'hw-note err'; }
       return;
@@ -11101,11 +11786,11 @@ body.ew-hwbody{background:#eef4fb}
       STU.busy = false;
       if (btnEl) { btnEl.disabled = false; btnEl.textContent = '🤖 AI 채점 받기'; }
       if (r && r.rejected) {
-        /* 글씨를 알아보기 어려움 — 서버가 저장하지 않았다. 안내만 띄우고 다시 찍게 한다 */
-        if (STU.els.gradeMsg) {
-          STU.els.gradeMsg.textContent = r.message || '글씨를 알아보기 어려워요. 다시 깔끔하게 써서 찍어 주세요!';
-          STU.els.gradeMsg.className = 'hw-note err';
-        }
+        /* v5.10 — 글씨를 알아보기 어려움: 서버가 저장하지 않았다.
+           기존 사진 입력을 비우고 [📷 다시 찍어 올리기] 를 크게 띄운다(판독될 때까지 반복). */
+        STU.photo = null;
+        STU.rejectMsg = (r && r.message) || HW_REJECT_MSG;
+        stuRenderPhoto(STU.els.photoCard);
         stuRefreshReady();
         return;
       }
@@ -11115,7 +11800,9 @@ body.ew-hwbody{background:#eef4fb}
         return;
       }
       STU.result = r;
+      STU.rejectMsg = '';
       stuPaintResult(r);
+      stuHwLoad(function () { hwPaintBadges(); });   /* v5.10 — 배정 숙제 완료·배지 갱신 */
     }).catch(function (e) {
       STU.busy = false;
       if (btnEl) { btnEl.disabled = false; btnEl.textContent = '🤖 AI 채점 받기'; }
@@ -11169,15 +11856,48 @@ body.ew-hwbody{background:#eef4fb}
     }
     c.appendChild(el('div', 'hw-note', '정답은 이 화면에 보여 주지 않아요. 선생님 화면으로 결과와 사진이 바로 전달됐어요.'));
 
+    /* v5.10 — 배정된 교재 숙제 제출 표시 */
+    var mk = hwAssignMark(STU.assign, r.hwMarks);
+    if (mk && STU.assign) {
+      STU.assign.done = !!mk.done;
+      STU.assign.donePages = mk.donePages || [];
+      STU.assign.remainingPages = mk.remainingPages || [];
+      STU.assign.totalPages = mk.totalPages || STU.assign.totalPages || 1;
+      var hbox = el('div', 'hw-note ' + (mk.done ? 'ok' : 'err'));
+      hbox.setAttribute('data-k', 'stu-result-hwdone');
+      hbox.style.marginTop = '10px';
+      hbox.style.fontWeight = '900';
+      hbox.textContent = mk.done
+        ? ('📋 배정된 교재 숙제 제출 완료!' + ((mk.donePages || []).length ? ' (' + (mk.donePages || []).join(', ') + '쪽)' : ''))
+        : ('📋 배정된 교재 숙제 일부 제출 — ' + (mk.donePages || []).length + '/' + (mk.totalPages || 1)
+           + '쪽 · 남은 쪽: ' + (mk.remainingPages || []).join(', '));
+      c.appendChild(hbox);
+      if (!mk.done && (mk.remainingPages || []).length) {
+        var bNext = btn('hw-btn', '📷 다음 쪽(' + (mk.remainingPages || [])[0] + '쪽) 찍기');
+        bNext.setAttribute('data-k', 'stu-result-nextpage');
+        bNext.style.marginTop = '10px';
+        bNext.onclick = function () {
+          STU.page = String((mk.remainingPages || [])[0] || '');
+          STU.photo = null; STU.result = null; STU.rejectMsg = '';
+          stuPaintKind();
+        };
+        c.appendChild(bNext);
+      }
+    }
+
     var bAgain = btn('hw-btn warm', '📷 다른 문제지 찍기');
     bAgain.setAttribute('data-k', 'stu-result-again');
     bAgain.style.marginTop = '12px';
-    bAgain.onclick = function () { STU.photo = null; STU.result = null; stuPaintKind(); };
+    bAgain.onclick = function () { STU.photo = null; STU.result = null; STU.rejectMsg = ''; stuPaintKind(); };
     c.appendChild(bAgain);
     var bHome = btn('hw-btn ghost', '← 활동 선택으로');
     bHome.setAttribute('data-k', 'stu-result-home');
-    bHome.onclick = function () { STU.photo = null; STU.result = null; stuPaintHome(); };
+    bHome.onclick = function () { STU.photo = null; STU.result = null; STU.assign = null; STU.rejectMsg = ''; stuPaintHome(); };
     c.appendChild(bHome);
+    var bHwList = btn('hw-btn ghost', '📋 배정된 숙제 보기');
+    bHwList.setAttribute('data-k', 'stu-result-hwlist');
+    bHwList.onclick = function () { STU.photo = null; STU.result = null; stuHwListOpen(); };
+    c.appendChild(bHwList);
     root.appendChild(c);
   }
 
@@ -11225,7 +11945,10 @@ body.ew-hwbody{background:#eef4fb}
                 nsSaveGrade: nsSaveGrade, nsParsePdf: nsParsePdf, nsParseTextQ: nsParseTextQ,
                 /* v5.9 — 학생 전용 화면(?mode=student) · 사진 AI 자동채점 점검용 */
                 student: STU, stuBoot: stuBoot, stuStudentUrl: stuStudentUrl, stuGrade: stuGrade,
-                sgViewPhoto: sgViewPhoto, gradeStuPhotoBar: gradeStuPhotoBar };
+                sgViewPhoto: sgViewPhoto, gradeStuPhotoBar: gradeStuPhotoBar,
+                /* v5.10 — 배정 숙제 · 단어숙제 helpers 점검용 */
+                hw: HW, hwListOpen: hwListOpen, stuHwListOpen: stuHwListOpen, stuOpenAssignBook: stuOpenAssignBook,
+                stuHwLoad: stuHwLoad, HWK: { rejectMsg: HW_REJECT_MSG } };
 })(typeof window !== 'undefined' ? window : this);
 </script>
 </body></html>
