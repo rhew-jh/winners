@@ -40,7 +40,7 @@
 <title>WINNERS 영어 채점</title>
 <!-- 배포: 아래 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣고, 같은 폴더에 bridge.js 를 두면 된다.
      GAS 화면으로 직접 열면 google.script.run 이 있어 이 설정은 쓰이지 않는다. -->
-<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-18.v5.8",imgBase:""};
+<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-18.v5.9",imgBase:""};
 /* 배포할 때 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣는다. bridge.js 가 이 값을 읽는다.
    imgBase 는 답지 그림 경로의 앞부분(예: Drive 폴더를 웹에 공개한 주소). 비우면 교재데이터에 적힌 경로를 그대로 쓴다. */
 window.WINNERS_BRIDGE={mode:"gas",exec:(window.ENGLISH_WRONG_CONFIG.exec||"")};</script>
@@ -547,6 +547,12 @@ body.ew-hwbody{background:#eef4fb}
 .pp-n.on::after{content:'✕';position:absolute;right:4px;top:1px;font-size:9px;font-weight:900;color:#b3261e}
 .pp-sum{margin-top:10px;font-size:13px;font-weight:800;color:#546c84;background:#f2f7fd;border-radius:10px;padding:8px 10px}
 .pp-sum.on{background:#fdecea;color:#b3261e}
+/* v5.9 — 학생 사진 자동채점 결과 막대(① 페이지 채점 · ⑧ 내신프린트) */
+.ew-sgbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 11px;background:#f0f7ff;
+  border-top:1px solid #dbe8f8;font-size:12px;font-weight:800;color:#174777}
+.ew-sgbar .tx{flex:1 1 auto;min-width:0}
+.ew-sgbar .ew-btn{margin-left:auto}
+.ew-savestate-sg{margin-top:5px}
 </style>
 </head><body>
 <div class="ew">
@@ -669,7 +675,13 @@ body.ew-hwbody{background:#eef4fb}
     ewWbNaesinDeleteAll: '시험지를 모두 지우는 중…',
     ewWbNaesinSeed: '중2 8과 시범을 다시 넣는 중…',
     ewWbNaesinCreate: '시험지를 만드는 중…',
-    ewWbNaesinAddQuestions: '문제를 올리는 중…'
+    ewWbNaesinAddQuestions: '문제를 올리는 중…',
+    /* v5.9 — 학생 전용 화면 · 사진 AI 자동채점 */
+    ewWbStudentBooks: '교재 목록을 불러오는 중…',
+    ewWbStudentPages: '쪽 목록을 불러오는 중…',
+    ewWbStudentNaesin: '내신프린트를 불러오는 중…',
+    ewWbStudentGradePhoto: 'AI 가 사진을 읽고 채점하는 중…',
+    ewWbStudentPhoto: '제출 사진을 받는 중…'
   };
   function srv(fn, arg) {
     return new Promise(function (res, rej) {
@@ -1785,7 +1797,81 @@ body.ew-hwbody{background:#eef4fb}
     block.setAttribute('data-block', p.page);
     block.appendChild(quickBand(p));
     block.appendChild(pageRow(p));
+    var sgb = gradeStuPhotoBar(p);
+    if (sgb) block.appendChild(sgb);
     return block;
+  }
+
+  /* v5.9 — 학생이 사진으로 낸 페이지 채점(영어_채점기록 src=학생사진채점)이면 결과·확인필요·사진 보기 막대를 단다 */
+  function gradeStuPhotoBar(p) {
+    var saved = G.saved[p.page];
+    if (!saved) return null;
+    var isStu = /학생사진채점/.test(String(saved.src || ''));
+    var pend = saved.pendingNos || [];
+    var photoId = saved.photoId || '';
+    if (!isStu && !pend.length && !photoId) return null;
+    var bar = el('div', 'ew-sgbar');
+    bar.setAttribute('data-k', 'g-sgbar');
+    var total = Number(saved.total) || (p.nos ? p.nos.length : 0);
+    var wrongArr = saved.nos || [];
+    var msg = '📷 ' + (isStu ? '학생 사진 자동채점' : '학생 제출 사진');
+    if (isStu) msg += ' · ' + Math.max(0, total - wrongArr.length - pend.length) + '/' + total + ' 맞음';
+    if (wrongArr.length) msg += ' · 틀린 번호: ' + wrongArr.join(', ') + '번';
+    if (pend.length) msg += ' · 서술형 확인 필요: ' + pend.join(', ') + '번';
+    if (isStu && saved.state === '확인필요') msg += ' · 상태: 확인필요';
+    bar.appendChild(el('span', 'tx', msg));
+    if (photoId) {
+      var b = btn('ew-btn ghost small', '사진 보기');
+      b.setAttribute('data-k', 'g-sgphoto');
+      b.onclick = function () {
+        sgViewPhoto(photoId, ((G.student && G.student.name) || '') + ' · ' + (p.label || (p.page + 'p')));
+      };
+      bar.appendChild(b);
+    }
+    return bar;
+  }
+
+  /* v5.9 — 제출 사진 크게 보기(선생님 화면 · 교사 핀 인증) */
+  var SGM = {};
+  function sgDlg() {
+    if (!SGM.dlg) {
+      SGM.dlg = el('div', 'ew-modal hide');
+      SGM.dlg.setAttribute('data-k', 'sg-photo-modal');
+      document.body.appendChild(SGM.dlg);
+      SGM.dlg.onclick = function (e) { if (e.target === SGM.dlg) SGM.dlg.classList.add('hide'); };
+    }
+    return SGM.dlg;
+  }
+  function sgViewPhoto(photoId, title) {
+    var dlg = sgDlg();
+    dlg.innerHTML = '';
+    var box = el('div', 'ew-aimg-box');
+    box.setAttribute('data-k', 'sg-photo-box');
+    var bar = el('div', 'ew-aimg-bar');
+    bar.appendChild(el('b', '', '📷 ' + (title || '학생 제출 사진')));
+    var close = btn('ew-btn small', '닫기');
+    close.setAttribute('data-k', 'sg-photo-close');
+    close.onclick = function () { dlg.classList.add('hide'); };
+    bar.appendChild(close);
+    box.appendChild(bar);
+    var body = el('div');
+    body.style.minHeight = '120px';
+    body.appendChild(loadingBlock('사진을 받는 중…'));
+    box.appendChild(body);
+    dlg.appendChild(box);
+    dlg.classList.remove('hide');
+    srv('ewWbStudentPhoto', { pin: pin(), photoId: photoId }).then(function (r) {
+      body.innerHTML = '';
+      if (!r.b64) { body.appendChild(el('div', 'ew-note err', '사진을 받지 못했습니다.')); return; }
+      var im = document.createElement('img');
+      im.src = 'data:' + (r.mime || 'image/jpeg') + ';base64,' + r.b64;
+      im.alt = '학생 제출 사진';
+      im.setAttribute('data-k', 'sg-photo-img');
+      body.appendChild(im);
+    }).catch(function (e) {
+      body.innerHTML = '';
+      body.appendChild(el('div', 'ew-note err', (e && e.message) || '사진을 받지 못했습니다.'));
+    });
   }
 
   function quickBand(p) {
@@ -1925,7 +2011,8 @@ body.ew-hwbody{background:#eef4fb}
       page: p.page, nos: nos, rightNos: right, total: p.nos.length,
       attitude: '', state: G.check[p.page] ? '확인필요' : (nos.length ? '대기' : '페이지완료'),
       src: G.again[p.page] ? '또답' : '영어채점', date: S.today,
-      note: G.check[p.page] ? '확인필요' : ''
+      note: G.check[p.page] ? '확인필요' : '',
+      pendingNos: []
     };
   }
 
@@ -1936,7 +2023,8 @@ body.ew-hwbody{background:#eef4fb}
     if (bEl) { bEl.textContent = '저장 중…'; bEl.disabled = true; }
     return srv('ewWbSavePage', body).then(function (r) {
       if (bEl) { bEl.textContent = '저장됨'; bEl.disabled = false; bEl.classList.add('ok'); }
-      G.saved[p.page] = { nos: body.nos, rightNos: body.rightNos, total: body.total, state: body.state, src: body.src, at: r.at };
+      G.saved[p.page] = { nos: body.nos, rightNos: body.rightNos, total: body.total, state: body.state, src: body.src, at: r.at,
+                          photoId: (G.saved[p.page] && G.saved[p.page].photoId) || '', pendingNos: [] };
       delete G.dirty[p.page];
       setSay((r && r.message) || (p.label + ' 저장 완료'), 'ok');
       renderMatrix();
@@ -5124,6 +5212,36 @@ body.ew-hwbody{background:#eef4fb}
     linkBar.appendChild(bCopy);
     linkBar.appendChild(bOpen);
     card0.appendChild(linkBar);
+    /* v5.9 — 통합 학생 화면(?mode=student): 사진 자동채점 + 단어숙제가 한곳에 */
+    var linkRow2 = el('div', 'ew-row');
+    linkRow2.style.marginTop = '9px';
+    var fLink2 = el('div', 'ew-f');
+    fLink2.style.flex = '1 1 100%';
+    fLink2.appendChild(el('span', '', '학생 화면 주소 — 교재·내신 사진 자동채점 + 단어숙제 (v5.9)'));
+    var inLink2 = document.createElement('input');
+    inLink2.className = 'ew-in';
+    inLink2.readOnly = true;
+    inLink2.value = stuStudentUrl('');
+    inLink2.setAttribute('data-k', 'wh-stu-link');
+    fLink2.appendChild(inLink2);
+    linkRow2.appendChild(fLink2);
+    card0.appendChild(linkRow2);
+    var linkBar2 = el('div', 'ew-chips');
+    linkBar2.style.marginTop = '7px';
+    var bCopy2 = btn('ew-btn ghost small', '주소 복사');
+    bCopy2.setAttribute('data-k', 'wh-stu-copy');
+    bCopy2.onclick = function () {
+      try { inLink2.select(); document.execCommand('copy'); setSay('학생 화면 주소를 복사했습니다.', 'ok'); }
+      catch (e) { setSay('복사하지 못했습니다 — 주소를 길게 눌러 복사해 주세요.', 'err'); }
+    };
+    var bOpen2 = btn('ew-btn ghost small', '학생 화면 열기');
+    bOpen2.setAttribute('data-k', 'wh-stu-open');
+    bOpen2.onclick = function () { try { global.open(stuStudentUrl(''), '_blank'); } catch (e) { } };
+    linkBar2.appendChild(bCopy2);
+    linkBar2.appendChild(bOpen2);
+    card0.appendChild(linkBar2);
+    card0.appendChild(el('div', 'ew-note',
+      '학생 화면(?mode=student)은 PIN 4자리 → 이름 확인 → [📷 교재·내신 사진 자동채점] · [📝 단어숙제] 중 골라서 합니다. 위 주소(?mode=wordhw)는 단어숙제만 바로 여는 예전 주소입니다.'));
     var qrBox = el('div', 'ew-chips');
     qrBox.setAttribute('data-k', 'wh-qr');
     qrBox.style.marginTop = '9px';
@@ -5532,7 +5650,7 @@ body.ew-hwbody{background:#eef4fb}
      ══════════════════════════════════════════════════════════════════ */
   var HW = { root: null, students: null, student: null, code: '', books: null, vocabId: '', daySel: {},
              words: [], wmap: {}, photos: [], recs: {}, busy: false, submitId: '', myDays: null, last: {},
-             step: 'login', say: null, loading: false };
+             step: 'login', say: null, loading: false, inStudent: false };
   var HWE = {};
   var HWR = { stream: null, mr: null, sess: null, cur: '', srOK: true, asking: false, timer: null, seq: 0 };
 
@@ -5891,10 +6009,16 @@ body.ew-hwbody{background:#eef4fb}
     bGo.style.marginTop = '9px';
     bGo.onclick = function () { hwSubmit(bGo); };
     c4.appendChild(bGo);
-    var bOut = btn('hw-btn ghost', '학생 바꾸기');
+    var bOut = btn('hw-btn ghost', HW.inStudent ? '← 활동 선택' : '학생 바꾸기');
+    bOut.setAttribute('data-k', 'hw-out');
     bOut.onclick = function () {
       HW.student = null; HW.code = ''; HW.photos = []; HW.recs = {}; HW.words = []; HW.daySel = {};
       hwRecStopAll();
+      if (HW.inStudent) {   /* v5.9 — ?mode=student 안에서 연 단어숙제는 활동 선택으로 돌아간다 */
+        HW.inStudent = false; HW.root = null;
+        if (typeof stuPaintHome === 'function') stuPaintHome();
+        return;
+      }
       hwPaintLogin();
     };
     c4.appendChild(bOut);
@@ -6709,6 +6833,12 @@ body.ew-hwbody{background:#eef4fb}
     var bMore = btn('hw-btn ghost', '오늘 숙제 더 올리기');
     bMore.onclick = function () { HW.photos = []; HW.recs = {}; hwPaintForm(); };
     c.appendChild(bMore);
+    if (HW.inStudent) {
+      var bBackAct = btn('hw-btn ghost', '← 활동 선택으로');
+      bBackAct.setAttribute('data-k', 'hw-back-act');
+      bBackAct.onclick = function () { HW.inStudent = false; HW.root = null; if (typeof stuPaintHome === 'function') stuPaintHome(); };
+      c.appendChild(bBackAct);
+    }
     root.appendChild(c);
     HW.say = null;
   }
@@ -7558,10 +7688,37 @@ body.ew-hwbody{background:#eef4fb}
   function nsPaintSaveState(rec) {
     var e = nsEls.savestate;
     if (!e) return;
-    if (!NS.exam) { e.textContent = ''; return; }
-    if (rec) e.textContent = '최근 저장 — ' + (atLabel(rec.at) || '') + ' · 틀린 ' + ((rec.wrongNos || []).length) + '문항';
-    else if (NS.stuId) e.textContent = '이 학생의 저장된 채점이 없습니다. 틀린 번호를 누르고 [💾 채점 저장]을 눌러 주세요.';
-    else e.textContent = '학생을 고르면 그 학생의 저장된 채점을 불러옵니다.';
+    e.innerHTML = '';
+    if (!NS.exam) { e.textContent = ''; e.className = 'ew-note'; return; }
+    if (rec) {
+      e.appendChild(el('span', '', '최근 저장 — ' + (atLabel(rec.at) || '') + ' · 틀린 ' + ((rec.wrongNos || []).length) + '문항'));
+      /* v5.9 — 학생 사진 자동채점(영어_내신프린트_채점 note=학생사진채점)이면 결과·확인필요·사진 보기 */
+      var isStu = /학생사진채점/.test(String(rec.note || ''));
+      var pend = rec.pendingNos || [];
+      if (isStu || pend.length || rec.photoId) {
+        var bar = el('div', 'ew-sgbar ew-savestate-sg');
+        bar.setAttribute('data-k', 'ns-sgbar');
+        var total = Number(rec.total) || ((NS.questions && NS.questions.length) || 0);
+        var wrongArr = rec.wrongNos || [];
+        var msg = '📷 ' + (isStu ? '학생 사진 자동채점' : '학생 제출 사진');
+        if (isStu) msg += ' · ' + Math.max(0, total - wrongArr.length - pend.length) + '/' + total + ' 맞음';
+        if (wrongArr.length) msg += ' · 틀린 번호: ' + wrongArr.join(', ') + '번';
+        if (pend.length) msg += ' · 서술형 확인 필요: ' + pend.join(', ') + '번';
+        bar.appendChild(el('span', 'tx', msg));
+        if (rec.photoId) {
+          var b = btn('ew-btn ghost small', '사진 보기');
+          b.setAttribute('data-k', 'ns-sgphoto');
+          b.onclick = function () {
+            var sn = NS.stuId ? ((stuById(NS.stuId) || {}).name || '') : '';
+            sgViewPhoto(rec.photoId, ((NS.exam && NS.exam.title) || '내신 시험지') + (sn ? ' · ' + sn : ''));
+          };
+          bar.appendChild(b);
+        }
+        e.appendChild(bar);
+      }
+    }
+    else if (NS.stuId) e.appendChild(el('span', '', '이 학생의 저장된 채점이 없습니다. 틀린 번호를 누르고 [💾 채점 저장]을 눌러 주세요.'));
+    else e.appendChild(el('span', '', '학생을 고르면 그 학생의 저장된 채점을 불러옵니다.'));
     e.className = 'ew-note';
   }
 
@@ -8968,14 +9125,17 @@ body.ew-hwbody{background:#eef4fb}
       ['오답 인쇄 대기', d.printPending || 0, 'grade', '🖨'],
       ['오늘 숙제 미제출', (d.hwMissing && d.hwMissing.count) || 0, 'assign', '📚'],
       ['단어숙제 미확인', (d.wordhwWaiting && d.wordhwWaiting.count) || 0, 'wordhw', '🎒'],
-      ['초등 녹음 미확인', (d.elemRecNew && d.elemRecNew.count) || 0, 'elem', '🎙']
+      ['초등 녹음 미확인', (d.elemRecNew && d.elemRecNew.count) || 0, 'elem', '🎙'],
+      /* v5.9 — 학생 사진 자동채점 제출 · 서술형 확인필요 */
+      ['학생사진 제출', (d.studentPhoto && d.studentPhoto.count) || 0, 'grade', '📷', 'studentPhoto'],
+      ['학생사진 확인필요', (d.studentPhoto && d.studentPhoto.pending) || 0, 'grade', '⚠️', 'studentPhotoPending']
     ];
     var total = 0;
     bits.forEach(function (x) { total += x[1]; });
     host.appendChild(el('span', 'ew-today-tt', '오늘 할 일'));
     bits.forEach(function (x) {
       var b = btn('ew-today-chip' + (x[1] ? ' on' : ''), x[3] + ' ' + x[0] + ' ' + x[1]);
-      b.setAttribute('data-today', x[2]);
+      b.setAttribute('data-today', x[4] || x[2]);
       b.title = x[1] ? (x[0] + ' ' + x[1] + '건 — 누르면 해당 탭으로 갑니다') : (x[0] + ' 없음');
       b.onclick = function () { setTab(x[2]); };
       host.appendChild(b);
@@ -8998,6 +9158,11 @@ body.ew-hwbody{background:#eef4fb}
     add('단어숙제 미확인', d.wordhwWaiting);
     add('초등 녹음 미확인', d.elemRecNew);
     if (d.printPending) lines.push('· 오답 인쇄 대기 ' + d.printPending + '건');
+    if (d.studentPhoto && d.studentPhoto.count) {
+      lines.push('· 학생 사진 자동채점 제출 ' + d.studentPhoto.count + '건'
+        + (d.studentPhoto.pending ? ' · 서술형 확인필요 ' + d.studentPhoto.pending + '건' : '')
+        + (d.studentPhoto.names && d.studentPhoto.names.length ? ' (' + d.studentPhoto.names.join(', ') + ')' : ''));
+    }
     if (lines.length === 1) lines.push('· 오늘 밀린 일 없음 👍');
     return lines.join('\n');
   }
@@ -10283,7 +10448,741 @@ body.ew-hwbody{background:#eef4fb}
   }
 
 
+
+  /* ══════════════════════════════════════════════════════════════════
+     🎓 학생 전용 화면 (?mode=student, v5.9)
+     · PIN 4자리(ewWbHwPinLookup) → 「○○ 학생 맞나요?」 확인 → 활동 선택
+        ① 📷 교재·내신 사진 자동채점  ② 📝 단어숙제(기존 ?mode=wordhw 흐름을 그대로 품는다)
+     · 사진 자동채점: 교재 → 쪽 / 내신프린트 → 학년 → 과(단원) → 자료 → 사진 찍기 → AI 채점
+       · 학생 화면에는 정답을 절대 내려받지도 보여 주지도 않는다.
+       · 결과는 「총 N문항 중 M개 맞음 · 틀린 번호: 3번, 7번」 + 「선생님 확인 필요: 5번」만.
+       · 글씨를 알아보기 어려우면 서버가 거절 안내를 돌려주고 저장하지 않는다.
+     ══════════════════════════════════════════════════════════════════ */
+  var STU = { root: null, step: 'login', pin: '', busy: false, student: null, pendingPin: '',
+              books: [], prefs: [], kind: 'book', bookId: '', pages: [], page: '', pagesFor: '',
+              naesin: null, naesinLoading: false, nsGrade: '', nsUnit: '', examId: '',
+              photo: null, result: null, say: null, els: {} };
+  try { global.EW_STU = STU; } catch (eStu) { }
+
+  function stuIsMode() { return /^student$/i.test(hwQ('mode') || ''); }
+
+  /* 학생 화면 주소 — ?mode=student (선택: &s=학생ID) */
+  function stuStudentUrl(sid) {
+    var base = String((global.location && global.location.href) || '').split('#')[0].split('?')[0];
+    return base + '?mode=student' + (sid ? '&s=' + encodeURIComponent(sid) : '');
+  }
+
+  function stuBoot() {
+    try { document.body.className += ' ew-hwbody'; } catch (e) { }
+    var r = document.getElementById('ewRoot');
+    if (r) r.classList.add('hide');
+    var sp = document.getElementById('ewSay');
+    if (sp) sp.classList.add('hide');
+    STU.root = el('div', 'hw');
+    STU.root.id = 'ewStuRoot';
+    document.body.appendChild(STU.root);
+    stuPaintLogin();
+  }
+
+  function stuTopBar(who) {
+    var top = el('div', 'hw-top');
+    var lg = el('div', 'lg');
+    lg.appendChild(document.createTextNode('WINNERS '));
+    lg.appendChild(el('b', '', 'STUDY'));
+    top.appendChild(lg);
+    if (who) top.appendChild(el('div', 'who', who));
+    var tip = hwInAppHint();
+    if (!tip) return top;
+    var wrap = el('div');
+    wrap.appendChild(top);
+    wrap.appendChild(tip);
+    return wrap;
+  }
+
+  function stuSay(msg, kind) {
+    if (!STU.say) return;
+    STU.say.textContent = msg || '';
+    STU.say.className = 'hw-note' + (kind ? ' ' + kind : '');
+  }
+
+  /* ── ① PIN 4자리 → 학생 확인 ─────────────────────────────────── */
+  function stuPaintLogin(msg) {
+    STU.step = 'login'; STU.busy = false; STU.say = null;
+    var root = STU.root;
+    root.innerHTML = '';
+    root.appendChild(stuTopBar(''));
+    var card = el('div', 'hw-card');
+    card.style.marginTop = '10px';
+    card.appendChild(el('div', 'hw-h', '🎓 학생 학습'));
+    card.appendChild(el('div', 'hw-sub', '선생님께 받은 PIN(출결번호) 4자리를 눌러 주세요.'));
+    var dots = el('div', 'hw-big', '');
+    dots.style.letterSpacing = '8px';
+    dots.setAttribute('data-k', 'stu-dots');
+    card.appendChild(dots);
+    var pad = el('div', 'ew-pad');
+    pad.style.marginTop = '8px';
+    pad.setAttribute('data-k', 'stu-pad');
+    card.appendChild(pad);
+    var code = '';
+    function paintDots() {
+      var s = '';
+      for (var i = 0; i < 4; i++) s += (i < code.length ? '●' : '○') + (i < 3 ? ' ' : '');
+      dots.textContent = s;
+    }
+    function keyPush(k) {
+      if (STU.busy) return;
+      if (k === '지움') { code = code.slice(0, -1); paintDots(); return; }
+      if (k === '↵') { stuLookup(code); return; }
+      if (code.length >= 4) return;
+      code += String(k);
+      paintDots();
+      if (code.length === 4) setTimeout(function () { stuLookup(code); }, 120);
+    }
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, '지움', 0, '↵'].forEach(function (k) {
+      var b = btn('ew-key' + (k === '↵' ? ' ok' : '') + (k === '지움' ? ' del' : ''), String(k));
+      b.onclick = function () { keyPush(k); };
+      pad.appendChild(b);
+    });
+    var say = el('div', 'hw-note');
+    say.setAttribute('data-k', 'stu-say');
+    STU.say = say;
+    card.appendChild(say);
+    var go = btn('hw-btn', '확인');
+    go.setAttribute('data-k', 'stu-go');
+    go.style.marginTop = '10px';
+    go.onclick = function () { stuLookup(code); };
+    card.appendChild(go);
+    card.appendChild(el('div', 'hw-note', 'PIN 을 모르면 학원 선생님께 물어보세요.'));
+    root.appendChild(card);
+    paintDots();
+    if (msg) { say.textContent = msg; say.className = 'hw-note err'; }
+
+    function stuLookup(pin) {
+      if (STU.busy) return;
+      var p = String(pin || '').replace(/[^0-9]/g, '');
+      if (p.length < 4) { stuSay('PIN 4자리를 눌러 주세요.', 'err'); return; }
+      STU.busy = true;
+      STU.pendingPin = p;
+      stuSay('확인 중…');
+      srv('ewWbHwPinLookup', { pin: p }).then(function (r) {
+        STU.busy = false;
+        var list = (r && r.students) || [];
+        if (!list.length) {
+          code = '';
+          paintDots();
+          stuSay('일치하는 학생이 없어요. PIN(출결번호) 4자리를 다시 확인해 주세요.', 'err');
+          return;
+        }
+        if (list.length === 1) { stuPaintConfirm(list[0], p); return; }
+        stuPaintPick(list, p);
+      }).catch(function (e) {
+        STU.busy = false;
+        code = '';
+        paintDots();
+        stuSay((e && e.message) || '확인하지 못했습니다. 잠시 뒤 다시 눌러 주세요.', 'err');
+      });
+    }
+  }
+
+  function stuPaintConfirm(stu, pin) {
+    STU.step = 'confirm'; STU.busy = false;
+    var root = STU.root;
+    root.innerHTML = '';
+    root.appendChild(stuTopBar(''));
+    var card = el('div', 'hw-card');
+    card.style.marginTop = '10px';
+    card.appendChild(el('div', 'hw-h', '학생 확인'));
+    var q = el('div', 'hw-big');
+    q.style.marginTop = '14px';
+    q.setAttribute('data-k', 'stu-confirm-name');
+    q.appendChild(document.createTextNode((stu.name || '') + ' 학생 맞나요?'));
+    card.appendChild(q);
+    card.appendChild(el('div', 'hw-sub', 'PIN 이 맞는 학생을 찾았어요. 본인 이름이 맞는지 확인해 주세요.'));
+    STU.say = el('div', 'hw-note');
+    STU.say.setAttribute('data-k', 'stu-say');
+    card.appendChild(STU.say);
+    var row = el('div', 'hw-2btn');
+    var yes = btn('hw-btn', '맞아요');
+    yes.setAttribute('data-k', 'stu-yes');
+    yes.onclick = function () { stuEnter(stu, pin, yes); };
+    var no = btn('hw-btn ghost', '아니에요');
+    no.setAttribute('data-k', 'stu-no');
+    no.onclick = function () { stuPaintLogin('처음부터 다시 눌러 주세요.'); };
+    row.appendChild(yes);
+    row.appendChild(no);
+    card.appendChild(row);
+    root.appendChild(card);
+  }
+
+  function stuPaintPick(list, pin) {
+    STU.step = 'pick'; STU.busy = false;
+    var root = STU.root;
+    root.innerHTML = '';
+    root.appendChild(stuTopBar(''));
+    var card = el('div', 'hw-card');
+    card.style.marginTop = '10px';
+    card.appendChild(el('div', 'hw-h', '누구인가요?'));
+    card.appendChild(el('div', 'hw-sub', '같은 PIN 을 쓰는 친구가 여러 명이에요. 자기 이름을 눌러 주세요.'));
+    STU.say = el('div', 'hw-note');
+    STU.say.setAttribute('data-k', 'stu-say');
+    card.appendChild(STU.say);
+    var box = el('div', 'hw-pick');
+    list.forEach(function (s) {
+      var b = btn('hw-btn line', s.name || s.id);
+      b.setAttribute('data-k', 'stu-pick-name');
+      b.onclick = function () { stuEnter(s, pin, b); };
+      box.appendChild(b);
+    });
+    var no = btn('hw-btn ghost', '아니에요, 다시 입력');
+    no.setAttribute('data-k', 'stu-no');
+    no.onclick = function () { stuPaintLogin('처음부터 다시 눌러 주세요.'); };
+    box.appendChild(no);
+    card.appendChild(box);
+    root.appendChild(card);
+  }
+
+  /* 확인한 학생으로 입장 — 서버가 PIN 을 다시 확인하고 교재·지정 교재 목록만 돌려준다(정답 없음) */
+  function stuEnter(stu, pin, btnEl) {
+    if (STU.busy) return;
+    STU.busy = true;
+    if (btnEl) btnEl.disabled = true;
+    stuSay('들어가는 중…');
+    srv('ewWbStudentBooks', { studentId: stu.id, code: pin }).then(function (r) {
+      STU.busy = false;
+      if (btnEl) btnEl.disabled = false;
+      STU.student = r.student || stu;
+      STU.pin = pin;
+      STU.books = r.books || [];
+      STU.prefs = r.prefs || [];
+      STU.kind = 'book';
+      STU.bookId = '';
+      STU.page = '';
+      STU.pages = [];
+      STU.pagesFor = '';
+      STU.naesin = null; STU.naesinLoading = false;
+      STU.nsGrade = ''; STU.nsUnit = ''; STU.examId = '';
+      STU.photo = null; STU.result = null;
+      /* 지정 교재가 있으면 첫 권을 미리 골라 둔다(우선 표시) */
+      var firstPref = '';
+      for (var i = 0; i < STU.books.length; i++) if (STU.books[i].pref) { firstPref = STU.books[i].bookId; break; }
+      if (firstPref) STU.bookId = firstPref;
+      stuPaintHome();
+    }).catch(function (e) {
+      STU.busy = false;
+      if (btnEl) btnEl.disabled = false;
+      var msg = (e && e.message) || '들어가지 못했습니다. 다시 시도해 주세요.';
+      if (/지원하지 않는|NOROUTE|is not a function/.test(msg)) {
+        msg = '학생 화면 서버(GAS v5.9)가 아직 배포되지 않았어요 — 선생님께 알려 주세요.';
+      }
+      stuSay(msg, 'err');
+    });
+  }
+
+  /* ── ② 활동 선택 ─────────────────────────────────────────────── */
+  function stuPaintHome() {
+    STU.step = 'home';
+    STU.say = null;
+    if (!STU.root) return;
+    var root = STU.root;
+    root.innerHTML = '';
+    root.appendChild(stuTopBar((STU.student.name || '') + (STU.student.grade ? ' · ' + STU.student.grade : '')));
+    var c1 = el('div', 'hw-card');
+    c1.style.marginTop = '10px';
+    c1.appendChild(el('div', 'hw-h', '무엇을 할까요?'));
+    c1.appendChild(el('div', 'hw-sub', (STU.student.name || '') + ' 학생, 오늘 할 일을 골라 주세요.'));
+    var bPhoto = btn('hw-btn', '📷 교재·내신 사진 자동채점');
+    bPhoto.setAttribute('data-k', 'stu-act-photo');
+    bPhoto.style.marginTop = '12px';
+    bPhoto.onclick = function () { STU.result = null; STU.photo = null; stuPaintKind(); };
+    c1.appendChild(bPhoto);
+    c1.appendChild(el('div', 'hw-note', '푼 문제지 사진을 찍으면 AI 가 채점해 선생님께 바로 보내 드려요. 정답은 화면에 나오지 않아요.'));
+    var bWord = btn('hw-btn warm', '📝 단어숙제 (공책 사진 · 발음 녹음)');
+    bWord.setAttribute('data-k', 'stu-act-word');
+    bWord.style.marginTop = '12px';
+    bWord.onclick = function () { stuOpenWordHw(); };
+    c1.appendChild(bWord);
+    c1.appendChild(el('div', 'hw-note', '오늘 외운 단어의 공책 사진을 찍고, 단어 발음을 녹음합니다.'));
+    root.appendChild(c1);
+    var c2 = el('div', 'hw-card');
+    var bOut = btn('hw-btn ghost', '학생 바꾸기');
+    bOut.setAttribute('data-k', 'stu-switch');
+    bOut.onclick = function () { STU.student = null; STU.pin = ''; stuPaintLogin(); };
+    c2.appendChild(bOut);
+    root.appendChild(c2);
+  }
+
+  /* 단어숙제 — 기존 ?mode=wordhw 화면(hwPaintForm)을 학생 화면 안에 그대로 연다 */
+  function stuOpenWordHw() {
+    if (!STU.student) { stuPaintLogin(); return; }
+    HW.inStudent = true;
+    HW.root = STU.root;
+    HW.busy = false;
+    HW.say = null;
+    STU.root.innerHTML = '';
+    var ld = loadingBlock('불러오는 중…');
+    STU.root.appendChild(ld);
+    HW.say = ld;
+    hwEnter(STU.student, STU.pin, null);
+  }
+
+  function stuResetToLogin() {
+    STU.student = null; STU.pin = ''; STU.photo = null; STU.result = null;
+    stuPaintLogin();
+  }
+
+  /* ── ③ 교재·내신프린트 선택 + 사진 + AI 채점 ─────────────────── */
+  function stuPaintKind() {
+    STU.step = 'kind';
+    var root = STU.root;
+    root.innerHTML = '';
+    root.appendChild(stuTopBar((STU.student.name || '') + (STU.student.grade ? ' · ' + STU.student.grade : '')));
+
+    var c1 = el('div', 'hw-card');
+    c1.style.marginTop = '10px';
+    c1.appendChild(el('div', 'hw-h', '📷 교재·내신 사진 자동채점'));
+    c1.appendChild(el('div', 'hw-sub', '푼 문제지 사진을 찍어 올리면 AI 가 채점해서 선생님께 바로 보내 드려요. 정답은 화면에 나오지 않아요.'));
+    var krow = el('div', 'hw-2btn');
+    var bBook = btn('hw-btn' + (STU.kind === 'book' ? '' : ' ghost'), '📚 교재 문제');
+    bBook.setAttribute('data-k', 'stu-kind-book');
+    bBook.onclick = function () { if (STU.kind !== 'book') { STU.kind = 'book'; stuPaintKind(); } };
+    var bNs = btn('hw-btn' + (STU.kind === 'naesin' ? '' : ' ghost'), '📝 내신프린트');
+    bNs.setAttribute('data-k', 'stu-kind-naesin');
+    bNs.onclick = function () { if (STU.kind !== 'naesin') { STU.kind = 'naesin'; stuPaintKind(); } };
+    krow.appendChild(bBook);
+    krow.appendChild(bNs);
+    c1.appendChild(krow);
+    root.appendChild(c1);
+
+    var c2 = el('div', 'hw-card');
+    c2.setAttribute('data-k', 'stu-sel-card');
+    root.appendChild(c2);
+    var c3 = el('div', 'hw-card');
+    c3.setAttribute('data-k', 'stu-photo-card');
+    root.appendChild(c3);
+    STU.els = { selCard: c2, photoCard: c3 };
+
+    stuRenderSelector(c2);
+    stuRenderPhoto(c3);
+
+    var c4 = el('div', 'hw-card');
+    var bHome = btn('hw-btn ghost', '← 활동 선택으로');
+    bHome.setAttribute('data-k', 'stu-back-home');
+    bHome.onclick = function () { STU.result = null; stuPaintHome(); };
+    var bSw = btn('hw-btn ghost', '학생 바꾸기');
+    bSw.onclick = function () { stuResetToLogin(); };
+    c4.appendChild(bHome);
+    c4.appendChild(bSw);
+    root.appendChild(c4);
+  }
+
+  function stuBookOf(bookId) {
+    for (var i = 0; i < (STU.books || []).length; i++) if (STU.books[i].bookId === bookId) return STU.books[i];
+    return null;
+  }
+
+  function stuLoadPages(bookId) {
+    STU.pages = []; STU.page = ''; STU.pagesFor = bookId;
+    stuRenderSelector(STU.els.selCard);
+    stuRenderPhoto(STU.els.photoCard);
+    if (!bookId) return;
+    srv('ewWbStudentPages', { studentId: STU.student.id, code: STU.pin, bookId: bookId }).then(function (r) {
+      if (STU.pagesFor !== bookId || STU.step !== 'kind' || STU.bookId !== bookId) return;
+      STU.pages = r.pages || [];
+      stuRenderSelector(STU.els.selCard);
+    }).catch(function (e) {
+      if (STU.pagesFor !== bookId || STU.step !== 'kind' || STU.bookId !== bookId) return;
+      STU.pages = [];
+      stuRenderSelector(STU.els.selCard);
+      if (STU.els.selNote) {
+        STU.els.selNote.textContent = (e && e.message) || '쪽을 불러오지 못했습니다.';
+        STU.els.selNote.className = 'hw-note err';
+      }
+    });
+  }
+
+  function stuLoadNaesin() {
+    if (STU.naesinLoading) return;
+    STU.naesinLoading = true;
+    srv('ewWbStudentNaesin', { studentId: STU.student.id, code: STU.pin }).then(function (r) {
+      STU.naesinLoading = false;
+      STU.naesin = { exams: r.exams || [] };
+      if (STU.step === 'kind' && STU.kind === 'naesin') stuRenderSelector(STU.els.selCard);
+    }).catch(function (e) {
+      STU.naesinLoading = false;
+      STU.naesin = { exams: [], error: (e && e.message) || '내신프린트를 불러오지 못했습니다.' };
+      if (STU.step === 'kind' && STU.kind === 'naesin') stuRenderSelector(STU.els.selCard);
+    });
+  }
+
+  function stuRenderSelector(host) {
+    if (!host) return;
+    host.innerHTML = '';
+    if (STU.kind === 'book') {
+      host.appendChild(el('div', 'hw-h', '① 교재와 쪽 고르기'));
+      host.appendChild(el('div', 'hw-sub', (STU.prefs || []).length
+        ? '⭐ 선생님이 지정한 교재를 먼저 보여 드려요.' : '교재를 고른 다음 쪽을 골라 주세요.'));
+      var selB = document.createElement('select');
+      selB.className = 'hw-sel';
+      selB.style.marginTop = '9px';
+      selB.setAttribute('data-k', 'stu-book');
+      selB.appendChild(el('option', '', '— 교재 선택 —')).value = '';
+      var og1 = document.createElement('optgroup'); og1.label = '⭐ 지정 교재';
+      var og2 = document.createElement('optgroup'); og2.label = '전체 교재';
+      (STU.books || []).forEach(function (b) {
+        var o = document.createElement('option');
+        o.value = b.bookId;
+        o.textContent = b.title + (b.grade ? ' · ' + b.grade : '');
+        if (b.pref) og1.appendChild(o); else og2.appendChild(o);
+      });
+      if (og1.children.length) selB.appendChild(og1);
+      if (og2.children.length) selB.appendChild(og2);
+      selB.value = STU.bookId || '';
+      selB.onchange = function () {
+        STU.bookId = selB.value || '';
+        stuLoadPages(STU.bookId);
+      };
+      host.appendChild(selB);
+
+      var selP = document.createElement('select');
+      selP.className = 'hw-sel';
+      selP.style.marginTop = '8px';
+      selP.setAttribute('data-k', 'stu-page');
+      var loading = !!(STU.bookId && STU.pagesFor === STU.bookId && !STU.pages.length);
+      selP.appendChild(el('option', '',
+        !STU.bookId ? '— 교재를 먼저 고르세요 —'
+          : (loading ? '쪽 불러오는 중…' : (STU.pages.length ? '— 쪽 선택 —' : '이 교재에는 쪽 정보가 없습니다')))).value = '';
+      (STU.pages || []).forEach(function (pg) {
+        var o = document.createElement('option');
+        o.value = String(pg.page);
+        o.textContent = pg.label + (pg.unit ? ' · ' + pg.unit : '') + ' · ' + pg.count + '문항';
+        selP.appendChild(o);
+      });
+      selP.value = STU.page || '';
+      selP.disabled = !STU.bookId || !STU.pages.length;
+      selP.onchange = function () { STU.page = selP.value || ''; stuRefreshReady(); };
+      host.appendChild(selP);
+
+      var b = stuBookOf(STU.bookId);
+      var note = el('div', 'hw-note',
+        b ? (b.title + (STU.page ? ' · ' + STU.page + '쪽' : (STU.pages.length ? ' · 쪽을 골라 주세요.' : '')))
+          : '교재와 쪽을 고르면 아래에서 사진을 찍을 수 있어요.');
+      host.appendChild(note);
+      STU.els.selNote = note;
+      /* 학생이 교재를 고르거나 지정 교재가 미리 골라져 있으면 쪽 목록을 받아 온다 */
+      if (STU.bookId && STU.pagesFor !== STU.bookId) stuLoadPages(STU.bookId);
+      return;
+    }
+
+    /* 내신프린트 — 학년 → 과(단원) → 자료 */
+    host.appendChild(el('div', 'hw-h', '① 학년 · 과(단원) · 자료 고르기'));
+    host.appendChild(el('div', 'hw-sub', '선생님이 올린 내신프린트 자료를 고르면 그 자료 사진을 찍어 채점받습니다.'));
+    if (!STU.naesin) {
+      host.appendChild(el('div', 'hw-note', '내신프린트 자료를 불러오는 중…'));
+      stuLoadNaesin();
+      return;
+    }
+    if (STU.naesin.error && !(STU.naesin.exams || []).length) {
+      host.appendChild(el('div', 'hw-note err', STU.naesin.error));
+      var retry = btn('hw-btn ghost', '다시 불러오기');
+      retry.style.marginTop = '8px';
+      retry.onclick = function () { STU.naesin = null; stuRenderSelector(host); };
+      host.appendChild(retry);
+      return;
+    }
+    var exams = STU.naesin.exams || [];
+    var gs = [], seen = {};
+    exams.forEach(function (e) { if (e.grade && !seen[e.grade]) { seen[e.grade] = 1; gs.push(e.grade); } });
+    gs.sort(function (a, b) { return nsGradeRank(a) - nsGradeRank(b) || String(a).localeCompare(String(b), 'ko'); });
+    if (STU.nsGrade && gs.indexOf(STU.nsGrade) < 0) STU.nsGrade = '';
+    var us = [], seenU = {};
+    exams.forEach(function (e) {
+      if (STU.nsGrade && e.grade !== STU.nsGrade) return;
+      var u = e.unit || '단원 미지정';
+      if (!seenU[u]) { seenU[u] = 1; us.push(u); }
+    });
+    if (STU.nsUnit && us.indexOf(STU.nsUnit) < 0) STU.nsUnit = '';
+    var list = exams.filter(function (e) {
+      if (STU.nsGrade && e.grade !== STU.nsGrade) return false;
+      if (STU.nsUnit && (e.unit || '단원 미지정') !== STU.nsUnit) return false;
+      return true;
+    });
+    var inList = false;
+    list.forEach(function (e) { if (e.examId === STU.examId) inList = true; });
+    if (!inList) STU.examId = '';
+
+    var gSel = document.createElement('select');
+    gSel.className = 'hw-sel';
+    gSel.style.marginTop = '9px';
+    gSel.setAttribute('data-k', 'stu-ns-grade');
+    gSel.appendChild(el('option', '', gs.length ? ('학년 선택 (' + gs.length + ')') : '학년 없음')).value = '';
+    gs.forEach(function (g) { var o = document.createElement('option'); o.value = g; o.textContent = g; gSel.appendChild(o); });
+    gSel.value = STU.nsGrade || '';
+    gSel.onchange = function () {
+      STU.nsGrade = gSel.value || ''; STU.nsUnit = ''; STU.examId = '';
+      stuRenderSelector(host); stuRefreshReady();
+    };
+    host.appendChild(gSel);
+
+    var uSel = document.createElement('select');
+    uSel.className = 'hw-sel';
+    uSel.style.marginTop = '8px';
+    uSel.setAttribute('data-k', 'stu-ns-unit');
+    uSel.appendChild(el('option', '', us.length ? ('과/단원 (' + us.length + ')') : '단원 없음')).value = '';
+    us.forEach(function (u) { var o = document.createElement('option'); o.value = u; o.textContent = u; uSel.appendChild(o); });
+    uSel.value = STU.nsUnit || '';
+    uSel.onchange = function () {
+      STU.nsUnit = uSel.value || ''; STU.examId = '';
+      stuRenderSelector(host); stuRefreshReady();
+    };
+    host.appendChild(uSel);
+
+    var eSel = document.createElement('select');
+    eSel.className = 'hw-sel';
+    eSel.style.marginTop = '8px';
+    eSel.setAttribute('data-k', 'stu-ns-exam');
+    eSel.appendChild(el('option', '', list.length ? ('— 자료 선택 (' + list.length + ') —') : '— 자료 없음 —')).value = '';
+    list.forEach(function (e) {
+      var o = document.createElement('option');
+      o.value = e.examId;
+      o.textContent = e.title + ' · ' + (e.count || 0) + '문항';
+      eSel.appendChild(o);
+    });
+    eSel.value = STU.examId || '';
+    eSel.onchange = function () { STU.examId = eSel.value || ''; stuRefreshReady(); };
+    host.appendChild(eSel);
+
+    var chosen = null;
+    list.forEach(function (e) { if (e.examId === STU.examId) chosen = e; });
+    var note2 = el('div', 'hw-note', chosen ? (chosen.title + ' · ' + (chosen.count || 0) + '문항') : '학년 → 과(단원) → 자료 순서로 골라 주세요.');
+    host.appendChild(note2);
+    STU.els.selNote = note2;
+  }
+
+  function stuRenderPhoto(host) {
+    if (!host) return;
+    host.innerHTML = '';
+    host.appendChild(el('div', 'hw-h', '② 문제지 사진'));
+    host.appendChild(el('div', 'hw-sub', '푼 문제지 한 쪽(또는 한 자료)을 밝게, 비스듬하지 않게 찍어 주세요. 글씨가 잘 보여야 AI 가 읽을 수 있어요.'));
+    if (STU.photo) {
+      var wrap = el('div', 'hw-photos');
+      wrap.style.gridTemplateColumns = '1fr';
+      var box = el('div', 'hw-ph');
+      box.style.aspectRatio = 'auto';
+      var im = document.createElement('img');
+      im.src = STU.photo.url;
+      im.alt = '올린 문제지 사진';
+      im.setAttribute('data-k', 'stu-photo-preview');
+      im.style.objectFit = 'contain';
+      im.style.maxHeight = '420px';
+      box.appendChild(im);
+      var x = btn('x', '×');
+      x.onclick = function () { STU.photo = null; stuRenderPhoto(host); stuRefreshReady(); };
+      box.appendChild(x);
+      var tg = el('div', 'tag' + (STU.photo.level === 'bad' ? ' bad' : (STU.photo.level === 'warn' ? ' warn' : ' ok')),
+        STU.photo.level === 'bad' ? STU.photo.msg : (STU.photo.level === 'warn' ? STU.photo.msg : '사진 준비됨'));
+      box.appendChild(tg);
+      wrap.appendChild(box);
+      host.appendChild(wrap);
+      if (STU.photo.level === 'bad') host.appendChild(el('div', 'hw-note err', STU.photo.msg + ' — 다시 찍어 주세요.'));
+    }
+    var addRow = el('div', 'hw-chips');
+    addRow.style.marginTop = '8px';
+    function addLabel(txt, ico, opt) {
+      var lab = el('label', 'hw-add');
+      lab.style.flex = '1 1 0';
+      lab.style.minHeight = '52px';
+      lab.appendChild(el('span', '', ico));
+      lab.appendChild(document.createTextNode(txt));
+      var inp = document.createElement('input');
+      inp.type = 'file';
+      inp.accept = 'image/*';
+      inp.style.display = 'none';
+      if (opt && opt.capture) inp.setAttribute('capture', 'environment');
+      inp.setAttribute('data-k', opt && opt.capture ? 'stu-photo-cam' : 'stu-photo-file');
+      inp.onchange = function () {
+        var f = inp.files && inp.files[0];
+        inp.value = '';
+        if (f) stuPhotoAdd(f);
+      };
+      lab.appendChild(inp);
+      return lab;
+    }
+    addRow.appendChild(addLabel(STU.photo ? '다시 찍기' : '사진 찍기', '📷', { capture: true }));
+    addRow.appendChild(addLabel(STU.photo ? '다른 사진' : '앨범에서', '🖼', {}));
+    host.appendChild(addRow);
+
+    var bGo = btn('hw-btn warm', '🤖 AI 채점 받기');
+    bGo.setAttribute('data-k', 'stu-grade');
+    bGo.style.marginTop = '10px';
+    bGo.onclick = function () { stuGrade(bGo); };
+    host.appendChild(bGo);
+
+    var say = el('div', 'hw-note');
+    say.setAttribute('data-k', 'stu-grade-msg');
+    host.appendChild(say);
+
+    var msg = el('div', 'hw-note');
+    msg.setAttribute('data-k', 'stu-photo-msg');
+    host.appendChild(msg);
+
+    STU.els.photoMsg = msg;
+    STU.els.gradeMsg = say;
+    STU.els.bGo = bGo;
+    stuRefreshReady();
+  }
+
+  function stuRefreshReady() {
+    var ready = false, why = '';
+    if (STU.kind === 'book') {
+      if (!STU.bookId) why = '교재를 먼저 골라 주세요.';
+      else if (!STU.page) why = '쪽을 먼저 골라 주세요.';
+      else ready = true;
+    } else {
+      if (!STU.examId) why = '자료를 먼저 골라 주세요.';
+      else ready = true;
+    }
+    if (STU.photo && STU.photo.level === 'bad') { ready = false; why = STU.photo.msg + ' — 다시 찍어 주세요.'; }
+    if (!STU.photo) { ready = false; if (!why) why = '문제지 사진을 찍어 올려 주세요.'; }
+    if (STU.els && STU.els.bGo) STU.els.bGo.disabled = !ready;
+    if (STU.els && STU.els.photoMsg) {
+      STU.els.photoMsg.textContent = ready ? '준비 완료! [🤖 AI 채점 받기] 를 눌러 주세요.' : (why || '사진과 범위를 고르면 채점을 시작합니다.');
+      STU.els.photoMsg.className = 'hw-note';
+    }
+  }
+
+  /* 사진 → 브라우저에서 적정 크기로 리사이즈·압축한 뒤 서버로 보낸다(hwPhotoShrink 재사용, 최대 1600px JPEG) */
+  function stuPhotoAdd(file) {
+    if (!file) return;
+    if (!/^image\//.test(file.type || '')) {
+      if (STU.els.gradeMsg) { STU.els.gradeMsg.textContent = '사진 파일만 올릴 수 있습니다.'; STU.els.gradeMsg.className = 'hw-note err'; }
+      return;
+    }
+    var rd = new FileReader();
+    rd.onload = function () {
+      var url = String(rd.result || '');
+      var im = new Image();
+      im.onload = function () {
+        var v = hwPhotoCheck(im);
+        hwPhotoShrink(im, function (b64, w, h) {
+          STU.photo = { url: url, b64: b64, w: w, h: h, level: v.level, msg: v.msg, name: file.name || 'photo' };
+          stuRenderPhoto(STU.els.photoCard);
+        });
+      };
+      im.onerror = function () {
+        if (STU.els.gradeMsg) { STU.els.gradeMsg.textContent = '사진을 읽지 못했습니다 — 다른 사진으로 해보세요.'; STU.els.gradeMsg.className = 'hw-note err'; }
+      };
+      im.src = url;
+    };
+    rd.onerror = function () {
+      if (STU.els.gradeMsg) { STU.els.gradeMsg.textContent = '사진을 읽지 못했습니다.'; STU.els.gradeMsg.className = 'hw-note err'; }
+    };
+    rd.readAsDataURL(file);
+  }
+
+  function stuGrade(btnEl) {
+    if (STU.busy) return;
+    var args = { studentId: STU.student.id, code: STU.pin, kind: STU.kind, mime: 'image/jpeg',
+                 b64: STU.photo ? STU.photo.b64 : '' };
+    if (STU.kind === 'book') {
+      if (!STU.bookId || !STU.page) { stuRefreshReady(); return; }
+      args.bookId = STU.bookId; args.page = STU.page;
+    } else {
+      if (!STU.examId) { stuRefreshReady(); return; }
+      args.examId = STU.examId;
+    }
+    if (!args.b64) { stuRefreshReady(); return; }
+    STU.busy = true;
+    if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'AI 가 사진을 읽고 채점하는 중…'; }
+    if (STU.els.gradeMsg) {
+      STU.els.gradeMsg.textContent = '잠시만 기다려 주세요. 보통 10~20초 걸려요.';
+      STU.els.gradeMsg.className = 'hw-note';
+    }
+    srv('ewWbStudentGradePhoto', args).then(function (r) {
+      STU.busy = false;
+      if (btnEl) { btnEl.disabled = false; btnEl.textContent = '🤖 AI 채점 받기'; }
+      if (r && r.rejected) {
+        /* 글씨를 알아보기 어려움 — 서버가 저장하지 않았다. 안내만 띄우고 다시 찍게 한다 */
+        if (STU.els.gradeMsg) {
+          STU.els.gradeMsg.textContent = r.message || '글씨를 알아보기 어려워요. 다시 깔끔하게 써서 찍어 주세요!';
+          STU.els.gradeMsg.className = 'hw-note err';
+        }
+        stuRefreshReady();
+        return;
+      }
+      if (!r || !r.saved) {
+        if (STU.els.gradeMsg) { STU.els.gradeMsg.textContent = '채점 결과를 받지 못했어요. 다시 시도해 주세요.'; STU.els.gradeMsg.className = 'hw-note err'; }
+        stuRefreshReady();
+        return;
+      }
+      STU.result = r;
+      stuPaintResult(r);
+    }).catch(function (e) {
+      STU.busy = false;
+      if (btnEl) { btnEl.disabled = false; btnEl.textContent = '🤖 AI 채점 받기'; }
+      if (STU.els.gradeMsg) {
+        STU.els.gradeMsg.textContent = (e && e.message) || 'AI 채점을 받지 못했어요. 다시 시도해 주세요.';
+        STU.els.gradeMsg.className = 'hw-note err';
+      }
+      stuRefreshReady();
+    });
+  }
+
+  /* 결과 — 정답은 절대 보여 주지 않는다. 총 N문항 중 M개 맞음 · 틀린 번호 · 선생님 확인 필요 번호만. */
+  function stuPaintResult(r) {
+    STU.step = 'result';
+    var root = STU.root;
+    root.innerHTML = '';
+    root.appendChild(stuTopBar((STU.student.name || '') + (STU.student.grade ? ' · ' + STU.student.grade : '')));
+    var c = el('div', 'hw-card');
+    c.style.marginTop = '10px';
+    c.setAttribute('data-k', 'stu-result');
+    var done = el('div', 'hw-done');
+    done.appendChild(el('div', 'ico', '🎉'));
+    done.appendChild(el('div', 'hw-big', '채점을 선생님께 보냈어요!'));
+    done.appendChild(el('div', 'hw-sub', (r.title || '') + (r.sub ? ' · ' + r.sub : '')));
+    c.appendChild(done);
+
+    var total = Number(r.total) || 0, rightN = Number(r.right) || 0;
+    var wrong = r.wrongNos || [], pend = r.pendingNos || [];
+    var score = el('div', 'hw-big');
+    score.style.marginTop = '14px';
+    score.setAttribute('data-k', 'stu-result-score');
+    score.textContent = '총 ' + total + '문항 중 ' + rightN + '개 맞음';
+    c.appendChild(score);
+
+    var sum = el('div', 'hw-sum');
+    sum.setAttribute('data-k', 'stu-result-wrong');
+    if (wrong.length) sum.appendChild(el('span', 'b no', '틀린 번호: ' + wrong.join(', ') + '번'));
+    else sum.appendChild(el('span', 'b ok', '틀린 번호 없음 — 모두 맞았어요!'));
+    c.appendChild(sum);
+
+    if (pend.length) {
+      var pd = el('div', 'hw-note');
+      pd.setAttribute('data-k', 'stu-result-pending');
+      pd.style.marginTop = '8px';
+      pd.style.background = '#fff6e8';
+      pd.style.color = '#b45309';
+      pd.style.borderRadius = '10px';
+      pd.style.padding = '8px 10px';
+      pd.textContent = '선생님 확인 필요: ' + pend.join(', ') + '번';
+      c.appendChild(pd);
+    }
+    c.appendChild(el('div', 'hw-note', '정답은 이 화면에 보여 주지 않아요. 선생님 화면으로 결과와 사진이 바로 전달됐어요.'));
+
+    var bAgain = btn('hw-btn warm', '📷 다른 문제지 찍기');
+    bAgain.setAttribute('data-k', 'stu-result-again');
+    bAgain.style.marginTop = '12px';
+    bAgain.onclick = function () { STU.photo = null; STU.result = null; stuPaintKind(); };
+    c.appendChild(bAgain);
+    var bHome = btn('hw-btn ghost', '← 활동 선택으로');
+    bHome.setAttribute('data-k', 'stu-result-home');
+    bHome.onclick = function () { STU.photo = null; STU.result = null; stuPaintHome(); };
+    c.appendChild(bHome);
+    root.appendChild(c);
+  }
+
   /* 시작 */
+  if (stuIsMode()) { stuBoot(); return; }            /* ?mode=student — 학생 전용 화면(v5.9) */
   if (hwIsMode()) { hwStudentBoot(); return; }        /* ?mode=wordhw — 학생 숙제 화면(v5.0) */
   if (paperIsMode()) { paperBoot(); return; }        /* ?mode=paper — 문제지 QR 채점(v5.7) */
   if (elemIsMode()) { elemBoot(); return; }          /* ?mode=elem — 초등 공용 태블릿(v5.7) */
@@ -10323,7 +11222,10 @@ body.ew-hwbody{background:#eef4fb}
                 /* v5.6 — ⑧ 내신프린트 점검용 */
                 NS: NS, nsSelect: nsSelect, nsLoadList: nsLoadList, nsOpen: nsOpen,
                 nsPrintPaper: nsPrintPaper, nsPrintWrong: nsPrintWrong, nsHydrate: nsHydrate,
-                nsSaveGrade: nsSaveGrade, nsParsePdf: nsParsePdf, nsParseTextQ: nsParseTextQ };
+                nsSaveGrade: nsSaveGrade, nsParsePdf: nsParsePdf, nsParseTextQ: nsParseTextQ,
+                /* v5.9 — 학생 전용 화면(?mode=student) · 사진 AI 자동채점 점검용 */
+                student: STU, stuBoot: stuBoot, stuStudentUrl: stuStudentUrl, stuGrade: stuGrade,
+                sgViewPhoto: sgViewPhoto, gradeStuPhotoBar: gradeStuPhotoBar };
 })(typeof window !== 'undefined' ? window : this);
 </script>
 </body></html>

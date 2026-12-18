@@ -65,6 +65,20 @@
  *                      ⑥ '이그잼'·'exam4you' 출처 문구는 지면·제목·문항 글에서 지운다(ewNaesinClean_)
  *                      ⑦ EW.VERSION 을 2026-12-18.v5.6 으로 표시 — /exec?action=ewWbHealth 의 version 으로 재배포 확인
  *
+ * 2026-12-18 · v5.9 — 학생 전용 화면(?mode=student) + 사진 AI 자동채점
+ *                      ① ewWbStudentBooks · ewWbStudentPages · ewWbStudentNaesin — 학생(PIN) 인증으로
+ *                        교재·쪽·내신프린트 목록만 내려준다. 정답(answer·answers·answerKeys)은 절대 안 보낸다
+ *                      ② ewWbStudentGradePhoto — GEMINI_API_KEY(gemini-flash-lite-latest)로 문제지 사진의
+ *                        학생 답을 읽어 정답과 대조: 맞음(O) · 틀림(X) · 선생님 확인 필요(?) 로 나눈다
+ *                        · 글씨를 읽을 수 없으면 「글씨를 알아보기 어려워요…」 거절 안내만 돌려주고 저장하지 않는다
+ *                        · 채점되면 사진을 Drive(WINNERS_영어학생사진채점)에 저장하고
+ *                          일반 교재 → 영어_채점기록(src=학생사진채점, state=확인필요?),
+ *                          내신프린트 → 영어_내신프린트_채점(note=학생사진채점) 에 바로 남긴다
+ *                        · 두 시트 뒤에 photoId · pendingNos 열을 덧붙인다(기존 열 순서 그대로)
+ *                      ③ ewWbStudentPhoto — 선생님 화면에서 제출 사진 보기(교사 핀 인증)
+ *                      ④ ewWbTodaySummary 에 studentPhoto(오늘 학생 사진 제출·확인필요 건수) 추가
+ *                      ⑤ EW.VERSION 을 2026-12-18.v5.9 로 표시
+ *
  * 수학 오답함(WINNERS_수학오답함.gs 계열)과 같은 방식으로 맞춘다.
  *  · 화면은 google.script.run(정적 호스팅에서는 bridge.js)으로 아래 함수를 부른다.
  *  · bridge 는 {bridge:1, key, fn, args:[{...}]} 를 POST 하고, doPost 가
@@ -81,7 +95,7 @@
  */
 
 var EW = {
-  VERSION: '2026-12-18.v5.8',
+  VERSION: '2026-12-18.v5.9',
   SHEET_BOOK: '영어_교재데이터',
   SHEET_SCORE: '영어_채점기록',
   SHEET_RETEST: '영어_재출제',
@@ -169,7 +183,14 @@ var EW = {
   ELEM_REC_FOLDER: 'WINNERS_초등녹음',
   CROP_BATCH: 24,                  /* ewWbCropImgBatch 1회 요청 상한(문항 수) */
   CROP_MAX_BYTES_CALL: 6000000,    /* 배치 응답 1회 base64 총량 상한 */
-  PAPER_BASE: 'https://rhew-jh.github.io/winners/english-wrong.html'   /* 문제지 QR 이 여는 화면 */
+  PAPER_BASE: 'https://rhew-jh.github.io/winners/english-wrong.html',  /* 문제지 QR 이 여는 화면 */
+  /* v5.9 — 학생 전용 화면(?mode=student) · 학생 사진 AI 자동채점 */
+  SG_FOLDER_NAME: 'WINNERS_영어학생사진채점',
+  SG_FOLDER_PROP: 'EW_SG_FOLDER_ID',
+  SG_SRC: '학생사진채점',
+  SG_PHOTO_MAX_B64: 2400000,       /* 제출 사진 1장 상한(약 1.8MB 원본) */
+  SG_GRADE_MAX_OUT: 2048,          /* 채점 응답 최대 토큰 */
+  SG_REJECT_MSG: '글씨를 알아보기 어려워요. 다시 깔끔하게 써서 찍어 주세요!'
 };
 
 /* 시트 헤더 — 열 순서를 바꾸지 말고 뒤에만 덧붙인다(기존 기록 호환). */
@@ -178,7 +199,8 @@ var EW_HDR = {
      뒤에 덧붙이기만 하므로 기존 시트·기존 기록과 호환된다. */
   book: ['bookId', 'bookTitle', 'grade', 'unit', 'unitNo', 'page', 'nos', 'answers', 'answerImage', 'memo', 'updatedAt', 'question',
     'answerKeyNos', 'answerKeys', 'answerKeyImages'],
-  score: ['at', 'date', 'studentId', 'studentName', 'bookId', 'bookTitle', 'page', 'nos', 'rightNos', 'total', 'attitude', 'state', 'src', 'teacher', 'note'],
+  score: ['at', 'date', 'studentId', 'studentName', 'bookId', 'bookTitle', 'page', 'nos', 'rightNos', 'total', 'attitude', 'state', 'src', 'teacher', 'note',
+    'photoId', 'pendingNos'],
   retest: ['at', 'date', 'studentId', 'studentName', 'bookId', 'bookTitle', 'mode', 'includeRight', 'pages', 'nos', 'byPage', 'count', 'teacher', 'note'],
   hw: ['at', 'studentId', 'studentName', 'bookId', 'bookTitle', 'unit', 'from', 'to', 'nos', 'due', 'memo', 'teacher'],
   comment: ['at', 'date', 'studentId', 'studentName', 'bookId', 'text', 'teacher'],
@@ -205,7 +227,8 @@ var EW_HDR = {
     'driveFileId', 'driveFolderId', 'createdAt', 'createdBy', 'memo'],
   naesinQ: ['examId', 'no', 'sectionId', 'srcNo', 'type', 'page', 'answer', 'text',
     'imageFileId', 'passageFileId', 'srcId'],
-  naesinG: ['at', 'date', 'examId', 'examTitle', 'studentId', 'studentName', 'wrongNos', 'total', 'teacher', 'note'],
+  naesinG: ['at', 'date', 'examId', 'examTitle', 'studentId', 'studentName', 'wrongNos', 'total', 'teacher', 'note',
+    'photoId', 'pendingNos'],
   /* v5.7 — 학생별 지정 교재(여러 권, order 가 우선순위) */
   pref: ['at', 'studentId', 'studentName', 'bookId', 'bookTitle', 'order', 'teacher', 'memo'],
   /* v5.7 — 문제지 QR 채점: 인쇄 지면 한 건 = 한 줄. specJson 에 문항 목록( page·no )을 둔다. */
@@ -656,6 +679,9 @@ function ewEnsure_() {
   try { ewEnsureCols_(EW.SHEET_WORDHW, EW_HDR.wordhw); } catch (eCol2) { }
   /* v5.7: 초등 녹음 시트 뒤에 확인 열(확인·확인선생님·메모)을 덧붙인다 — 기존 14열은 그대로. */
   try { ewEnsureCols_(EW.SHEET_ELEM_REC, EW_HDR.elemRecBase.concat(['확인', '확인선생님', '메모'])); } catch (eCol3) { }
+  /* v5.9: 학생 사진 자동채점 — 채점기록·내신 채점 뒤에 photoId·pendingNos 열을 덧붙인다 */
+  try { ewEnsureCols_(EW.SHEET_SCORE, EW_HDR.score); } catch (eCol4) { }
+  try { ewEnsureCols_(EW.SHEET_NAESIN_G, EW_HDR.naesinG); } catch (eCol5) { }
   var props = null;
   try { props = PropertiesService.getScriptProperties(); } catch (e) { props = null; }
   var done = '';
@@ -1096,7 +1122,8 @@ function ewStateOf_(studentId, bookId) {
       state: ewNorm_(o.state) || (nos.length ? '대기' : '페이지완료'),
       src: ewNorm_(o.src), attitude: ewNorm_(o.attitude),
       teacher: ewNorm_(o.teacher), at: ewAtStr_(o.at), date: ewDateStr_(o.date),
-      note: ewNorm_(o.note)
+      note: ewNorm_(o.note),
+      photoId: ewNorm_(o.photoId), pendingNos: ewNums_(o.pendingNos)
     };
     for (k = 0; k < nos.length; k++) {
       var key = pg + ':' + nos[k];
@@ -1107,6 +1134,7 @@ function ewStateOf_(studentId, bookId) {
 }
 
 function ewUpsertScore_(a) {
+  try { ewEnsureCols_(EW.SHEET_SCORE, EW_HDR.score); } catch (eEC) { }
   var rd = ewRead_(EW.SHEET_SCORE, EW_HDR.score);
   var sid = ewNorm_(a.studentId), bid = ewNorm_(a.bookId);
   var page = String(parseInt(String(a.page).replace(/[^0-9]/g, ''), 10) || '');
@@ -1150,7 +1178,9 @@ function ewUpsertScore_(a) {
     state: state,
     src: ewNorm_(a.src) || '영어채점',
     teacher: ewNorm_(a.teacher),
-    note: ewNorm_(a.note)
+    note: ewNorm_(a.note),
+    photoId: ewNorm_(a.photoId),
+    pendingNos: ewNums_(a.pendingNos).join(',')
   };
   if (!sid) throw ewErr_('학생을 골라 주세요.', 'NO_STUDENT');
   if (!bid) throw ewErr_('교재를 골라 주세요.', 'NO_BOOK');
@@ -1166,6 +1196,14 @@ function ewUpsertScore_(a) {
   }
   if (matches.length) {
     var keep = matches[matches.length - 1];
+    /* v5.9 — 교사가 다시 저장할 때 photoId/pendingNos 를 보내지 않으면 기존 값을 살린다.
+       (학생 사진 자동채점 기록 위에 선생님이 손으로 채점 저장해도 제출 사진 연결이 남는다) */
+    var oldRow = null;
+    try { oldRow = ewRow_(rd, rd.rows[keep - 2]); } catch (eOld) { oldRow = null; }
+    if (oldRow) {
+      if (a.photoId == null) body.photoId = ewNorm_(oldRow.photoId);
+      if (a.pendingNos == null) body.pendingNos = ewNums_(oldRow.pendingNos).join(',');
+    }
     for (var m = matches.length - 2; m >= 0; m--) {          /* 옛 중복 줄은 지운다(위에서부터 지우면 keep 이 밀린다) */
       try { rd.sh.deleteRow(matches[m]); keep--; } catch (e) { }
     }
@@ -3869,14 +3907,21 @@ function ewGeminiPost_(url, key, parts, gen) {
 }
 
 /** Gemini generateContent 호출 — {ok, json, text} 또는 {ok:false, skipped?, error} */
-function ewGeminiCall_(parts) {
+function ewGeminiCall_(parts, gen) {
   var key = ewGeminiKey_();
   if (!key) return { ok: false, skipped: true, error: 'AI 판정이 설정되지 않았습니다.' };
   var url = EW.GEMINI_ENDPOINT + EW.GEMINI_MODEL + ':generateContent';
   try {
-    var r = ewGeminiPost_(url, key, parts, ewGeminiGen_(true));
+    var r = ewGeminiPost_(url, key, parts, gen || ewGeminiGen_(true));
     /* 모델이 thinkingConfig 를 거부(400)하면 그것 없이 1회 다시 — 모델 교체 대비 안전장치 */
-    if (r.code === 400) r = ewGeminiPost_(url, key, parts, ewGeminiGen_(false));
+    if (r.code === 400) {
+      var gNo = ewGeminiGen_(false);
+      if (gen) {
+        gNo = {};
+        for (var gk in gen) if (Object.prototype.hasOwnProperty.call(gen, gk) && gk !== 'thinkingConfig') gNo[gk] = gen[gk];
+      }
+      r = ewGeminiPost_(url, key, parts, gNo);
+    }
     var code = r.code;
     var raw = r.raw;
     if (code < 200 || code >= 300) {
@@ -4726,7 +4771,8 @@ function ewWbNaesinGrades(a) {
       at: ewAtStr_(o.at), date: ewDateStr_(o.date), examId: ewNorm_(o.examId),
       examTitle: ewNaesinClean_(o.examTitle), studentId: ewNorm_(o.studentId),
       studentName: ewNorm_(o.studentName), wrongNos: ewNums_(o.wrongNos),
-      total: parseInt(o.total, 10) || 0, teacher: ewNorm_(o.teacher)
+      total: parseInt(o.total, 10) || 0, teacher: ewNorm_(o.teacher),
+      note: ewNorm_(o.note), photoId: ewNorm_(o.photoId), pendingNos: ewNums_(o.pendingNos)
     });
   }
   return ewOk_({ rows: out, count: out.length, version: EW.VERSION });
@@ -5292,6 +5338,7 @@ function ewWbTodaySummary(a) {
   var today = ewToday_();
   var out = { today: today, printPending: 0, hwMissing: { count: 0, names: [] },
               wordhwWaiting: { count: 0, names: [] }, elemRecNew: { count: 0, names: [] },
+              studentPhoto: { count: 0, names: [], pending: 0, pendingNames: [] },
               naesinToday: 0, version: EW.VERSION };
 
   /* ① 오답 인쇄 대기 — 영어_인쇄요청 상태 pending */
@@ -5371,6 +5418,38 @@ function ewWbTodaySummary(a) {
       if (ewDateStr_(no.date) === today) out.naesinToday++;
     }
   } catch (e5) { }
+
+  /* ⑥ v5.9 — 학생 사진 자동채점 제출(오늘) · 서술형 등 확인필요 건수 */
+  try {
+    var sgCount = 0, sgPending = 0, sgNames = [], sgPendNames = [], sgSeen = {}, sgPSeen = {};
+    var sr3 = ewRead_(EW.SHEET_SCORE, EW_HDR.score);
+    for (var s3 = 0; s3 < sr3.rows.length; s3++) {
+      var o3 = ewRow_(sr3, sr3.rows[s3]);
+      if (ewNorm_(o3.src) !== EW.SG_SRC) continue;
+      if (ewDateStr_(o3.date) !== today) continue;
+      sgCount++;
+      var n3 = ewNorm_(o3.studentName) || ewNorm_(o3.studentId);
+      if (n3 && !sgSeen[n3]) { sgSeen[n3] = 1; sgNames.push(n3); }
+      if (ewNums_(o3.pendingNos).length) {
+        sgPending++;
+        if (n3 && !sgPSeen[n3]) { sgPSeen[n3] = 1; sgPendNames.push(n3); }
+      }
+    }
+    var nr3 = ewRead_(EW.SHEET_NAESIN_G, EW_HDR.naesinG);
+    for (var g3 = 0; g3 < nr3.rows.length; g3++) {
+      var go3 = ewRow_(nr3, nr3.rows[g3]);
+      if (String(ewNorm_(go3.note)).indexOf(EW.SG_SRC) !== 0) continue;
+      if (ewDateStr_(go3.date) !== today) continue;
+      sgCount++;
+      var gn3 = ewNorm_(go3.studentName) || ewNorm_(go3.studentId);
+      if (gn3 && !sgSeen[gn3]) { sgSeen[gn3] = 1; sgNames.push(gn3); }
+      if (ewNums_(go3.pendingNos).length) {
+        sgPending++;
+        if (gn3 && !sgPSeen[gn3]) { sgPSeen[gn3] = 1; sgPendNames.push(gn3); }
+      }
+    }
+    out.studentPhoto = { count: sgCount, names: sgNames, pending: sgPending, pendingNames: sgPendNames };
+  } catch (e6) { }
   return ewOk_(out);
 }
 
@@ -5490,7 +5569,8 @@ function ewNaesinGradesOf_(examId, sid) {
       if (sid && ewNorm_(o.studentId).toUpperCase() !== String(sid).toUpperCase()) continue;
       return {
         at: ewAtStr_(o.at), studentId: ewNorm_(o.studentId), studentName: ewNorm_(o.studentName),
-        wrongNos: ewNums_(o.wrongNos), total: parseInt(o.total, 10) || 0, teacher: ewNorm_(o.teacher)
+        wrongNos: ewNums_(o.wrongNos), total: parseInt(o.total, 10) || 0, teacher: ewNorm_(o.teacher),
+        note: ewNorm_(o.note), photoId: ewNorm_(o.photoId), pendingNos: ewNums_(o.pendingNos)
       };
     }
   } catch (e) { }
@@ -6192,6 +6272,305 @@ function ewWbElemRecCheck(a) {
 /* ═══════════ 8. HTTP 진입점 ═══════════ */
 
 /* 화이트리스트 = 이름 → 함수. 여기 없는 이름은 절대 실행되지 않는다. */
+/* ══════════════════════════════════════════════════════════════════════
+   10. v5.9 — 학생 전용 화면(?mode=student) + 사진 AI 자동채점
+     · 학생 PIN 4자리(ewWbHwPinLookup) → 본인 확인 → 교재/내신프린트 사진 채점 또는 단어숙제.
+     · 학생 화면에 정답을 절대 내려보내지 않는다 —
+       ewWbStudentBooks · ewWbStudentPages · ewWbStudentNaesin · ewWbStudentGradePhoto 응답에
+       answer · 정답 글자 · 모델의 reason(정답이 섞일 수 있음)이 들어가지 않는다.
+     · ewWbStudentGradePhoto → GEMINI_API_KEY(gemini-flash-lite-latest).
+       글씨를 읽을 수 없으면 거절 안내만 돌려주고 저장하지 않는다(rejected:true, saved:false).
+     · 채점되면 사진은 Drive(WINNERS_영어학생사진채점)에, 결과는
+       일반 교재 → 영어_채점기록(src=학생사진채점), 내신프린트 → 영어_내신프린트_채점(note=학생사진채점)에 바로 남긴다.
+   ══════════════════════════════════════════════════════════════════════ */
+
+/** 학생 제출 사진 보관 폴더 (WINNERS_영어학생사진채점, 없으면 만든다) */
+function ewSgRoot_() {
+  var prop = EW.SG_FOLDER_PROP;
+  var id = ewPropGet_(prop);
+  if (id) {
+    try { return DriveApp.getFolderById(id); } catch (e) { }
+  }
+  var it = DriveApp.getFoldersByName(EW.SG_FOLDER_NAME);
+  var f = it.hasNext() ? it.next() : DriveApp.createFolder(EW.SG_FOLDER_NAME);
+  try { PropertiesService.getScriptProperties().setProperty(prop, f.getId()); } catch (e2) { }
+  return f;
+}
+
+/** 사진 번호 — SG-20261218-A1B2 */
+function ewSgNewId_() {
+  var d = ewToday_().replace(/-/g, '');
+  var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  var s = '';
+  for (var i = 0; i < 4; i++) s += chars.charAt(Math.floor(Math.random() * chars.length));
+  return 'SG-' + d + '-' + s;
+}
+
+/** 제출 사진 1장을 Drive 에 저장 → {id, name, bytes} */
+function ewSgSavePhoto_(b64, mime, opt) {
+  opt = opt || {};
+  var bytes = Utilities.base64Decode(b64);
+  var ext = /png/i.test(mime) ? 'png' : 'jpg';
+  var id = ewSgNewId_();
+  function safe(t) { return String(t == null ? '' : t).replace(/[\\/:*?"<>|#%]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 28); }
+  var name = id + '_' + (safe(opt.studentName) || '학생') + '_' + (safe(opt.title) || '문제지')
+    + (opt.sub ? '_' + safe(opt.sub) : '') + '.' + ext;
+  var folder = ewLock_(function () {
+    var root = ewSgRoot_();
+    return ewHwSub_(root, ewToday_());
+  });
+  var file = folder.createFile(Utilities.newBlob(bytes, mime || 'image/jpeg', name));
+  return { id: file.getId(), name: name, bytes: bytes.length };
+}
+
+/** 채점용 Gemini 설정 — 결과 배열이 길어질 수 있어 토큰을 넉넉히(2048) */
+function ewGeminiGradeGen_() {
+  return { temperature: 0.1, maxOutputTokens: EW.SG_GRADE_MAX_OUT || 2048, responseMimeType: 'application/json',
+           thinkingConfig: { thinkingLevel: 'minimal' } };
+}
+
+/** 학생 인증(ewHwStudent_) 후 고를 수 있는 교재 목록 — 지정 교재(영어_지정교재)를 우선순위 순으로 앞에. 정답 없음. */
+function ewWbStudentBooks(a) {
+  a = a || {};
+  var s = ewHwStudent_(a);
+  var sid = String(s.id || '').toUpperCase();
+  var prefs = [];
+  var rows = ewPrefRows_();
+  for (var r = 0; r < rows.length; r++) {
+    if (String(rows[r].studentId || '').toUpperCase() === sid) { prefs = rows[r].books || []; break; }
+  }
+  var byId = {}, list = [], books = ewBooks_();
+  for (var i = 0; i < books.length; i++) {
+    var b = books[i];
+    var one = { bookId: b.bookId, title: b.title, grade: b.grade, pages: b.pages,
+                pageFrom: b.pageFrom, pageTo: b.pageTo, pref: false };
+    byId[b.bookId] = one;
+    list.push(one);
+  }
+  var ordered = [], used = {}, prefOut = [];
+  for (var p = 0; p < prefs.length; p++) {
+    var pb = byId[prefs[p].bookId];
+    if (!pb) continue;
+    if (pb.pref) continue;
+    pb.pref = true;
+    ordered.push(pb); used[pb.bookId] = 1;
+    prefOut.push({ bookId: pb.bookId, bookTitle: prefs[p].bookTitle || pb.title, order: prefs[p].order || (prefOut.length + 1) });
+  }
+  for (var j = 0; j < list.length; j++) if (!used[list[j].bookId]) ordered.push(list[j]);
+  return ewOk_({
+    student: { id: s.id, name: s.name, grade: s.grade, cls: s.cls },
+    prefs: prefOut, books: ordered, count: ordered.length, version: EW.VERSION
+  });
+}
+
+/** 한 교재의 쪽 목록 — 쪽 번호·단원·문항 수만. 정답(answers·answerKeys)은 절대 내려보내지 않는다. */
+function ewWbStudentPages(a) {
+  a = a || {};
+  ewHwStudent_(a);
+  var bid = ewNorm_(a.bookId);
+  if (!bid) throw ewErr_('교재를 골라 주세요.', 'NO_BOOK');
+  var book = null, books = ewBooks_();
+  for (var i = 0; i < books.length; i++) if (books[i].bookId === bid) book = books[i];
+  if (!book) throw ewErr_('교재를 찾지 못했습니다.', 'NO_BOOK');
+  var r = ewPagesOf_(bid);
+  var map = {}, order = [];
+  for (var p = 0; p < r.pages.length; p++) {
+    var pg = r.pages[p];
+    var key = String(pg.page);
+    if (!map[key]) { map[key] = { page: key, label: pg.label || (key + 'p'), unit: pg.unit || '', nos: [] }; order.push(map[key]); }
+    if (!map[key].unit && pg.unit) map[key].unit = pg.unit;
+    for (var n = 0; n < pg.nos.length; n++) if (map[key].nos.indexOf(pg.nos[n]) < 0) map[key].nos.push(pg.nos[n]);
+  }
+  order.sort(function (x, y) { return (parseInt(x.page, 10) || 0) - (parseInt(y.page, 10) || 0); });
+  var pages = order.map(function (x) {
+    x.nos.sort(function (m, k) { return m - k; });
+    return { page: x.page, label: x.label, unit: x.unit, count: x.nos.length, nos: x.nos };
+  });
+  return ewOk_({ bookId: bid, title: book.title, grade: book.grade, pages: pages, count: pages.length, version: EW.VERSION });
+}
+
+/** 내신프린트(⑧) 시험지 목록 — 학생 화면용. 제목·학년·단원·문항 수만(문제·정답 없음). */
+function ewWbStudentNaesin(a) {
+  a = a || {};
+  ewHwStudent_(a);
+  ewEnsure_();
+  try { ewNaesinEnsureSeeded_(); } catch (eSeed) { }
+  var rd = ewRead_(EW.SHEET_NAESIN, EW_HDR.naesin);
+  var exams = [];
+  for (var i = 0; i < rd.rows.length; i++) {
+    var o = ewRow_(rd, rd.rows[i]);
+    if (!ewNorm_(o.examId)) continue;
+    exams.push({
+      examId: ewNorm_(o.examId), title: ewNaesinClean_(o.title),
+      grade: ewNorm_(o.grade), publisher: ewNorm_(o.publisher), unit: ewNorm_(o.unit),
+      count: parseInt(o.count, 10) || 0
+    });
+  }
+  return ewOk_({ exams: exams, count: exams.length, version: EW.VERSION });
+}
+
+/** 사진 한 장을 AI 로 채점해 선생님 화면(① 페이지 채점 / ⑧ 내신프린트)으로 바로 보낸다.
+ *  입력: { studentId, code, kind:'book'|'naesin', bookId?, page? , examId?, b64, mime }
+ *  출력(성공): { saved:true, rejected:false, kind, title, sub, total, right, wrongNos, pendingNos, message }
+ *  출력(판독 불가): { rejected:true, saved:false, message:'글씨를 알아보기 어려워요. 다시 깔끔하게 써서 찍어 주세요!' }
+ *  ※ 응답에는 정답 글자·모델의 reason 이 절대 들어가지 않는다. */
+function ewWbStudentGradePhoto(a) {
+  a = a || {};
+  try { ewEnsureCols_(EW.SHEET_SCORE, EW_HDR.score); ewEnsureCols_(EW.SHEET_NAESIN_G, EW_HDR.naesinG); } catch (eCol) { }
+  var s = ewHwStudent_(a);
+  var kind = ewNorm_(a.kind) === 'naesin' ? 'naesin' : 'book';
+  var b64 = String(a.b64 == null ? '' : a.b64).replace(/^data:[^,]*,/, '').replace(/\s+/g, '');
+  var mime = ewNorm_(a.mime) || 'image/jpeg';
+  if (!/^image\//.test(mime)) mime = 'image/jpeg';
+  if (!b64) throw ewErr_('사진 내용이 없습니다.', 'NO_IMAGE');
+  if (b64.length > EW.SG_PHOTO_MAX_B64) throw ewErr_('사진이 너무 큽니다 — 조금 작게 찍어 주세요.', 'TOO_BIG');
+
+  var questions = [], title = '', sub = '', bookId = '', page = '', examId = '';
+  if (kind === 'book') {
+    bookId = ewNorm_(a.bookId);
+    if (!bookId) throw ewErr_('교재를 골라 주세요.', 'NO_BOOK');
+    page = String(parseInt(String(a.page).replace(/[^0-9]/g, ''), 10) || '');
+    if (!page) throw ewErr_('쪽을 골라 주세요.', 'NO_PAGE');
+    var book = null, books = ewBooks_();
+    for (var bi = 0; bi < books.length; bi++) if (books[bi].bookId === bookId) book = books[bi];
+    if (!book) throw ewErr_('교재를 찾지 못했습니다.', 'NO_BOOK');
+    var pgs = ewPagesOf_(bookId);
+    var pageRecs = [], nos = [];
+    for (var p = 0; p < pgs.pages.length; p++) {
+      if (String(pgs.pages[p].page) !== page) continue;
+      pageRecs.push(pgs.pages[p]);
+      for (var n = 0; n < pgs.pages[p].nos.length; n++) {
+        if (nos.indexOf(pgs.pages[p].nos[n]) < 0) nos.push(pgs.pages[p].nos[n]);
+      }
+    }
+    if (!pageRecs.length) throw ewErr_('교재에 없는 쪽입니다.', 'NO_PAGE');
+    var bp = pgs.byPage[page] || {};
+    var am = bp.answers || {};
+    var akm = bp.answerKeys || {};
+    nos.sort(function (x, y) { return x - y; });
+    for (var q = 0; q < nos.length; q++) {
+      var ans = ewNorm_(am[nos[q]]) || ewNorm_(akm[nos[q]]);
+      if (ans) questions.push({ no: nos[q], answer: ans, type: '' });
+    }
+    if (!questions.length) throw ewErr_('이 쪽은 정답 정보가 없어 채점할 수 없어요. 선생님께 알려 주세요.', 'NO_ANSWER');
+    title = book.title; sub = ewPageLabel_(page);
+  } else {
+    examId = ewNorm_(a.examId);
+    if (!examId) throw ewErr_('시험지를 골라 주세요.', 'NO_EXAM');
+    var ex = ewNaesinExamRow_(examId);
+    if (!ex) throw ewErr_('시험지를 찾지 못했습니다.', 'NO_EXAM');
+    var qs = ewNaesinQuestions_(examId);
+    for (var i2 = 0; i2 < qs.length; i2++) {
+      var qq = qs[i2];
+      questions.push({ no: qq.no, answer: ewNorm_(qq.answer), type: ewNorm_(qq.type) });
+    }
+    if (!questions.length) throw ewErr_('이 시험지는 문항이 없습니다.', 'NO_QUESTION');
+    title = ewNaesinClean_(ex.title); sub = ewNorm_(ex.unit) || '';
+  }
+
+  var lines = questions.map(function (x) {
+    return x.no + ': ' + (x.answer || '(정답 없음)') + (x.type ? ' [' + x.type + ']' : '');
+  }).join('\n');
+  var prompt = '너는 한국 학원의 영어 채점 도우미다.\n'
+    + '첨부된 사진은 학생이 푼 문제지다. 사진에서 학생이 손으로 쓴 답을 읽고, 아래 각 문항의 정답과 대조해 채점하라.\n'
+    + '문항과 정답 (번호: 정답):\n' + lines + '\n'
+    + '규칙:\n'
+    + '- 각 문항의 학생 답을 정답과 비교해 맞으면 mark="O", 틀리면 mark="X".\n'
+    + '- 서술형·주관식처럼 표현이 달라도 맞을 수 있는 문항은 뜻이 같으면 "O", 확실히 틀리면 "X", 맞는지 애매하면 "?" 로 하라.\n'
+    + '- 비어 있거나 보이지 않는 답은 "X".\n'
+    + '- 사진이 너무 흐리거나 어둡거나 잘려서, 또는 글씨가 날려서 학생 답을 읽기 어렵거나 문제지가 아니면 readable=false 로 하고 results 는 빈 배열로 두라.\n'
+    + '반드시 아래 JSON 형식으로만 답하라(다른 말 금지):\n'
+    + '{"readable": true 또는 false, "results": [{"no": 1, "mark": "O" 또는 "X" 또는 "?"}]}';
+  var r = ewGeminiCall_([{ text: prompt }, { inline_data: { mime_type: mime, data: b64 } }], ewGeminiGradeGen_());
+  if (!r.ok) {
+    if (r.skipped) throw ewErr_('AI 채점이 설정되지 않았어요. 선생님께 알려 주세요.', 'NO_AI');
+    throw ewErr_(r.error || 'AI 채점을 하지 못했어요. 잠시 뒤 다시 해 주세요.', 'AI_FAIL');
+  }
+  var jj = r.json || {};
+  var readable = ewTriBool_(jj.readable);
+  var rawRes = Object.prototype.toString.call(jj.results) === '[object Array]' ? jj.results : [];
+  if (readable === false || !rawRes.length) {
+    return ewOk_({ rejected: true, saved: false, message: EW.SG_REJECT_MSG, version: EW.VERSION });
+  }
+
+  var qmap = {};
+  for (var qm = 0; qm < questions.length; qm++) qmap[String(questions[qm].no)] = questions[qm];
+  var right = [], wrong = [], pending = [], seen = {};
+  for (var rr = 0; rr < rawRes.length; rr++) {
+    var x = rawRes[rr] || {};
+    var no = parseInt(String(x.no == null ? '' : x.no).replace(/[^0-9]/g, ''), 10);
+    if (!no || !qmap[String(no)] || seen[String(no)]) continue;
+    seen[String(no)] = 1;
+    var mk = String(x.mark == null ? '' : x.mark).trim().toUpperCase();
+    if (mk === 'O' || mk === '○' || mk === '맞음' || mk === '정답' || mk === 'TRUE') right.push(no);
+    else if (mk === 'X' || mk === '✕' || mk === '×' || mk === '틀림' || mk === '오답' || mk === 'FALSE') wrong.push(no);
+    else pending.push(no);
+  }
+  for (var qx = 0; qx < questions.length; qx++) {
+    var qno = questions[qx].no;
+    if (!seen[String(qno)]) pending.push(qno);   /* AI 가 판정하지 못한 문항 = 선생님 확인 필요 */
+  }
+  /* 확실히 맞음/틀림이 하나도 없으면 판독 실패로 본다(저장하지 않음) */
+  if (!right.length && !wrong.length) {
+    return ewOk_({ rejected: true, saved: false, message: EW.SG_REJECT_MSG, version: EW.VERSION });
+  }
+  right.sort(function (x, y) { return x - y; });
+  wrong.sort(function (x, y) { return x - y; });
+  pending.sort(function (x, y) { return x - y; });
+
+  var date = ewToday_();
+  var at = ewNow_();
+  var photo = ewSgSavePhoto_(b64, mime, { studentName: s.name, title: title, sub: sub });
+  var noteTail = pending.length ? (' · 확인필요 ' + pending.join(',')) : '';
+
+  if (kind === 'book') {
+    ewLock_(function () {
+      ewUpsertScore_({
+        studentId: s.id, studentName: s.name, bookId: bookId, bookTitle: title,
+        page: page, nos: wrong, total: questions.length,
+        state: pending.length ? '확인필요' : (wrong.length ? '대기' : '페이지완료'),
+        src: EW.SG_SRC, teacher: '', note: EW.SG_SRC + noteTail, date: date,
+        photoId: photo.id, pendingNos: pending
+      });
+    });
+    return ewOk_({
+      saved: true, rejected: false, kind: 'book', title: title, sub: sub,
+      total: questions.length, right: right.length, wrongNos: wrong, pendingNos: pending,
+      at: at, date: date, message: '채점 결과를 선생님께 보냈어요.', version: EW.VERSION
+    });
+  }
+  var gRec = {
+    at: at, date: date, examId: examId, examTitle: title,
+    studentId: s.id, studentName: s.name, wrongNos: wrong.join(','),
+    total: questions.length, teacher: '', note: EW.SG_SRC + noteTail,
+    photoId: photo.id, pendingNos: pending.join(',')
+  };
+  var grd = ewRead_(EW.SHEET_NAESIN_G, EW_HDR.naesinG);
+  ewLock_(function () { ewAppend_(grd, gRec); });
+  return ewOk_({
+    saved: true, rejected: false, kind: 'naesin', title: title, sub: sub,
+    total: questions.length, right: right.length, wrongNos: wrong, pendingNos: pending,
+    at: at, date: date, message: '채점 결과를 선생님께 보냈어요.', version: EW.VERSION
+  });
+}
+
+/** 선생님 화면에서 학생이 낸 사진 보기 — 교사 핀 인증 필요 */
+function ewWbStudentPhoto(a) {
+  a = a || {};
+  ewAuth_(a);
+  var id = ewNorm_(a.photoId);
+  if (!id) throw ewErr_('사진 번호가 없습니다.', 'NO_PHOTO');
+  var f = null;
+  try { f = DriveApp.getFileById(id); } catch (e) { throw ewErr_('제출 사진을 찾지 못했습니다.', 'NO_PHOTO'); }
+  var blob = f.getBlob();
+  var bytes = blob.getBytes();
+  if (bytes.length > 6 * 1024 * 1024) throw ewErr_('사진이 너무 큽니다.', 'TOO_BIG');
+  return ewOk_({
+    photoId: id, name: f.getName(), mime: blob.getContentType() || 'image/jpeg',
+    b64: Utilities.base64Encode(bytes), bytes: bytes.length, version: EW.VERSION
+  });
+}
+
 var EW_API = (function () {
   return {
     ewWbHealth: ewWbHealth,
@@ -6280,7 +6659,13 @@ var EW_API = (function () {
     ewWbElemRecList: ewWbElemRecList,
     ewWbElemRecMedia: ewWbElemRecMedia,
     ewWbElemAudio: ewWbElemAudio,
-    ewWbElemRecCheck: ewWbElemRecCheck
+    ewWbElemRecCheck: ewWbElemRecCheck,
+    /* v5.9 — 학생 전용 화면(?mode=student) · 사진 AI 자동채점 */
+    ewWbStudentBooks: ewWbStudentBooks,
+    ewWbStudentPages: ewWbStudentPages,
+    ewWbStudentNaesin: ewWbStudentNaesin,
+    ewWbStudentGradePhoto: ewWbStudentGradePhoto,
+    ewWbStudentPhoto: ewWbStudentPhoto
   };
 })();
 

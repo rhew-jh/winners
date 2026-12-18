@@ -1,0 +1,18 @@
+<!doctype html><html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WINNERS 영어 학생 학습</title>
+<script>
+/* v5.9 — 학생 전용 화면 바로가기.
+   english-wrong.html?mode=student 로 넘긴다(PIN 4자리 → 이름 확인 → 사진 자동채점 · 단어숙제).
+   주소에 붙어 온 다른 쿼리(?s=학생ID 등)는 그대로 넘긴다. */
+(function () {
+  var q = String(location.search || '').replace(/^\?/, '');
+  var parts = q ? q.split('&').filter(function (x) { return x && !/^mode=/i.test(x); }) : [];
+  var url = 'english-wrong.html?mode=student' + (parts.length ? '&' + parts.join('&') : '');
+  try { location.replace(url); } catch (e) { }
+})();
+</script>
+</head><body>
+<p style="font-family:sans-serif;padding:20px">학생 화면으로 이동 중… <a href="english-wrong.html?mode=student">여기를 눌러도 됩니다</a></p>
+</body></html>
