@@ -9489,7 +9489,14 @@ body.ew-hwbody{background:#eef4fb}
       elFillBooks();
       elPaint();
     }).catch(function (e) {
-      if (elEls.board) { elEls.board.innerHTML = ''; elEls.board.appendChild(el('div', 'ew-note err', e.message)); }
+      var m = String((e && e.message) || e);
+      var hint = /지원하지 않는|NOROUTE|is not a function/.test(m)
+        ? '\n서버(GAS)에 v5.7 초등 기능이 아직 배포되지 않았습니다 — Apps Script 편집기에 english_wrong_gas.gs v5.7 을 붙여 넣고 새 버전으로 배포한 뒤 [↻ 새로고침] 을 눌러 주세요.'
+        : '';
+      if (elEls.board) {
+        elEls.board.innerHTML = '';
+        elEls.board.appendChild(el('div', 'ew-empty', '초등 교재·학생을 불러오지 못했습니다: ' + m + hint));
+      }
     });
     elLoadRecs(force);
   }
