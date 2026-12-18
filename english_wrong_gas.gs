@@ -40,6 +40,16 @@
  *                        EW_PRON_MODEL 속성으로 교체 가능). 사진 확인(ewWbHwPhotoCheck)은 flash-lite 그대로
  *                      ⑤ EW.VERSION 을 2026-12-17.v5.3 으로 표시 — /exec?action=ewWbHealth 의 version 으로 재배포 확인
  *
+ * 2026-12-18 · v5.6 — ⑧ 내신프린트 탭(시범: 중2 8과)
+ *                      ① 새 시트 3개(영어_내신프린트 · 영어_내신프린트_문항 · 영어_내신프린트_채점)만 쓰고,
+ *                        WINNERS_영어문항은행_v3 의 중2 동아(윤정미) 8과 승인 문항만 첫 호출 때 한 번 탑재한다
+ *                      ② [첫 시험지 인쇄] · [오답지 인쇄(틀린 것만 / +랜덤 2)] 지면(HTML) — ewWbNaesinRender
+ *                      ③ 문제 그림은 ewWbNaesinImages(교사 핀 인증 · Drive 파일 → data URL)
+ *                      ④ 새 시험지 올리기(ewWbNaesinCreate · ewWbNaesinAddQuestions) — 전용 Drive 폴더
+ *                      ⑤ 삭제(ewWbNaesinDelete · ewWbNaesinDeleteAll)는 연결된 전용 Drive 파일·폴더도 휴지통으로
+ *                      ⑥ '이그잼'·'exam4you' 출처 문구는 지면·제목·문항 글에서 지운다(ewNaesinClean_)
+ *                      ⑦ EW.VERSION 을 2026-12-18.v5.6 으로 표시 — /exec?action=ewWbHealth 의 version 으로 재배포 확인
+ *
  * 수학 오답함(WINNERS_수학오답함.gs 계열)과 같은 방식으로 맞춘다.
  *  · 화면은 google.script.run(정적 호스팅에서는 bridge.js)으로 아래 함수를 부른다.
  *  · bridge 는 {bridge:1, key, fn, args:[{...}]} 를 POST 하고, doPost 가
@@ -56,7 +66,7 @@
  */
 
 var EW = {
-  VERSION: '2026-12-18.v5.5',
+  VERSION: '2026-12-18.v5.6',
   SHEET_BOOK: '영어_교재데이터',
   SHEET_SCORE: '영어_채점기록',
   SHEET_RETEST: '영어_재출제',
@@ -80,6 +90,15 @@ var EW = {
   SHEET_WORDHW: '영어_단어숙제',
   SHEET_WORDTEST: '영어_단어테스트',
   SHEET_AUTOPRINT: '영어_자동인쇄',
+  /* v5.6 — ⑧ 내신프린트(새 시트 3개만 쓴다) · 시범 탑재용 문항은행(읽기만) */
+  SHEET_NAESIN: '영어_내신프린트',
+  SHEET_NAESIN_Q: '영어_내신프린트_문항',
+  SHEET_NAESIN_G: '영어_내신프린트_채점',
+  NAESIN_BANK: 'WINNERS_영어문항은행_v3',
+  NAESIN_FOLDER: 'WINNERS_내신프린트',
+  NAESIN_SEED_PROP: 'ew_naesin_seed_v1',
+  NAESIN_IMG_MAX_BYTES: 400000,
+  NAESIN_IMG_MAX_TOTAL: 2500000,
   DEFAULT_PIN: '0000',
   LOGIN_FAIL_LIMIT: 15,
   LOGIN_FAIL_SEC: 600,
@@ -152,7 +171,13 @@ var EW_HDR = {
     'total', 'correct', 'score', 'wrong', 'seconds', 'src'],
   /* v5.0 — 폰에서 건 자동 인쇄 기록(인쇄 프로그램과 무관, 이력용) */
   autoprint: ['at', 'teacher', 'kind', 'studentId', 'studentName', 'book', 'count', 'pages', 'bytes',
-    'name', 'fileId', 'folder', 'from', 'state']
+    'name', 'fileId', 'folder', 'from', 'state'],
+  /* v5.6 — ⑧ 내신프린트: 시험지 목록 / 문항 / 채점 */
+  naesin: ['examId', 'title', 'grade', 'publisher', 'unit', 'count', 'source', 'sourceBookId',
+    'driveFileId', 'driveFolderId', 'createdAt', 'createdBy', 'memo'],
+  naesinQ: ['examId', 'no', 'sectionId', 'srcNo', 'type', 'page', 'answer', 'text',
+    'imageFileId', 'passageFileId', 'srcId'],
+  naesinG: ['at', 'date', 'examId', 'examTitle', 'studentId', 'studentName', 'wrongNos', 'total', 'teacher', 'note']
 };
 
 /* 원장( WINNERS_시험지QR원장 ) 19열 — 기존 영어 QR 앱과 같은 순서 */
@@ -581,7 +606,10 @@ function ewEnsure_() {
     [EW.SHEET_PRINT, EW_HDR.print],
     [EW.SHEET_WORDHW, EW_HDR.wordhw],
     [EW.SHEET_WORDTEST, EW_HDR.wordtest],
-    [EW.SHEET_AUTOPRINT, EW_HDR.autoprint]
+    [EW.SHEET_AUTOPRINT, EW_HDR.autoprint],
+    [EW.SHEET_NAESIN, EW_HDR.naesin],
+    [EW.SHEET_NAESIN_Q, EW_HDR.naesinQ],
+    [EW.SHEET_NAESIN_G, EW_HDR.naesinG]
   ];
   for (var i = 0; i < defs.length; i++) ewSheet_(defs[i][0], defs[i][1]);
   /* 예전에 만든 시트에는 뒤에 붙인 열(answerKeys·answerKeyImages 등)이 없다 — 머리글만 덧붙여 준다. */
@@ -1114,7 +1142,8 @@ function ewWbHealth(a) {
   var info = { version: EW.VERSION, today: ewToday_(), now: ewNow_(), sheets: {}, students: 0, books: 0 };
   ewEnsure_();
   var names = [EW.SHEET_BOOK, EW.SHEET_SCORE, EW.SHEET_RETEST, EW.SHEET_HW, EW.SHEET_COMMENT, EW.SHEET_TEACHER, EW.SHEET_PRINT,
-    EW.SHEET_WORDHW, EW.SHEET_WORDTEST, EW.SHEET_AUTOPRINT];
+    EW.SHEET_WORDHW, EW.SHEET_WORDTEST, EW.SHEET_AUTOPRINT,
+    EW.SHEET_NAESIN, EW.SHEET_NAESIN_Q, EW.SHEET_NAESIN_G];
   for (var i = 0; i < names.length; i++) {
     var n = 0;
     try {
@@ -4284,6 +4313,694 @@ function ewWbAutoPrint(a) {
   });
 }
 
+/* ═══════════════════════════════════════════════════════════════════
+   9. ⑧ 내신프린트 — v5.6 (2026-12-18)
+   · 새 시트 3개만 쓴다: 영어_내신프린트(시험지 목록) · 영어_내신프린트_문항 · 영어_내신프린트_채점
+     (기존 운영 시트는 WINNERS_영어문항은행_v3 · WINNERS_영어교재승인_v3 — 읽기만 한다)
+   · 시범: WINNERS_영어문항은행_v3 의 「중2 동아(윤정미) 8과」 승인 문항만 첫 호출 때 한 번 탑재한다.
+     · 번호(원본문항번호)가 겹치는 곳에서 시험지(묶음)를 나눈다 — 한 시험지 안에서 번호가 유일해야
+       틀린 번호를 눌러 채점할 수 있기 때문이다.
+   · [첫 시험지 인쇄] · [오답지 인쇄] 지면(HTML)을 만들어 준다. 문제 그림은 교사 핀 인증으로
+     ewWbNaesinImages 가 Drive 파일을 data URL 로 내려준다(화면이 지면의 .qbody[data-fid] 를 채운다).
+   · 새 시험지 올리기(JSON·텍스트·이미지·PDF 를 쪼갠 그림)를 올리면 시험지 전용 Drive 폴더에 넣는다.
+     · 삭제하면 그 시험지에 연결된 driveFileId·driveFolderId(내신프린트 전용 폴더만)도 휴지통으로 보낸다.
+       공용 폴더(문항은행 그림 폴더 등)는 절대 건드리지 않는다.
+   · '이그잼' · 'exam4you' 같은 출처 문구는 지면·제목·문항 글에서 지운다(ewNaesinClean_).
+   ═══════════════════════════════════════════════════════════════════ */
+
+/** '이그잼'·'exam4you' 같은 출처 문구가 화면·인쇄에 절대 나가지 않게 지운다. */
+function ewNaesinClean_(s) {
+  var t = String(s == null ? '' : s);
+  t = t.replace(/(?:www\.)?exam4you\.com\.?/ig, ' ');
+  t = t.replace(/exam4you|exam4u/ig, ' ');
+  t = t.replace(/이그잼\s*포유|이그잼/ig, ' ');
+  return ewNorm_(t);
+}
+
+/** 시트를 새로 만들지 않고 있는 것만 읽는다(문항은행처럼 남의 시트). */
+function ewNaesinPeekSheet_(name) {
+  var sh = null;
+  try { sh = ewSs_().getSheetByName(name); } catch (e) { sh = null; }
+  if (!sh) return null;
+  var vals = [];
+  try { vals = sh.getDataRange().getValues() || []; } catch (e2) { vals = []; }
+  if (!vals.length) return null;
+  var head = vals[0].map(function (x) { return ewNorm_(x); });
+  var idx = {};
+  for (var i = 0; i < head.length; i++) if (head[i] && idx[head[i]] === undefined) idx[head[i]] = i;
+  return { head: head, idx: idx, rows: vals.slice(1) };
+}
+
+function ewNaesinCell_(pk, row, name) {
+  var i = pk.idx[name];
+  return i === undefined ? '' : (row[i] == null ? '' : row[i]);
+}
+
+/** 문항은행에서 중2 8과(승인·출제가능·그림 있음)만 뽑는다 — 다른 과·다른 학년은 절대 넣지 않는다. */
+function ewNaesinBankRows_() {
+  var pk = ewNaesinPeekSheet_(EW.NAESIN_BANK);
+  if (!pk) return { rows: [], books: {} };
+  var out = [], books = {};
+  for (var i = 0; i < pk.rows.length; i++) {
+    var r = pk.rows[i];
+    if (ewNorm_(ewNaesinCell_(pk, r, '학년')) !== '중2') continue;
+    var title = ewNorm_(ewNaesinCell_(pk, r, '교재명'));
+    if (!/(^|_)8과(_|$)/.test(title)) continue;
+    if (ewNorm_(ewNaesinCell_(pk, r, '출제가능')) !== 'Y') continue;
+    var st = ewNorm_(ewNaesinCell_(pk, r, '승인상태'));
+    if (st && st !== '승인') continue;
+    var png = ewNorm_(ewNaesinCell_(pk, r, 'PNG파일ID'));
+    var ans = ewNorm_(ewNaesinCell_(pk, r, '정답'));
+    if (!png && !ans) continue;
+    var bid = ewNorm_(ewNaesinCell_(pk, r, '교재ID'));
+    out.push({
+      id: ewNorm_(ewNaesinCell_(pk, r, '고유문항ID')),
+      bookId: bid, title: title,
+      sec: ewNorm_(ewNaesinCell_(pk, r, '섹션ID')),
+      no: ewNorm_(ewNaesinCell_(pk, r, '원본문항번호')),
+      type: ewNorm_(ewNaesinCell_(pk, r, '문항유형')),
+      page: ewNorm_(ewNaesinCell_(pk, r, '페이지')),
+      answer: ans, png: png, passage: ewNorm_(ewNaesinCell_(pk, r, '지문PNG파일ID'))
+    });
+    if (!books[bid]) books[bid] = title;
+  }
+  return { rows: out, books: books };
+}
+
+/** 교재명에서 「중2 8과 ·」 앞을 떼고 보기 좋게 고친다. */
+function ewNaesinTitleTail_(bookTitle) {
+  var t = String(bookTitle || '');
+  t = t.replace(/^\(2022개정\)\s*\d{4}년_/, '');
+  t = t.replace(/^중2_?/, '');
+  t = t.replace(/^동아\(윤정미\)_/, '');
+  t = t.replace(/^8과_/, '');
+  t = t.replace(/^\[(\d+)\]/, '[$1] ');
+  t = t.replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+  return t;
+}
+
+/** 시범 탑재용 — 문항은행 중2 8과에서 시험지(번호가 겹치지 않는 묶음) 목록과 문항을 만든다. */
+function ewNaesinBuildSeed_() {
+  var bank = ewNaesinBankRows_();
+  var rows = bank.rows;
+  var byBook = {}, order = [];
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    if (!byBook[r.bookId]) { byBook[r.bookId] = []; order.push(r.bookId); }
+    byBook[r.bookId].push(r);
+  }
+  order.sort(function (a, b) { return String(bank.books[a]).localeCompare(String(bank.books[b]), 'ko'); });
+
+  var exams = [], qs = [], seq = 0;
+  for (var b = 0; b < order.length; b++) {
+    var bid = order[b];
+    var list = byBook[bid];
+    var title0 = bank.books[bid];
+    var tail = ewNaesinTitleTail_(title0);
+    var runs = [], cur = [], seen = {};
+    for (var j = 0; j < list.length; j++) {
+      var q = list[j];
+      var k = String(q.no);
+      if (seen[k]) { if (cur.length) runs.push(cur); cur = []; seen = {}; }
+      cur.push(q); seen[k] = 1;
+    }
+    if (cur.length) runs.push(cur);
+    for (var u = 0; u < runs.length; u++) {
+      seq++;
+      var examId = 'NS8-' + ('0' + seq).slice(-2);
+      var run = runs[u];
+      var title = '중2 8과 · ' + tail + (runs.length > 1 ? ' · ' + (u + 1) + '부' : '');
+      exams.push({
+        examId: examId, title: ewNaesinClean_(title), grade: '중2', publisher: '동아(윤정미)', unit: '8과',
+        count: run.length, source: '은행', sourceBookId: bid, driveFileId: '', driveFolderId: '',
+        createdAt: ewNow_(), createdBy: '시범 탑재(문항은행)',
+        memo: 'WINNERS_영어문항은행_v3 · ' + ewNorm_(title0)
+      });
+      for (var v = 0; v < run.length; v++) {
+        var it = run[v];
+        qs.push({
+          examId: examId, no: it.no, sectionId: it.sec, srcNo: it.no, type: it.type, page: it.page,
+          answer: ewNaesinClean_(it.answer), text: '', imageFileId: it.png,
+          passageFileId: it.passage, srcId: it.id
+        });
+      }
+    }
+  }
+  return { exams: exams, questions: qs };
+}
+
+function ewNaesinDoSeed_(rdExam) {
+  var built = ewNaesinBuildSeed_();
+  if (!built.exams.length) return 0;
+  var sh = rdExam.sh;
+  var arr = built.exams.map(function (o) { return ewArr_(rdExam, o); });
+  var start = sh.getLastRow() + 1;
+  sh.getRange(start, 1, arr.length, rdExam.width).setValues(arr);
+
+  var qrd = ewRead_(EW.SHEET_NAESIN_Q, EW_HDR.naesinQ);
+  var qarr = built.questions.map(function (o) { return ewArr_(qrd, o); });
+  if (qarr.length) {
+    var qs = qrd.sh, qstart = qs.getLastRow() + 1;
+    qs.getRange(qstart, 1, qarr.length, qrd.width).setValues(qarr);
+  }
+  try { PropertiesService.getScriptProperties().setProperty(EW.NAESIN_SEED_PROP, '1'); } catch (e) { }
+  return built.exams.length;
+}
+
+/** 처음 한 번만 탑재 — 사용자가 다 지운 뒤에는 저절로 다시 넣지 않는다(원하면 ewWbNaesinSeed). */
+function ewNaesinEnsureSeeded_() {
+  var rd = ewRead_(EW.SHEET_NAESIN, EW_HDR.naesin);
+  if (rd.rows.length) return 0;
+  if (ewPropGet_(EW.NAESIN_SEED_PROP)) return 0;
+  var n = 0;
+  ewLock_(function () {
+    var rd2 = ewRead_(EW.SHEET_NAESIN, EW_HDR.naesin);
+    if (rd2.rows.length) return;
+    n = ewNaesinDoSeed_(rd2);
+  });
+  return n;
+}
+
+function ewNaesinExamRow_(examId) {
+  var rd = ewRead_(EW.SHEET_NAESIN, EW_HDR.naesin);
+  for (var i = 0; i < rd.rows.length; i++) {
+    var o = ewRow_(rd, rd.rows[i]);
+    if (ewNorm_(o.examId) === examId) { o._row = i + 2; return o; }
+  }
+  return null;
+}
+
+/** 시험지 한 개를 화면에 넘길 모양으로 */
+function ewNaesinExamOut_(o) {
+  return {
+    examId: ewNorm_(o.examId), title: ewNaesinClean_(o.title),
+    grade: ewNorm_(o.grade), publisher: ewNorm_(o.publisher), unit: ewNorm_(o.unit),
+    count: parseInt(o.count, 10) || 0, source: ewNorm_(o.source) || '업로드',
+    hasDrive: !!(ewNorm_(o.driveFileId) || ewNorm_(o.driveFolderId)),
+    createdAt: ewAtStr_(o.createdAt)
+  };
+}
+
+function ewWbNaesinList(a) {
+  a = a || {};
+  ewAuth_(a);
+  ewEnsure_();
+  var seeded = ewNaesinEnsureSeeded_();
+  var rd = ewRead_(EW.SHEET_NAESIN, EW_HDR.naesin);
+  var exams = [];
+  for (var i = 0; i < rd.rows.length; i++) {
+    var o = ewRow_(rd, rd.rows[i]);
+    if (!ewNorm_(o.examId)) continue;
+    exams.push(ewNaesinExamOut_(o));
+  }
+  return ewOk_({ exams: exams, count: exams.length, seeded: seeded, version: EW.VERSION });
+}
+
+function ewNaesinQuestions_(examId) {
+  var rd = ewRead_(EW.SHEET_NAESIN_Q, EW_HDR.naesinQ);
+  var out = [];
+  for (var i = 0; i < rd.rows.length; i++) {
+    var o = ewRow_(rd, rd.rows[i]);
+    if (ewNorm_(o.examId) !== examId) continue;
+    out.push({
+      no: parseInt(String(o.no).replace(/[^0-9]/g, ''), 10) || (out.length + 1),
+      sectionId: ewNorm_(o.sectionId), srcNo: ewNorm_(o.srcNo), type: ewNorm_(o.type),
+      page: ewNorm_(o.page), answer: ewNaesinClean_(o.answer), text: ewNaesinClean_(o.text),
+      imageFileId: ewNorm_(o.imageFileId), passageFileId: ewNorm_(o.passageFileId)
+    });
+  }
+  return out;
+}
+
+function ewWbNaesinQuestions(a) {
+  a = a || {};
+  ewAuth_(a);
+  var examId = ewNorm_(a.examId);
+  if (!examId) throw ewErr_('시험지를 골라 주세요.', 'NO_EXAM');
+  var ex = ewNaesinExamRow_(examId);
+  if (!ex) throw ewErr_('시험지를 찾지 못했습니다.', 'NO_EXAM');
+  var qs = ewNaesinQuestions_(examId);
+  return ewOk_({ exam: ewNaesinExamOut_(ex), questions: qs, count: qs.length, version: EW.VERSION });
+}
+
+/** 문제 그림(Drive 파일 ID)을 교사 핀 인증으로 data URL 로 내려준다. */
+function ewWbNaesinImages(a) {
+  a = a || {};
+  ewAuth_(a);
+  var ids = [];
+  var src = a.ids || [];
+  for (var i = 0; i < src.length; i++) {
+    var s = ewNorm_(src[i]);
+    if (s && ids.indexOf(s) < 0) ids.push(s);
+  }
+  if (ids.length > 24) throw ewErr_('문제 이미지는 한 번에 24장까지 불러옵니다.', 'NS_BATCH');
+  var images = {}, failed = [], total = 0;
+  for (var j = 0; j < ids.length; j++) {
+    var id = ids[j];
+    try {
+      var f = DriveApp.getFileById(id);
+      var blob = f.getBlob();
+      var bytes = blob.getBytes();
+      if (bytes.length > EW.NAESIN_IMG_MAX_BYTES) { failed.push({ key: id, reason: 'TOO_BIG' }); continue; }
+      if (total + bytes.length * 1.37 > EW.NAESIN_IMG_MAX_TOTAL) { failed.push({ key: id, reason: 'DEFER' }); continue; }
+      total += bytes.length;
+      var mime = blob.getContentType() || 'image/png';
+      images[id] = 'data:' + mime + ';base64,' + Utilities.base64Encode(bytes);
+    } catch (e) { failed.push({ key: id, reason: 'NOT_FOUND' }); }
+  }
+  return ewOk_({ images: images, failed: failed, count: Object.keys(images).length });
+}
+
+/** 채점 저장 — 시험지·학생·틀린 번호 한 줄 */
+function ewWbNaesinSaveGrade(a) {
+  a = a || {};
+  var t = ewAuth_(a);
+  var examId = ewNorm_(a.examId);
+  if (!examId) throw ewErr_('시험지를 골라 주세요.', 'NO_EXAM');
+  var ex = ewNaesinExamRow_(examId);
+  if (!ex) throw ewErr_('시험지를 찾지 못했습니다.', 'NO_EXAM');
+  var sid = ewNorm_(a.studentId), sname = ewNorm_(a.studentName);
+  if (!sid) throw ewErr_('학생을 골라 주세요.', 'NO_STUDENT');
+  var wrong = ewNums_(a.wrongNos);
+  var date = ewDateStr_(a.date) || ewToday_();
+  var rec = {
+    at: ewNow_(), date: date, examId: examId, examTitle: ewNaesinClean_(ex.title),
+    studentId: sid, studentName: sname, wrongNos: wrong.join(','),
+    total: parseInt(ex.count, 10) || parseInt(a.total, 10) || 0,
+    teacher: t.name || '', note: ''
+  };
+  var rd = ewRead_(EW.SHEET_NAESIN_G, EW_HDR.naesinG);
+  ewLock_(function () { ewAppend_(rd, rec); });
+  return ewOk_({
+    at: rec.at, date: date, wrongNos: wrong, total: rec.total,
+    message: (sname || sid) + ' · 틀린 ' + wrong.length + '문항으로 저장했습니다.'
+  });
+}
+
+function ewWbNaesinGrades(a) {
+  a = a || {};
+  ewAuth_(a);
+  var examId = ewNorm_(a.examId);
+  var sid = ewNorm_(a.studentId);
+  var rd = ewRead_(EW.SHEET_NAESIN_G, EW_HDR.naesinG);
+  var out = [];
+  for (var i = rd.rows.length - 1; i >= 0 && out.length < 10; i--) {
+    var o = ewRow_(rd, rd.rows[i]);
+    if (examId && ewNorm_(o.examId) !== examId) continue;
+    if (sid && ewNorm_(o.studentId) !== sid) continue;
+    out.push({
+      at: ewAtStr_(o.at), date: ewDateStr_(o.date), examId: ewNorm_(o.examId),
+      examTitle: ewNaesinClean_(o.examTitle), studentId: ewNorm_(o.studentId),
+      studentName: ewNorm_(o.studentName), wrongNos: ewNums_(o.wrongNos),
+      total: parseInt(o.total, 10) || 0, teacher: ewNorm_(o.teacher)
+    });
+  }
+  return ewOk_({ rows: out, count: out.length, version: EW.VERSION });
+}
+
+function ewNaesinCss_() {
+  return [
+    '@page{size:A4;margin:11mm 10mm}',
+    '*{box-sizing:border-box}',
+    'body{margin:0;font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:#10233a}',
+    '.hd{display:flex;align-items:flex-end;gap:8px;border-bottom:2.4px solid #12447e;padding-bottom:5px}',
+    '.hd .lg{font-weight:900;font-size:17px;letter-spacing:-.4px;color:#12447e}',
+    '.hd .lg b{color:#e2622b}',
+    '.hd .ti{font-size:12px;font-weight:800;margin-left:2px;color:#3c5a78}',
+    '.hd .meta{margin-left:auto;font-size:10.5px;font-weight:800;color:#3c5a78;text-align:right;line-height:1.35}',
+    '.tt{font-size:17px;font-weight:900;color:#0f3b67;margin:10px 0 4px;line-height:1.3}',
+    '.stu{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;font-weight:800;color:#22415e;border:1px solid #cfe0f2;background:#f5f9fd;border-radius:5px;padding:6px 9px;margin:6px 0 11px}',
+    '.qs{padding-top:2px}',
+    '.q{break-inside:avoid;page-break-inside:avoid;margin:0 0 5.5mm}',
+    '.qbody img{display:block;width:auto;max-width:100%;height:auto}',
+    '.qbody .qph{font-size:9px;font-weight:800;color:#b08968}',
+    '.ps{break-inside:avoid;page-break-inside:avoid;margin:0 0 3mm}',
+    '.ps img{display:block;width:auto;max-width:100%;height:auto}',
+    '.ps .qph{font-size:9px;font-weight:800;color:#6d8aa5}',
+    '.qt{font-size:12.5px;line-height:1.65;font-weight:600;border:1px dashed #dbe5ef;border-radius:4px;padding:4px 6px;white-space:pre-wrap}',
+    '.qt .qn{color:#12447e;font-weight:900;margin-right:4px}',
+    '.wline{border-bottom:1px dotted #b9c7d4;height:8mm;margin-top:2mm}',
+    '.key{page-break-before:always;break-before:page;border:1.4px dashed #c08a3e;border-radius:6px;padding:8px 10px;background:#fffaf2;margin-top:14px}',
+    '.key h3{margin:0 0 6px;font-size:12px;color:#8a5a12}',
+    '.key .kt{font-size:10.5px;font-weight:800;color:#243b53;line-height:1.9}',
+    '.key .kt b{color:#12447e}',
+    '.ft{margin-top:12px;font-size:9.5px;color:#7c8b99;text-align:right}'
+  ].join('\n');
+}
+
+function ewNaesinHtml_(exam, qs, opt, teacher) {
+  var title = ewNaesinClean_(exam.title) || '내신 시험지';
+  var label = opt.mode === 'wrong' ? '오답 재시험지' : '내신 시험지';
+  var modeNote = '';
+  if (opt.mode === 'wrong') {
+    modeNote = '틀린 ' + opt.wrongCount + '문항' + (opt.addRandom ? ' + 랜덤 ' + opt.addRandom + '문항' : '');
+  } else {
+    modeNote = qs.length + '문항';
+  }
+  var p = [];
+  p.push('<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>'
+    + ewEsc_(label + ' — ' + title) + '</title>');
+  p.push('<style>' + ewNaesinCss_() + '</style></head><body>');
+  p.push('<div class="hd"><div class="lg">WINNERS <b>ENGLISH</b></div><div class="ti">내신프린트</div>'
+    + '<div class="meta">' + ewEsc_(label) + '<br>' + ewEsc_(modeNote) + '<br>'
+    + ewEsc_(ewToday_()) + ' · ' + ewEsc_((teacher && teacher.name) || '') + '</div></div>');
+  p.push('<div class="tt">' + ewEsc_(title) + '</div>');
+  if (opt.mode === 'wrong') {
+    p.push('<div class="stu"><span>학생 : ' + ewEsc_(opt.studentName || '') + '</span>'
+      + '<span>틀린 ' + opt.wrongCount + '문항' + (opt.addRandom ? ' + 랜덤 ' + opt.addRandom + '문항' : '') + '</span>'
+      + '<span>풀이일 : ' + ewEsc_(ewToday_()) + '</span></div>');
+  } else {
+    p.push('<div class="stu"><span>학교·학년 : ______________________</span>'
+      + '<span>반 : __________</span>'
+      + '<span>이름 : ______________________</span>'
+      + '<span>점수 : ______________</span></div>');
+  }
+  p.push('<div class="qs">');
+  var lastPassage = '';
+  for (var i = 0; i < qs.length; i++) {
+    var q = qs[i];
+    var no = ewEsc_(q.no);
+    var pass = (q.passageFileId && q.type !== 'ten_check_blank') ? q.passageFileId : '';
+    if (pass && pass !== lastPassage) {
+      p.push('<div class="ps" data-fid="' + ewEsc_(pass) + '"><span class="qph">지문 불러오는 중…</span></div>');
+    }
+    lastPassage = pass;
+    p.push('<div class="q" data-no="' + no + '">');
+    if (q.imageFileId) {
+      p.push('<div class="qbody" data-fid="' + ewEsc_(q.imageFileId) + '"><span class="qph">문제 이미지 불러오는 중…</span></div>');
+    } else if (q.text) {
+      p.push('<div class="qt"><b class="qn">' + no + '.</b>' + ewEsc_(q.text) + '</div>');
+    } else {
+      p.push('<div class="qt"><b class="qn">' + no + '.</b> (문제 내용 없음)</div>');
+    }
+    if (opt.mode === 'wrong') p.push('<div class="wline"></div>');
+    p.push('</div>');
+  }
+  p.push('</div>');
+  if (opt.answerKey) {
+    var lines = [];
+    for (var a = 0; a < qs.length; a++) {
+      lines.push('<b>' + ewEsc_(qs[a].no) + '</b> ' + ewEsc_(ewNaesinClean_(qs[a].answer) || '—'));
+    }
+    p.push('<div class="key"><h3>교사용 정답 — 학생 배포용에는 이 장을 빼세요</h3><div class="kt">'
+      + lines.join(' &nbsp;·&nbsp; ') + '</div></div>');
+  }
+  p.push('<div class="ft">WINNERS 내신프린트 · ' + ewEsc_(label) + '</div>');
+  p.push('</body></html>');
+  return p.join('\n');
+}
+
+/**
+ * 인쇄 지면 만들기.
+ *   a = { pin, examId, mode:'paper'|'wrong', answerKey:'Y'|'N', wrongNos:[...], addRandom:0|2, studentName }
+ *   · paper : 시험지 전체
+ *   · wrong : 틀린 번호만 (+ addRandom 2 = 맞은 문항 중 무작위 2개를 보태서)
+ */
+function ewWbNaesinRender(a) {
+  a = a || {};
+  var t = ewAuth_(a);
+  var examId = ewNorm_(a.examId);
+  var ex = ewNaesinExamRow_(examId);
+  if (!ex) throw ewErr_('시험지를 찾지 못했습니다.', 'NO_EXAM');
+  var qs = ewNaesinQuestions_(examId);
+  var mode = a.mode === 'wrong' ? 'wrong' : 'paper';
+  var sel = [], wrongCount = 0, addRandom = 0;
+  if (mode === 'wrong') {
+    var w = ewNums_(a.wrongNos);
+    var keep = {};
+    for (var i = 0; i < qs.length; i++) {
+      if (w.indexOf(qs[i].no) >= 0) { keep[qs[i].no] = 1; sel.push(qs[i]); }
+    }
+    wrongCount = sel.length;
+    if (!wrongCount) throw ewErr_('틀린 문항이 없습니다. 먼저 틀린 번호를 눌러 주세요.', 'NO_WRONG');
+    addRandom = Math.max(0, Math.min(5, parseInt(a.addRandom, 10) || 0));
+    if (addRandom) {
+      var rest = [];
+      for (var j = 0; j < qs.length; j++) if (!keep[qs[j].no]) rest.push(qs[j]);
+      for (var k = rest.length - 1; k > 0; k--) {
+        var r2 = Math.floor(Math.random() * (k + 1));
+        var tmp = rest[k]; rest[k] = rest[r2]; rest[r2] = tmp;
+      }
+      var pick = rest.slice(0, addRandom);
+      var chosen = {};
+      for (var m = 0; m < pick.length; m++) chosen[pick[m].no] = 1;
+      var merged = [];
+      for (var n = 0; n < qs.length; n++) if (keep[qs[n].no] || chosen[qs[n].no]) merged.push(qs[n]);
+      sel = merged;
+      addRandom = pick.length;   /* 실제로 뽑힌 수 */
+    }
+  } else {
+    sel = qs.slice();
+  }
+  if (!sel.length) throw ewErr_('인쇄할 문항이 없습니다.', 'NO_ITEMS');
+  var opt = {
+    mode: mode, answerKey: a.answerKey === 'Y' || a.answerKey === true,
+    addRandom: addRandom, wrongCount: wrongCount, studentName: ewNorm_(a.studentName), total: qs.length
+  };
+  var html = ewNaesinHtml_(ex, sel, opt, t);
+  return ewOk_({
+    html: html, count: sel.length, mode: mode, examId: examId,
+    title: ewNaesinClean_(ex.title), wrongCount: wrongCount, addRandom: addRandom,
+    total: qs.length, version: EW.VERSION
+  });
+}
+
+/* ── 삭제 — 연결된 내신프린트 전용 Drive 파일·폴더도 함께 휴지통으로 ───────── */
+
+function ewNaesinTrashExamDrive_(o) {
+  var out = { files: [], folders: [], skipped: [] };
+  var fid = ewNorm_(o.driveFileId);
+  if (fid) {
+    try { DriveApp.getFileById(fid).setTrashed(true); out.files.push(fid); }
+    catch (e) { out.skipped.push('file:' + fid); }
+  }
+  var folderId = ewNorm_(o.driveFolderId);
+  if (folderId) {
+    try {
+      var f = DriveApp.getFolderById(folderId);
+      var nm = String(f.getName() || '');
+      /* 내신프린트가 시험지마다 만든 전용 폴더만 지운다(공용 폴더는 절대 건드리지 않는다) */
+      if (nm.indexOf(EW.NAESIN_FOLDER + '_') === 0) {
+        var files = f.getFiles();
+        while (files.hasNext()) {
+          var ff = files.next();
+          try { ff.setTrashed(true); out.files.push(ff.getId()); } catch (e2) { out.skipped.push(ff.getId()); }
+        }
+        var subs = f.getFolders();
+        while (subs.hasNext()) {
+          var sf = subs.next();
+          try { sf.setTrashed(true); out.folders.push(sf.getId()); } catch (e3) { }
+        }
+        f.setTrashed(true);
+        out.folders.push(folderId);
+      } else {
+        out.skipped.push('folder-not-owned:' + folderId);
+      }
+    } catch (e4) { out.skipped.push('folder:' + folderId); }
+  }
+  return out;
+}
+
+function ewNaesinRewrite_(name, hdr, keepFn) {
+  var rd = ewRead_(name, hdr);
+  var vals = [];
+  try { vals = rd.sh.getDataRange().getValues() || []; } catch (e) { vals = []; }
+  if (vals.length <= 1) return 0;
+  var width = vals[0].length;
+  var kept = [vals[0]];
+  for (var i = 1; i < vals.length; i++) {
+    var o = ewRow_(rd, vals[i]);
+    if (keepFn(o)) kept.push(vals[i]);
+  }
+  var removed = vals.length - kept.length;
+  if (!removed) return 0;
+  rd.sh.clearContents();
+  var outRows = [];
+  for (var r = 0; r < kept.length; r++) {
+    var a = kept[r].slice(0, width);
+    while (a.length < width) a.push('');
+    outRows.push(a);
+  }
+  rd.sh.getRange(1, 1, outRows.length, width).setValues(outRows);
+  return removed;
+}
+
+function ewNaesinDeleteMany_(ids) {
+  var set = {};
+  for (var q = 0; q < ids.length; q++) { var s = ewNorm_(ids[q]); if (s) set[s] = 1; }
+  var rd = ewRead_(EW.SHEET_NAESIN, EW_HDR.naesin);
+  var drive = { files: 0, folders: 0, skipped: [] };
+  for (var i = 0; i < rd.rows.length; i++) {
+    var o = ewRow_(rd, rd.rows[i]);
+    if (!set[ewNorm_(o.examId)]) continue;
+    var d = ewNaesinTrashExamDrive_(o);
+    drive.files += d.files.length;
+    drive.folders += d.folders.length;
+    drive.skipped = drive.skipped.concat(d.skipped);
+  }
+  var keep = function (o) { return !set[ewNorm_(o.examId)]; };
+  var removedQ = ewNaesinRewrite_(EW.SHEET_NAESIN_Q, EW_HDR.naesinQ, keep);
+  var removedG = ewNaesinRewrite_(EW.SHEET_NAESIN_G, EW_HDR.naesinG, keep);
+  var removedE = ewNaesinRewrite_(EW.SHEET_NAESIN, EW_HDR.naesin, keep);
+  return { removedExams: removedE, removedQuestions: removedQ, removedGrades: removedG, drive: drive };
+}
+
+function ewWbNaesinDelete(a) {
+  a = a || {};
+  ewAuth_(a);
+  var examId = ewNorm_(a.examId);
+  if (!examId) throw ewErr_('지울 시험지를 골라 주세요.', 'NO_EXAM');
+  var ex = ewNaesinExamRow_(examId);
+  if (!ex) throw ewErr_('시험지를 찾지 못했습니다.', 'NO_EXAM');
+  var r = ewLock_(function () { return ewNaesinDeleteMany_([examId]); });
+  var msg = '「' + ewNaesinClean_(ex.title) + '」 을(를) 지웠습니다 · 문항 ' + r.removedQuestions + '개';
+  if (r.drive.files || r.drive.folders) msg += ' · 드라이브 파일 ' + r.drive.files + '개·폴더 ' + r.drive.folders + '개도 휴지통으로';
+  return ewOk_({
+    deleted: true, examId: examId, removedQuestions: r.removedQuestions,
+    removedGrades: r.removedGrades, drive: r.drive, message: msg
+  });
+}
+
+function ewWbNaesinDeleteAll(a) {
+  a = a || {};
+  ewAuth_(a);
+  var rd = ewRead_(EW.SHEET_NAESIN, EW_HDR.naesin);
+  var ids = [];
+  for (var i = 0; i < rd.rows.length; i++) {
+    var o = ewRow_(rd, rd.rows[i]);
+    if (ewNorm_(o.examId)) ids.push(ewNorm_(o.examId));
+  }
+  if (!ids.length) return ewOk_({ deleted: 0, message: '지울 시험지가 없습니다.' });
+  var r = ewLock_(function () { return ewNaesinDeleteMany_(ids); });
+  var msg = '시험지 ' + r.removedExams + '개를 모두 지웠습니다 · 문항 ' + r.removedQuestions + '개';
+  if (r.drive.files || r.drive.folders) msg += ' · 드라이브 파일 ' + r.drive.files + '개·폴더 ' + r.drive.folders + '개도 휴지통으로';
+  return ewOk_({
+    deleted: r.removedExams, removedQuestions: r.removedQuestions,
+    removedGrades: r.removedGrades, drive: r.drive, message: msg
+  });
+}
+
+/** 중2 8과 시범을 다시 넣기(목록이 비었을 때만 — 이미 있으면 그대로 둔다). */
+function ewWbNaesinSeed(a) {
+  a = a || {};
+  ewAuth_(a);
+  ewEnsure_();
+  var out = ewLock_(function () {
+    var rd = ewRead_(EW.SHEET_NAESIN, EW_HDR.naesin);
+    if (rd.rows.length) return { seeded: 0, message: '이미 시험지가 ' + rd.rows.length + '개 있습니다. 먼저 [🗑 삭제]로 비운 뒤 다시 넣어 주세요.' };
+    var n = ewNaesinDoSeed_(rd);
+    return { seeded: n, message: '중2 8과 시범 시험지 ' + n + '개를 다시 넣었습니다.' };
+  });
+  return ewOk_({ seeded: out.seeded, message: out.message, version: EW.VERSION });
+}
+
+/* ── 새 시험지 올리기 — 시험지 1개 만들고 문항을 묶어서 올린다 ─────────── */
+
+function ewNaesinFolderFor_(examId) {
+  var root = null;
+  var it = DriveApp.getFoldersByName(EW.NAESIN_FOLDER);
+  if (it.hasNext()) root = it.next();
+  else root = DriveApp.createFolder(EW.NAESIN_FOLDER);
+  var nm = EW.NAESIN_FOLDER + '_' + examId;
+  var sub = DriveApp.getFoldersByName(nm);
+  if (sub.hasNext()) return sub.next();
+  return root.createFolder(nm);
+}
+
+function ewNaesinSaveImage_(folder, b64, baseName) {
+  var data = String(b64 || '');
+  var mime = 'image/jpeg';
+  var mm = data.match(/^data:([^;,]+)[;,]/);
+  if (mm) mime = mm[1] || mime;
+  data = data.replace(/^data:[^,]*,/, '');
+  if (!data) throw ewErr_('이미지 내용이 비었습니다.', 'NO_IMG');
+  var bytes = Utilities.base64Decode(data);
+  if (bytes.length > EW.NAESIN_IMG_MAX_BYTES) throw ewErr_('그림이 너무 큽니다(한 장 400KB 이하로 줄여 주세요).', 'TOO_BIG');
+  var ext = /png/i.test(mime) ? '.png' : (/gif/i.test(mime) ? '.gif' : '.jpg');
+  var blob = Utilities.newBlob(bytes, mime, String(baseName || 'q') + ext);
+  var f = folder.createFile(blob);
+  return f.getId();
+}
+
+function ewWbNaesinCreate(a) {
+  a = a || {};
+  var t = ewAuth_(a);
+  var title = ewNaesinClean_(a.title);
+  if (!title) title = '내신 시험지 ' + ewToday_();
+  var stamp = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyMMdd-HHmmss');
+  var examId = 'NSU-' + stamp + '-' + Math.floor(Math.random() * 900 + 100);
+  var rec = {
+    examId: examId, title: title.slice(0, 120),
+    grade: ewNaesinClean_(a.grade) || '중2', publisher: ewNaesinClean_(a.publisher), unit: ewNaesinClean_(a.unit),
+    count: 0, source: '업로드', sourceBookId: '', driveFileId: '', driveFolderId: '',
+    createdAt: ewNow_(), createdBy: t.name || '', memo: ewNaesinClean_(a.memo).slice(0, 200)
+  };
+  var rd = ewRead_(EW.SHEET_NAESIN, EW_HDR.naesin);
+  ewLock_(function () { ewAppend_(rd, rec); });
+  return ewOk_({ examId: examId, title: rec.title, message: '시험지를 만들었습니다 — 문제를 올리는 중…' });
+}
+
+function ewWbNaesinAddQuestions(a) {
+  a = a || {};
+  ewAuth_(a);
+  var examId = ewNorm_(a.examId);
+  var ex = ewNaesinExamRow_(examId);
+  if (!ex) throw ewErr_('시험지를 찾지 못했습니다.', 'NO_EXAM');
+  var list = a.questions;
+  if (Object.prototype.toString.call(list) !== '[object Array]' || !list.length) throw ewErr_('올릴 문제가 없습니다.', 'NO_Q');
+  if (list.length > 12) throw ewErr_('한 번에 12문항까지 올립니다.', 'NS_BATCH');
+
+  var out = ewLock_(function () {
+    var exRd = ewRead_(EW.SHEET_NAESIN, EW_HDR.naesin);
+    var idxExam = -1, curCount = 0, curFolder = ewNorm_(ex.driveFolderId);
+    for (var i = 0; i < exRd.rows.length; i++) {
+      var eo = ewRow_(exRd, exRd.rows[i]);
+      if (ewNorm_(eo.examId) === examId) { idxExam = i + 2; curCount = parseInt(eo.count, 10) || 0; curFolder = ewNorm_(eo.driveFolderId) || curFolder; break; }
+    }
+    if (idxExam < 0) throw ewErr_('시험지를 찾지 못했습니다.', 'NO_EXAM');
+
+    var folder = null;
+    if (curFolder) { try { folder = DriveApp.getFolderById(curFolder); } catch (e0) { folder = null; } }
+    var newFolderId = curFolder;
+    var qrd = ewRead_(EW.SHEET_NAESIN_Q, EW_HDR.naesinQ);
+    var newRows = [], added = 0;
+    for (var j = 0; j < list.length; j++) {
+      var q = list[j] || {};
+      var no = parseInt(String(q.no == null ? '' : q.no).replace(/[^0-9]/g, ''), 10);
+      if (!no) no = curCount + added + 1;
+      var img = '', pass = '';
+      if (q.imageB64) {
+        if (!folder) { folder = ewNaesinFolderFor_(examId); newFolderId = folder.getId(); }
+        img = ewNaesinSaveImage_(folder, q.imageB64, 'q' + ('000' + no).slice(-3));
+      }
+      if (q.passageB64) {
+        if (!folder) { folder = ewNaesinFolderFor_(examId); newFolderId = folder.getId(); }
+        pass = ewNaesinSaveImage_(folder, q.passageB64, 'p' + ('000' + no).slice(-3));
+      }
+      newRows.push({
+        examId: examId, no: no, sectionId: ewNorm_(q.sectionId), srcNo: ewNorm_(q.srcNo),
+        type: ewNorm_(q.type) || '업로드', page: ewNorm_(q.page),
+        answer: ewNaesinClean_(q.answer), text: ewNaesinClean_(q.text),
+        imageFileId: img, passageFileId: pass, srcId: ''
+      });
+      added++;
+    }
+    var qsh = qrd.sh, start = qsh.getLastRow() + 1;
+    var arr = newRows.map(function (o) { return ewArr_(qrd, o); });
+    qsh.getRange(start, 1, arr.length, qrd.width).setValues(arr);
+
+    var eo2 = ewRow_(exRd, exRd.rows[idxExam - 2]);
+    eo2.count = curCount + added;
+    eo2.driveFolderId = newFolderId || eo2.driveFolderId || '';
+    ewUpdate_(exRd, idxExam, eo2);
+    return { added: added, count: eo2.count, folderId: newFolderId || '' };
+  });
+  return ewOk_({
+    examId: examId, added: out.added, count: out.count, folderId: out.folderId,
+    message: out.added + '문항을 올렸습니다 (모두 ' + out.count + '문항)'
+  });
+}
+
 /* ═══════════ 8. HTTP 진입점 ═══════════ */
 
 /* 화이트리스트 = 이름 → 함수. 여기 없는 이름은 절대 실행되지 않는다. */
@@ -4344,7 +5061,19 @@ var EW_API = (function () {
     /* v5.1 — Gemini 실시간 판정(사진 범위 확인 · 단어 발음) */
     ewWbHwPhotoCheck: ewWbHwPhotoCheck,
     ewWbHwPronCheck: ewWbHwPronCheck,
-    ewWbAutoPrint: ewWbAutoPrint
+    ewWbAutoPrint: ewWbAutoPrint,
+    /* v5.6 — ⑧ 내신프린트 */
+    ewWbNaesinList: ewWbNaesinList,
+    ewWbNaesinQuestions: ewWbNaesinQuestions,
+    ewWbNaesinImages: ewWbNaesinImages,
+    ewWbNaesinSaveGrade: ewWbNaesinSaveGrade,
+    ewWbNaesinGrades: ewWbNaesinGrades,
+    ewWbNaesinRender: ewWbNaesinRender,
+    ewWbNaesinDelete: ewWbNaesinDelete,
+    ewWbNaesinDeleteAll: ewWbNaesinDeleteAll,
+    ewWbNaesinSeed: ewWbNaesinSeed,
+    ewWbNaesinCreate: ewWbNaesinCreate,
+    ewWbNaesinAddQuestions: ewWbNaesinAddQuestions
   };
 })();
 
