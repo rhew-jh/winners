@@ -9407,6 +9407,11 @@ body.ew-hwbody{background:#eef4fb}
       steps.appendChild(b);
     });
     assign.appendChild(steps);
+    /* 단원 자료(단어지·대본·워크시트·단원평가 PDF) — 선생님이 바로 열어 인쇄한다 */
+    var filesBox = el('div', 'ew-chips');
+    filesBox.setAttribute('data-k', 'el-files');
+    filesBox.style.marginTop = '6px';
+    assign.appendChild(filesBox);
     var abar = el('div', 'ew-bar-b');
     var bSave = btn('ew-btn small', '💾 배정 저장');
     bSave.setAttribute('data-k', 'el-assign-save');
@@ -9456,8 +9461,9 @@ body.ew-hwbody{background:#eef4fb}
     recs.appendChild(rl);
     host.appendChild(recs);
 
-    elEls = { selStu: selStu, selBook: selBook, selUnit: selUnit, steps: steps, board: bl, recs: rl };
+    elEls = { selStu: selStu, selBook: selBook, selUnit: selUnit, steps: steps, board: bl, recs: rl, files: filesBox };
     selBook.onchange = function () { elFillUnits(); };
+    selUnit.onchange = function () { elFillFiles(); };
   }
 
   function elFillUnits() {
@@ -9474,6 +9480,32 @@ body.ew-hwbody{background:#eef4fb}
       o.textContent = u.unit + (u.words ? ' · 단어 ' + u.words : '') + (u.scripts ? ' · 스크립트 ' + u.scripts : '');
       sel.appendChild(o);
     });
+    elFillFiles();
+  }
+  function elFillFiles() {
+    var box = elEls.files;
+    if (!box) return;
+    box.innerHTML = '';
+    var books = EL.books || [], b = null;
+    for (var i = 0; i < books.length; i++) if (books[i].bookId === (elEls.selBook ? elEls.selBook.value : '')) b = books[i];
+    if (!b) return;
+    var u = null;
+    (b.units || []).forEach(function (x) { if (x.unit === (elEls.selUnit ? elEls.selUnit.value : '')) u = x; });
+    if (!u || !u.files) return;
+    var names = { word: '단어지', word_list: '단어목록', script: '대본', worksheet: '워크시트', worksheet_dictation: '받아쓰기', worksheet_sightword: '사이트워드', worksheet_phonics: '파닉스', test: '단원평가' };
+    Object.keys(u.files).forEach(function (k) {
+      var f = u.files[k] || {};
+      if (!f.url) return;
+      var a = document.createElement('a');
+      a.className = 'ew-chip';
+      a.style.textDecoration = 'none';
+      a.href = f.url;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.textContent = '📄 ' + (names[k] || k) + (f.pages ? ' ' + f.pages + '쪽' : '');
+      box.appendChild(a);
+    });
+    if (!box.children.length) box.appendChild(el('span', 'ew-pref-hint', '이 단원에는 자료(PDF)가 없습니다'));
   }
 
   function elOpen() {
