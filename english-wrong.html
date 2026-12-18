@@ -7199,7 +7199,7 @@ body.ew-hwbody{background:#eef4fb}
         hint = '\n서버(GAS)에 새 내신프린트 기능이 아직 배포되지 않았습니다. Apps Script 편집기에 english_wrong_gas.gs 새 버전(v5.6)을 붙여 넣고 다시 배포해 주세요.';
       }
       nsEls.list.appendChild(el('div', 'ew-empty', '내신 시험지 목록을 불러오지 못했습니다: ' + m + hint));
-      if (/지원하지 않는|재배포|is not a function|undefined|NOROUTE/i.test(m)) nsSaveMsg('내신프린트 서버(VAS v5.6)를 아직 배포하지 않았습니다 — 배포 후 [↻ 새로고침].', 'err');
+      if (/지원하지 않는|재배포|is not a function|undefined|NOROUTE/i.test(m)) nsSaveMsg('내신프린트 서버(GAS v5.6)를 아직 배포하지 않았습니다 — 배포 후 [↻ 새로고침].', 'err');
     });
   }
 
