@@ -8883,7 +8883,11 @@ body.ew-hwbody{background:#eef4fb}
         dlg.classList.add('hide');
       }).catch(function (e) {
         bSave.disabled = false;
-        setSay((e && e.message) || '저장하지 못했습니다.', 'err');
+        var m = String((e && e.message) || '저장하지 못했습니다.');
+        if (/지원하지 않는|NOROUTE|is not a function/.test(m)) {
+          m += ' — 서버(GAS)에 v5.7 지정 교재 기능이 아직 배포되지 않았습니다. english_wrong_gas.gs v5.7 을 배포한 뒤 다시 해 주세요.';
+        }
+        setSay(m, 'err');
       });
     };
     bar.appendChild(bSave); bar.appendChild(cnt); bar.appendChild(bClose);
