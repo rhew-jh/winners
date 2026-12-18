@@ -40,7 +40,7 @@
 <title>WINNERS 영어 채점</title>
 <!-- 배포: 아래 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣고, 같은 폴더에 bridge.js 를 두면 된다.
      GAS 화면으로 직접 열면 google.script.run 이 있어 이 설정은 쓰이지 않는다. -->
-<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-18.v5.7",imgBase:""};
+<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-18.v5.8",imgBase:""};
 /* 배포할 때 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣는다. bridge.js 가 이 값을 읽는다.
    imgBase 는 답지 그림 경로의 앞부분(예: Drive 폴더를 웹에 공개한 주소). 비우면 교재데이터에 적힌 경로를 그대로 쓴다. */
 window.WINNERS_BRIDGE={mode:"gas",exec:(window.ENGLISH_WRONG_CONFIG.exec||"")};</script>
@@ -7493,6 +7493,14 @@ body.ew-hwbody{background:#eef4fb}
     }).catch(function () { });
   }
 
+  /* v5.8 — 시트가 문항은행 정답 '(14)' 를 숫자로 바꿔 -14 로 저장한 경우를 원래 괄호 모양으로 되돌려 보여 준다.
+     (GAS v5.8 을 배포해 시트 값이 '(14)' 로 고쳐지면 이 함수는 그대로 지나간다.) */
+  function nsAnsText(a) {
+    var s = String(a == null ? '' : a).trim();
+    if (/^-\d+$/.test(s)) return '(' + s.slice(1) + ')';
+    return s || '—';
+  }
+
   function nsPaintGrid() {
     var g = nsEls.grid;
     if (!g) return;
@@ -7506,12 +7514,13 @@ body.ew-hwbody{background:#eef4fb}
       b.type = 'button';
       b.setAttribute('data-no', no);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      var a = el('span', 'a', q.answer || '—');
-      a.title = q.answer || '정답 없음';
+      var aTxt = nsAnsText(q.answer);
+      var a = el('span', 'a', aTxt);
+      a.title = q.answer ? ('정답 ' + aTxt) : '정답 없음';
       b.appendChild(a);
       b.appendChild(el('span', 'n', no));
       b.appendChild(el('span', 'c', on ? '✕' : '○'));
-      b.title = no + '번' + (q.answer ? ' · 정답 ' + q.answer : '');
+      b.title = no + '번' + (q.answer ? ' · 정답 ' + aTxt : '');
       b.onclick = function () {
         if (NS.marks[no]) delete NS.marks[no]; else NS.marks[no] = true;
         var now = !!NS.marks[no];

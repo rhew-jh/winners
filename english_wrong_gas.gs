@@ -40,6 +40,15 @@
  *                        EW_PRON_MODEL 속성으로 교체 가능). 사진 확인(ewWbHwPhotoCheck)은 flash-lite 그대로
  *                      ⑤ EW.VERSION 을 2026-12-17.v5.3 으로 표시 — /exec?action=ewWbHealth 의 version 으로 재배포 확인
  *
+ * 2026-12-18 · v5.8 — ⑧ 내신프린트 정답 괄호 숫자 보존
+ *                      · 문항은행 정답 '(14)' 같은 괄호 숫자가 시트에 숫자 -14 로 바뀌던 문제
+ *                        (Google Sheets 가 setValues 의 '(14)' 를 음수로 읽는다)
+ *                      ① 탑재(ewNaesinDoSeed_)·올리기(ewWbNaesinAddQuestions)는 정답 열을 글자 형식('@')으로 두고 쓴다
+ *                      ② 이미 숫자로 들어가 버린 정답(-14)은 ewNaesinFixAnswers_ 가 '(14)' 로 한 번 되돌린다
+ *                        (ewWbNaesinList · ewNaesinQuestions_ 첫 호출 때 자동 · 다시 쓰기(ewNaesinRewrite_)도 글자 형식 유지)
+ *                      ③ ewNaesinQuestions_ 는 숫자로 읽힌 정답도 '(14)' 모양으로 내려준다
+ *                      ④ EW.VERSION 을 2026-12-18.v5.8 로 표시 — /exec?action=ewWbHealth 의 version 으로 재배포 확인
+ *
  * 2026-12-18 · v5.7 — 2단계 통합
  *                      ① ⑨ 초등 탭 — 기존 시트(WINNERS_교재Unit목록/항목·초등커리큘럼/학습기록)를 읽어
  *                        태블릿 학습(?mode=elem) · 녹음 · 학부모 QR(?mode=audio) 을 붙인다
@@ -72,7 +81,7 @@
  */
 
 var EW = {
-  VERSION: '2026-12-18.v5.7',
+  VERSION: '2026-12-18.v5.8',
   SHEET_BOOK: '영어_교재데이터',
   SHEET_SCORE: '영어_채점기록',
   SHEET_RETEST: '영어_재출제',
@@ -103,6 +112,7 @@ var EW = {
   NAESIN_BANK: 'WINNERS_영어문항은행_v3',
   NAESIN_FOLDER: 'WINNERS_내신프린트',
   NAESIN_SEED_PROP: 'ew_naesin_seed_v1',
+  NAESIN_FIX_PROP: 'ew_naesin_fix_paren_v1',
   NAESIN_IMG_MAX_BYTES: 400000,
   NAESIN_IMG_MAX_TOTAL: 2500000,
   DEFAULT_PIN: '0000',
@@ -4391,6 +4401,51 @@ function ewNaesinClean_(s) {
   return ewNorm_(t);
 }
 
+/** 2026-12-18 (v5.8) — 정답 글자.
+    문항은행 정답에는 '(14)' 처럼 괄호 숫자가 있다. Google Sheets 는 이런 문자열을 숫자 -14 로 바꿔 저장한다.
+    · 이미 숫자(-14)로 바뀌어 버린 값은 원래 괄호 모양 '(14)' 로 되돌려 보여 준다. */
+function ewNaesinAnsText_(v) {
+  if (typeof v === 'number' && isFinite(v) && v < 0) return '(' + Math.abs(v) + ')';
+  var s = ewNorm_(v);
+  if (/^-\d+$/.test(s)) return '(' + s.slice(1) + ')';
+  return ewNaesinClean_(s);
+}
+
+/** 2026-12-18 (v5.8) — 문항 시트의 「정답」 열을 글자 형식('@')으로 둔다.
+    글자 형식이 아니면 setValues 가 '(14)' 를 -14 로 바꿔 버린다. */
+function ewNaesinAnswerColText_(sh, rd, startRow, count) {
+  if (!sh || !rd || !rd.idx) return;
+  var i = rd.idx.answer;
+  if (i === undefined || i < 0) return;
+  var from = startRow || 2;
+  var n = count || Math.max(sh.getMaxRows() - from + 1, 1);
+  try { sh.getRange(from, i + 1, n, 1).setNumberFormat('@'); } catch (e) { }
+}
+
+/** 2026-12-18 (v5.8) — 이미 시트에 숫자로 들어가 버린 정답(-14)을 '(14)' 로 되돌린다(배포 뒤 첫 호출 때 한 번). */
+function ewNaesinFixAnswers_() {
+  if (ewPropGet_(EW.NAESIN_FIX_PROP)) return 0;
+  var rd = ewRead_(EW.SHEET_NAESIN_Q, EW_HDR.naesinQ);
+  var iAns = rd.idx.answer;
+  if (iAns === undefined || iAns < 0) return 0;
+  /* 앞으로 다시 써도 바뀌지 않게 정답 열 전체를 글자 형식으로 */
+  ewNaesinAnswerColText_(rd.sh, rd);
+  var fixed = 0;
+  for (var i = 0; i < rd.rows.length; i++) {
+    var v = rd.rows[i][iAns];
+    if (typeof v === 'number' && isFinite(v) && v < 0) {
+      try {
+        var cell = rd.sh.getRange(i + 2, iAns + 1);
+        cell.setNumberFormat('@');
+        cell.setValue('(' + Math.abs(v) + ')');
+        fixed++;
+      } catch (e) { }
+    }
+  }
+  try { PropertiesService.getScriptProperties().setProperty(EW.NAESIN_FIX_PROP, '1'); } catch (e2) { }
+  return fixed;
+}
+
 /** 시트를 새로 만들지 않고 있는 것만 읽는다(문항은행처럼 남의 시트). */
 function ewNaesinPeekSheet_(name) {
   var sh = null;
@@ -4515,6 +4570,8 @@ function ewNaesinDoSeed_(rdExam) {
   var qarr = built.questions.map(function (o) { return ewArr_(qrd, o); });
   if (qarr.length) {
     var qs = qrd.sh, qstart = qs.getLastRow() + 1;
+    /* 2026-12-18 (v5.8) — 정답 '(14)' 같은 괄호 숫자가 -14 로 바뀌지 않게 정답 열을 글자 형식으로 둔 뒤 쓴다 */
+    ewNaesinAnswerColText_(qs, qrd, qstart, qarr.length);
     qs.getRange(qstart, 1, qarr.length, qrd.width).setValues(qarr);
   }
   try { PropertiesService.getScriptProperties().setProperty(EW.NAESIN_SEED_PROP, '1'); } catch (e) { }
@@ -4560,6 +4617,8 @@ function ewWbNaesinList(a) {
   ewAuth_(a);
   ewEnsure_();
   var seeded = ewNaesinEnsureSeeded_();
+  /* 2026-12-18 (v5.8) — 시트에 숫자로 들어가 버린 정답(-14)을 '(14)' 로 한 번 되돌린다(배포 뒤 첫 호출 때) */
+  try { ewNaesinFixAnswers_(); } catch (eFx) { }
   var rd = ewRead_(EW.SHEET_NAESIN, EW_HDR.naesin);
   var exams = [];
   for (var i = 0; i < rd.rows.length; i++) {
@@ -4571,6 +4630,7 @@ function ewWbNaesinList(a) {
 }
 
 function ewNaesinQuestions_(examId) {
+  try { ewNaesinFixAnswers_(); } catch (eFx) { }
   var rd = ewRead_(EW.SHEET_NAESIN_Q, EW_HDR.naesinQ);
   var out = [];
   for (var i = 0; i < rd.rows.length; i++) {
@@ -4579,7 +4639,7 @@ function ewNaesinQuestions_(examId) {
     out.push({
       no: parseInt(String(o.no).replace(/[^0-9]/g, ''), 10) || (out.length + 1),
       sectionId: ewNorm_(o.sectionId), srcNo: ewNorm_(o.srcNo), type: ewNorm_(o.type),
-      page: ewNorm_(o.page), answer: ewNaesinClean_(o.answer), text: ewNaesinClean_(o.text),
+      page: ewNorm_(o.page), answer: ewNaesinAnsText_(o.answer), text: ewNaesinClean_(o.text),
       imageFileId: ewNorm_(o.imageFileId), passageFileId: ewNorm_(o.passageFileId)
     });
   }
@@ -4883,6 +4943,10 @@ function ewNaesinRewrite_(name, hdr, keepFn) {
     while (a.length < width) a.push('');
     outRows.push(a);
   }
+  /* 2026-12-18 (v5.8) — 문항 시트를 다시 쓸 때도 정답 열을 글자 형식으로(괄호 숫자 '(14)' 가 -14 로 바뀌지 않게) */
+  if (rd.idx && rd.idx.answer !== undefined && rd.idx.answer >= 0) {
+    try { rd.sh.getRange(2, rd.idx.answer + 1, Math.max(outRows.length - 1, 1), 1).setNumberFormat('@'); } catch (eFmt) { }
+  }
   rd.sh.getRange(1, 1, outRows.length, width).setValues(outRows);
   return removed;
 }
@@ -5049,6 +5113,8 @@ function ewWbNaesinAddQuestions(a) {
     }
     var qsh = qrd.sh, start = qsh.getLastRow() + 1;
     var arr = newRows.map(function (o) { return ewArr_(qrd, o); });
+    /* 2026-12-18 (v5.8) — 올린 정답의 괄호 숫자 '(14)' 가 -14 로 바뀌지 않게 정답 열을 글자 형식으로 둔다 */
+    ewNaesinAnswerColText_(qsh, qrd, start, arr.length);
     qsh.getRange(start, 1, arr.length, qrd.width).setValues(arr);
 
     var eo2 = ewRow_(exRd, exRd.rows[idxExam - 2]);
