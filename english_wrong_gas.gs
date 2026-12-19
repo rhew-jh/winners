@@ -95,6 +95,14 @@
  *                        ewWbHwFinish 도 photoAi 에 unreadable 이 있으면 제출을 거부한다
  *                      ⑥ EW.VERSION 을 2026-12-18.v5.10 로 표시 — /exec?action=ewWbHealth 의 version 으로 확인
  *
+ * 2026-12-20 · v5.12 — 단어숙제 파일 올리기 개선(12-19 김연우 제출 누락 사고)
+ *                      ① ewWbHwFile 의 idx 40 제한(41번째부터 A01.webm 로 겹쳐 저장)을 499 까지 풀고
+ *                        파일 번호를 100 이상에서도 안전하게(01~99, 100, 101…) 만든다
+ *                      ② 같은 이름·같은 크기의 파일이 이미 있으면 새로 만들지 않고 그 파일을 돌려준다
+ *                        (응답이 늦어 다시 보낸 요청이 중복 파일을 만들지 않게)
+ *                      ③ ewWbHwFinish 가 파일 이름을 숫자 순으로 정렬한다(A100 이 A99 뒤에 온다)
+ *                      ④ EW.VERSION 을 2026-12-20.v5.12 로 표시 — /exec?action=ewWbHealth 의 version 으로 확인
+ *
  * 수학 오답함(WINNERS_수학오답함.gs 계열)과 같은 방식으로 맞춘다.
  *  · 화면은 google.script.run(정적 호스팅에서는 bridge.js)으로 아래 함수를 부른다.
  *  · bridge 는 {bridge:1, key, fn, args:[{...}]} 를 POST 하고, doPost 가
@@ -111,7 +119,7 @@
  */
 
 var EW = {
-  VERSION: '2026-12-18.v5.10',
+  VERSION: '2026-12-20.v5.12',
   SHEET_BOOK: '영어_교재데이터',
   SHEET_SCORE: '영어_채점기록',
   SHEET_RETEST: '영어_재출제',
@@ -3755,17 +3763,34 @@ function ewWbHwFile(a) {
   if (bytes.length > 12 * 1024 * 1024) throw ewErr_('파일이 너무 큽니다(12MB 초과).', 'TOO_BIG');
   var kind = ewNorm_(a.kind) === 'audio' ? 'audio' : 'photo';
   var idx = parseInt(a.idx, 10);
-  if (isNaN(idx) || idx < 0 || idx > 40) idx = 0;
+  /* v5.12 — 41개까지만 받던 제한을 풀었다(단어 90개까지 한 번에 올릴 수 있다) */
+  if (isNaN(idx) || idx < 0 || idx > 499) idx = 0;
   var folder = ewHwFolderSearch_(submitId);
   if (!folder) throw ewErr_('제출 폴더를 찾지 못했습니다 — 처음부터 다시 해 주세요.', 'NO_FOLDER');
-  var no = ('0' + (idx + 1)).slice(-2);
+  /* v5.12 — 100 이상에서도 번호가 겹치지 않게 두 자리부터 채운다(01~99, 100, 101…) */
+  var numNo = idx + 1;
+  var no = numNo < 10 ? '0' + numNo : String(numNo);
   var mime = ewNorm_(a.mime) || (kind === 'audio' ? 'audio/webm' : 'image/jpeg');
   var ext = mime.indexOf('png') >= 0 ? 'png' : (mime.indexOf('jpeg') >= 0 || mime.indexOf('jpg') >= 0 ? 'jpg'
           : (mime.indexOf('mp4') >= 0 ? 'm4a' : (mime.indexOf('ogg') >= 0 ? 'ogg' : (kind === 'audio' ? 'webm' : 'jpg'))));
   var name = (kind === 'audio' ? 'A' : 'P') + no + '.' + ext;
+  /* v5.12 — 응답이 늦어 다시 보낸 요청이면 이미 올라간 같은 파일을 그대로 돌려준다(중복 파일 방지) */
+  var prev = folder.getFilesByName(name);
+  while (prev.hasNext()) {
+    var pf = prev.next();
+    if (pf.getSize() === bytes.length) {
+      return ewOk_({ submitId: submitId, fileId: pf.getId(), name: name, bytes: bytes.length, kind: kind, idx: idx, reused: true });
+    }
+  }
   var blob = Utilities.newBlob(bytes, mime, name);
   var f = folder.createFile(blob);
   return ewOk_({ submitId: submitId, fileId: f.getId(), name: name, bytes: bytes.length, kind: kind, idx: idx });
+}
+
+/** v5.12 — 파일 이름의 숫자 부분(정렬용). A100 이 A99 뒤에 오도록 숫자로 비교한다 */
+function ewHwFileNo_(name) {
+  var m = String(name == null ? '' : name).match(/(\d+)/);
+  return m ? parseInt(m[1], 10) : 0;
 }
 
 /** submitId 로 제출 폴더 찾기 — 「<날짜>/<submitId>_<이름>」 (한 번 찾으면 30분 캐시) */
@@ -3828,7 +3853,14 @@ function ewWbHwFinish(a) {
       var n = f.getName() || '';
       list.push({ name: n, id: f.getId(), size: f.getSize(), mime: f.getMimeType() || '' });
     }
-    list.sort(function (x, y) { return String(x.name).localeCompare(String(y.name)); });
+    /* v5.12 — 글자순 정렬은 A100 이 A11 앞에 오는 문제가 있어 숫자 순으로 정렬한다 */
+    list.sort(function (x, y) {
+      var px = /^P/.test(x.name) ? 0 : 1, py = /^P/.test(y.name) ? 0 : 1;
+      if (px !== py) return px - py;
+      var nx = ewHwFileNo_(x.name), ny = ewHwFileNo_(y.name);
+      if (nx !== ny) return nx - ny;
+      return String(x.name).localeCompare(String(y.name));
+    });
     for (var i = 0; i < list.length; i++) {
       if (/^P/.test(list[i].name)) photos.push(list[i]);
       else audios.push(list[i]);

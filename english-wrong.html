@@ -40,7 +40,7 @@
 <title>WINNERS 영어 채점</title>
 <!-- 배포: 아래 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣고, 같은 폴더에 bridge.js 를 두면 된다.
      GAS 화면으로 직접 열면 google.script.run 이 있어 이 설정은 쓰이지 않는다. -->
-<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-18.v5.11",imgBase:""};
+<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-20.v5.12",imgBase:""};
 /* 배포할 때 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣는다. bridge.js 가 이 값을 읽는다.
    imgBase 는 답지 그림 경로의 앞부분(예: Drive 폴더를 웹에 공개한 주소). 비우면 교재데이터에 적힌 경로를 그대로 쓴다. */
 window.WINNERS_BRIDGE={mode:"gas",exec:(window.ENGLISH_WRONG_CONFIG.exec||"")};</script>
@@ -621,6 +621,10 @@ body.ew-hwbody{background:#eef4fb}
    · 2026-12-18 v5.11 — 학생 화면(?mode=student · wordhw · paper · elem · audio) 하단 상태줄(#ewSay) 버그 수정:
      6초 넘게 걸리는 srv() 호출 뒤 지연 타이머·setSay() 가 교사용 문구(「선생님 핀으로 들어와 주세요.」)를 다시 노출하던 문제.
      비교사 모드에서는 srv() 지연 안내와 setSay() 를 건너뛰어 #ewSay 숨김을 그대로 유지한다(GAS 변경 없음).
+   · 2026-12-20 v5.12 — 단어숙제 파일 올리기 속도·안정 (12-19 김연우 제출 누락 사고):
+     사진·녹음(사진 3 + 녹음 60)을 1개씩 순서대로 보내 4분 40초 걸려 끊기던 것을
+     동시 4개까지 병렬 전송 + 파일별 실패 시 자동 재시도(최대 2회)로 바꿨다.
+     서버(GAS v5.12)의 idx 40 제한 해제·파일 번호 100 이상 포맷·중복 파일 재사용과 함께 배포한다.
    ══════════════════════════════════════════════════════════════════════ */
 (function (global) {
   'use strict';
@@ -7213,6 +7217,21 @@ body.ew-hwbody{background:#eef4fb}
     return { ok: best >= 0.72, score: Math.round(best * 100) / 100, heard: bestTxt };
   }
 
+  /* v5.12 — 단어숙제 파일 올리기: 동시 limit 개까지만 병렬로 올리고, 한 파일이 실패하면 다시 보낸다.
+     12-19 김연우(사진 3 + 녹음 60)가 1개씩 순차 전송으로 4분 40초가 걸려 마무리(ewWbHwFinish) 전에
+     끊긴 것을 고쳤다. 첫 오류가 나면 새 파일은 시작하지 않고, 이미 보낸 요청만 마무리한 뒤 오류를 돌려준다. */
+  function hwUploadJobs(jobs, limit, runOne) {
+    var next = 0, firstErr = null;
+    function worker() {
+      if (firstErr || next >= jobs.length) return Promise.resolve();
+      var job = jobs[next++];
+      return runOne(job).then(worker, function (e) { if (!firstErr) firstErr = e; });
+    }
+    var n = Math.min(limit || 4, jobs.length), ws = [];
+    for (var w = 0; w < n; w++) ws.push(worker());
+    return Promise.all(ws).then(function () { if (firstErr) throw firstErr; });
+  }
+
   /* ── 제출 ─────────────────────────────────────────────────── */
   function hwSubmit(btnEl) {
     if (HW.busy) return;
@@ -7244,22 +7263,34 @@ body.ew-hwbody{background:#eef4fb}
       photos: HW.photos.length, audios: recs.length
     }).then(function (r) {
       HW.submitId = r.submitId;
-      var chain = Promise.resolve();
-      HW.photos.forEach(function (p, i) {
-        chain = chain.then(function () {
-          say('사진 올리는 중… ' + (i + 1) + ' / ' + HW.photos.length);
+      /* v5.12 — 1개씩 순차 전송(chain) → 동시 4개 병렬 + 파일별 자동 재시도(최대 2회) */
+      var jobs = HW.photos.map(function (p, i) {
+        return { label: '사진', no: i + 1, send: function () {
           return srv('ewWbHwFile', { submitId: HW.submitId, kind: 'photo', idx: i, mime: 'image/jpeg', b64: p.b64, name: p.name });
-        });
+        } };
       });
       recs.forEach(function (rc, i) {
-        chain = chain.then(function () {
-          say('녹음 올리는 중… ' + (i + 1) + ' / ' + recs.length);
+        jobs.push({ label: '녹음', no: i + 1, send: function () {
           return hwBlobB64(rc.rec.blob).then(function (b64) {
             return srv('ewWbHwFile', { submitId: HW.submitId, kind: 'audio', idx: i, mime: rc.rec.mime || 'audio/webm', b64: b64, word: rc.word });
           });
-        });
+        } });
       });
-      return chain;
+      var upDone = 0;
+      say('사진·녹음 올리는 중… 0 / ' + jobs.length);
+      return hwUploadJobs(jobs, 4, function (job) {
+        function tryOnce(attempt) {
+          return job.send().then(function () {
+            upDone++;
+            say('사진·녹음 올리는 중… ' + upDone + ' / ' + jobs.length);
+          }, function (e) {
+            if (attempt >= 2) throw e;
+            say(job.label + ' ' + job.no + '번 다시 올리는 중… (' + (attempt + 1) + '/2)');
+            return new Promise(function (res) { setTimeout(res, 800 + 1200 * attempt); }).then(function () { return tryOnce(attempt + 1); });
+          });
+        }
+        return tryOnce(0);
+      });
     }).then(function () {
       say('숙제를 마무리하는 중…');
       var photoAi = HW.photos.map(function (p) {
