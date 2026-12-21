@@ -122,6 +122,20 @@
  *                        · 그래도 503 이면 상위 모델(사진 판독)은 이번 요청만 flash-lite 로 폴백(다운 기록 안 함)
  *                      ⑥ EW.VERSION 을 2026-12-21.v5.13 로 표시 — /exec?action=ewWbHealth 의 version 으로 확인
  *
+ * 2026-12-22 · v5.14 — 단어숙제 첫 실사용(HW-20261222-GHKD, 김연우 90단어)에서 발견된 두 문제 패치
+ *                      (발음 과부하 44개 비어 있음 · 공책 사진 AI 판정 4장 모두 비어 있음)
+ *                      ① ewModelCall_ 폴백을 실제로 타게 고침 — 예외(UrlFetchApp 60초 한도·네트워크)·429·5xx·빈 응답·
+ *                        JSON 없음에도 flash-lite 로 폴백한다(v5.13 은 예외가 나면 폴백 없이 끝났고 429·빈 응답도 안 탔다).
+ *                        상위 모델 실패는 잠시 기억해(발음 30분 · 사진 1시간) 다음부터는 바로 flash-lite 로 간다
+ *                      ② ewGeminiPost_ — 429(요청 한도)는 서버에서 재시도하지 않는다(503 만 지터 두고 2회).
+ *                        429 본문의 retryDelay 초를 retryAfterSec 으로 돌려준다 — 화면 대기열이 쉬었다 다시 보낸다
+ *                      ③ ewWbHwPhotoCheck / ewWbHwPronCheck — 판정 실패(ok:null) 응답에 rejected:false · rateLimited · retryAfterSec 을 싣는다.
+ *                        사진은 JSON 이 없거나 형식이 깨진 200 응답을 거절로 돌리지 않고 '판정 못 함'(다시 시도)으로 돌려준다
+ *                      ④ EW.PHOTO_MODEL_DOWN_TTL_MS 신설(1시간) — gemini-flash-latest 호출이 56~80초로 길어 UrlFetchApp 60초 한도에
+ *                        걸리기 쉽다(무료 등급 20 RPD · 5 RPM). 실패를 기억해 그동안은 flash-lite 로 바로 받는다
+ *                      ⑤ 발음 엄격화(guessExact && clean · ewPronEdge_ · first/vowels/coda · sim<0.7)와 사진 거절 기준은 그대로 둔다
+ *                      ⑥ EW.VERSION 을 2026-12-22.v5.14 로 표시 — /exec?action=ewWbHealth 의 version 으로 확인
+ *
  * 수학 오답함(WINNERS_수학오답함.gs 계열)과 같은 방식으로 맞춘다.
  *  · 화면은 google.script.run(정적 호스팅에서는 bridge.js)으로 아래 함수를 부른다.
  *  · bridge 는 {bridge:1, key, fn, args:[{...}]} 를 POST 하고, doPost 가
@@ -138,7 +152,7 @@
  */
 
 var EW = {
-  VERSION: '2026-12-21.v5.13',
+  VERSION: '2026-12-22.v5.14',
   SHEET_BOOK: '영어_교재데이터',
   SHEET_SCORE: '영어_채점기록',
   SHEET_RETEST: '영어_재출제',
@@ -219,6 +233,8 @@ var EW = {
   PHOTO_MODEL_DOWN_PROP: 'EW_PHOTO_MODEL_DOWN',
   /* v5.13 — 상위 모델이 404/403 으로 잠시 내려갔을 때만 이 시간 동안 flash-lite 를 쓰고, 지나면 다시 시도한다 */
   PRON_MODEL_DOWN_TTL_MS: 30 * 60 * 1000,
+  /* v5.14 — 공책 사진 상위 모델(gemini-flash-latest)이 실패(타임아웃·5xx·429·빈 응답)하면 1시간은 바로 flash-lite 로 간다 */
+  PHOTO_MODEL_DOWN_TTL_MS: 60 * 60 * 1000,
   /* v5.3 — 발음 판정 규칙 표시(blind 2단계). 응답의 rule·stage 값으로 배포본을 확인할 수 있다. */
   PRON_RULE: 'blind-v2',
   GEMINI_ENDPOINT: 'https://generativelanguage.googleapis.com/v1beta/models/',
@@ -4194,9 +4210,12 @@ function ewGeminiGen_(withThinking) {
   return g;
 }
 
-/** fetch 1회 + 일시 오류(503·429) 자동 재시도 2회(0.8초 → 1.8초) → {code, raw}
- *  v5.13 — 90단어 중 13개꼴로 ok:null 이 나던 429·503 과부하를 줄이려 재시도를 2회로 늘렸다. */
-function ewGeminiPost_(url, key, parts, gen) {
+/** fetch 1회 + 일시 과부하(503) 자동 재시도 2회(약 0.8~1.2초 → 1.8~2.6초, 지터) → {code, raw}
+ *  v5.14 — 429(요청 한도)는 여기서 재시도하지 않는다(retry429:false 가 아닌 호출만 1회).
+ *  12-22 김연우 90단어 제출에서 429 가 난 순간 같은 요청을 3번씩 다시 보내 한도 회복을 막고
+ *  빈 결과(ok:null)를 쌓았다 — 이제 호출 쪽(화면 대기열)이 쉬었다 다시 보낸다. */
+function ewGeminiPost_(url, key, parts, gen, opt) {
+  var o = opt || {};
   var payload = JSON.stringify({ contents: [{ role: 'user', parts: parts }], generationConfig: gen });
   function once() {
     return UrlFetchApp.fetch(url, {
@@ -4207,12 +4226,17 @@ function ewGeminiPost_(url, key, parts, gen) {
       muteHttpExceptions: true
     });
   }
-  var waits = [800, 1800];
+  var waits = [800 + Math.floor(Math.random() * 400), 1800 + Math.floor(Math.random() * 800)];
   var res = once();
   var code = res.getResponseCode();
-  for (var t = 0; t < waits.length && (code === 503 || code === 429); t++) {
-    /* 과부하·한도 순간 초과는 잠깐 뒤 같은 요청으로 대개 풀린다 */
+  for (var t = 0; t < waits.length && code === 503; t++) {
+    /* 과부하 순간 초과는 잠깐 뒤 같은 요청으로 대개 풀린다(호출마다 지터를 섞어 동시에 몰리지 않게) */
     Utilities.sleep(waits[t]);
+    res = once();
+    code = res.getResponseCode();
+  }
+  if (code === 429 && o.retry429 !== false) {
+    Utilities.sleep(waits[1]);
     res = once();
     code = res.getResponseCode();
   }
@@ -4316,9 +4340,30 @@ function ewWbHwPhotoCheck(a) {
   /* v5.13.1 — 공책 사진 판독도 최신 full flash(ewPhotoModel_() → gemini-flash-latest = gemini-3.8-flash)로 본다 */
   var r = ewModelCall_([{ text: prompt }, { inline_data: { mime_type: mime, data: b64 } }], ewPhotoModel_(), 2048, ewPhotoModelDown_, EW.PHOTO_MODEL_DOWN_PROP);
   if (!r.ok) {
-    return ewOk_({ available: true, ai: { ok: null, found: [], reason: '' }, message: r.error || 'AI 확인을 하지 못했습니다.' });
+    /* v5.14 — 판정 실패는 거절이 아니다. 화면이 쉬었다 다시 보낸다(rateLimited 면 더 오래 — retryAfterSec) */
+    return ewOk_({ available: true, rejected: false, saved: false, rateLimited: r.rateLimited === true,
+                   retryAfterSec: r.retryAfterSec || 0,
+                   ai: { ok: null, unreadable: false, found: [], problems: [], reason: '' },
+                   message: r.error || 'AI 확인을 하지 못했습니다.', version: EW.VERSION });
   }
-  var jj = r.json || {};
+  var jj = r.json;
+  if (!jj || typeof jj !== 'object' || (!('ok' in jj) && !('unreadable' in jj))) {
+    /* 형식이 깨진 응답 — flash-lite 로 한 번 더 받아 보고, 그래도 안 되면 거절이 아니라 '판정 못 함'(화면이 다시 시도) */
+    if (r.model !== EW.PRON_MODEL_FALLBACK) {
+      var rFb = ewModelCall_([{ text: prompt }, { inline_data: { mime_type: mime, data: b64 } }], EW.PRON_MODEL_FALLBACK, 2048, null, '');
+      if (rFb.ok && rFb.json && typeof rFb.json === 'object' && (('ok' in rFb.json) || ('unreadable' in rFb.json))) { r = rFb; jj = rFb.json; }
+      if (!rFb.ok && rFb.rateLimited === true) {
+        return ewOk_({ available: true, rejected: false, saved: false, rateLimited: true, retryAfterSec: rFb.retryAfterSec || 0,
+                       ai: { ok: null, unreadable: false, found: [], problems: [], reason: '' },
+                       message: rFb.error || 'AI 확인을 하지 못했습니다.', version: EW.VERSION });
+      }
+    }
+    if (!jj || typeof jj !== 'object' || (!('ok' in jj) && !('unreadable' in jj))) {
+      return ewOk_({ available: true, rejected: false, saved: false,
+                     ai: { ok: null, unreadable: false, found: [], problems: [], reason: '' },
+                     message: 'AI 응답을 읽지 못했습니다. 다시 시도해 주세요.', version: EW.VERSION });
+    }
+  }
   var okV = ewTriBool_(jj.ok);
   var unread = ewTriBool_(jj.unreadable) === true;
   var found = [];
@@ -4405,7 +4450,8 @@ function ewPhotoModel_() {
   return ewPropGet_(EW.PHOTO_MODEL_PROP) || EW.PHOTO_MODEL_DEFAULT;
 }
 function ewPhotoModelDown_() {
-  try { PropertiesService.getScriptProperties().setProperty(EW.PHOTO_MODEL_DOWN_PROP, String(Date.now() + EW.PRON_MODEL_DOWN_TTL_MS)); } catch (e) { }
+  /* v5.14 — 사진 상위 모델 실패는 1시간 기억한다(발음보다 길게 — 타임아웃 한 번이 60초를 잡아먹는다) */
+  try { PropertiesService.getScriptProperties().setProperty(EW.PHOTO_MODEL_DOWN_PROP, String(Date.now() + EW.PHOTO_MODEL_DOWN_TTL_MS)); } catch (e) { }
 }
 
 /** 모델별 generationConfig — 2.5 계열은 thinkingBudget, 별칭(lite 등)은 thinkingLevel.
@@ -4420,57 +4466,83 @@ function ewPronGen_(model, maxOut, noThinking) {
   return g;
 }
 
-/** 모델을 지정해 Gemini 호출 — 404/403 flash-lite 폴백(잠시 기억) + thinking 거부(400) 1회 폴백.
- *  돌려주는 모양: {ok, json, text, model} 또는 {ok:false, error, status?, skipped?}.
+/** 모델을 지정해 Gemini 호출 — 실패하면 flash-lite 폴백 + thinking 거부(400) 1회 폴백.
+ *  돌려주는 모양: {ok, json, text, model} 또는 {ok:false, error, status?, rateLimited?, retryAfterSec?, skipped?}.
  *  onDown: 폴백할 때 기억할 함수(발음 ewPronModelDown_ · 사진 ewPhotoModelDown_), downProp: 성공하면 지울 속성.
- *  v5.13 — 발음 판정(ewPronCall_)과 공책 사진 확인(ewWbHwPhotoCheck)이 같이 쓴다. */
+ *  v5.13 — 발음 판정(ewPronCall_)과 공책 사진 확인(ewWbHwPhotoCheck)이 같이 쓴다.
+ *  v5.14 — 폴백이 실제로 타게 고쳤다:
+ *   · UrlFetchApp 예외(60초 한도·네트워크)가 나도 폴백한다(v5.13 은 try 바깥으로 빠져 폴백 없이 끝났다)
+ *   · 404/403 뿐 아니라 429·5xx·빈 응답·JSON 없음에도 폴백한다(429 는 상위 모델 한도 소진 — 무료 3.8 flash 는 20 RPD)
+ *   · 상위 모델이 이번 요청에서 실패하면 onDown 으로 잠시 기억해 다음부터는 바로 flash-lite 로 간다
+ *   · 429 는 서버에서 재시도하지 않고 rateLimited·retryAfterSec 을 돌려줘 화면이 쉬었다 다시 보내게 한다 */
 function ewModelCall_(parts, model, maxOut, onDown, downProp) {
   var key = ewGeminiKey_();
   if (!key) return { ok: false, skipped: true, error: 'AI 판정이 설정되지 않았습니다.' };
-  var startModel = model || EW.GEMINI_MODEL;
-  var mdl = startModel;
-  function run(m, g) {
+  var fb = EW.PRON_MODEL_FALLBACK;
+  var mdl = model || EW.GEMINI_MODEL;
+
+  function call(m, noThink) {
     var url = EW.GEMINI_ENDPOINT + m + ':generateContent';
-    var r = ewGeminiPost_(url, key, parts, g);
-    return { model: m, code: r.code, raw: r.raw };
+    try {
+      var r = ewGeminiPost_(url, key, parts, ewPronGen_(m, maxOut, noThink), { retry429: false });
+      return { model: m, code: r.code, raw: r.raw, out: '' };
+    } catch (e) {
+      return { model: m, code: -1, raw: '', out: '' };
+    }
   }
-  try {
-    var r = run(mdl, ewPronGen_(mdl, maxOut));
-    /* 이 키로 그 모델을 못 쓰는 경우(404 NOT_FOUND · 403) → flash-lite 로 폴백하고 잠시 기억한다 */
-    if ((r.code === 404 || r.code === 403) && mdl !== EW.PRON_MODEL_FALLBACK) {
-      if (onDown) onDown();
-      mdl = EW.PRON_MODEL_FALLBACK;
-      r = run(mdl, ewPronGen_(mdl, maxOut));
-    } else if (r.code === 503 && mdl !== EW.PRON_MODEL_FALLBACK) {
-      /* v5.13.2 — 상위 full flash 가 순간 과부하(503, 재시도 2회 소진)면 이번 요청만 flash-lite 로 받는다(다운 기록은 안 함) */
-      mdl = EW.PRON_MODEL_FALLBACK;
-      r = run(mdl, ewPronGen_(mdl, maxOut));
-    }
-    /* thinking 설정을 모델이 거부(400) → thinking 없이 1회 */
-    if (r.code === 400) r = run(mdl, ewPronGen_(mdl, maxOut, true));
-    if (r.code < 200 || r.code >= 300) {
-      return { ok: false, status: r.code, model: r.model,
-               error: r.code === 429 ? 'AI 요청이 잠시 많아요. 조금 뒤 다시 해 주세요.' : ('AI 응답 오류(' + r.code + ')') };
-    }
-    /* 상위 모델로 성공하면 잠시-다운 기록을 지운다(폴백으로 성공한 경우는 기한을 지킨다) */
-    if (downProp && r.model !== EW.PRON_MODEL_FALLBACK) {
-      try { if (ewPropGet_(downProp)) PropertiesService.getScriptProperties().deleteProperty(downProp); } catch (eClr) { }
-    }
+  function extract(r) {
+    r.out = '';
+    if (r.code < 200 || r.code >= 300) return r;
     var j = null;
-    try { j = JSON.parse(r.raw); } catch (e) { return { ok: false, error: 'AI 응답을 읽지 못했습니다.', model: r.model }; }
+    try { j = JSON.parse(r.raw); } catch (eJ) { return r; }
     var cand = (j && j.candidates && j.candidates[0]) || null;
-    var out = '';
     if (cand && cand.content && cand.content.parts) {
       for (var i = 0; i < cand.content.parts.length; i++) {
         var pt = cand.content.parts[i];
-        if (pt && !pt.thought && typeof pt.text === 'string') out += pt.text;
+        if (pt && !pt.thought && typeof pt.text === 'string') r.out += pt.text;
       }
     }
-    if (!out) return { ok: false, error: 'AI가 답을 비워 보냈습니다.', model: r.model };
-    return { ok: true, text: out, json: ewGeminiParse_(out), model: r.model };
-  } catch (e) {
-    return { ok: false, error: 'AI 연결에 실패했습니다.' };
+    return r;
   }
+  function unusable(r) {
+    if (r.code === -1) return true;                                   /* 예외 — 타임아웃·네트워크 */
+    if (r.code === 404 || r.code === 403) return true;               /* 이 키로 모델을 못 씀 */
+    if (r.code === 429 || r.code === 408 || r.code >= 500) return true;
+    if (r.code === 200) {
+      if (!r.out) return true;                                        /* 빈 응답 */
+      var pj = ewGeminiParse_(r.out);
+      if (!pj || typeof pj !== 'object') return true;                 /* JSON 으로 읽을 수 없는 응답 */
+    }
+    return false;
+  }
+  function retrySec(raw) {
+    var m = /"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/.exec(String(raw || ''));
+    return m ? Math.max(1, Math.ceil(parseFloat(m[1]))) : 0;
+  }
+
+  var r = extract(call(mdl, false));
+  /* thinking 설정을 모델이 거부(400) → thinking 없이 1회 */
+  if (r.code === 400) r = extract(call(mdl, true));
+  if (unusable(r)) {
+    /* 상위 모델이 실패하면 이번 요청은 flash-lite 로 받고, 상위 모델의 실패를 잠시 기억한다 */
+    if (onDown) onDown();
+    if (mdl !== fb) {
+      var r2 = extract(call(fb, false));
+      if (r2.code === 400) r2 = extract(call(fb, true));
+      r = r2;   /* flash-lite 쪽 결과를 그대로 쓴다 — 성공이면 답, 실패면 그 오류(429 면 rateLimited) */
+    }
+  }
+  if (r.code < 200 || r.code >= 300) {
+    return { ok: false, status: r.code, model: r.model, rateLimited: r.code === 429, retryAfterSec: r.code === 429 ? retrySec(r.raw) : 0,
+             error: r.code === 429 ? 'AI 요청이 잠시 많아요. 조금 뒤 다시 해 주세요.'
+               : (r.code === -1 ? 'AI 연결에 실패했습니다.' : ('AI 응답 오류(' + r.code + ')')) };
+  }
+  if (!r.out) return { ok: false, error: 'AI가 답을 비워 보냈습니다.', model: r.model };
+  /* 상위 모델로 성공하면 잠시-다운 기록을 지운다(폴백으로 성공한 경우는 기한을 지킨다) */
+  if (downProp && r.model !== fb) {
+    try { if (ewPropGet_(downProp)) PropertiesService.getScriptProperties().deleteProperty(downProp); } catch (eClr) { }
+  }
+  return { ok: true, text: r.out, json: ewGeminiParse_(r.out), model: r.model };
 }
 
 /** 발음 판정 전용 Gemini 호출 — 모델 상향 + 404/403 flash-lite 폴백 + thinking 거부(400) 1회 폴백. */
@@ -4689,7 +4761,9 @@ function ewWbHwPronCheck(a) {
     + '{"phon": "들린 소리(음가 표기)", "guess": "들린 영어 단어(모르면 빈 문자열)", "clean": true 또는 false, "reason": "한국어로 짧게(40자 이내)"}';
   var r1 = ewPronCall_([{ text: p1 }, audio]);
   if (!r1.ok) {
-    return ewOk_({ available: true, rule: EW.PRON_RULE, stage: 'blind',
+    /* v5.14 — 429(요청 한도)면 rateLimited·retryAfterSec 을 실어 보내 화면이 쉬었다 다시 보내게 한다 */
+    return ewOk_({ available: true, rule: EW.PRON_RULE, stage: 'blind', rateLimited: r1.rateLimited === true,
+                   retryAfterSec: r1.retryAfterSec || 0,
                    ai: { ok: null, heard: '', phon: '', guess: '', reason: '', sim: -1, flipped: false },
                    message: r1.error || 'AI 발음을 확인하지 못했습니다.' });
   }
@@ -4749,7 +4823,8 @@ function ewWbHwPronCheck(a) {
     var r2 = ewPronCall_([{ text: p2 }, audio]);
     stage = 'judge';
     if (!r2.ok) {
-      return ewOk_({ available: true, rule: EW.PRON_RULE, stage: 'judge',
+      return ewOk_({ available: true, rule: EW.PRON_RULE, stage: 'judge', rateLimited: r2.rateLimited === true,
+                     retryAfterSec: r2.retryAfterSec || 0,
                      ai: { ok: null, heard: heard, phon: phon, guess: guess, reason: r2.error || '', sim: sim, flipped: false },
                      message: r2.error || 'AI 발음을 확인하지 못했습니다.' });
     }

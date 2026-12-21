@@ -40,11 +40,13 @@
 <title>WINNERS 영어 채점</title>
 <!-- 배포: 아래 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣고, 같은 폴더에 bridge.js 를 두면 된다.
      GAS 화면으로 직접 열면 google.script.run 이 있어 이 설정은 쓰이지 않는다. -->
-<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-21.v5.13",imgBase:""};
+<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-22.v5.14",imgBase:""};
 /* 배포할 때 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣는다. bridge.js 가 이 값을 읽는다.
-   imgBase 는 답지 그림 경로의 앞부분(예: Drive 폴더를 웹에 공개한 주소). 비우면 교재데이터에 적힌 경로를 그대로 쓴다. */
-window.WINNERS_BRIDGE={mode:"gas",exec:(window.ENGLISH_WRONG_CONFIG.exec||"")};</script>
-<script src="bridge.js?v=9"></script>
+   imgBase 는 답지 그림 경로의 앞부분(예: Drive 폴더를 웹에 공개한 주소). 비우면 교재데이터에 적힌 경로를 그대로 쓴다.
+   v5.14 — timeout 150초: 공책 사진 판독(gemini-flash-latest → 실패 시 flash-lite 폴백)은 한 번에 60초 넘게 걸릴 수 있다.
+   기본 60초에서 끊으면 브리지가 같은 요청을 한 번 더 보내 Gemini 호출이 두 배가 된다. */
+window.WINNERS_BRIDGE={mode:"gas",exec:(window.ENGLISH_WRONG_CONFIG.exec||""),timeout:150000};</script>
+<script src="bridge.js?v=10"></script>
 <script src="qrcode.min.js?v=1"></script>
 <style>
 :root{
@@ -629,6 +631,13 @@ body.ew-hwbody{background:#eef4fb}
      ① 사진이 거절되면(글씨 불량) 다시 찍기 안내에 AI 사유(ai.reason — 다시 써야 할 단어·이유)를
         함께 보여 준다(hwRejectText · .hw-reject-msg white-space:pre-line).
      ② 서버 ewWbHwPhotoCheck 가 불량 단어 2개 이상(또는 20% 이상)을 거절하고 reason 을 돌려준다.
+   · 2026-12-22 v5.14 — 발음 과부하 · 사진 판정 누락 패치(GAS v5.14와 함께 배포):
+     ① 발음 확인 대기열(HWP): 한 번에 하나씩 간격 두고 보낸다. 429/503/실패는 버리지 않고
+        대기열에 되돌려 쉬었다 다시 보낸다(429 는 retryAfterSec · 지수 백오프, 간격을 늘려 한도 아래로).
+     ② 사진 확인 대기열(HWPH): 한 장씩 보내고 실패하면 두 번까지 다시 보낸다. Day 칩을 여러 번
+        눌러도 0.7초 기다렸다 한 번만 확인한다.
+     ③ 숙제 제출 때 확인 중인 발음·사진이 남아 있으면 끝날 때까지(최대 5분) 기다렸다가 ewWbHwFinish.
+     ④ 브리지 timeout 150초 + bridge.js 재시도 금지 목록에 단어숙제 함수 추가(bridge.js?v=10).
    ══════════════════════════════════════════════════════════════════════ */
 (function (global) {
   'use strict';
@@ -5899,6 +5908,22 @@ body.ew-hwbody{background:#eef4fb}
   var HWE = {};
   var HWR = { stream: null, mr: null, sess: null, cur: '', srOK: true, asking: false, timer: null, seq: 0 };
 
+  /* ══════════════════════════════════════════════════════════════════
+     v5.14 — AI 확인 대기열(발음 · 공책 사진)
+     12-22 김연우 90단어 제출(HW-20261222-GHKD): 단어를 연달아 녹음하면 녹음마다 곧바로 Gemini 호출이
+     나가 한꺼번에 몰렸다 → flash-lite 무료 한도(15 RPM)에 걸려 44개가 "AI 요청이 잠시 많아요" 로 비었다.
+     · 발음 확인은 한 번에 하나씩, 앞 호출이 끝나고 잠깐(간격) 기다렸다 보낸다.
+     · 429(한도)가 오면 버리지 않고 대기열에 되돌려 쉬었다 다시 보낸다(간격도 조금씩 늘림).
+     · 사진 확인도 한 장씩 보내고 실패하면 두 번까지 다시 보낸다.
+     · 숙제 제출 때 아직 확인 중인 것이 남아 있으면 끝날 때까지 기다렸다가(최대 5분) 마무리한다.
+     ══════════════════════════════════════════════════════════════════ */
+  var HWP = { q: [], active: 0, maxActive: 1, nextAt: 0, gapMs: 400, coolUntil: 0, fails: 0, timer: null };
+  var HW_GAP_MIN = 400, HW_GAP_MAX = 4000;
+  var HW_PRON_TRIES = 6;      /* 단어 하나에 첫 시도 + 다시 5번 */
+  var HWPH = { q: [], active: 0, maxActive: 1, timer: null };
+  var HW_PHOTO_TRIES = 3;     /* 사진 한 장에 첫 시도 + 다시 2번 */
+  var HW_PHOTO_ALL_T = null;
+
   function hwQ(name) {
     try {
       var m = new RegExp('[?&]' + name + '=([^&]*)').exec(String((global.location && global.location.search) || ''));
@@ -6143,6 +6168,7 @@ body.ew-hwbody{background:#eef4fb}
         }
       }
       HW.photos = []; HW.recs = {}; HW.words = []; HW.wmap = {};
+      hwPronReset(); HWPH.q = [];
       HW.rejectMsg = '';
       HW.confirmPartial = false;
       hwPaintForm();
@@ -6293,6 +6319,7 @@ body.ew-hwbody{background:#eef4fb}
     bOut.setAttribute('data-k', 'hw-out');
     bOut.onclick = function () {
       HW.student = null; HW.code = ''; HW.photos = []; HW.recs = {}; HW.words = []; HW.daySel = {};
+      hwPronReset(); HWPH.q = [];
       HW.assign = null; HW.rejectMsg = ''; HW.hwRows = []; HW.hwPending = 0; HW.hwLoaded = false;
       hwRecStopAll();
       if (HW.inStudent) {   /* v5.9 — ?mode=student 안에서 연 단어숙제는 활동 선택으로 돌아간다 */
@@ -6450,12 +6477,18 @@ body.ew-hwbody{background:#eef4fb}
   }
 
   function hwResetPhotoAi() {
-    (HW.photos || []).forEach(function (p) { delete p.ai; p.aiPending = false; p.aiKey = ''; p.aiAvailable = false; p.aiNote = ''; });
+    (HW.photos || []).forEach(function (p) { delete p.ai; p.aiPending = false; p.aiKey = ''; p.aiAvailable = false; p.aiNote = ''; p.aiTry = 0; });
+    HWPH.q = [];
     if (HWE.photos) hwPaintPhotos();
   }
 
+  /* v5.14 — Day 칩을 여러 번 누를 때마다 사진 확인을 새로 보내지 않게 0.7초 기다렸다 한 번만 보낸다 */
   function hwPhotoAiAll() {
-    (HW.photos || []).forEach(function (p) { if (!p.aiPending) hwPhotoAi(p); });
+    if (HW_PHOTO_ALL_T) { clearTimeout(HW_PHOTO_ALL_T); HW_PHOTO_ALL_T = null; }
+    HW_PHOTO_ALL_T = setTimeout(function () {
+      HW_PHOTO_ALL_T = null;
+      (HW.photos || []).forEach(function (p) { hwPhotoAi(p); });
+    }, 700);
   }
 
   /* v5.13 — 거절 안내에 AI 가 준 구체적 사유(다시 써야 할 단어·이유)를 함께 보여 준다.
@@ -6472,42 +6505,102 @@ body.ew-hwbody{background:#eef4fb}
   }
 
   /* 공책 사진 범위 확인 — 고른 Day 의 단어 목록과 사진이 맞는지 Gemini(서버 경유)로 본다.
-     키가 없거나 서버가 못 하면 available:false 로 오고 기존 화질 검사만 남는다. */
+     키가 없거나 서버가 못 하면 available:false 로 오고 기존 화질 검사만 남는다.
+     v5.14 — 한 장씩 차례로 보내고(hwPhotoPump), 판정을 못 받은 사진은 버리지 않고 두 번까지 다시 보낸다.
+     서버가 요청 한도(rateLimited)를 알려 주면 그만큼 더 쉬었다 보낸다. */
   function hwPhotoAi(p) {
-    if (!p || p.aiPending) return;
+    if (!p) return;
     var key = hwPhotoAiKey();
     if (!key || !HW.student || !HW.words.length) { hwPhotoMsg(); return; }
+    if (p.aiPending && p.aiKey === key) return;
     if (p.aiKey === key && p.ai !== undefined && p.ai !== null) return;
     p.aiKey = key;
     p.aiPending = true;
     p.ai = null;
     p.aiAvailable = false;
     p.aiNote = '';
+    p.aiTry = 0;
     hwPaintPhotos();
-    srv('ewWbHwPhotoCheck', {
+    hwPhotoEnqueue(p, key);
+  }
+
+  function hwPhotoEnqueue(p, key) {
+    HWPH.q = HWPH.q.filter(function (j) { return j.p !== p; });
+    HWPH.q.push({ p: p, key: key });
+    hwPhotoPump();
+  }
+
+  function hwPhotoPump() {
+    while (HWPH.active < HWPH.maxActive && HWPH.q.length) {
+      var job = HWPH.q.shift();
+      var p = job.p;
+      if (HW.photos.indexOf(p) < 0 || p.aiKey !== job.key) continue;   /* 그사이 지워졌거나 Day 가 바뀜 */
+      HWPH.active++;
+      (function (jb) {
+        hwPhotoRun(jb).then(function () { HWPH.active--; hwPhotoPump(); });
+      })(job);
+    }
+  }
+
+  function hwPhotoRun(job) {
+    var p = job.p, key = job.key;
+    function stale() { return HW.photos.indexOf(p) < 0 || p.aiKey !== key; }
+    return srv('ewWbHwPhotoCheck', {
       studentId: HW.student.id, code: HW.code, vocabId: HW.vocabId, days: hwSelDays(),
       mime: 'image/jpeg', b64: p.b64
     }).then(function (r) {
-      if (p.aiKey !== key) return;
-      p.aiPending = false;
+      if (stale()) return;
       /* v5.10 — 글씨가 흐리거나 날려 판독이 어려우면 그 사진을 버리고 다시 찍기 안내를 띄운다 */
       /* v5.13 — 거절 안내에 AI 사유(ai.reason — 다시 써야 할 단어·이유)를 함께 보여 준다 */
       if (r && (r.rejected === true || (r.ai && r.ai.unreadable === true))) {
+        p.aiPending = false;
         hwDropRejectedPhoto(p, hwRejectText(r));
         return;
       }
-      p.ai = (r && r.ai) ? { ok: (r.ai.ok === true ? true : (r.ai.ok === false ? false : null)),
-                             found: r.ai.found || [], reason: r.ai.reason || '' } : { ok: null, found: [], reason: '' };
-      p.aiAvailable = !!(r && r.available);
-      p.aiNote = (r && r.message) || '';
-      if (p.ai && p.ai.ok === true) HW.rejectMsg = '';
-      hwPaintPhotos();
-    }).catch(function (e) {
-      if (p.aiKey !== key) return;
+      if (r && r.available === false) {          /* AI 설정 없음 — 다시 보내도 같다 */
+        p.aiPending = false;
+        p.ai = { ok: null, found: [], reason: '' };
+        p.aiAvailable = false;
+        p.aiNote = (r && r.message) || '';
+        hwPaintPhotos();
+        return;
+      }
+      if (r && r.ai && (r.ai.ok === true || r.ai.ok === false)) {
+        p.aiPending = false;
+        p.ai = { ok: r.ai.ok, found: r.ai.found || [], reason: r.ai.reason || '' };
+        p.aiAvailable = true;
+        p.aiNote = (r && r.message) || '';
+        if (p.ai.ok === true) HW.rejectMsg = '';
+        hwPaintPhotos();
+        return;
+      }
+      /* ok:null — 판정하지 못했다. 버리지 않고 쉬었다 다시 보낸다 */
+      return hwPhotoRetry(job, r, null);
+    }, function (e) {
+      if (stale()) return;
+      return hwPhotoRetry(job, null, e);
+    });
+  }
+
+  function hwPhotoRetry(job, r, e) {
+    var p = job.p;
+    if (HW.photos.indexOf(p) < 0 || p.aiKey !== job.key) return Promise.resolve();
+    p.aiTry = (p.aiTry || 0) + 1;
+    if (p.aiTry >= HW_PHOTO_TRIES) {
       p.aiPending = false;
-      p.ai = null;
-      p.aiNote = (e && e.message) || '';
+      p.ai = { ok: null, found: [], reason: '' };
+      p.aiAvailable = true;
+      p.aiNote = (r && r.message) || (e && e.message) || '';
       hwPaintPhotos();
+      return Promise.resolve();
+    }
+    var wait = 2500 * p.aiTry;
+    if (r && r.rateLimited) wait = Math.max(wait, (Number(r.retryAfterSec) || 12) * 1000 * p.aiTry);
+    p.aiNote = '다시 확인하는 중…';
+    hwPaintPhotos();
+    return new Promise(function (res) { setTimeout(res, wait); }).then(function () {
+      if (HW.photos.indexOf(p) < 0 || p.aiKey !== job.key) return;
+      return hwPhotoRun(job);
     });
   }
 
@@ -6768,7 +6861,7 @@ body.ew-hwbody{background:#eef4fb}
       row.appendChild(bar);
       if (rec) {
         if (rec.aiPending) {
-          row.appendChild(el('div', 'hw-verdict mut', 'AI 가 발음을 확인하는 중…'));
+          row.appendChild(el('div', 'hw-verdict mut', 'AI 가 발음을 확인하는 중…' + (rec.aiWait ? ' (' + rec.aiWait + ')' : '')));
         } else {
           var v = rec.ok === true
             ? el('div', 'hw-verdict ok', '✓ 발음 확인 — 「' + (rec.heard || w.word) + '」 로 들렸어요.')
@@ -6786,6 +6879,7 @@ body.ew-hwbody{background:#eef4fb}
 
   function hwPaintSum() {
     if (!HWE.bGo) return;
+    if (HW.busy) return;   /* v5.14 — 제출 중에는 버튼 글자를 제출 진행 문구가 차지한다 */
     var recs = hwRecList();
     var ok = recs.filter(function (r) { return r.ok === true; }).length;
     var bad = recs.filter(function (r) { return r.ok === false; }).length;
@@ -6793,6 +6887,8 @@ body.ew-hwbody{background:#eef4fb}
     parts.push('사진 ' + HW.photos.length + '장');
     parts.push('녹음 ' + recs.length + (HW.words.length ? ' / ' + HW.words.length : '') + '개');
     if (recs.length) parts.push('발음 통과 ' + ok + ' · 다시 ' + bad);
+    var waitN = hwPronPendingCount();
+    if (waitN > 0) parts.push('AI 확인 중 ' + waitN);
     HWE.bGo.textContent = '숙제 내기' + (HW.photos.length || recs.length ? ' (' + parts.join(' · ') + ')' : '');
   }
 
@@ -7152,43 +7248,146 @@ body.ew-hwbody{background:#eef4fb}
   }
 
   /* 단어 발음 Gemini 판정 — 서버(ewWbHwPronCheck)가 Gemini 에게 녹음과 단어를 보낸다.
-     available:false(키 없음)이면 기존 브라우저 음성 인식 결과를 건드리지 않는다. */
+     available:false(키 없음)이면 기존 브라우저 음성 인식 결과를 건드리지 않는다.
+     v5.14 — 녹음할 때마다 곧바로 쏘지 않고 대기열(HWP)에 넣는다. 한 번에 하나씩, 앞 호출이 끝나고 잠깐(간격) 기다렸다 보낸다.
+     429/503/네트워크 실패는 버리지 않고 대기열에 되돌려 쉬었다 다시 보낸다. */
   function hwPronAi(key, w, rec) {
     if (!HW.student || !rec || !rec.blob) return;
     rec.aiPending = true;
+    rec.aiTry = 0;
+    rec.aiWait = '';
+    HWP.q = HWP.q.filter(function (j) { return j.key !== key; });
+    var job = { key: key, word: w.word, mean: w.mean || '', rec: rec, b64: null, stock: null };
+    /* 오디오 변환(WAV)은 한 번만 해 둔다 */
+    job.stock = hwWavFromBlob(rec.blob).then(function (b) { job.b64 = b; return b; });
+    HWP.q.push(job);
     hwPaintWords();
-    hwWavFromBlob(rec.blob).then(function (b64) {
+    hwPaintSum();
+    hwPronPump();
+  }
+
+  function hwPronReset() {
+    HWP.q = [];
+    HWP.nextAt = 0; HWP.coolUntil = 0; HWP.fails = 0; HWP.gapMs = HW_GAP_MIN;
+    if (HWP.timer) { clearTimeout(HWP.timer); HWP.timer = null; }
+  }
+
+  function hwPronPendingCount() {
+    var n = 0;
+    for (var i = 0; i < HWP.q.length; i++) {
+      var j = HWP.q[i];
+      if (HW.recs[j.key] === j.rec && j.rec.aiPending) n++;
+    }
+    return n + HWP.active;
+  }
+
+  function hwPronPump() {
+    if (HWP.active >= HWP.maxActive) return;
+    if (HWP.timer) return;
+    var now = Date.now();
+    var wait = Math.max(HWP.nextAt - now, HWP.coolUntil - now);
+    if (wait > 0) {
+      HWP.timer = setTimeout(function () { HWP.timer = null; hwPronPump(); }, Math.min(wait, 30000) + 30);
+      return;
+    }
+    var job = null;
+    while (HWP.q.length) {
+      var j = HWP.q.shift();
+      if (HW.recs[j.key] === j.rec && j.rec.aiPending) { job = j; break; }
+    }
+    if (!job) return;
+    HWP.active++;
+    HWP.nextAt = Date.now() + HWP.gapMs;
+    hwPronSend(job).then(function () {
+      HWP.active--;
+      hwPronPump();
+    });
+  }
+
+  function hwPronSend(job) {
+    var rec = job.rec;
+    function stale() { return HW.recs[job.key] !== rec || !rec.aiPending; }
+    return job.stock.then(function (b64) {
+      if (stale()) return null;
       if (!b64) {
-        if (HW.recs[key] === rec) { rec.aiPending = false; rec.aiNote = ''; hwPaintWords(); }
+        rec.aiPending = false; rec.aiNote = '';
+        hwPaintWords(); hwPaintSum();
         return null;
       }
       return srv('ewWbHwPronCheck', {
-        studentId: HW.student.id, code: HW.code, word: w.word, mean: w.mean || '',
+        studentId: HW.student.id, code: HW.code, word: job.word, mean: job.mean,
         mime: 'audio/wav', b64: b64
       });
     }).then(function (r) {
-      if (r == null) return;
-      if (HW.recs[key] !== rec) return;   /* 그 사이 다시 녹음했으면 버린다 */
-      rec.aiPending = false;
-      if (r && r.ai && (r.ai.ok === true || r.ai.ok === false)) {
+      if (r == null || stale()) return;
+      if (r.available === false) {               /* AI 설정 없음 — 다시 보내도 같다 */
+        rec.aiPending = false;
+        rec.aiNote = (r && r.message) ? r.message : '';
+        hwPaintWords(); hwPaintSum();
+        return;
+      }
+      if (r.ai && (r.ai.ok === true || r.ai.ok === false)) {
+        HWP.fails = 0;
+        HWP.gapMs = Math.max(HW_GAP_MIN, Math.round(HWP.gapMs * 0.85));
+        rec.aiPending = false;
         rec.ok = r.ai.ok;
         rec.src = 'gemini';
         rec.heard = r.ai.heard || rec.heard || '';
         rec.note = r.ai.reason || '';
         rec.score = rec.ok ? 1 : 0;
+        rec.aiTry = 0; rec.aiNote = ''; rec.aiWait = '';
         hwPaintWords(); hwPaintSum();
         if (rec.ok === false) hwSay('발음이 불명확해요 — 「' + (rec.heard || '?') + '」 로 들렸습니다. 다시 녹음해 주세요.', 'err');
-        else hwSay('좋아요! 「' + w.word + '」 로 잘 들렸습니다.', 'ok');
-      } else {
-        /* AI 키 없음·오류 → 기존 음성 인식 결과(있으면) 그대로 두고 조용히 넘어간다 */
-        rec.aiNote = (r && r.available && r.message) ? r.message : '';
-        hwPaintWords();
+        else hwSay('좋아요! 「' + job.word + '」 로 잘 들렸습니다.', 'ok');
+        return;
       }
+      /* ok:null — 요청 한도(429)·과부하(503)·빈 응답. 버리지 않고 쉬었다 다시 보낸다 */
+      hwPronRetry(job, r && r.rateLimited === true, (r && r.retryAfterSec) || 0, (r && r.message) || '');
     }).catch(function (e) {
-      if (HW.recs[key] !== rec) return;
+      if (stale()) return;
+      hwPronRetry(job, false, 0, (e && e.message) || '서버 연결이 끊겼습니다');
+    });
+  }
+
+  function hwPronRetry(job, rateLimited, retryAfterSec, why) {
+    var rec = job.rec;
+    rec.aiTry = (rec.aiTry || 0) + 1;
+    if (rec.aiTry >= HW_PRON_TRIES) {
       rec.aiPending = false;
-      rec.aiNote = '';
-      hwPaintWords();
+      rec.aiWait = '';
+      rec.aiNote = why || '';
+      hwPaintWords(); hwPaintSum();
+      return;
+    }
+    var now = Date.now();
+    if (rateLimited) {
+      HWP.fails++;
+      HWP.gapMs = Math.min(HW_GAP_MAX, Math.max(1000, Math.round(HWP.gapMs * 2.2)));
+      var cool = Math.min(60000, Math.round(6000 * Math.pow(1.6, HWP.fails - 1)));
+      if (retryAfterSec > 0) cool = Math.min(90000, Math.max(cool, retryAfterSec * 1000 + 500));
+      HWP.coolUntil = now + cool;
+      rec.aiWait = 'AI 호출 한도 — 잠시 쉬었다 다시 확인';
+    } else {
+      HWP.coolUntil = Math.max(HWP.coolUntil, now + Math.min(20000, 2500 * rec.aiTry));
+      rec.aiWait = '다시 확인하는 중';
+    }
+    HWP.q.unshift(job);
+    hwPaintWords(); hwPaintSum();
+  }
+
+  /* 제출 전 — AI 확인 대기열(발음·사진)이 빌 때까지 기다린다(최대 maxMs). */
+  function hwWaitAiIdle(say, maxMs) {
+    var t0 = Date.now();
+    return new Promise(function (resolve) {
+      function tick() {
+        var photoN = 0;
+        (HW.photos || []).forEach(function (p) { if (p.aiPending) photoN++; });
+        var left = photoN + hwPronPendingCount();
+        if (!left || Date.now() - t0 >= (maxMs || 300000)) { resolve(); return; }
+        if (say) say('AI 확인을 마무리하는 중… 남은 것 ' + left + '개');
+        setTimeout(tick, 500);
+      }
+      tick();
     });
   }
 
@@ -7269,10 +7468,14 @@ body.ew-hwbody{background:#eef4fb}
     btnEl.disabled = true;
     var days = hwSelDays();
     var book = hwBook();
-    var words = recs.map(function (r) {
-      return { w: r.word, unit: r.unit || '', ok: r.ok, heard: r.heard || '', score: r.score == null ? '' : r.score, dur: r.rec.dur || 0,
-               src: r.rec.src || '', note: r.rec.note || (r.rec.aiNote || '') };
-    });
+    /* v5.14 — words 는 AI 확인 대기열이 끝난 뒤에 만든다(그사이 rec.ok·heard·note 가 채워진다) */
+    function hwWordsNow() {
+      return recs.map(function (r) {
+        var x = r.rec || {};
+        return { w: r.word, unit: r.unit || '', ok: x.ok, heard: x.heard || '', score: x.score == null ? '' : x.score, dur: x.dur || 0,
+                 src: x.src || '', note: x.note || (x.aiNote || '') };
+      });
+    }
     function say(msg) { hwSay(msg); if (HWE.bGo) HWE.bGo.textContent = msg; }
     say('숙제 제출을 준비하는 중…');
     srv('ewWbHwStart', {
@@ -7310,16 +7513,21 @@ body.ew-hwbody{background:#eef4fb}
         return tryOnce(0);
       });
     }).then(function () {
+      /* v5.14 — 아직 확인 중인 발음·사진이 남아 있으면 끝날 때까지(최대 5분) 기다렸다가 마무리한다.
+         기다리지 않고 보내면 "AI 요청이 잠시 많아요" 로 비어 버린 ok:null 이 그대로 시트에 박힌다. */
+      return hwWaitAiIdle(say, 300000);
+    }).then(function () {
       say('숙제를 마무리하는 중…');
       var photoAi = HW.photos.map(function (p) {
-        return { ok: (p.ai && (p.ai.ok === true || p.ai.ok === false)) ? p.ai.ok : null,
+        var phOk = (p.ai && (p.ai.ok === true || p.ai.ok === false)) ? p.ai.ok : null;
+        return { ok: phOk,
                  unreadable: false,
-                 reason: (p.ai && p.ai.reason) ? String(p.ai.reason).slice(0, 120) : '' };
+                 reason: (p.ai && p.ai.reason) ? String(p.ai.reason).slice(0, 120) : (phOk === null ? String(p.aiNote || '').slice(0, 120) : '') };
       });
       return srv('ewWbHwFinish', {
         studentId: HW.student.id, code: HW.code, submitId: HW.submitId,
         book: book ? book.title : '', bookId: HW.vocabId, day: days.join(','),
-        photos: HW.photos.length, audios: recs.length, words: words, photoAi: photoAi
+        photos: HW.photos.length, audios: recs.length, words: hwWordsNow(), photoAi: photoAi
       });
     }).then(function (r) {
       HW.busy = false;
@@ -7399,7 +7607,7 @@ body.ew-hwbody{background:#eef4fb}
     bTest.onclick = function () { wtOpen(); };
     c.appendChild(bTest);
     var bMore = btn('hw-btn ghost', '오늘 숙제 더 올리기');
-    bMore.onclick = function () { HW.photos = []; HW.recs = {}; HW.rejectMsg = ''; hwPaintForm(); };
+    bMore.onclick = function () { HW.photos = []; HW.recs = {}; HW.rejectMsg = ''; hwPronReset(); HWPH.q = []; hwPaintForm(); };
     c.appendChild(bMore);
     var bHwList = btn('hw-btn ghost', '📋 배정된 숙제 보기');
     bHwList.setAttribute('data-k', 'hw-done-hwlist');

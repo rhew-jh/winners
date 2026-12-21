@@ -21,7 +21,12 @@
                     w62FpSet: 1, w62TagSet: 1, w62CacheClear: 1,
                     /* v5.6 ⑧ 내신프린트 — 한 번만 실행돼야 하는 쓰기(재시도 금지) */
                     ewWbNaesinCreate: 1, ewWbNaesinAddQuestions: 1, ewWbNaesinDelete: 1,
-                    ewWbNaesinDeleteAll: 1, ewWbNaesinSeed: 1 };
+                    ewWbNaesinDeleteAll: 1, ewWbNaesinSeed: 1,
+                    /* v5.14 — 영어 단어숙제(사진·발음 AI 확인은 화면 대기열이 재시도를 관리한다).
+                       브리지가 TIMEOUT/5xx 에서 몰래 한 번 더 부르면 Gemini 호출이 두 배가 되고
+                       제출 폴더(ewWbHwStart)·시트 줄(ewWbHwFinish)이 두 번 생길 수 있다. */
+                    ewWbHwStart: 1, ewWbHwFile: 1, ewWbHwFinish: 1, ewWbHwReview: 1,
+                    ewWbHwPhotoCheck: 1, ewWbHwPronCheck: 1 };
   function isWrite(name) { return !!(WRITE_FNS[name] || /Save|save/.test(String(name || ''))); }
 
   function bridgeKey() {
