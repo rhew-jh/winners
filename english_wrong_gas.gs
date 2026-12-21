@@ -119,6 +119,7 @@
  *                          (3.8 flash)는 호출당 50~80초로 느려 발음 판정은 flash-lite 폴백을 기본 동작으로 둔다
  *                          (EW_PRON_MODEL 속성으로 상위 모델 전환 가능). 사진 판독은 위 ① 처럼 상위 모델 사용
  *                      ⑤ ewGeminiPost_ 429·503 자동 재시도 1회(0.6초) → 2회(0.8초 → 1.8초)
+ *                        · 그래도 503 이면 상위 모델(사진 판독)은 이번 요청만 flash-lite 로 폴백(다운 기록 안 함)
  *                      ⑥ EW.VERSION 을 2026-12-21.v5.13 로 표시 — /exec?action=ewWbHealth 의 version 으로 확인
  *
  * 수학 오답함(WINNERS_수학오답함.gs 계열)과 같은 방식으로 맞춘다.
@@ -4438,6 +4439,10 @@ function ewModelCall_(parts, model, maxOut, onDown, downProp) {
     /* 이 키로 그 모델을 못 쓰는 경우(404 NOT_FOUND · 403) → flash-lite 로 폴백하고 잠시 기억한다 */
     if ((r.code === 404 || r.code === 403) && mdl !== EW.PRON_MODEL_FALLBACK) {
       if (onDown) onDown();
+      mdl = EW.PRON_MODEL_FALLBACK;
+      r = run(mdl, ewPronGen_(mdl, maxOut));
+    } else if (r.code === 503 && mdl !== EW.PRON_MODEL_FALLBACK) {
+      /* v5.13.2 — 상위 full flash 가 순간 과부하(503, 재시도 2회 소진)면 이번 요청만 flash-lite 로 받는다(다운 기록은 안 함) */
       mdl = EW.PRON_MODEL_FALLBACK;
       r = run(mdl, ewPronGen_(mdl, maxOut));
     }
