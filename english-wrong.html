@@ -40,7 +40,7 @@
 <title>WINNERS 영어 채점</title>
 <!-- 배포: 아래 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣고, 같은 폴더에 bridge.js 를 두면 된다.
      GAS 화면으로 직접 열면 google.script.run 이 있어 이 설정은 쓰이지 않는다. -->
-<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-20.v5.12",imgBase:""};
+<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-21.v5.13",imgBase:""};
 /* 배포할 때 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣는다. bridge.js 가 이 값을 읽는다.
    imgBase 는 답지 그림 경로의 앞부분(예: Drive 폴더를 웹에 공개한 주소). 비우면 교재데이터에 적힌 경로를 그대로 쓴다. */
 window.WINNERS_BRIDGE={mode:"gas",exec:(window.ENGLISH_WRONG_CONFIG.exec||"")};</script>
@@ -461,7 +461,7 @@ body.ew-hwbody{background:#eef4fb}
 .hw-note.ok{color:#0b6b46;background:#e8f5ee;border-radius:10px;padding:8px 10px}
 /* v5.10 — 글씨 불량 거절 + 다시 찍어 올리기 · 배정 숙제 카드 */
 .hw-reject{background:#fff1f0;border:2px solid #e53935;border-radius:14px;padding:12px;text-align:center;margin-top:8px;grid-column:1 / -1}
-.hw-reject-msg{color:#b91c1c;font-size:14.5px;font-weight:900;line-height:1.5}
+.hw-reject-msg{color:#b91c1c;font-size:14.5px;font-weight:900;line-height:1.5;white-space:pre-line}
 .hw-retake-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:56px;margin-top:10px;
   border-radius:14px;border:1.5px solid #e53935;background:#e53935;color:#fff;font-size:17.5px;font-weight:900;cursor:pointer}
 .hw-retake-alt{display:inline-block;margin-top:8px;font-size:12.5px;font-weight:800;color:#1f6fd0;cursor:pointer;text-decoration:underline}
@@ -625,6 +625,10 @@ body.ew-hwbody{background:#eef4fb}
      사진·녹음(사진 3 + 녹음 60)을 1개씩 순서대로 보내 4분 40초 걸려 끊기던 것을
      동시 4개까지 병렬 전송 + 파일별 실패 시 자동 재시도(최대 2회)로 바꿨다.
      서버(GAS v5.12)의 idx 40 제한 해제·파일 번호 100 이상 포맷·중복 파일 재사용과 함께 배포한다.
+   · 2026-12-21 v5.13 — 공책 사진·발음 판정 강화(GAS v5.13과 함께 배포):
+     ① 사진이 거절되면(글씨 불량) 다시 찍기 안내에 AI 사유(ai.reason — 다시 써야 할 단어·이유)를
+        함께 보여 준다(hwRejectText · .hw-reject-msg white-space:pre-line).
+     ② 서버 ewWbHwPhotoCheck 가 불량 단어 2개 이상(또는 20% 이상)을 거절하고 reason 을 돌려준다.
    ══════════════════════════════════════════════════════════════════════ */
 (function (global) {
   'use strict';
@@ -6454,6 +6458,19 @@ body.ew-hwbody{background:#eef4fb}
     (HW.photos || []).forEach(function (p) { if (!p.aiPending) hwPhotoAi(p); });
   }
 
+  /* v5.13 — 거절 안내에 AI 가 준 구체적 사유(다시 써야 할 단어·이유)를 함께 보여 준다.
+     ai.reason 이 없으면 ai.problems 목록으로 대신한다. */
+  function hwRejectText(r) {
+    var msg = (r && r.message) || HW_REJECT_MSG;
+    var rsn = (r && r.ai && r.ai.reason) ? String(r.ai.reason).replace(/\s+/g, ' ').trim() : '';
+    if (!rsn) {
+      var pr = (r && r.ai && r.ai.problems) || [];
+      if (pr.length) rsn = pr.slice(0, 3).join(' · ');
+    }
+    if (rsn && msg.indexOf(rsn) < 0) msg = msg + '\n' + rsn;
+    return msg;
+  }
+
   /* 공책 사진 범위 확인 — 고른 Day 의 단어 목록과 사진이 맞는지 Gemini(서버 경유)로 본다.
      키가 없거나 서버가 못 하면 available:false 로 오고 기존 화질 검사만 남는다. */
   function hwPhotoAi(p) {
@@ -6474,8 +6491,9 @@ body.ew-hwbody{background:#eef4fb}
       if (p.aiKey !== key) return;
       p.aiPending = false;
       /* v5.10 — 글씨가 흐리거나 날려 판독이 어려우면 그 사진을 버리고 다시 찍기 안내를 띄운다 */
+      /* v5.13 — 거절 안내에 AI 사유(ai.reason — 다시 써야 할 단어·이유)를 함께 보여 준다 */
       if (r && (r.rejected === true || (r.ai && r.ai.unreadable === true))) {
-        hwDropRejectedPhoto(p, (r && r.message) || HW_REJECT_MSG);
+        hwDropRejectedPhoto(p, hwRejectText(r));
         return;
       }
       p.ai = (r && r.ai) ? { ok: (r.ai.ok === true ? true : (r.ai.ok === false ? false : null)),
@@ -11838,7 +11856,7 @@ body.ew-hwbody{background:#eef4fb}
         /* v5.10 — 글씨를 알아보기 어려움: 서버가 저장하지 않았다.
            기존 사진 입력을 비우고 [📷 다시 찍어 올리기] 를 크게 띄운다(판독될 때까지 반복). */
         STU.photo = null;
-        STU.rejectMsg = (r && r.message) || HW_REJECT_MSG;
+        STU.rejectMsg = hwRejectText(r);
         stuRenderPhoto(STU.els.photoCard);
         stuRefreshReady();
         return;
