@@ -104,7 +104,8 @@
  *                      ④ EW.VERSION 을 2026-12-20.v5.12 로 표시 — /exec?action=ewWbHealth 의 version 으로 확인
  *
  * 2026-12-21 · v5.13 — 단어숙제 공책 사진·발음 판정 강화
- *                      ① ewWbHwPhotoCheck — 공책 사진 판독 모델을 ewPronModel_()(gemini-2.5-flash)로 올리고
+ *                      ① ewWbHwPhotoCheck — 공책 사진 판독 모델을 최신 full flash(ewPhotoModel_() → gemini-flash-latest = gemini-3.8-flash)로 올리고
+ *                        (2026-12-21 실호출: gemini-2.5-flash 는 404 — 구글 2.5 신규 접근 제한 — 로 이 키에서 쓸 수 없어 최신 flash 로 대체)
  *                        필기·철자 검수를 깐깐하게: 획이 무너지거나 휘갈긴 단어·철자 오타(Satam)·쓰다 만 단어(teles)가
  *                        2개 이상(또는 전체의 20% 이상)이면 unreadable=true, ok=null 로 거절하고 reason 에
  *                        다시 써야 할 단어·사유를 적는다. 모델이 넘겨도 problems 가 2개 이상이면 서버가 거절로 돌린다
@@ -114,6 +115,9 @@
  *                        (첫소리 탈락·끝소리 탈락·철자 유사도 0.7 미만이면 모델이 통과시켜도 false)
  *                      ④ PRON_MODEL_DOWN_PROP — 한 번 404/403 났다고 영구히 flash-lite 로 내리지 않는다(30분만 유효,
  *                        옛 값 '1' 은 만료로 보고 gemini-2.5-flash 를 다시 시도). 성공하면 속성을 지운다
+ *                        · 2026-12-21 실호출: gemini-2.5-flash 는 404 로 폴백됐고 flash-lite 가 4.9초, gemini-flash-latest
+ *                          (3.8 flash)는 호출당 50~80초로 느려 발음 판정은 flash-lite 폴백을 기본 동작으로 둔다
+ *                          (EW_PRON_MODEL 속성으로 상위 모델 전환 가능). 사진 판독은 위 ① 처럼 상위 모델 사용
  *                      ⑤ ewGeminiPost_ 429·503 자동 재시도 1회(0.6초) → 2회(0.8초 → 1.8초)
  *                      ⑥ EW.VERSION 을 2026-12-21.v5.13 로 표시 — /exec?action=ewWbHealth 의 version 으로 확인
  *
@@ -196,15 +200,22 @@ var EW = {
   /* v5.1 — Gemini Flash-Lite(최신 별칭) 실시간 판정(공책 사진 범위 확인 · 단어 발음).
      gemini-2.5-flash-lite 는 신규 키에서 404 NOT_FOUND 이므로 최신 별칭을 쓴다.
      키는 공개 저장소·코드에 적지 않고 스크립트 속성 GEMINI_API_KEY 에서만 읽는다. */
-  GEMINI_MODEL: 'gemini-flash-lite-latest',   /* 기본(flash-lite) — 학생 사진 채점 · 상위 모델이 404/403 일 때 폴백. v5.13 부터 공책 사진 확인(ewWbHwPhotoCheck)은 ewPronModel_() 를 쓴다 */
+  GEMINI_MODEL: 'gemini-flash-lite-latest',   /* 기본(flash-lite) — 학생 사진 채점 · 상위 모델 폴백 */
   GEMINI_PROP: 'GEMINI_API_KEY',
-  /* v5.3 — 발음 판정만 상위 flash 모델로 올린다(목표 단어를 주지 않는 받아쓰기 1단계 + 채점 3단계).
-     404/403(모델 미지원)이면 GEMINI_MODEL(flash-lite)로 자동 폴백하고 PRON_MODEL_DOWN_PROP 에 기억한다.
-     모델은 스크립트 속성 EW_PRON_MODEL 로 바꿀 수 있다(예: gemini-2.5-flash / gemini-flash-latest). */
+  /* v5.3 — 발음 판정 상위 flash 모델(목표 단어를 주지 않는 받아쓰기 1단계 + 채점 3단계).
+     404/403(모델 미지원)이면 GEMINI_MODEL(flash-lite)로 자동 폴백하고 PRON_MODEL_DOWN_PROP 에 잠시(30분) 기억한다.
+     모델은 스크립트 속성 EW_PRON_MODEL 로 바꿀 수 있다(예: gemini-flash-latest). */
   PRON_MODEL_DEFAULT: 'gemini-2.5-flash',
   PRON_MODEL_FALLBACK: 'gemini-flash-lite-latest',
   PRON_MODEL_PROP: 'EW_PRON_MODEL',
   PRON_MODEL_DOWN_PROP: 'EW_PRON_MODEL_DOWN',
+  /* v5.13.1 — 공책 사진 판독은 정밀도 우선으로 최신 full flash(gemini-flash-latest → gemini-3.8-flash)를 쓴다.
+     2026-12-21 실호출: gemini-2.5-flash 는 404(구글 2.5 신규 접근 제한)로 이 키에서 쓸 수 없었다.
+     발음 판정은 단어 수가 많아 속도가 중요하므로 2.5-flash 가 안 되면 flash-lite 로 폴백한다(위 TTL).
+     404/403 이면 flash-lite 로 폴백하고 PHOTO_MODEL_DOWN_PROP 에 잠시 기억한다. */
+  PHOTO_MODEL_DEFAULT: 'gemini-flash-latest',
+  PHOTO_MODEL_PROP: 'EW_PHOTO_MODEL',
+  PHOTO_MODEL_DOWN_PROP: 'EW_PHOTO_MODEL_DOWN',
   /* v5.13 — 상위 모델이 404/403 으로 잠시 내려갔을 때만 이 시간 동안 flash-lite 를 쓰고, 지나면 다시 시도한다 */
   PRON_MODEL_DOWN_TTL_MS: 30 * 60 * 1000,
   /* v5.3 — 발음 판정 규칙 표시(blind 2단계). 응답의 rule·stage 값으로 배포본을 확인할 수 있다. */
@@ -1280,9 +1291,12 @@ function ewWbHealth(a) {
   /* v5.13 — AI 모델 설정 진단(비밀 없음: 모델 이름·다운 기한만) — 재배포 확인용 */
   try {
     info.ai = { model: EW.GEMINI_MODEL, pronModel: ewPronModel_(),
-                pronModelDefault: EW.PRON_MODEL_DEFAULT,
+                pronModelDefault: EW.PRON_MODEL_DEFAULT, photoModel: ewPhotoModel_(),
+                photoModelDefault: EW.PHOTO_MODEL_DEFAULT,
                 pronModelProp: ewPropGet_(EW.PRON_MODEL_PROP) || '',
-                pronDown: ewPropGet_(EW.PRON_MODEL_DOWN_PROP) || '' };
+                photoModelProp: ewPropGet_(EW.PHOTO_MODEL_PROP) || '',
+                pronDown: ewPropGet_(EW.PRON_MODEL_DOWN_PROP) || '',
+                photoDown: ewPropGet_(EW.PHOTO_MODEL_DOWN_PROP) || '' };
   } catch (eAi) { }
   return ewOk_(info);
 }
@@ -4298,8 +4312,8 @@ function ewWbHwPhotoCheck(a) {
     + '6) 문제가 조금이라도 보이면 불량 단어로 세어 problems 에 "단어(사유)" 형식으로 적는다.\n'
     + '반드시 아래 JSON 형식으로만 답하라(다른 말 금지):\n'
     + '{"ok": true 또는 false 또는 null, "unreadable": true 또는 false, "found": ["사진에서 보인 단어"], "problems": ["불량 단어와 사유(예: Saturn→Satam 철자)"], "reason": "한국어로 짧게(40자 이내)"}';
-  /* v5.13 — 공책 사진 판독도 발음 판정과 같은 상위 모델(ewPronModel_() → gemini-2.5-flash)로 본다 */
-  var r = ewModelCall_([{ text: prompt }, { inline_data: { mime_type: mime, data: b64 } }], ewPronModel_(), 2048);
+  /* v5.13.1 — 공책 사진 판독도 최신 full flash(ewPhotoModel_() → gemini-flash-latest = gemini-3.8-flash)로 본다 */
+  var r = ewModelCall_([{ text: prompt }, { inline_data: { mime_type: mime, data: b64 } }], ewPhotoModel_(), 2048, ewPhotoModelDown_, EW.PHOTO_MODEL_DOWN_PROP);
   if (!r.ok) {
     return ewOk_({ available: true, ai: { ok: null, found: [], reason: '' }, message: r.error || 'AI 확인을 하지 못했습니다.' });
   }
@@ -4382,6 +4396,17 @@ function ewPronModelDown_() {
   try { PropertiesService.getScriptProperties().setProperty(EW.PRON_MODEL_DOWN_PROP, String(Date.now() + EW.PRON_MODEL_DOWN_TTL_MS)); } catch (e) { }
 }
 
+/* v5.13.1 — 공책 사진 판독 모델(정밀도 우선): 기본 gemini-flash-latest. 404/403 이면 flash-lite 로 폴백하고 잠시 잊지 않는다. */
+function ewPhotoModel_() {
+  var down = String(ewPropGet_(EW.PHOTO_MODEL_DOWN_PROP) || '');
+  var until = /^\d+$/.test(down) ? parseInt(down, 10) : 0;
+  if (until > 1000000000000 && Date.now() < until) return EW.GEMINI_MODEL;
+  return ewPropGet_(EW.PHOTO_MODEL_PROP) || EW.PHOTO_MODEL_DEFAULT;
+}
+function ewPhotoModelDown_() {
+  try { PropertiesService.getScriptProperties().setProperty(EW.PHOTO_MODEL_DOWN_PROP, String(Date.now() + EW.PRON_MODEL_DOWN_TTL_MS)); } catch (e) { }
+}
+
 /** 모델별 generationConfig — 2.5 계열은 thinkingBudget, 별칭(lite 등)은 thinkingLevel.
  *  noThinking=true 이면 thinkingConfig 없이(모델이 400 으로 거부했을 때 1회 재시도용). */
 function ewPronGen_(model, maxOut, noThinking) {
@@ -4396,8 +4421,9 @@ function ewPronGen_(model, maxOut, noThinking) {
 
 /** 모델을 지정해 Gemini 호출 — 404/403 flash-lite 폴백(잠시 기억) + thinking 거부(400) 1회 폴백.
  *  돌려주는 모양: {ok, json, text, model} 또는 {ok:false, error, status?, skipped?}.
+ *  onDown: 폴백할 때 기억할 함수(발음 ewPronModelDown_ · 사진 ewPhotoModelDown_), downProp: 성공하면 지울 속성.
  *  v5.13 — 발음 판정(ewPronCall_)과 공책 사진 확인(ewWbHwPhotoCheck)이 같이 쓴다. */
-function ewModelCall_(parts, model, maxOut) {
+function ewModelCall_(parts, model, maxOut, onDown, downProp) {
   var key = ewGeminiKey_();
   if (!key) return { ok: false, skipped: true, error: 'AI 판정이 설정되지 않았습니다.' };
   var startModel = model || EW.GEMINI_MODEL;
@@ -4411,7 +4437,7 @@ function ewModelCall_(parts, model, maxOut) {
     var r = run(mdl, ewPronGen_(mdl, maxOut));
     /* 이 키로 그 모델을 못 쓰는 경우(404 NOT_FOUND · 403) → flash-lite 로 폴백하고 잠시 기억한다 */
     if ((r.code === 404 || r.code === 403) && mdl !== EW.PRON_MODEL_FALLBACK) {
-      ewPronModelDown_();
+      if (onDown) onDown();
       mdl = EW.PRON_MODEL_FALLBACK;
       r = run(mdl, ewPronGen_(mdl, maxOut));
     }
@@ -4421,9 +4447,9 @@ function ewModelCall_(parts, model, maxOut) {
       return { ok: false, status: r.code, model: r.model,
                error: r.code === 429 ? 'AI 요청이 잠시 많아요. 조금 뒤 다시 해 주세요.' : ('AI 응답 오류(' + r.code + ')') };
     }
-    /* 상위 모델이 다시 성공하면 잠시-다운 기록을 지운다(폴백으로 성공한 경우는 기한을 지킨다) */
-    if (r.model === startModel && startModel !== EW.PRON_MODEL_FALLBACK) {
-      try { if (ewPropGet_(EW.PRON_MODEL_DOWN_PROP)) PropertiesService.getScriptProperties().deleteProperty(EW.PRON_MODEL_DOWN_PROP); } catch (eClr) { }
+    /* 상위 모델로 성공하면 잠시-다운 기록을 지운다(폴백으로 성공한 경우는 기한을 지킨다) */
+    if (downProp && r.model !== EW.PRON_MODEL_FALLBACK) {
+      try { if (ewPropGet_(downProp)) PropertiesService.getScriptProperties().deleteProperty(downProp); } catch (eClr) { }
     }
     var j = null;
     try { j = JSON.parse(r.raw); } catch (e) { return { ok: false, error: 'AI 응답을 읽지 못했습니다.', model: r.model }; }
@@ -4444,7 +4470,7 @@ function ewModelCall_(parts, model, maxOut) {
 
 /** 발음 판정 전용 Gemini 호출 — 모델 상향 + 404/403 flash-lite 폴백 + thinking 거부(400) 1회 폴백. */
 function ewPronCall_(parts) {
-  return ewModelCall_(parts, ewPronModel_(), 1200);
+  return ewModelCall_(parts, ewPronModel_(), 1200, ewPronModelDown_, EW.PRON_MODEL_DOWN_PROP);
 }
 
 /* 한글 자모 → 소리 분류. 받침(끝소리)을 그대로 살린다. */
