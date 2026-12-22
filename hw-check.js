@@ -92,6 +92,9 @@
       '.hwc-pill.tgt{background:#f3ecff;border-color:#cdb8f0;color:#5b2ea6}',
       '.hwc-miss{background:#fff;border:1px dashed #cdd9e6;border-radius:12px;padding:8px 10px;margin:4px 0 10px;font-size:13px;line-height:1.7}',
       '.hwc-miss b{font-size:13px;color:#12447e}',
+      '.hwc-missh{display:flex;align-items:center;gap:6px;flex-wrap:wrap}',
+      '.hwc-mtoggle{margin-left:auto;min-height:30px;padding:0 10px;border-radius:8px;border:1px solid #cdd9e6;background:#f2f8ff;color:#1769bd;font-weight:800;font-size:12px;cursor:pointer}',
+      '.hwc-mchips{margin-top:6px;border-top:1px dashed #dce5ef;padding-top:6px}',
       '.hwc-mchip{display:inline-block;background:#eef2f8;border-radius:999px;padding:2px 9px;margin:2px 4px 0 0;font-size:12px;font-weight:700;color:#3c5872}',
       '.hwc-msg{font-size:13.5px;color:#6f8093;padding:10px 2px;line-height:1.5}',
       '.hwc-msg.err{color:#b42318;font-weight:700}',
@@ -134,7 +137,7 @@
       date: todayStr(),
       filter: opt.defaultFilter === '고등' ? '고등' : (opt.defaultFilter === '수학' || opt.defaultFilter === '클리닉' ? opt.defaultFilter : '전체'),
       data: null, loading: false, err: '', viewer: null, allowFilter: !!opt.allowFilter,
-      notes: {}, modal: null, seq: 0
+      notes: {}, modal: null, seq: 0, missOpen: false
     };
 
     var root = el('div', 'hwc');
@@ -226,13 +229,26 @@
       if (!d) { miss.style.display = 'none'; return; }
       miss.style.display = '';
       var ms = d.unsubmitted || [];
-      var b = el('b', '', '미제출 ' + ms.length + '명');
-      miss.appendChild(b);
-      if (!ms.length) { miss.appendChild(el('span', '', ' — 이 날 제출한 학생은 모두 냈어요.')); return; }
-      if (d.filter === '클리닉') { miss.appendChild(el('span', '', ' — 클리닉은 대상 명단이 따로 없어 미제출을 세지 않습니다.')); return; }
-      ms.forEach(function (s) {
-        miss.appendChild(el('span', 'hwc-mchip', (s.name || '') + (s.grade ? ' · ' + s.grade : '')));
-      });
+      var hd = el('div', 'hwc-missh');
+      hd.appendChild(el('b', '', '미제출 ' + ms.length + '명'));
+      if (d.filter === '클리닉') {
+        hd.appendChild(el('span', '', ' — 클리닉은 대상 명단이 따로 없어 미제출을 세지 않습니다.'));
+      } else if (!ms.length) {
+        hd.appendChild(el('span', '', ' — 이 날 제출한 학생은 모두 냈어요.'));
+      } else {
+        var tg = btn('hwc-mtoggle', st.missOpen ? '명단 접기 ▴' : '명단 보기 ▾');
+        tg.setAttribute('data-k', 'hwc-miss-toggle');
+        tg.onclick = function () { st.missOpen = !st.missOpen; paintMiss(); };
+        hd.appendChild(tg);
+      }
+      miss.appendChild(hd);
+      if (st.missOpen && ms.length && d.filter !== '클리닉') {
+        var box = el('div', 'hwc-mchips');
+        ms.forEach(function (s) {
+          box.appendChild(el('span', 'hwc-mchip', (s.name || '') + (s.grade ? ' · ' + s.grade : '')));
+        });
+        miss.appendChild(box);
+      }
     }
 
     function paintList() {
