@@ -5961,7 +5961,8 @@ body.ew-hwbody{background:#eef4fb}
     if (noAi) {
       box.appendChild(el('div', 'wh-ps-l warn', '⚠ 사진 검수 실패 (재확인 필요) — AI 판정이 한 장도 저장되지 않았습니다.'));
       box.appendChild(el('div', 'wh-ps-l warn', '글씨 미판정'));
-      if (ps.summary) box.appendChild(el('div', 'wh-ps-l mut', '요약: ' + ps.summary));
+      /* v5.17 — 이 경우 저장된 요약 문구(옛 제출은 「글씨 통과」일 수 있음)는 사실과 맞지 않아 보여 주지 않는다 */
+      if (ps.notice) box.appendChild(el('div', 'wh-ps-l mut', 'ℹ ' + ps.notice));
       return box;
     }
     if (ps.mode !== 'generic') {
