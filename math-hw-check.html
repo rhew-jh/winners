@@ -16,7 +16,8 @@
   .hck-logo b{color:var(--teal)}
   .hck-sub{font-size:12.5px;color:var(--mut);font-weight:700}
   .hck-out{margin-left:auto;min-height:34px;padding:0 12px;border-radius:9px;border:1px solid #d3e0ec;
-    background:#eef4f8;color:#2d5470;font-weight:800;font-size:12.5px;cursor:pointer}
+    background:#eef4f8;color:#2d5470;font-weight:800;font-size:12.5px;cursor:pointer;
+    white-space:nowrap;flex:0 0 auto}
   .hide{display:none!important}
   /* 로그인 */
   .hck-login{max-width:420px;margin:6vh auto 0;background:#fff;border:1px solid var(--line);border-radius:18px;
@@ -129,7 +130,7 @@
     appEl.classList.remove('hide');
     outEl.classList.remove('hide');
     whoEl.textContent = (viewer ? (viewer.name + (viewer.role === 'admin' ? ' (원장)' : ' 선생님')) : '') +
-      (viewer && viewer.role === 'admin' ? ' — 전체 보기 · 필터 사용 가능' : ' — 황인태 선생님 보고 대상만');
+      (viewer && viewer.role === 'admin' ? ' — 전체 보기 · 과목 필터 사용 가능' : ' — 황인태 보고 대상만 표시');
     ctl = H.mount(document.getElementById('hckHost'), {
       getPin: function () { return pin; },
       defaultFilter: '고등',
