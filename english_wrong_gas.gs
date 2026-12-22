@@ -172,6 +172,19 @@
  *                      ⑤ 공책 사진 확인(ewWbHwPhotoCheck)은 Gemini 그대로 — 건드리지 않는다
  *                      ⑥ EW.VERSION 을 2026-12-22.v5.16 로 표시 — /exec?fn=ewWbHealth 의 version 으로 확인
  *
+ * 2026-12-23 · v5.17 — 공책 사진 누락·"글씨 통과" 오표시 패치 (12-22 22:07 최현우 첫 실사용 제출 HW-20261222-2JGL)
+ *                      ① ewWbHwFinish — 올라간 사진 수(photos)보다 photoAi 슬롯이 적게 오면 부족한 만큼
+ *                        {ok:null, unreadable:false, reason:'사진 검수 결과 누락 — 재확인 필요', …} 슬롯으로 채워
+ *                        photoSummary.photoCount === photos(올라간 사진 수) 를 서버가 보장한다
+ *                      ② ewHwAggWords_ — AI 판정이 없는 사진(ok:null · words 없음 · photosWithAi 0)을 '글씨 통과'
+ *                        (handwritingOk:true)로 세지 않는다. 사진별 handwritingOk 3상태(true/false/null)로 계산:
+ *                        지적·unreadable·false 가 있으면 false · 모든 사진이 null 이면 null · 통과가 하나라도 있으면 true.
+ *                        complete 는 photosWithAi === photoCount 이고 handwritingOk === true 일 때만 true
+ *                      ③ ewHwSummaryText_ — 한 장도 검수 못 했으면 「사진 검수 실패 (재확인 필요) · 글씨 미판정」,
+ *                        일부만 검수했으면 「글씨 통과 (일부 사진 미검수 N장)」 으로 적는다(complete false 유지)
+ *                      ④ ewHwAggWords_ 결과에 photosUnchecked 추가 · 발음(Azure)·사진 확인(ewWbHwPhotoCheck) 경로는 그대로
+ *                      ⑤ EW.VERSION 을 2026-12-23.v5.17 로 표시 — /exec?fn=ewWbHealth 의 version 으로 확인
+ *
  * 수학 오답함(WINNERS_수학오답함.gs 계열)과 같은 방식으로 맞춘다.
  *  · 화면은 google.script.run(정적 호스팅에서는 bridge.js)으로 아래 함수를 부른다.
  *  · bridge 는 {bridge:1, key, fn, args:[{...}]} 를 POST 하고, doPost 가
@@ -188,7 +201,7 @@
  */
 
 var EW = {
-  VERSION: '2026-12-22.v5.16',
+  VERSION: '2026-12-23.v5.17',
   SHEET_BOOK: '영어_교재데이터',
   SHEET_SCORE: '영어_채점기록',
   SHEET_RETEST: '영어_재출제',
@@ -4163,6 +4176,14 @@ function ewWbHwFinish(a) {
   for (var pu = 0; pu < pai.length; pu++) {
     if (pai[pu].unreadable) throw ewErr_(EW.SG_REJECT_MSG, 'UNREADABLE');
   }
+  /* v5.17 — 올라간 사진 수(photos)만큼 photoAi 슬롯이 있는지 맞춘다.
+     화면이 빠뜨린 사진(제출 도중 삭제 등)은 ok:null + 실패 사유 슬롯으로 채워 검수 표시가 사라지지 않게 한다. */
+  if (photos.length > pai.length) {
+    for (var pad = pai.length; pad < photos.length; pad++) {
+      pai.push({ ok: null, unreadable: false, reason: '사진 검수 결과 누락 — 재확인 필요',
+                 words: [], problems: [], handwritingOk: null, handwritingScore: null });
+    }
+  }
   /* v5.15 — 여러 장 사진 합산 요약(단어 커버리지·누락·5회 미만·뜻 누락·글씨 판정)을 서버가 계산해 저장한다.
      기대 단어는 ①배정(assignmentId) ②단어장·Day(bookId=단어장ID, day=Day 목록) ③화면이 준 expectedWords 순으로 찾는다.
      단어장 DB에 없는 교재면 범용(generic) 모드 — 사진에 보이는 단어 기준으로 5회+뜻1회·글씨만 본다. */
@@ -4626,6 +4647,16 @@ var EW_HW_GENERIC_NOTICE = '단어 DB 미등록 교재라 사진 내 단어 기�
 function ewHwSummaryText_(sm) {
   var bits = [];
   if (!sm) return '';
+  /* v5.17 — 사진 검수 상태: 한 장도 못 했으면(file) 커버리지·누락·글씨 통과를 단정하지 않는다 */
+  var pc = (sm.photoCount == null) ? 0 : (Number(sm.photoCount) || 0);
+  var pwa = (sm.photosWithAi == null) ? null : (Number(sm.photosWithAi) || 0);
+  var allFail = (pc > 0 && pwa === 0);
+  if (allFail) {
+    bits.push('사진 검수 실패 (재확인 필요)');
+    bits.push('글씨 미판정');
+    if (sm.notice) bits.push(sm.notice);
+    return bits.join(' · ');
+  }
   if (sm.mode === 'generic') bits.push('사진 내 단어 ' + (sm.foundTotal || 0) + '개');
   else bits.push((sm.foundTotal || 0) + '/' + (sm.expectedTotal || 0) + '개 확인');
   var miss = sm.missingWords || [];
@@ -4637,7 +4668,12 @@ function ewHwSummaryText_(sm) {
     }).join(', ') + (ins.length > 3 ? ' 외' : '') + ')');
   }
   var hp = sm.handwritingProblems || [];
-  bits.push(hp.length ? ('글씨 지적 ' + hp.length + '건') : '글씨 통과');
+  var unchecked = (pc > 0 && pwa != null) ? Math.max(0, pc - pwa) : 0;
+  var partTxt = unchecked > 0 ? (' (일부 사진 미검수 ' + unchecked + '장)') : '';
+  if (hp.length) bits.push('글씨 지적 ' + hp.length + '건' + partTxt);
+  else if (sm.handwritingOk === null || sm.handwritingOk === undefined) bits.push('글씨 미판정' + partTxt);
+  else if (sm.handwritingOk === false) bits.push('글씨 지적 — 재확인 필요' + partTxt);
+  else bits.push('글씨 통과' + partTxt);
   if (sm.notice) bits.push(sm.notice);
   return bits.join(' · ');
 }
@@ -4651,10 +4687,16 @@ function ewHwAggWords_(expected, photos, opt) {
   var exp = ewHwNormExpected_(expected);
   var list = (Object.prototype.toString.call(photos) === '[object Array]') ? photos : [];
   var acc = {}, order = [], problems = [], pset = {}, scores = [], photoCount = 0, unreadCount = 0, withAi = 0;
+  /* v5.17 — 사진별 글씨 판정 3상태를 센다: true / false / null(명시적 미판정) / 없는 필드(옛 응답 호환) */
+  var hTrue = 0, hFalse = 0, hNull = 0, hAbsent = 0;
   for (var i = 0; i < list.length; i++) {
     var p = list[i] || {};
     photoCount++;
     if (p.unreadable === true) unreadCount++;
+    if (p.handwritingOk === true) hTrue++;
+    else if (p.handwritingOk === false) hFalse++;
+    else if (p.handwritingOk === null) hNull++;
+    else hAbsent++;
     var pr = (Object.prototype.toString.call(p.problems) === '[object Array]') ? p.problems : [];
     for (var q = 0; q < pr.length; q++) {
       var s1 = ewNorm_(pr[q]).slice(0, 80);
@@ -4665,7 +4707,8 @@ function ewHwAggWords_(expected, photos, opt) {
       if (!isNaN(sc)) scores.push(sc);
     }
     var ws = (Object.prototype.toString.call(p.words) === '[object Array]') ? p.words : [];
-    if (ws.length) withAi++;
+    /* v5.17 — AI 판정이 있는 사진: ok 가 true/false 이거나 단어 세기가 하나라도 있음(옛 응답 ok:true·words 없음 포함) */
+    if (ws.length || p.ok === true || p.ok === false) withAi++;
     for (var w = 0; w < ws.length; w++) {
       var e = ws[w] || {};
       var en = ewNorm_(e.word || e.en || e.w || '');
@@ -4705,8 +4748,16 @@ function ewHwAggWords_(expected, photos, opt) {
     for (var si = 0; si < scores.length; si++) sum += scores[si];
     hScore = Math.round(sum / scores.length);
   }
-  var hOk = problems.length === 0 && unreadCount === 0;
-  var complete = hOk && insufficient.length === 0 && (isGen ? (counts.length > 0 && foundTotal === counts.length) : (missing.length === 0));
+  /* v5.17 — AI 검수가 없는 사진을 '글씨 통과'로 세지 않는다(모든 사진 null → null · 일부 미검수는 true+미검수 표기) */
+  var hOk = null;
+  if (problems.length > 0 || unreadCount > 0 || hFalse > 0) hOk = false;
+  else if (photoCount > 0 && withAi === 0) hOk = null;
+  else if (hTrue > 0) hOk = true;
+  else if (hNull > 0) hOk = null;
+  else if (hAbsent > 0) hOk = (withAi > 0) ? true : null;
+  var complete = hOk === true && insufficient.length === 0
+    && (isGen ? (counts.length > 0 && foundTotal === counts.length) : (missing.length === 0))
+    && photoCount > 0 && withAi === photoCount;
   var sm = {
     mode: isGen ? 'generic' : 'db', dbMatched: !isGen,
     expectedTotal: expectedTotal, foundTotal: foundTotal,
@@ -4714,6 +4765,7 @@ function ewHwAggWords_(expected, photos, opt) {
     missingWords: missing, insufficientCountWords: insufficient,
     handwritingOk: hOk, handwritingScore: hScore, handwritingProblems: problems,
     complete: complete, photoCount: photoCount, photosWithAi: withAi,
+    photosUnchecked: Math.max(0, photoCount - withAi),
     notice: isGen ? EW_HW_GENERIC_NOTICE : ''
   };
   sm.summary = ewHwSummaryText_(sm);
