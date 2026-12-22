@@ -40,7 +40,7 @@
 <title>WINNERS 영어 채점</title>
 <!-- 배포: 아래 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣고, 같은 폴더에 bridge.js 를 두면 된다.
      GAS 화면으로 직접 열면 google.script.run 이 있어 이 설정은 쓰이지 않는다. -->
-<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-22.v5.14",imgBase:""};
+<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-22.v5.15",imgBase:""};
 /* 배포할 때 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣는다. bridge.js 가 이 값을 읽는다.
    imgBase 는 답지 그림 경로의 앞부분(예: Drive 폴더를 웹에 공개한 주소). 비우면 교재데이터에 적힌 경로를 그대로 쓴다.
    v5.14 — timeout 150초: 공책 사진 판독(gemini-flash-latest → 실패 시 flash-lite 폴백)은 한 번에 60초 넘게 걸릴 수 있다.
@@ -519,6 +519,44 @@ body.ew-hwbody{background:#eef4fb}
 .wh-pron{font-size:12px;font-weight:800;color:#3c5a78;margin-top:6px;line-height:1.5}
 .wh-pron b.ok{color:#0b6b46}
 .wh-pron b.no{color:#b3261e}
+/* v5.15 — 🚨 숙제 안 한 학생(미제출) · 사진 합산 검수 요약 · 학생 사진 규칙·결과 */
+.wh-unsub{border:2px solid #f3c19b;background:#fffaf4}
+.wh-unsub-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wh-unsub-h .t{font-size:15.5px;font-weight:900;color:#9a3412}
+.wh-unsub-badge{margin-left:auto}
+.wh-unsub-list{display:flex;flex-direction:column;gap:7px;margin-top:8px}
+.wh-unsub-item{border:1px solid #f3d7bd;border-radius:12px;background:#fff;padding:9px 10px;cursor:pointer}
+.wh-unsub-item:hover{background:#fff7ee}
+.wh-unsub-item.st-overdue{border-left:5px solid #e2543a}
+.wh-unsub-item.st-today{border-left:5px solid #f2711c}
+.wh-unsub-item.st-upcoming{border-left:5px solid #9bc2ea}
+.wh-unsub-item.st-none{border-left:5px solid #b9c7d6}
+.wh-unsub-item .ln1{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.wh-unsub-item .nm{font-size:14px;font-weight:900;color:#12447e}
+.wh-unsub-item .mu{font-size:12px;color:#6f8093;font-weight:700}
+.wh-unsub-item .ln2{font-size:12.5px;color:#264a72;font-weight:800;margin-top:4px;line-height:1.45}
+.wh-due{font-size:11.5px;font-weight:900;border-radius:999px;padding:2px 8px;margin-left:auto}
+.wh-due.due-overdue{background:#fdecea;color:#b3261e}
+.wh-due.due-today{background:#fff1e6;color:#b45309}
+.wh-due.due-upcoming{background:#eef5fc;color:#1f6fd0}
+.wh-due.due-none{background:#eef3f9;color:#546c84}
+.wh-ps{margin-top:7px;border:1px solid #dbe6f1;border-radius:11px;background:#f8fbff;padding:8px 10px}
+.wh-ps-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;font-weight:900;color:#12447e}
+.wh-ps-l{font-size:12px;font-weight:800;line-height:1.5;margin-top:3px}
+.wh-ps-l.ok{color:#0b6b46}
+.wh-ps-l.bad{color:#b3261e}
+.wh-ps-l.mut{color:#546c84}
+.hw-rule{background:#12447e;color:#fff;border-radius:12px;padding:10px 12px;font-size:15px;font-weight:900;line-height:1.4;margin-top:8px;text-align:center}
+.hw-rule-sub{font-size:12.5px;color:#3c5a78;line-height:1.55;margin-top:6px;font-weight:700}
+.hw-aisum{border:2px solid #9bc2ea;border-radius:14px;padding:11px;margin-top:10px;background:#f5faff}
+.hw-aisum.ok{border-color:#9ed3b6;background:#f4fbf7}
+.hw-aisum.bad{border-color:#f3c19b;background:#fffaf4}
+.hw-aisum.pend{border-color:#bcd6f2;background:#f7fbff}
+.hw-aisum-h .t{font-size:13.5px;font-weight:900;color:#12447e}
+.hw-line{font-size:13px;font-weight:800;color:#2d5470;line-height:1.5;margin-top:4px}
+.hw-line.ok{color:#0b6b46}
+.hw-line.bad{color:#b3261e}
+.hw-line.mut{color:#546c84}
 /* 자동 인쇄 — 지면을 PDF 로 뜨는 숨은 판(화면 뒤) */
 .ew-pdfstage{position:fixed;left:0;top:0;width:710px;background:#fff;z-index:-5;pointer-events:none;
   font-family:'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif;color:#10233a}
@@ -638,6 +676,15 @@ body.ew-hwbody{background:#eef4fb}
         눌러도 0.7초 기다렸다 한 번만 확인한다.
      ③ 숙제 제출 때 확인 중인 발음·사진이 남아 있으면 끝날 때까지(최대 5분) 기다렸다가 ewWbHwFinish.
      ④ 브리지 timeout 150초 + bridge.js 재시도 금지 목록에 단어숙제 함수 추가(bridge.js?v=10).
+   · 2026-12-22 v5.15 — 단어숙제 검수: 단어당 영어 5번 + 한글 뜻 1번 · 배정 Day 전체 대조 · 미제출 목록(GAS v5.15와 함께 배포):
+     ① 공책 사진 올리는 자리에 규칙을 크게 띄운다: 「단어당 영어 5번 + 한글 뜻 1번 쓰기 (배정 Day 전체)」
+     ② 사진 확인 결과를 자세히 보여 준다 — 단어 커버리지(18/20) · 누락 단어 · 영어 5회 미만/뜻 누락(rocket 3/5) ·
+        글씨·오타 검수. 부족한 단어가 있으면 [다시 찍기][앨범에서] 버튼을 바로 띄운다(사진 여러 장 합산).
+     ③ ⑦ 단어숙제 맨 위에 「🚨 숙제 안 한 학생(미제출)」 카드 — 이름·학년/반·교재/Day·마감(지남/오늘/예정),
+        기본은 지남+오늘+기한없음, [전체]로 예정까지. 누르면 배정 상세(그 학생 제출만 보기).
+     ④ 교사 확인 카드에 사진 합산 검수 요약(커버리지·5회 미만·뜻 누락·누락·글씨 판정)을 보여 준다.
+     ⑤ 단어장 DB에 없는 교재(직접 입력 교재명·Day)는 범용 모드: 사진에 보이는 단어 기준 5회+뜻1회·글씨 검수,
+        「단어 DB 미등록 교재라 사진 내 단어 기준…(전체 누락 대조 불가)」 안내를 화면·교사 카드에 그대로 표시.
    ══════════════════════════════════════════════════════════════════════ */
 (function (global) {
   'use strict';
@@ -690,6 +737,7 @@ body.ew-hwbody{background:#eef4fb}
     ewWbHwFile: '사진·녹음을 올리는 중…',
     ewWbHwFinish: '숙제를 마무리하는 중…',
     ewWbHwList: '제출된 숙제를 불러오는 중…',
+    ewWbHwUnsubmitted: '숙제 안 한 학생을 불러오는 중…',
     ewWbHwReview: '확인 결과를 저장하는 중…',
     ewWbHwMedia: '사진·녹음을 받는 중…',
     ewWbWordTest: '문제를 만드는 중…',
@@ -3362,7 +3410,7 @@ body.ew-hwbody{background:#eef4fb}
 
   /* ══════════ ④ 숙제배정 ══════════ */
   /* v5.10 — 유형(교재 숙제 / 단어 숙제)을 골라 배정한다. 단어 숙제는 단어장 + Day(들) */
-  var AS = { picked: {}, book: null, kind: 'book', vocabBooks: null, vocabId: '', vocabUnits: null, days: {} };
+  var AS = { picked: {}, book: null, kind: 'book', vocabBooks: null, vocabId: '', vocabUnits: null, days: {}, custom: false };
   var asEls = {};
 
   function buildAssign() {
@@ -3456,6 +3504,29 @@ body.ew-hwbody{background:#eef4fb}
     wordNote.setAttribute('data-k', 'as-wordnote');
     wordNote.textContent = '단어장을 고르면 Day 를 고를 수 있어요.';
     wordBox.appendChild(wordNote);
+    /* v5.15 — 단어장 DB 에 없는 교재 직접 입력(교재명 + Day) — 사진 내 단어 기준 범용 검수 */
+    var custCheck = el('label', 'ew-cbx');
+    custCheck.style.marginTop = '8px';
+    var cbCust = document.createElement('input');
+    cbCust.type = 'checkbox';
+    cbCust.setAttribute('data-k', 'as-custom');
+    custCheck.appendChild(cbCust);
+    custCheck.appendChild(document.createTextNode('단어장 DB에 없는 교재 직접 입력 (사진 내 단어 기준으로 검수)'));
+    wordBox.appendChild(custCheck);
+    var custBox = el('div', 'ew-row hide');
+    custBox.setAttribute('data-k', 'as-custom-box');
+    custBox.style.marginTop = '6px';
+    var inCustTitle = document.createElement('input');
+    inCustTitle.className = 'ew-in';
+    inCustTitle.placeholder = '교재명 (예: 주니어 능률 VOCA)';
+    inCustTitle.setAttribute('data-k', 'as-custom-title');
+    var inCustDays = document.createElement('input');
+    inCustDays.className = 'ew-in';
+    inCustDays.placeholder = 'Day (예: Day 4)';
+    inCustDays.setAttribute('data-k', 'as-custom-days');
+    custBox.appendChild(field('교재명', inCustTitle, '260px'));
+    custBox.appendChild(field('Day', inCustDays, '160px'));
+    wordBox.appendChild(custBox);
     card.appendChild(wordBox);
 
     /* ── 공통: 마감일 · 메모 ── */
@@ -3492,7 +3563,9 @@ body.ew-hwbody{background:#eef4fb}
     asEls = { box: box, selBook: selBook, selUnit: selUnit, inFrom: inFrom, inTo: inTo, inNos: inNos,
               inDue: inDue, inMemo: inMemo, bSave: bSave, msg: msg, list: list, cnt: cntStu, bAll: bAll, bNone: bNone,
               bKBook: bKBook, bKWord: bKWord, bookBox: bookBox, wordBox: wordBox,
-              selVocab: selVocab, daysBox: daysBox, wordNote: wordNote };
+              selVocab: selVocab, daysBox: daysBox, wordNote: wordNote,
+              vocabRow: wRow, cbCust: cbCust, custBox: custBox, inCustTitle: inCustTitle, inCustDays: inCustDays };
+    cbCust.onchange = function () { AS.custom = cbCust.checked; asPaintKind(); };
 
     selBook.onchange = function () {
       AS.book = bookById(selBook.value);
@@ -3533,6 +3606,14 @@ body.ew-hwbody{background:#eef4fb}
     if (asEls.wordBox) asEls.wordBox.classList.toggle('hide', !w);
     if (asEls.bKBook) asEls.bKBook.classList.toggle('on', !w);
     if (asEls.bKWord) asEls.bKWord.classList.toggle('on', w);
+    var cu = w && AS.custom;
+    if (asEls.custBox) asEls.custBox.classList.toggle('hide', !cu);
+    if (asEls.vocabRow) asEls.vocabRow.classList.toggle('hide', cu);
+    if (asEls.daysBox) asEls.daysBox.classList.toggle('hide', cu);
+    if (asEls.wordNote) {
+      if (cu) asEls.wordNote.textContent = '교재명과 Day 를 직접 입력하세요. 단어 목록이 DB에 없으면 사진에서 보이는 단어 기준으로 AI 가 영어 5번 + 한글 뜻 1번 · 글씨를 검수합니다 (전체 누락 대조 불가).';
+      else if (w) asPaintDays();
+    }
     if (w) asLoadVocabBooks();
   }
 
@@ -3588,6 +3669,7 @@ body.ew-hwbody{background:#eef4fb}
     var box = asEls.daysBox;
     if (!box) return;
     box.innerHTML = '';
+    if (AS.kind === 'word' && AS.custom) return;
     if (!AS.vocabId) {
       box.appendChild(el('span', 'ew-note', '단어장을 고르면 Day 목록이 나옵니다.'));
       if (asEls.wordNote) asEls.wordNote.textContent = '';
@@ -3625,6 +3707,8 @@ body.ew-hwbody{background:#eef4fb}
     if (asEls.inDue) asEls.inDue.value = '';
     if (asEls.inMemo) asEls.inMemo.value = '';
     if (asEls.selUnit) asEls.selUnit.value = '';
+    if (asEls.inCustTitle) asEls.inCustTitle.value = '';
+    if (asEls.inCustDays) asEls.inCustDays.value = '';
     AS.days = {};
     asPaintDays();
     asTally();
@@ -3691,15 +3775,28 @@ body.ew-hwbody{background:#eef4fb}
     if (!ids.length) { asSay('배정할 학생을 골라 주세요.', 'err'); return; }
     var payload = { pin: pin(), studentIds: ids, due: asEls.inDue.value, memo: asEls.inMemo.value };
     if (AS.kind === 'word') {
-      if (!AS.vocabId) { asSay('단어장을 골라 주세요.', 'err'); return; }
-      var days = Object.keys(AS.days || {});
-      if (!days.length) { asSay('단어 숙제 Day 를 하나 이상 골라 주세요.', 'err'); return; }
-      var vb = null;
-      (AS.vocabBooks || []).forEach(function (b) { if (b.vocabId === AS.vocabId) vb = b; });
-      payload.kind = 'word';
-      payload.vocabId = AS.vocabId;
-      payload.vocabTitle = vb ? vb.title : '';
-      payload.days = days;
+      if (AS.custom) {
+        /* v5.15 — 단어장 DB 에 없는 교재 직접 입력 */
+        var ct = String((asEls.inCustTitle && asEls.inCustTitle.value) || '').trim();
+        var cd = String((asEls.inCustDays && asEls.inCustDays.value) || '').trim();
+        var cdays = cd.split(/[,;]+/).map(function (x) { return x.trim(); }).filter(function (x) { return !!x; });
+        if (!ct) { asSay('교재명을 넣어 주세요.', 'err'); return; }
+        if (!cdays.length) { asSay('Day 를 하나 이상 넣어 주세요 (예: Day 4).', 'err'); return; }
+        payload.kind = 'word';
+        payload.vocabId = '';
+        payload.vocabTitle = ct;
+        payload.days = cdays;
+      } else {
+        if (!AS.vocabId) { asSay('단어장을 골라 주세요.', 'err'); return; }
+        var days = Object.keys(AS.days || {});
+        if (!days.length) { asSay('단어 숙제 Day 를 하나 이상 골라 주세요.', 'err'); return; }
+        var vb = null;
+        (AS.vocabBooks || []).forEach(function (b) { if (b.vocabId === AS.vocabId) vb = b; });
+        payload.kind = 'word';
+        payload.vocabId = AS.vocabId;
+        payload.vocabTitle = vb ? vb.title : '';
+        payload.days = days;
+      }
     } else {
       AS.book = bookById(asEls.selBook.value);
       if (!AS.book) { asSay('교재를 골라 주세요.', 'err'); return; }
@@ -5424,11 +5521,41 @@ body.ew-hwbody{background:#eef4fb}
        사진을 크게, 녹음을 바로 들어 본다. 누적 단어 테스트 결과도 여기 모인다.
      ══════════════════════════════════════════════════════════════════ */
   var WH = { rows: [], state: '', studentId: '', listAt: 0, dlg: null, photo: null, audio: null, audioKey: '', qrDone: '' };
+  /* v5.15 — 🚨 숙제 안 한 학생(미제출) — 서버 ewWbHwUnsubmitted 가 영어_숙제배정의 미완료 배정을 골라 준다 */
+  var WHUN = { rows: [], counts: {}, scope: 'urgent', count: 0, total: 0, urgent: 0, studentCount: 0, today: '', loaded: false, error: '' };
   var whEls = {};
 
   function buildWordHw() {
     var host = panels.wordhw;
     host.innerHTML = '';
+
+    /* v5.15 — 0) 🚨 숙제 안 한 학생(미제출) — 확인 화면 맨 위 */
+    var unCard = el('div', 'ew-card wh-unsub');
+    unCard.setAttribute('data-k', 'wh-unsub');
+    var unHead = el('div', 'wh-unsub-h');
+    unHead.appendChild(el('span', 't', '🚨 숙제 안 한 학생 (미제출)'));
+    var unBadge = el('span', 'ew-badge wait wh-unsub-badge', '미제출 …');
+    unBadge.setAttribute('data-k', 'wh-unsub-badge');
+    unHead.appendChild(unBadge);
+    unCard.appendChild(unHead);
+    unCard.appendChild(el('div', 'ew-note',
+      '영어_숙제배정에 아직 완료되지 않은 숙제를 학생별로 모았습니다. 기본은 마감 지남·오늘 마감·기한 없음입니다.'));
+    var unChips = el('div', 'ew-chips');
+    unChips.style.marginTop = '6px';
+    var bScUrgent = btn('ew-chip on', '지남 · 오늘 (기본)');
+    bScUrgent.setAttribute('data-k', 'wh-unsub-urgent');
+    var bScAll = btn('ew-chip', '전체 (예정 포함)');
+    bScAll.setAttribute('data-k', 'wh-unsub-all');
+    unChips.appendChild(bScUrgent);
+    unChips.appendChild(bScAll);
+    unCard.appendChild(unChips);
+    var unMsg = el('div', 'ew-note');
+    unMsg.setAttribute('data-k', 'wh-unsub-msg');
+    unCard.appendChild(unMsg);
+    var unList = el('div', 'wh-unsub-list');
+    unList.setAttribute('data-k', 'wh-unsub-list');
+    unCard.appendChild(unList);
+    host.appendChild(unCard);
 
     /* ① 학생 화면 링크 + QR */
     var card0 = el('div', 'ew-card');
@@ -5560,11 +5687,21 @@ body.ew-hwbody{background:#eef4fb}
     card2.appendChild(tlist);
     host.appendChild(card2);
 
-    whEls = { inLink: inLink, qrBox: qrBox, selStu: selStu, selSt: selSt, msg: msg, list: list, tests: tlist, bReload: bReload };
+    whEls = { inLink: inLink, qrBox: qrBox, selStu: selStu, selSt: selSt, msg: msg, list: list, tests: tlist, bReload: bReload,
+              unBadge: unBadge, unList: unList, unMsg: unMsg, bScUrgent: bScUrgent, bScAll: bScAll };
 
-    selStu.onchange = function () { WH.studentId = selStu.value || ''; whLoad(); };
+    selStu.onchange = function () { WH.studentId = selStu.value || ''; whLoad(); whLoadUnsub(); };
     selSt.onchange = function () { WH.state = selSt.value || ''; whLoad(); };
-    bReload.onclick = function () { whLoad(true); whTests(); };
+    bReload.onclick = function () { whLoad(true); whTests(); whLoadUnsub(); };
+    bScUrgent.onclick = function () { if (WHUN.scope !== 'urgent') { WHUN.scope = 'urgent'; whPaintUnsubScope(); whLoadUnsub(); } };
+    bScAll.onclick = function () { if (WHUN.scope !== 'all') { WHUN.scope = 'all'; whPaintUnsubScope(); whLoadUnsub(); } };
+    whPaintUnsubScope();
+  }
+
+  /* v5.15 — 미제출 카드의 필터 버튼 상태 */
+  function whPaintUnsubScope() {
+    if (whEls.bScUrgent) whEls.bScUrgent.classList.toggle('on', WHUN.scope === 'urgent');
+    if (whEls.bScAll) whEls.bScAll.classList.toggle('on', WHUN.scope === 'all');
   }
 
   function hwStudentUrl(sid) {
@@ -5603,6 +5740,7 @@ body.ew-hwbody{background:#eef4fb}
     whFillStudents();
     whLoad();
     whTests();
+    whLoadUnsub();
   }
 
   function whFillStudents() {
@@ -5637,6 +5775,135 @@ body.ew-hwbody{background:#eef4fb}
     });
   }
 
+  /* ── v5.15 — 🚨 숙제 안 한 학생(미제출) 목록 · 상세 ─────────────── */
+  function whLoadUnsub() {
+    if (!whEls.unList) return;
+    whEls.unList.innerHTML = '';
+    whEls.unList.appendChild(loadingBlock('숙제 안 한 학생을 불러오는 중…'));
+    srv('ewWbHwUnsubmitted', { pin: pin(), scope: WHUN.scope, studentId: WH.studentId || '' }).then(function (r) {
+      WHUN.rows = r.rows || [];
+      WHUN.counts = r.counts || {};
+      WHUN.count = Number(r.count) || 0;
+      WHUN.total = Number(r.total) || 0;
+      WHUN.urgent = Number(r.urgent) || 0;
+      WHUN.studentCount = Number(r.studentCount) || 0;
+      WHUN.today = r.today || '';
+      WHUN.error = '';
+      WHUN.loaded = true;
+      whPaintUnsub();
+    }).catch(function (e) {
+      WHUN.error = '미제출 목록을 불러오지 못했습니다 — ' + ((e && e.message) || e);
+      whEls.unList.innerHTML = '';
+      whEls.unList.appendChild(el('div', 'ew-note err', WHUN.error));
+    });
+  }
+
+  function whDueText(r) {
+    var st = r.status || 'none';
+    var dd = (r.dday === null || r.dday === undefined) ? null : Number(r.dday);
+    if (st === 'overdue') return '마감 지남' + (dd !== null ? ' D+' + Math.abs(dd) : '');
+    if (st === 'today') return '오늘 마감';
+    if (st === 'upcoming') return '마감 예정' + (dd !== null && dd > 0 ? ' D-' + dd : '');
+    return '기한 없음';
+  }
+
+  function whPaintUnsub() {
+    if (!whEls.unList) return;
+    var cnt = WHUN.counts || {};
+    if (whEls.unBadge) {
+      var n = WHUN.studentCount || 0;
+      whEls.unBadge.textContent = n > 0 ? ('미제출 ' + n + '명' + (WHUN.count > n ? ' · ' + WHUN.count + '건' : '')) : '미제출 0명';
+      whEls.unBadge.className = 'ew-badge ' + (n > 0 ? 'wait' : 'ok') + ' wh-unsub-badge';
+    }
+    if (whEls.unMsg) {
+      var tot = '지남 ' + (cnt.overdue || 0) + ' · 오늘 ' + (cnt.today || 0) + ' · 예정 ' + (cnt.upcoming || 0) + ((cnt.none || 0) ? ' · 기한 없음 ' + cnt.none : '');
+      var head = WHUN.scope === 'urgent' ? '① 마감 지남·오늘·기한 없음 기준 — ' : '② 전체(예정 포함) — ';
+      if (WH.studentId) head = '선택한 학생만 · ' + head;
+      whEls.unMsg.textContent = head + tot + ' (전체 미제출 ' + (WHUN.total || 0) + '건)';
+      whEls.unMsg.className = 'ew-note';
+    }
+    whEls.unList.innerHTML = '';
+    var rows = WHUN.rows || [];
+    if (!rows.length) {
+      whEls.unList.appendChild(el('div', 'ew-empty', WHUN.scope === 'urgent'
+        ? '지남·오늘 마감인 미제출 숙제가 없습니다.'
+        : '미제출 숙제가 없습니다.'));
+      return;
+    }
+    rows.forEach(function (r) { whEls.unList.appendChild(whUnsubRow(r)); });
+  }
+
+  function whUnsubRow(r) {
+    var st = r.status || 'none';
+    var box = el('div', 'wh-unsub-item st-' + st);
+    box.setAttribute('data-k', 'wh-unsub-item');
+    box.setAttribute('data-status', st);
+    box.setAttribute('data-student', r.studentId || '');
+    var ln1 = el('div', 'ln1');
+    ln1.appendChild(el('b', 'nm', r.student || r.studentId));
+    var meta = [r.grade, r.cls].filter(function (x) { return !!x; }).join(' ');
+    if (meta) ln1.appendChild(el('span', 'mu', meta));
+    ln1.appendChild(el('span', 'wh-due due-' + st, whDueText(r)));
+    box.appendChild(ln1);
+    var ln2 = el('div', 'ln2');
+    ln2.appendChild(el('span', 'hw-hwtag' + (r.kind === 'word' ? ' word' : ''), r.kind === 'word' ? '📖 단어 숙제' : '📚 교재 숙제'));
+    ln2.appendChild(document.createTextNode(' ' + (r.title || '') + (r.range ? ' · ' + r.range : '')));
+    box.appendChild(ln2);
+    var sub = [];
+    if (r.due) sub.push('마감 ' + (dtLabel(r.due) || r.due) + (r.dday != null && r.dday < 0 ? ' (' + Math.abs(r.dday) + '일 지남)' : (r.dday === 0 ? ' (오늘)' : '')));
+    if (r.memo) sub.push(r.memo);
+    if (sub.length) box.appendChild(el('div', 'mu', sub.join(' · ')));
+    box.onclick = function () { whUnsubDetail(r); };
+    return box;
+  }
+
+  function whUnsubDetail(r) {
+    var dlg = whDlg();
+    dlg.innerHTML = '';
+    var box = el('div', 'ew-aimg-box');
+    var bar = el('div', 'ew-aimg-bar');
+    bar.appendChild(el('b', '', '🚨 미제출 — ' + (r.student || r.studentId)));
+    var close = btn('ew-btn small', '닫기');
+    close.setAttribute('data-k', 'wh-unsub-close');
+    close.onclick = function () { dlg.classList.add('hide'); };
+    bar.appendChild(close);
+    box.appendChild(bar);
+    var body = el('div');
+    body.style.padding = '10px 4px';
+    function line(k, v) {
+      var d = el('div', 'wh-ps-l');
+      d.appendChild(el('span', 'mu', k + ' '));
+      d.appendChild(document.createTextNode(v || '—'));
+      body.appendChild(d);
+    }
+    line('학생', (r.student || '') + (r.studentId ? ' (' + r.studentId + ')' : '')
+      + ([r.grade, r.cls].filter(function (x) { return !!x; }).length ? ' · ' + [r.grade, r.cls].filter(function (x) { return !!x; }).join(' ') : ''));
+    line('숙제', (r.kind === 'word' ? '📖 단어 숙제' : '📚 교재 숙제') + ' · ' + (r.title || ''));
+    line('범위', r.kind === 'word'
+      ? ((r.days || []).join(', ') + ((r.remainingDays || []).length && (r.remainingDays || []).length !== (r.days || []).length ? ' — 남은 Day: ' + (r.remainingDays || []).join(', ') : ''))
+      : (r.range || ''));
+    line('마감', r.due ? ((dtLabel(r.due) || r.due) + ' · ' + whDueText(r)) : '기한 없음');
+    line('배정', atLabel(r.at) || r.at || '');
+    if (r.memo) line('메모', r.memo);
+    if (r.teacher) line('배정 선생님', r.teacher);
+    box.appendChild(body);
+    var act = el('div', 'wh-act');
+    var bFilter = btn('ew-btn', '이 학생 제출만 보기');
+    bFilter.setAttribute('data-k', 'wh-unsub-filter');
+    bFilter.onclick = function () {
+      dlg.classList.add('hide');
+      WH.studentId = r.studentId || '';
+      if (whEls.selStu) whEls.selStu.value = WH.studentId;
+      whLoad();
+      whLoadUnsub();
+      try { if (whEls.list && whEls.list.scrollIntoView) whEls.list.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { }
+    };
+    act.appendChild(bFilter);
+    box.appendChild(act);
+    dlg.appendChild(box);
+    dlg.classList.remove('hide');
+  }
+
   function whStateBadge(st) {
     var s = String(st || '');
     if (/확인/.test(s)) return el('span', 'ew-badge ok', '확인 완료');
@@ -5655,6 +5922,37 @@ body.ew-hwbody{background:#eef4fb}
     rows.forEach(function (x) { whEls.list.appendChild(whRow(x)); });
   }
 
+  /* v5.15 — 사진 합산 검수 요약(서버 ewHwAggWords_ · photoSummary). 없으면 null(옛 제출은 기존 AI 판정 띄운다) */
+  function whPhotoSummary(x) {
+    var ps = x && x.photoSummary;
+    if (!ps || typeof ps !== 'object') return null;
+    var box = el('div', 'wh-ps');
+    box.setAttribute('data-k', 'wh-photosum');
+    var hd = el('div', 'wh-ps-h');
+    var ok = ps.complete === true;
+    hd.appendChild(el('span', 'ew-badge ' + (ok ? 'ok' : 'wait'), ok ? '단어 검수 완료' : '단어 검수 확인 필요'));
+    if (ps.mode === 'generic') hd.appendChild(el('span', '', '범용 — 사진 내 단어 기준'));
+    else hd.appendChild(el('strong', '', '단어 커버리지 ' + (ps.foundTotal || 0) + '/' + (ps.expectedTotal || 0)));
+    box.appendChild(hd);
+    if (ps.mode !== 'generic') {
+      var miss = ps.missingWords || [];
+      if (miss.length) box.appendChild(el('div', 'wh-ps-l bad', '누락 단어: ' + miss.join(', ')));
+      else box.appendChild(el('div', 'wh-ps-l ok', '누락 단어 없음'));
+    }
+    var ins = ps.insufficientCountWords || [];
+    if (ins.length) {
+      box.appendChild(el('div', 'wh-ps-l bad', '5회 미만·뜻 누락: ' + ins.slice(0, 12).map(function (w) {
+        return w.word + ' ' + w.enCount + '/5' + (w.koFound ? '' : ' (뜻 없음)');
+      }).join(', ') + (ins.length > 12 ? ' 외 ' + (ins.length - 12) + '개' : '')));
+    } else box.appendChild(el('div', 'wh-ps-l ok', '5회 미만·뜻 누락 없음'));
+    var hp = ps.handwritingProblems || [];
+    if (hp.length) box.appendChild(el('div', 'wh-ps-l bad', '글씨·오타 지적: ' + hp.slice(0, 6).join(' · ') + (hp.length > 6 ? ' 외 ' + (hp.length - 6) + '건' : '')));
+    else box.appendChild(el('div', 'wh-ps-l ok', '글씨 검수 통과' + (ps.handwritingScore != null ? ' (' + ps.handwritingScore + '점)' : '')));
+    if (ps.notice) box.appendChild(el('div', 'wh-ps-l mut', 'ℹ ' + ps.notice));
+    if (ps.summary) box.appendChild(el('div', 'wh-ps-l mut', '요약: ' + ps.summary));
+    return box;
+  }
+
   function whRow(x) {
     var st = String(x.state || '');
     var box = el('div', 'wh-item' + (/확인/.test(st) ? ' ok' : (/다시/.test(st) ? '' : ' wait')));
@@ -5670,6 +5968,10 @@ body.ew-hwbody{background:#eef4fb}
     if (x.photos) meta.push('사진 ' + x.photos + '장');
     if (x.audios) meta.push('녹음 ' + x.audios + '개');
     box.appendChild(el('div', 'mu', meta.join(' · ')));
+
+    /* v5.15 — 사진 합산 검수 요약(단어 커버리지·5회 미만·뜻 누락·누락·글씨 판정) */
+    var psBox = whPhotoSummary(x);
+    if (psBox) box.appendChild(psBox);
 
     if (x.pronTotal) {
       var p = el('div', 'wh-pron');
@@ -5904,7 +6206,9 @@ body.ew-hwbody{background:#eef4fb}
              words: [], wmap: {}, photos: [], recs: {}, busy: false, submitId: '', myDays: null, last: {},
              step: 'login', say: null, loading: false, inStudent: false,
              /* v5.10 — 배정된 단어 숙제 · 글씨 불량 거절 안내 · 배정 숙제 배지 */
-             assign: null, rejectMsg: '', hwRows: [], hwPending: 0, hwLoaded: false };
+             assign: null, rejectMsg: '', hwRows: [], hwPending: 0, hwLoaded: false,
+             /* v5.15 — 단어 목록 메타(DB 등록·Day 일치) · 부족 단어가 있어도 또 누르면 내는 확인값 */
+             wordsMeta: null, confirmAgg: false };
   var HWE = {};
   var HWR = { stream: null, mr: null, sess: null, cur: '', srOK: true, asking: false, timer: null, seq: 0 };
 
@@ -6162,12 +6466,19 @@ body.ew-hwbody{background:#eef4fb}
         var av = String(HW.assign.vocabId || '');
         var hasV = false;
         for (var avi = 0; avi < (HW.books || []).length; avi++) if (HW.books[avi].vocabId === av) hasV = true;
+        if (!hasV && av) {
+          /* v5.15 — 단어장 DB 에 없는 교재(직접 입력) — 화면에 임시 단어장으로 올려 둔다(사진 내 단어 기준 검수) */
+          HW.books = (HW.books || []).concat([{ vocabId: av,
+            title: (HW.assign.vocabTitle || av) + ' · DB 미등록 교재', total: 0, units: [] }]);
+          hasV = true;
+        }
         if (hasV) {
           HW.vocabId = av;
           (HW.assign.days || []).forEach(function (d) { HW.daySel[d] = true; });
         }
       }
       HW.photos = []; HW.recs = {}; HW.words = []; HW.wmap = {};
+      HW.wordsMeta = null; HW.confirmAgg = false;
       hwPronReset(); HWPH.q = [];
       HW.rejectMsg = '';
       HW.confirmPartial = false;
@@ -6257,6 +6568,13 @@ body.ew-hwbody{background:#eef4fb}
     h2.appendChild(document.createTextNode('공책 사진'));
     c2.appendChild(h2);
     c2.appendChild(el('div', 'hw-sub', '오늘 쓴 공책을 찍어 올려 주세요. 여러 장도 됩니다(최대 8장). 너무 어둡거나 작으면 다시 찍으라고 알려 줍니다.'));
+    /* v5.15 — 단어당 영어 5번 + 한글 뜻 1번 규칙을 사진 칸 맨 위에 크게 */
+    var rule = el('div', 'hw-rule', '✍ 단어당 영어 5번 + 한글 뜻 1번 쓰기 (배정 Day 전체)');
+    rule.setAttribute('data-k', 'hw-rule');
+    c2.appendChild(rule);
+    var ruleSub = el('div', 'hw-rule-sub', '단어마다 영어로 5번, 한글 뜻을 1번 씁니다. 배정된 Day 전체 단어를 다 쓴 공책을 찍어 주세요.');
+    ruleSub.setAttribute('data-k', 'hw-rule-sub');
+    c2.appendChild(ruleSub);
     var photos = el('div', 'hw-photos');
     photos.setAttribute('data-k', 'hw-photos');
     c2.appendChild(photos);
@@ -6287,6 +6605,10 @@ body.ew-hwbody{background:#eef4fb}
     var photoMsg = el('div', 'hw-note');
     photoMsg.setAttribute('data-k', 'hw-photomsg');
     c2.appendChild(photoMsg);
+    /* v5.15 — 사진 합산 검수 결과(커버리지·누락·5회 미만·뜻 누락·글씨) */
+    var aiSum = el('div', 'hw-aisum hide');
+    aiSum.setAttribute('data-k', 'hw-aisum');
+    c2.appendChild(aiSum);
     root.appendChild(c2);
 
     /* ③ 발음 녹음 */
@@ -6333,7 +6655,8 @@ body.ew-hwbody{background:#eef4fb}
     root.appendChild(c4);
     HW.say = sum;
 
-    HWE = { selB: selB, units: units, dayNote: dayNote, photos: photos, photoMsg: photoMsg, words: words, bGo: bGo, addRow: addRow };
+    HWE = { selB: selB, units: units, dayNote: dayNote, photos: photos, photoMsg: photoMsg, words: words, bGo: bGo, addRow: addRow,
+            rule: rule, ruleSub: ruleSub, aiSum: aiSum };
 
     selB.onchange = function () {
       HW.vocabId = selB.value || '';
@@ -6344,6 +6667,8 @@ body.ew-hwbody{background:#eef4fb}
         if (bn && bn.parentNode) bn.parentNode.removeChild(bn);
       }
       HW.daySel = {};
+      HW.wordsMeta = null;
+      HW.confirmAgg = false;
       hwResetPhotoAi();
       hwPaintUnits();
       hwLoadWords();
@@ -6387,9 +6712,11 @@ body.ew-hwbody{background:#eef4fb}
     if (!HWE.words) return;
     if (!days.length) {
       HW.words = [];
+      HW.wordsMeta = null;
       hwResetPhotoAi();
       hwPaintWords();
       if (HWE.dayNote) HWE.dayNote.textContent = 'Day 를 고르면 단어 목록이 나옵니다.';
+      hwPaintRuleText();
       hwPaintSum();
       return;
     }
@@ -6398,23 +6725,184 @@ body.ew-hwbody{background:#eef4fb}
       HW.words = r.words || [];
       HW.wmap = {};
       HW.words.forEach(function (w) { HW.wmap[hwKey(w)] = w; });
-      if (HWE.dayNote) HWE.dayNote.textContent = days.join(', ') + ' · 단어 ' + HW.words.length + '개';
+      /* v5.15 — registered(단어장 DB 등록 여부)·matched(Day 단어 유무) 로 범용 모드 여부를 가린다 */
+      var registered = (r.registered !== false);
+      HW.wordsMeta = { key: hwPhotoAiKey(), vocabId: HW.vocabId, days: days.slice(),
+                       registered: registered, matched: (r.matched !== false) && HW.words.length > 0 };
+      if (HWE.dayNote) {
+        HWE.dayNote.textContent = days.join(', ') + ' · ' + (HW.words.length ? ('단어 ' + HW.words.length + '개')
+          : (registered ? '이 Day에는 단어가 없습니다' : '단어 DB 미등록 교재 — 사진에서 보이는 단어로 확인합니다'));
+      }
       hwPaintWords();
+      hwPaintRuleText();
       hwPaintSum();
+      hwPaintAiSummary();
+      HW.confirmAgg = false;
       hwPhotoAiAll();
     }).catch(function (e) {
       HW.words = [];
+      HW.wordsMeta = null;
       if (HWE.dayNote) HWE.dayNote.textContent = '단어를 불러오지 못했습니다 — ' + e.message;
       hwPaintWords();
+      hwPaintRuleText();
     });
   }
 
   function hwKey(w) { return String(w.unit || '') + '|' + String(w.word || ''); }
 
+  /* ══════════════════════════════════════════════════════════════════
+     v5.15 — 단어당 영어 5번 + 한글 뜻 1번 검수(사진 합산) · 범용 모드
+     · 사진 한 장 결과에는 단어별 enCount·koFound 가 있고, 여러 장은 여기서 합산한다(서버 ewHwAggWords_ 와 같은 규칙).
+     · 단어장 DB 에 없는 교재(직접 입력 교재명·Day)는 사진에 보이는 단어 기준으로만 본다(전체 누락 대조 불가 안내).
+     ══════════════════════════════════════════════════════════════════ */
+  function hwWordsGeneric() {
+    var m = HW.wordsMeta;
+    if (!m || hwPhotoAiKey() !== m.key) return false;
+    return (m.registered === false) || (m.matched === false) || !(HW.words || []).length;
+  }
+
+  function hwRuleText() {
+    var days = hwSelDays();
+    var b = hwBook();
+    var title = b ? String(b.title || '').replace(' · DB 미등록 교재', '')
+                  : (HW.assign && HW.assign.vocabTitle ? HW.assign.vocabTitle : '');
+    if (hwWordsGeneric()) {
+      return '📖 ' + (title || 'DB 미등록 교재') + (days.length ? ' · ' + days.join(', ') : '')
+        + ' — 단어 목록이 DB에 없는 교재예요. 사진에 보이는 단어를 기준으로 영어 5번 + 한글 뜻 1번 · 글씨를 AI 가 검수합니다 (전체 누락 대조 불가).';
+    }
+    var bits = [];
+    if (title) bits.push(title);
+    if (days.length) bits.push(days.join(', '));
+    if (HW.words.length) bits.push('단어 ' + HW.words.length + '개');
+    return (bits.length ? bits.join(' · ') + '. ' : '') + '단어마다 영어로 5번, 한글 뜻을 1번 씁니다.';
+  }
+
+  function hwPaintRuleText() {
+    if (!HWE.ruleSub) return;
+    HWE.ruleSub.textContent = hwRuleText();
+  }
+
+  /* 사진 여러 장의 단어 세기(words)를 합산 — 서버 ewHwAggWords_ 와 같은 규칙의 화면용 */
+  function hwAggAi() {
+    var exp = (HW.words || []).map(function (w) { return { en: w.word, ko: w.mean || '' }; });
+    var generic = hwWordsGeneric();
+    var acc = {}, order = [], problems = [], pset = {}, scores = [], withAi = 0, pending = 0;
+    (HW.photos || []).forEach(function (p) {
+      if (p.aiPending) { pending++; return; }
+      var ai = p.ai;
+      if (!ai || !ai.words || !ai.words.length) return;
+      withAi++;
+      (ai.problems || []).forEach(function (s) {
+        var t = String(s || '').trim();
+        if (t && !pset[t]) { pset[t] = 1; problems.push(t); }
+      });
+      if (ai.handwritingScore !== null && ai.handwritingScore !== undefined && ai.handwritingScore !== ''
+          && !isNaN(Number(ai.handwritingScore))) scores.push(Number(ai.handwritingScore));
+      (ai.words || []).forEach(function (e) {
+        var en = String((e && (e.word || e.en)) || '').trim();
+        if (!en) return;
+        var k = en.toLowerCase().replace(/\s+/g, ' ');
+        if (!acc[k]) { acc[k] = { word: en, enCount: 0, koFound: false }; order.push(k); }
+        var cnt = parseInt(e.enCount != null ? e.enCount : e.count, 10);
+        if (isNaN(cnt) || cnt < 0) cnt = 0;
+        acc[k].enCount += cnt;
+        if (e.koFound === true) acc[k].koFound = true;
+      });
+    });
+    var counts = [], missing = [], insufficient = [];
+    if (!generic) {
+      exp.forEach(function (x) {
+        var k = String(x.en || '').toLowerCase().replace(/\s+/g, ' ');
+        var a = acc[k] || { enCount: 0, koFound: false };
+        var one = { word: x.en, enCount: a.enCount, koFound: a.koFound };
+        counts.push(one);
+        if (one.enCount <= 0) missing.push(x.en);
+        else if (one.enCount < 5 || !one.koFound) insufficient.push(one);
+      });
+    } else {
+      order.forEach(function (k) {
+        var a = acc[k];
+        var one = { word: a.word, enCount: a.enCount, koFound: a.koFound };
+        counts.push(one);
+        if (one.enCount < 5 || !one.koFound) insufficient.push(one);
+      });
+    }
+    var foundTotal = 0;
+    counts.forEach(function (c) { if (c.enCount > 0) foundTotal++; });
+    var expectedTotal = generic ? counts.length : exp.length;
+    var hScore = scores.length ? Math.round(scores.reduce(function (s, v) { return s + v; }, 0) / scores.length) : null;
+    var hOk = problems.length === 0;
+    var complete = hOk && insufficient.length === 0
+      && (generic ? (counts.length > 0 && foundTotal === counts.length) : (missing.length === 0));
+    return { mode: generic ? 'generic' : 'db', generic: generic,
+             expectedTotal: expectedTotal, foundTotal: foundTotal,
+             missingWords: missing, insufficientCountWords: insufficient,
+             handwritingOk: hOk, handwritingScore: hScore, handwritingProblems: problems,
+             complete: complete, pending: pending, withAi: withAi };
+  }
+
+  function hwPaintAiSummary() {
+    if (!HWE.aiSum) return;
+    var box = HWE.aiSum;
+    box.innerHTML = '';
+    if (!HW.photos.length) { box.className = 'hw-aisum hide'; return; }
+    var agg = hwAggAi();
+    box.className = 'hw-aisum' + (agg.pending ? ' pend' : (agg.complete ? ' ok' : ' bad'));
+    var hd = el('div', 'hw-aisum-h');
+    hd.appendChild(el('span', 't', '🔎 AI 단어 검수 — ' + (agg.generic ? '사진 내 단어 기준' : ('단어 ' + agg.expectedTotal + '개 전체 대조'))));
+    box.appendChild(hd);
+    if (agg.pending) {
+      box.appendChild(el('div', 'hw-line', 'AI 가 남은 사진 ' + agg.pending + '장을 확인하는 중…'));
+      return;
+    }
+    if (agg.withAi === 0) {
+      var note = '';
+      (HW.photos || []).forEach(function (p) { if (!note && p.aiNote) note = p.aiNote; });
+      box.appendChild(el('div', 'hw-line mut', 'AI 검수 결과를 받지 못했어요' + (note ? ' — ' + note : '') + '. 사진은 그대로 낼 수 있습니다.'));
+      return;
+    }
+    if (agg.generic) {
+      box.appendChild(el('div', 'hw-line', '📊 사진에서 확인된 단어 ' + agg.foundTotal + '개 (' + agg.withAi + '장 기준)'));
+    } else {
+      box.appendChild(el('div', 'hw-line' + (agg.missingWords.length ? ' bad' : ' ok'),
+        '📊 단어 커버리지 ' + agg.foundTotal + '/' + agg.expectedTotal
+        + ' — ' + (agg.missingWords.length ? ((agg.expectedTotal - agg.foundTotal) + '개 아직 안 보여요') : '배정 Day 단어가 모두 보여요')));
+    }
+    if (!agg.generic && agg.missingWords.length) {
+      box.appendChild(el('div', 'hw-line bad', '❌ 누락 단어: ' + agg.missingWords.join(', ')));
+    }
+    if (agg.insufficientCountWords.length) {
+      box.appendChild(el('div', 'hw-line bad', '✏️ 5회 미만·뜻 누락: ' + agg.insufficientCountWords.slice(0, 12).map(function (w) {
+        return w.word + ' ' + w.enCount + '/5' + (w.koFound ? '' : ' · 뜻 없음');
+      }).join(', ') + (agg.insufficientCountWords.length > 12 ? ' 외 ' + (agg.insufficientCountWords.length - 12) + '개' : '')));
+    } else if (!agg.generic) {
+      box.appendChild(el('div', 'hw-line ok', '✅ 모든 단어 영어 5번 + 한글 뜻 1번 확인'));
+    }
+    if (agg.handwritingProblems.length) {
+      box.appendChild(el('div', 'hw-line bad', '🖊 글씨·오타 검수: ' + agg.handwritingProblems.slice(0, 6).join(' · ')
+        + (agg.handwritingProblems.length > 6 ? ' 외 ' + (agg.handwritingProblems.length - 6) + '건' : '')));
+    } else {
+      box.appendChild(el('div', 'hw-line ok', '🖊 글씨·오타 검수 통과' + (agg.handwritingScore != null ? ' (' + agg.handwritingScore + '점)' : '')));
+    }
+    if (agg.generic) {
+      box.appendChild(el('div', 'hw-line mut', 'ℹ 단어 DB 미등록 교재라 사진 내 단어 기준으로 5회+뜻1회·글씨 검수됨 (전체 누락 대조 불가)'));
+    }
+    if (!agg.complete && agg.withAi > 0) {
+      box.appendChild(hwRetakePanel('아직 부족한 단어가 있어요 — 빠진 단어와 횟수를 채워 사진을 더 찍어 주세요.', 'hwadd', function (file) { hwPhotoAdd(file); }));
+    }
+  }
+
   function hwPhotoTag(p) {
     if (p.aiPending) return { cls: ' pend', txt: 'AI 확인 중…' };
     if (p.ai && p.ai.ok === false) return { cls: ' bad', txt: '다시 찍기' };
-    if (p.ai && p.ai.ok === true) return { cls: ' ok', txt: '오늘 단어 ✓' };
+    if (p.ai && (p.ai.handwritingOk === false || (p.ai.problems && p.ai.problems.length))) {
+      return { cls: ' warn', txt: '글씨 지적 ' + ((p.ai.problems && p.ai.problems.length) || 1) + '건' };
+    }
+    if (p.ai && p.ai.ok === true) {
+      var n = 0;
+      (p.ai.words || []).forEach(function (w) { if (w && w.enCount > 0) n++; });
+      return { cls: ' ok', txt: n ? ('✓ ' + n + '단어 확인') : '오늘 단어 ✓' };
+    }
     if (p.level === 'bad') return { cls: ' bad', txt: p.msg || '다시 찍기' };
     if (p.level === 'warn') return { cls: ' warn', txt: p.msg || '흐릿할 수 있어요' };
     return { cls: '', txt: p.msg || '확인됨' };
@@ -6435,7 +6923,7 @@ body.ew-hwbody{background:#eef4fb}
       im.alt = '공책 사진 ' + (i + 1);
       box.appendChild(im);
       var x = btn('x', '×');
-      x.onclick = function () { HW.photos.splice(i, 1); hwPaintPhotos(); hwPaintSum(); };
+      x.onclick = function () { HW.photos.splice(i, 1); HW.confirmAgg = false; hwPaintPhotos(); hwPaintSum(); };
       box.appendChild(x);
       var tg = hwPhotoTag(p);
       var tag = el('div', 'tag' + tg.cls, tg.txt);
@@ -6449,6 +6937,7 @@ body.ew-hwbody{background:#eef4fb}
       HWE.photos.appendChild(hint);
     }
     hwPhotoMsg();
+    hwPaintAiSummary();
   }
 
   /* 사진 아래 안내줄 — AI 가 오늘 단어와 맞는지 본 결과를 글로 적는다 */
@@ -6456,12 +6945,16 @@ body.ew-hwbody{background:#eef4fb}
     if (!HWE.photoMsg) return;
     var bits = [], bad = 0;
     HW.photos.forEach(function (p, i) {
-      if (p.aiPending) { bits.push('사진 ' + (i + 1) + ': AI 가 오늘 단어와 맞는지 보는 중…'); return; }
+      if (p.aiPending) { bits.push('사진 ' + (i + 1) + ': AI 가 단어 개수·뜻·글씨를 보는 중…'); return; }
       if (p.ai && p.ai.ok === false) {
         bad++;
         bits.push('사진 ' + (i + 1) + ': 오늘 단어와 달라 보여요' + (p.ai.reason ? ' — ' + p.ai.reason : '') + '. 다시 찍어 주세요.');
       } else if (p.ai && p.ai.ok === true) {
-        bits.push('사진 ' + (i + 1) + ': 오늘 단어 범위와 맞아요.');
+        var n = 0;
+        (p.ai.words || []).forEach(function (w) { if (w && w.enCount > 0) n++; });
+        var one = '사진 ' + (i + 1) + ': ' + (n ? ('단어 ' + n + '개 확인') : '확인');
+        if (p.ai.problems && p.ai.problems.length) one += ' · 글씨 지적 ' + p.ai.problems.length + '건';
+        bits.push(one);
       } else if (p.aiAvailable && p.aiNote) {
         bits.push('사진 ' + (i + 1) + ': ' + p.aiNote);
       }
@@ -6479,6 +6972,7 @@ body.ew-hwbody{background:#eef4fb}
   function hwResetPhotoAi() {
     (HW.photos || []).forEach(function (p) { delete p.ai; p.aiPending = false; p.aiKey = ''; p.aiAvailable = false; p.aiNote = ''; p.aiTry = 0; });
     HWPH.q = [];
+    HW.confirmAgg = false;
     if (HWE.photos) hwPaintPhotos();
   }
 
@@ -6511,7 +7005,9 @@ body.ew-hwbody{background:#eef4fb}
   function hwPhotoAi(p) {
     if (!p) return;
     var key = hwPhotoAiKey();
-    if (!key || !HW.student || !HW.words.length) { hwPhotoMsg(); return; }
+    if (!key || !HW.student) { hwPhotoMsg(); return; }
+    /* v5.15 — 단어 목록이 없어도 단어장 DB 미등록(또는 Day 불일치) 교재면 범용 모드로 사진을 검수한다 */
+    if (!HW.words.length && !hwWordsGeneric()) { hwPhotoMsg(); return; }
     if (p.aiPending && p.aiKey === key) return;
     if (p.aiKey === key && p.ai !== undefined && p.ai !== null) return;
     p.aiKey = key;
@@ -6545,10 +7041,16 @@ body.ew-hwbody{background:#eef4fb}
   function hwPhotoRun(job) {
     var p = job.p, key = job.key;
     function stale() { return HW.photos.indexOf(p) < 0 || p.aiKey !== key; }
-    return srv('ewWbHwPhotoCheck', {
+    /* v5.15 — 단어 목록·배정(assignmentId)·사진 순번을 서버에 보낸다(서버가 시트에서 배정 단어 목록을 직접 확인) */
+    var payload = {
       studentId: HW.student.id, code: HW.code, vocabId: HW.vocabId, days: hwSelDays(),
-      mime: 'image/jpeg', b64: p.b64
-    }).then(function (r) {
+      mime: 'image/jpeg', b64: p.b64,
+      photoIndex: HW.photos.indexOf(p), photoTotal: HW.photos.length,
+      assignmentId: (HW.assign && HW.assign.kind === 'word') ? (HW.assign.at || '') : ''
+    };
+    if (HW.assign && HW.assign.kind === 'word' && HW.assign.vocabTitle) payload.vocabTitle = HW.assign.vocabTitle;
+    if ((HW.words || []).length) payload.expectedWords = HW.words.map(function (w) { return { en: w.word, ko: w.mean || '' }; });
+    return srv('ewWbHwPhotoCheck', payload).then(function (r) {
       if (stale()) return;
       /* v5.10 — 글씨가 흐리거나 날려 판독이 어려우면 그 사진을 버리고 다시 찍기 안내를 띄운다 */
       /* v5.13 — 거절 안내에 AI 사유(ai.reason — 다시 써야 할 단어·이유)를 함께 보여 준다 */
@@ -6567,9 +7069,12 @@ body.ew-hwbody{background:#eef4fb}
       }
       if (r && r.ai && (r.ai.ok === true || r.ai.ok === false)) {
         p.aiPending = false;
-        p.ai = { ok: r.ai.ok, found: r.ai.found || [], reason: r.ai.reason || '' };
+        p.ai = { ok: r.ai.ok, found: r.ai.found || [], reason: r.ai.reason || '',
+                 words: r.ai.words || [], problems: r.ai.problems || [], extraWords: r.ai.extraWords || [],
+                 handwritingOk: r.ai.handwritingOk, handwritingScore: r.ai.handwritingScore, mode: r.mode || '' };
         p.aiAvailable = true;
         p.aiNote = (r && r.message) || '';
+        p.aiSummary = (r && r.summary) || '';
         if (p.ai.ok === true) HW.rejectMsg = '';
         hwPaintPhotos();
         return;
@@ -6816,7 +7321,11 @@ body.ew-hwbody{background:#eef4fb}
     if (!HWE.words) return;
     HWE.words.innerHTML = '';
     if (!HW.words.length) {
-      HWE.words.appendChild(el('div', 'hw-note', '위에서 Day 를 고르면 단어가 나옵니다.'));
+      if (hwWordsGeneric()) {
+        HWE.words.appendChild(el('div', 'hw-note', '📖 단어장 DB에 없는 교재(또는 이 Day에 단어가 없는 교재)예요. 정해진 단어 목록 대신 사진에 보이는 단어를 기준으로 영어 5번 + 한글 뜻 1번 · 글씨를 AI 가 검수합니다 (전체 누락 대조 불가).'));
+      } else {
+        HWE.words.appendChild(el('div', 'hw-note', '위에서 Day 를 고르면 단어가 나옵니다.'));
+      }
       return;
     }
     HW.words.forEach(function (w) {
@@ -6897,6 +7406,7 @@ body.ew-hwbody{background:#eef4fb}
     if (HW.photos.length >= 8) { hwSay('사진은 8장까지 올릴 수 있습니다.', 'err'); return; }
     if (!/^image\//.test(file.type || '')) { hwSay('사진 파일만 올릴 수 있습니다.', 'err'); return; }
     HW.rejectMsg = '';   /* v5.10 — 다시 찍어 올린 사진이 들어오면 거절 안내를 거둔다 */
+    HW.confirmAgg = false;
     var rd = new FileReader();
     rd.onload = function () {
       var url = String(rd.result || '');
@@ -7456,7 +7966,8 @@ body.ew-hwbody{background:#eef4fb}
     if (HW.rejectMsg) { hwSay(HW.rejectMsg, 'err'); return; }   /* v5.10 — 다시 찍기 안내 중에는 낼 수 없다 */
     if (!HW.photos.length) { hwSay('공책 사진을 한 장 이상 올려 주세요.', 'err'); return; }
     var recs = hwRecList();
-    if (!recs.length) { hwSay('단어 발음을 하나 이상 녹음해 주세요.', 'err'); return; }
+    /* v5.15 — 단어장 DB 미등록 교재(범용 모드)에는 단어 목록이 없어 녹음 없이 사진만으로 낸다 */
+    if (!recs.length && !hwWordsGeneric()) { hwSay('단어 발음을 하나 이상 녹음해 주세요.', 'err'); return; }
     var missing = HW.words.length - recs.length;
     if (missing > 0 && !HW.confirmPartial) {
       HW.confirmPartial = true;
@@ -7464,6 +7975,18 @@ body.ew-hwbody{background:#eef4fb}
       return;
     }
     HW.confirmPartial = false;
+    /* v5.15 — AI 합산 검수에서 누락·5회 미만·뜻 누락·글씨 지적이 남아 있으면 한 번 더 누르게 한다(사진 더 찍을 기회) */
+    var aggNow = hwAggAi();
+    if (aggNow.pending === 0 && aggNow.withAi > 0 && !aggNow.complete && !HW.confirmAgg) {
+      var gaps = [];
+      if (!aggNow.generic && aggNow.missingWords.length) gaps.push('누락 단어 ' + aggNow.missingWords.length + '개');
+      if (aggNow.insufficientCountWords.length) gaps.push('5회 미만·뜻 누락 ' + aggNow.insufficientCountWords.length + '개');
+      if (aggNow.handwritingProblems.length) gaps.push('글씨 지적 ' + aggNow.handwritingProblems.length + '건');
+      HW.confirmAgg = true;
+      hwSay('AI 검수에서 ' + gaps.join(' · ') + '이(가) 남아 있어요. 사진을 더 찍거나, 그래도 내려면 [숙제 내기] 를 한 번 더 눌러 주세요.', 'err');
+      return;
+    }
+    HW.confirmAgg = false;
     HW.busy = true;
     btnEl.disabled = true;
     var days = hwSelDays();
@@ -7518,15 +8041,23 @@ body.ew-hwbody{background:#eef4fb}
       return hwWaitAiIdle(say, 300000);
     }).then(function () {
       say('숙제를 마무리하는 중…');
+      /* v5.15 — 사진별 단어 세기·글씨 판정을 그대로 보내면 서버(ewWbHwFinish)가 여러 장을 합산해 photoSummary 를 저장한다 */
       var photoAi = HW.photos.map(function (p) {
         var phOk = (p.ai && (p.ai.ok === true || p.ai.ok === false)) ? p.ai.ok : null;
+        var ai = p.ai || {};
         return { ok: phOk,
                  unreadable: false,
-                 reason: (p.ai && p.ai.reason) ? String(p.ai.reason).slice(0, 120) : (phOk === null ? String(p.aiNote || '').slice(0, 120) : '') };
+                 reason: (ai.reason ? String(ai.reason).slice(0, 120) : (phOk === null ? String(p.aiNote || '').slice(0, 120) : '')),
+                 words: (ai.words || []).map(function (w) { return { word: w.word, enCount: w.enCount, koFound: w.koFound === true }; }),
+                 problems: (ai.problems || []).slice(0, 20),
+                 handwritingOk: (ai.handwritingOk === true || ai.handwritingOk === false) ? ai.handwritingOk : null,
+                 handwritingScore: (ai.handwritingScore === null || ai.handwritingScore === undefined) ? null : Number(ai.handwritingScore) };
       });
       return srv('ewWbHwFinish', {
         studentId: HW.student.id, code: HW.code, submitId: HW.submitId,
         book: book ? book.title : '', bookId: HW.vocabId, day: days.join(','),
+        assignmentId: (HW.assign && HW.assign.kind === 'word') ? (HW.assign.at || '') : '',
+        expectedWords: (HW.words || []).map(function (w) { return { en: w.word, ko: w.mean || '' }; }),
         photos: HW.photos.length, audios: recs.length, words: hwWordsNow(), photoAi: photoAi
       });
     }).then(function (r) {
@@ -7583,6 +8114,16 @@ body.ew-hwbody{background:#eef4fb}
     if (r.pronTotal) sum.appendChild(el('span', 'b ' + (Number(r.pronOk) === Number(r.pronTotal) ? 'ok' : 'no'), '발음 통과 ' + (r.pronOk || 0) + ' / ' + r.pronTotal));
     c.appendChild(sum);
     if (r.day) c.appendChild(el('div', 'hw-note', '오늘 낸 범위: ' + r.day));
+    /* v5.15 — 서버가 합산한 AI 단어 검수 요약(커버리지·5회 미만·뜻 누락·누락·글씨 판정) */
+    if (r.photoSummary && typeof r.photoSummary === 'object') {
+      var ps = r.photoSummary;
+      var sb = el('div', 'hw-aisum ' + (ps.complete ? 'ok' : 'bad'));
+      sb.setAttribute('data-k', 'hw-done-sum');
+      sb.appendChild(el('div', 'hw-aisum-h'));
+      sb.appendChild(el('span', 't', '🔎 AI 단어 검수: ' + (ps.summary || '')));
+      if (ps.notice) sb.appendChild(el('div', 'hw-line mut', 'ℹ ' + ps.notice));
+      c.appendChild(sb);
+    }
 
     /* v5.10 — 배정된 단어 숙제 제출 표시 */
     var mk = hwAssignMark(HW.assign, r.hwMarks);
@@ -7607,7 +8148,7 @@ body.ew-hwbody{background:#eef4fb}
     bTest.onclick = function () { wtOpen(); };
     c.appendChild(bTest);
     var bMore = btn('hw-btn ghost', '오늘 숙제 더 올리기');
-    bMore.onclick = function () { HW.photos = []; HW.recs = {}; HW.rejectMsg = ''; hwPronReset(); HWPH.q = []; hwPaintForm(); };
+    bMore.onclick = function () { HW.photos = []; HW.recs = {}; HW.rejectMsg = ''; HW.confirmAgg = false; hwPronReset(); HWPH.q = []; hwPaintForm(); };
     c.appendChild(bMore);
     var bHwList = btn('hw-btn ghost', '📋 배정된 숙제 보기');
     bHwList.setAttribute('data-k', 'hw-done-hwlist');

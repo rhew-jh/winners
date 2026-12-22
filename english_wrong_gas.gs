@@ -136,6 +136,26 @@
  *                      ⑤ 발음 엄격화(guessExact && clean · ewPronEdge_ · first/vowels/coda · sim<0.7)와 사진 거절 기준은 그대로 둔다
  *                      ⑥ EW.VERSION 을 2026-12-22.v5.14 로 표시 — /exec?action=ewWbHealth 의 version 으로 확인
  *
+ * 2026-12-22 · v5.15 — 단어숙제 검수: 단어당 영어 5번 + 한글 뜻 1번 · 배정 Day 전체 대조 · 미제출 목록
+ *                      ① ewWbHwPhotoCheck — 사진 판독이 단어마다 영어로 몇 번 쓰였는지(enCount)와 한글 뜻이
+ *                        쓰였는지(koFound)를 세어 돌려준다. 기대 단어 목록은 ①배정(assignmentId) ②단어장·Day(vocabId+days)
+ *                        ③화면이 준 expectedWords 순으로 서버가 시트에서 직접 찾는다(기존 호출자는 그대로 동작)
+ *                      ② 응답에 mode(db|generic)·expectedTotal·foundTotal·missingWords·insufficientCountWords
+ *                        ([{word,enCount,koFound}])·handwritingOk·handwritingScore·summary 를 싣는다.
+ *                        거절 기준(불량 2개 이상 또는 20% 이상 · unreadable)과 v5.14 폴백·429 처리는 그대로다
+ *                      ③ 여러 장 사진 합산 — ewHwAggWords_ 가 사진별 words 세기를 합쳐 Day 전체 커버리지
+ *                        (18/20)·누락 단어·5회 미만·뜻 누락·글씨 판정을 하나의 요약(photoSummary)으로 만든다.
+ *                        ewWbHwFinish 가 제출 때 이를 계산해 영어_단어숙제 시트 photoSummary 열에 저장하고,
+ *                        ewWbHwList(ewHwRowOut_)가 교사 화면에 돌려준다 → 사진이 여러 장이어도 단어가 나뉘어 있어도 OK
+ *                      ④ 단어장 DB 에 없는 교재(직접 입력한 교재명·Day)는 범용(generic) 모드로: 사진에 보이는 단어
+ *                        기준으로 5회+뜻1회·글씨를 검사하고 '단어 DB 미등록 교재라 사진 내 단어 기준으로 5회+뜻1회·글씨 검수됨
+ *                        (전체 누락 대조 불가)' 를 화면·교사 요약에 그대로 적는다. ewWbAssignSave 도 교재명 직접 입력을 받는다
+ *                      ⑤ ewWbHwUnsubmitted 신설 — 교사 화면 ⑦ 단어숙제 맨 위 「🚨 숙제 안 한 학생(미제출)」:
+ *                        완료되지 않은 영어_숙제배정(단어·교재)을 학생 학년/반·교재·Day·마감(지남/오늘/예정)과 함께
+ *                        기본은 지남+오늘+기한없음(urgent), 전체(예정 포함)는 scope:'all'. 학생 필터(진행 중 학생만)
+ *                      ⑥ ewWbHwWords — registered(단어장 DB 등록 여부)·matched(그 Day 단어 유무) 를 함께 돌려준다
+ *                      ⑦ EW.VERSION 을 2026-12-22.v5.15 로 표시 — /exec?action=ewWbHealth 의 version 으로 확인
+ *
  * 수학 오답함(WINNERS_수학오답함.gs 계열)과 같은 방식으로 맞춘다.
  *  · 화면은 google.script.run(정적 호스팅에서는 bridge.js)으로 아래 함수를 부른다.
  *  · bridge 는 {bridge:1, key, fn, args:[{...}]} 를 POST 하고, doPost 가
@@ -152,7 +172,7 @@
  */
 
 var EW = {
-  VERSION: '2026-12-22.v5.14',
+  VERSION: '2026-12-22.v5.15',
   SHEET_BOOK: '영어_교재데이터',
   SHEET_SCORE: '영어_채점기록',
   SHEET_RETEST: '영어_재출제',
@@ -235,6 +255,11 @@ var EW = {
   PRON_MODEL_DOWN_TTL_MS: 30 * 60 * 1000,
   /* v5.14 — 공책 사진 상위 모델(gemini-flash-latest)이 실패(타임아웃·5xx·429·빈 응답)하면 1시간은 바로 flash-lite 로 간다 */
   PHOTO_MODEL_DOWN_TTL_MS: 60 * 60 * 1000,
+  /* v5.15 — 단어 숙제 검수 기준: 단어당 영어 5번 + 한글 뜻 1번 */
+  HW_WORD_COUNT: 5,
+  HW_KO_COUNT: 1,
+  HW_KIND_MIN: 5,            /* 단어마다 영어로 써야 하는 횟수 */
+  HW_PHOTO_MAX_OUT: 4096,    /* v5.15 — 사진 판독 응답 최대 토큰(단어 120개까지 words[] 를 다 받도록 2048 → 4096) */
   /* v5.3 — 발음 판정 규칙 표시(blind 2단계). 응답의 rule·stage 값으로 배포본을 확인할 수 있다. */
   PRON_RULE: 'blind-v2',
   GEMINI_ENDPOINT: 'https://generativelanguage.googleapis.com/v1beta/models/',
@@ -285,7 +310,9 @@ var EW_HDR = {
   /* v5.0 — 학생이 낸 단어 숙제(공책 사진 + 단어 발음 녹음) */
   wordhw: ['at', 'date', 'submitId', 'studentId', 'studentName', 'grade', 'bookId', 'book', 'day',
     'photos', 'audios', 'photoIds', 'audioIds', 'folderId', 'words', 'pronOk', 'pronNo', 'pronUnknown',
-    'pronTotal', 'state', 'comment', 'teacher', 'checkedAt', 'memo', 'photoAi'],
+    'pronTotal', 'state', 'comment', 'teacher', 'checkedAt', 'memo', 'photoAi',
+    /* v5.15 — 여러 장 사진 합산 검수 요약(JSON): coverage·missingWords·insufficientCountWords·handwritingOk */
+    'photoSummary'],
   /* v5.0 — 누적 단어 테스트 결과 */
   wordtest: ['at', 'date', 'studentId', 'studentName', 'grade', 'bookId', 'book', 'dayFrom', 'dayTo',
     'total', 'correct', 'score', 'wrong', 'seconds', 'src'],
@@ -1980,16 +2007,25 @@ function ewWbAssignSave(a) {
     throw ewErr_('배정할 학생을 골라 주세요.', 'NO_STUDENT');
   }
   var kind = (ewNorm_(a.kind).toLowerCase() === 'word' || ewNorm_(a.kind) === '단어') ? 'word' : 'book';
-  var bid = '', vocabId = '', vocabTitle = '', days = [];
+  var bid = '', vocabId = '', vocabTitle = '', days = [], customVocab = false;
   if (kind === 'word') {
     vocabId = ewNorm_(a.vocabId);
-    if (!vocabId) throw ewErr_('단어장을 골라 주세요.', 'NO_VOCAB');
     days = ewHwDaysOf_(a.days);
     if (!days.length) throw ewErr_('단어 숙제 Day 를 하나 이상 골라 주세요.', 'NO_DAYS');
     var vdata = ewVocabBooks_(), vhit = null;
     for (var vb = 0; vb < vdata.books.length; vb++) if (vdata.books[vb].vocabId === vocabId) vhit = vdata.books[vb];
-    if (!vhit) throw ewErr_('단어장을 찾지 못했습니다: ' + vocabId, 'NO_VOCAB');
-    vocabTitle = ewNorm_(a.vocabTitle) || vhit.title || vocabId;
+    if (vhit) {
+      vocabTitle = ewNorm_(a.vocabTitle) || vhit.title || vocabId;
+    } else {
+      /* v5.15 — 단어장 DB 에 없는 교재 직접 입력: 교재명이 있으면 통과(사진 내 단어 기준 범용 검수) */
+      vocabTitle = ewNorm_(a.vocabTitle);
+      if (!vocabTitle) {
+        if (!vocabId) throw ewErr_('단어장을 골라 주세요.', 'NO_VOCAB');
+        throw ewErr_('단어장을 찾지 못했습니다: ' + vocabId, 'NO_VOCAB');
+      }
+      if (!vocabId) vocabId = ewHwCustomId_(vocabTitle);
+      customVocab = true;
+    }
   } else {
     bid = ewNorm_(a.bookId);
     if (!bid) throw ewErr_('교재를 골라 주세요.', 'NO_BOOK');
@@ -2024,7 +2060,9 @@ function ewWbAssignSave(a) {
   var label = kind === 'word'
     ? (vocabTitle + ' ' + days.join(', '))
     : ((ewNorm_(a.bookTitle) || bid) + ' ' + ((ewNorm_(a.from) || '') + (ewNorm_(a.to) ? '~' + ewNorm_(a.to) : '') + 'p'));
-  return ewOk_({ count: n, at: at, kind: kind, message: n + '명 숙제 배정 저장 · ' + label });
+  return ewOk_({ count: n, at: at, kind: kind, vocabId: vocabId, customVocab: customVocab,
+                 message: n + '명 숙제 배정 저장 · ' + label
+                   + (customVocab ? ' (단어장 DB 미등록 교재 — 사진 내 단어 기준으로 검수됩니다)' : '') });
 }
 
 function ewWbAssignList(a) {
@@ -2043,6 +2081,120 @@ function ewWbAssignList(a) {
   }
   rows.sort(function (x, y) { return String(y.at).localeCompare(String(x.at)); });
   return ewOk_({ rows: rows.slice(0, limit), total: rows.length, version: EW.VERSION });
+}
+
+/* ── v5.15 — 「🚨 숙제 안 한 학생(미제출)」 — 교사 확인 화면 맨 위 ───────── */
+
+/** yyyy-MM-dd 두 날짜의 날수 차(b - a). 계산할 수 없으면 null */
+function ewDateDiff_(a, b) {
+  function toUTC(s) {
+    var m = String(s == null ? '' : s).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return NaN;
+    return Date.UTC(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10));
+  }
+  var x = toUTC(a), y = toUTC(b);
+  if (isNaN(x) || isNaN(y)) return null;
+  return Math.round((y - x) / 86400000);
+}
+
+/** 완료되지 않은 영어_숙제배정 줄들 → 미제출 목록(상태·정렬·필터). 순수 함수라 테스트용으로도 쓴다.
+ *  status: overdue(마감 지남) · today(오늘) · upcoming(예정) · none(기한 없음)
+ *  scope(기본 urgent) = overdue + today + none / all · overdue · today · upcoming · none */
+function ewHwUnsubBuild_(rawRows, stuMap, today, opt) {
+  opt = opt || {};
+  stuMap = stuMap || {};
+  var out = [];
+  for (var i = 0; i < rawRows.length; i++) {
+    var o = rawRows[i] || {};
+    if (!ewNorm_(o.at)) continue;
+    var h = ewHwOut_(o);
+    if (h.done) continue;
+    var due = ewDateTimeStr_(o.due);
+    var dueDate = due ? String(due).slice(0, 10) : '';
+    var status = 'none', dday = null;
+    if (dueDate) {
+      var dd = ewDateDiff_(today, dueDate);
+      dday = dd;
+      if (dd === null) status = 'none';
+      else if (dd < 0) status = 'overdue';
+      else if (dd === 0) status = 'today';
+      else status = 'upcoming';
+    }
+    var st = stuMap[ewNorm_(h.studentId).toUpperCase()] || {};
+    var bookRange = '';
+    if (h.kind !== 'word') {
+      var bits = [];
+      if (h.unit) bits.push(h.unit);
+      if (h.from || h.to) bits.push(String(h.from || h.to) + (h.to && h.to !== h.from ? '~' + h.to : '') + '쪽');
+      bookRange = bits.join(' · ');
+    }
+    out.push({
+      at: h.at, studentId: h.studentId, student: h.student || ewNorm_(o.studentName),
+      grade: ewNorm_(st.grade), cls: ewNorm_(st.cls),
+      kind: h.kind,
+      title: h.kind === 'word' ? (h.vocabTitle || h.vocabId) : (h.book || h.bookId),
+      range: h.kind === 'word' ? (h.remainingDays || []).join(', ') : bookRange,
+      days: h.days || [], doneDays: h.doneDays || [], remainingDays: h.remainingDays || [],
+      donePages: h.donePages || [], remainingPages: h.remainingPages || [],
+      totalDays: h.totalDays || 0, totalPages: h.totalPages || 0,
+      due: due, dueDate: dueDate, status: status, dday: dday,
+      statusText: status === 'overdue' ? '마감 지남' : (status === 'today' ? '오늘 마감' : (status === 'upcoming' ? '마감 예정' : '기한 없음')),
+      memo: h.memo || '', teacher: h.teacher || ''
+    });
+  }
+  var scope = ewNorm_(opt.scope || 'urgent').toLowerCase() || 'urgent';
+  var sid = ewNorm_(opt.studentId).toUpperCase();
+  var rows = [];
+  for (var r = 0; r < out.length; r++) {
+    var row = out[r];
+    if (sid && String(row.studentId).toUpperCase() !== sid) continue;
+    if (scope === 'all') { rows.push(row); continue; }
+    if (scope === 'urgent') { if (row.status !== 'upcoming') rows.push(row); continue; }
+    if (row.status === scope) rows.push(row);
+  }
+  var rank = { overdue: 0, today: 1, none: 2, upcoming: 3 };
+  rows.sort(function (x, y) {
+    var rx = rank[x.status] == null ? 9 : rank[x.status], ry = rank[y.status] == null ? 9 : rank[y.status];
+    if (rx !== ry) return rx - ry;
+    if (x.dueDate && y.dueDate && x.dueDate !== y.dueDate) return x.dueDate < y.dueDate ? -1 : 1;
+    if (x.dueDate && !y.dueDate) return -1;
+    if (!x.dueDate && y.dueDate) return 1;
+    if (String(x.student) !== String(y.student)) return String(x.student).localeCompare(String(y.student));
+    return String(x.at).localeCompare(String(y.at));
+  });
+  var counts = { overdue: 0, today: 0, upcoming: 0, none: 0 };
+  for (var c = 0; c < out.length; c++) { if (counts[out[c].status] != null) counts[out[c].status]++; }
+  var stuSeen = {}, stuN = 0;
+  for (var q = 0; q < rows.length; q++) {
+    var sk = String(rows[q].studentId).toUpperCase();
+    if (!stuSeen[sk]) { stuSeen[sk] = 1; stuN++; }
+  }
+  return { rows: rows, count: rows.length, total: out.length, studentCount: stuN,
+           counts: counts, urgent: counts.overdue + counts.today + counts.none, today: today, scope: scope };
+}
+
+/** 교사 확인 화면 — 숙제 안 한 학생(미제출). 입력: { pin, scope?, studentId? } */
+function ewWbHwUnsubmitted(a) {
+  a = a || {};
+  ewAuth_(a);
+  try { ewEnsureCols_(EW.SHEET_HW, EW_HDR.hw); } catch (e0) { }
+  var rd = ewRead_(EW.SHEET_HW, EW_HDR.hw);
+  var list = [];
+  for (var i = 0; i < rd.rows.length; i++) {
+    var o = ewRow_(rd, rd.rows[i]);
+    if (!ewNorm_(o.at)) continue;
+    list.push(o);
+  }
+  var stuMap = {};
+  try {
+    var all = ewStudents_();
+    for (var s = 0; s < all.length; s++) stuMap[ewNorm_(all[s].id).toUpperCase()] = all[s];
+  } catch (eS) { }
+  var built = ewHwUnsubBuild_(list, stuMap, ewToday_(), { scope: a.scope, studentId: a.studentId });
+  return ewOk_({
+    rows: built.rows, count: built.count, total: built.total, studentCount: built.studentCount,
+    counts: built.counts, urgent: built.urgent, today: built.today, scope: built.scope, version: EW.VERSION
+  });
 }
 
 function ewWbAnswers(a) {
@@ -3780,13 +3932,17 @@ function ewWbHwWords(a) {
   for (var i = 0; i < days.length; i++) { var d = ewNorm_(days[i]); if (d) want[d] = 1; }
   var data = ewVocabBooks_();
   var items = data.items[vid] || [];
+  var registered = false;
+  for (var bi = 0; bi < (data.books || []).length; bi++) if (data.books[bi].vocabId === vid) registered = true;
   var out = [];
   for (var j = 0; j < items.length && out.length < 120; j++) {
     var it = items[j];
     if (Object.keys(want).length && !want[it.unit]) continue;
     out.push({ no: it.no, word: it.word, mean: it.mean, unit: it.unit });
   }
-  return ewOk_({ vocabId: vid, words: out, count: out.length, version: EW.VERSION });
+  /* v5.15 — registered: 단어장 DB에 있는 책인지 · matched: 고른 Day 에 단어가 있는지(화면의 범용 모드 판단) */
+  return ewOk_({ vocabId: vid, words: out, count: out.length, registered: registered, matched: out.length > 0,
+                 version: EW.VERSION });
 }
 
 /* ── ② 학생 화면: 파일 올리기 · 마무리 ─────────────────────────── */
@@ -3935,19 +4091,58 @@ function ewWbHwFinish(a) {
     else unN++;
     clean.push(one);
   }
-  /* 사진별 AI 범위 판정 — [{ok:true|false|null, reason:'...'}] */
+  /* 사진별 AI 판정 — [{ok:true|false|null, reason:'...', words:[{word,enCount,koFound}], problems:[...]}]
+     v5.15 — 단어 세기·글씨 판정을 같이 받는다(옛 호출자는 words/problems 없이 보내도 호환). */
   var paiIn = a.photoAi;
   if (Object.prototype.toString.call(paiIn) !== '[object Array]') paiIn = [];
   var pai = [];
   for (var pi = 0; pi < paiIn.length && pi < 12; pi++) {
     var pa = paiIn[pi] || {};
+    var pw = [];
+    if (Object.prototype.toString.call(pa.words) === '[object Array]') {
+      for (var wi = 0; wi < pa.words.length && wi < 200; wi++) {
+        var ww = pa.words[wi] || {};
+        var wname = ewNorm_(ww.word || ww.en || ww.w || '');
+        if (!wname) continue;
+        var wcnt = parseInt(ww.enCount != null ? ww.enCount : ww.count, 10);
+        if (isNaN(wcnt) || wcnt < 0) wcnt = 0;
+        if (wcnt > 50) wcnt = 50;
+        pw.push({ word: wname.slice(0, 40), enCount: wcnt, koFound: ww.koFound === true });
+      }
+    }
+    var ppr = [];
+    if (Object.prototype.toString.call(pa.problems) === '[object Array]') {
+      for (var pri = 0; pri < pa.problems.length && pri < 20; pri++) {
+        var ps1 = ewNorm_(pa.problems[pri]).slice(0, 80);
+        if (ps1) ppr.push(ps1);
+      }
+    }
+    var hsc = null;
+    if (pa.handwritingScore !== null && pa.handwritingScore !== undefined && pa.handwritingScore !== '') {
+      var hsn = Number(pa.handwritingScore);
+      if (!isNaN(hsn)) hsc = Math.max(0, Math.min(100, Math.round(hsn)));
+    }
     pai.push({ ok: (pa.ok === true ? true : (pa.ok === false ? false : null)),
-               unreadable: pa.unreadable === true, reason: ewNorm_(pa.reason).slice(0, 120) });
+               unreadable: pa.unreadable === true, reason: ewNorm_(pa.reason).slice(0, 120),
+               words: pw, problems: ppr,
+               handwritingOk: (pa.handwritingOk === true ? true : (pa.handwritingOk === false ? false : null)),
+               handwritingScore: hsc });
   }
   /* v5.10 — 글씨를 알아볼 수 없어 다시 찍어야 하는 사진은 제출을 받지 않는다 */
   for (var pu = 0; pu < pai.length; pu++) {
     if (pai[pu].unreadable) throw ewErr_(EW.SG_REJECT_MSG, 'UNREADABLE');
   }
+  /* v5.15 — 여러 장 사진 합산 요약(단어 커버리지·누락·5회 미만·뜻 누락·글씨 판정)을 서버가 계산해 저장한다.
+     기대 단어는 ①배정(assignmentId) ②단어장·Day(bookId=단어장ID, day=Day 목록) ③화면이 준 expectedWords 순으로 찾는다.
+     단어장 DB에 없는 교재면 범용(generic) 모드 — 사진에 보이는 단어 기준으로 5회+뜻1회·글씨만 본다. */
+  var expF = null;
+  try {
+    expF = ewHwExpectedFor_({ vocabId: a.bookId, days: a.day, assignmentId: a.assignmentId,
+                              expectedWords: a.expectedWords, vocabTitle: a.book }, s);
+  } catch (eExp) { expF = null; }
+  var expMode = (expF && expF.mode === 'generic') ? 'generic' : 'db';
+  var expWords = expF ? (expF.words || []) : [];
+  var photoSummary = ewHwAggWords_(expWords, pai, { mode: expMode });
   var rd = ewRead_(EW.SHEET_WORDHW, EW_HDR.wordhw);
   var row = {
     at: ewNow_(), date: ewToday_(),
@@ -3961,7 +4156,8 @@ function ewWbHwFinish(a) {
     words: JSON.stringify(clean),
     pronOk: okN, pronNo: noN, pronUnknown: unN, pronTotal: clean.length,
     state: '제출', comment: '', teacher: '', checkedAt: '', memo: '',
-    photoAi: JSON.stringify(pai)
+    photoAi: JSON.stringify(pai),
+    photoSummary: JSON.stringify(photoSummary)
   };
   ewLock_(function () { ewAppend_(rd, row); });
   /* v5.10 — 이 제출이 단어 숙제 배정(단어장·Day)에 맞으면 배정 줄에 제출 표시 */
@@ -3970,7 +4166,7 @@ function ewWbHwFinish(a) {
   return ewOk_({
     submitId: submitId, at: row.at, photos: row.photos, audios: row.audios,
     pronOk: row.pronOk, pronNo: row.pronNo, pronUnknown: row.pronUnknown, pronTotal: row.pronTotal,
-    day: row.day, hwMarks: hwMarks, message: '숙제를 받았습니다.'
+    day: row.day, hwMarks: hwMarks, photoSummary: photoSummary, message: '숙제를 받았습니다.'
   });
 }
 
@@ -3982,6 +4178,10 @@ function ewHwRowOut_(o) {
   var pai = [];
   try { pai = JSON.parse(String(o.photoAi || '[]')); } catch (e2) { pai = []; }
   if (Object.prototype.toString.call(pai) !== '[object Array]') pai = [];
+  /* v5.15 — 사진 합산 검수 요약(없는 옛 제출은 null — 화면은 기존 photoAi 만 보여 준다) */
+  var ps = null;
+  try { ps = JSON.parse(String(o.photoSummary || '')); } catch (e3) { ps = null; }
+  if (!ps || typeof ps !== 'object' || Object.prototype.toString.call(ps) === '[object Array]') ps = null;
   return {
     id: ewNorm_(o.submitId), at: ewAtStr_(o.at), date: ewDateStr_(o.date),
     studentId: ewNorm_(o.studentId), studentName: ewNorm_(o.studentName), grade: ewNorm_(o.grade),
@@ -3990,7 +4190,7 @@ function ewHwRowOut_(o) {
     pronOk: Number(o.pronOk) || 0, pronNo: Number(o.pronNo) || 0, pronUnknown: Number(o.pronUnknown) || 0,
     pronTotal: Number(o.pronTotal) || 0,
     state: ewNorm_(o.state) || '제출', comment: ewNorm_(o.comment), teacher: ewNorm_(o.teacher),
-    checkedAt: ewAtStr_(o.checkedAt), words: words, photoAi: pai
+    checkedAt: ewAtStr_(o.checkedAt), words: words, photoAi: pai, photoSummary: ps
   };
 }
 
@@ -4290,85 +4490,215 @@ function ewTriBool_(v) {
   return null;
 }
 
-/** 공책 사진 범위 확인 — 학생 확인 후 오늘 단어 범위(단어장·Day)와 사진을 Gemini 에게 보여 준다. */
-function ewWbHwPhotoCheck(a) {
+/* ══════════════════════════════════════════════════════════════════════
+   v5.15 (2026-12-22) — 단어숙제 검수: 단어당 영어 5번 + 한글 뜻 1번 · 배정 Day 전체 대조
+   · 사진 한 장에서 각 단어가 영어로 몇 번 쓰였는지(enCount)와 한글 뜻이 쓰였는지(koFound)를 센다.
+   · 여러 장의 사진은 ewHwAggWords_ 가 합산해 Day 전체 커버리지(18/20)·누락·5회 미만·뜻 누락·글씨 판정을 만든다.
+   · 단어장 DB 에 없는 교재(직접 입력한 교재명·Day)는 범용(generic) 모드로 사진에 보이는 단어 기준으로 검수한다.
+   ══════════════════════════════════════════════════════════════════════ */
+
+/** 기대 단어 목록 정리 — [{en, ko}] · [{word, mean}] · "rocket (로켓)" 문자열 모두 → [{en, ko}] */
+function ewHwNormExpected_(arr) {
+  var out = [], seen = {};
+  if (Object.prototype.toString.call(arr) !== '[object Array]') return out;
+  for (var i = 0; i < arr.length && out.length < 200; i++) {
+    var x = arr[i], en = '', ko = '';
+    if (typeof x === 'string') {
+      var m = String(x).match(/^\s*([A-Za-z][A-Za-z' \-\.]*?)\s*(?:\(([^)]*)\))?\s*$/);
+      if (m) { en = ewNorm_(m[1]); ko = ewNorm_(m[2] || ''); }
+    } else if (x && typeof x === 'object') {
+      en = ewNorm_(x.en || x.word || x.w || x.english || '');
+      ko = ewNorm_(x.ko || x.mean || x.m || x.korean || x.meaning || '');
+    }
+    if (!en) continue;
+    var key = en.toLowerCase().replace(/\s+/g, ' ');
+    if (seen[key]) continue;
+    seen[key] = 1;
+    out.push({ en: en.replace(/\s+/g, ' ').slice(0, 40), ko: ko.replace(/\s+/g, ' ').slice(0, 80) });
+  }
+  return out;
+}
+
+/** 단어장 DB 에 없는 교재의 가짜 vocabId — 교재명으로 만든 안정된 ID (CUSTOM_V123456) */
+function ewHwCustomId_(title) {
+  var s = String(title == null ? '' : title);
+  var h = 0;
+  for (var i = 0; i < s.length; i++) h = ((h * 31) + s.charCodeAt(i)) % 1000000007;
+  return 'CUSTOM_V' + ('000000' + h).slice(-6);
+}
+
+/** 학생 + 배정 시각(at) 으로 단어 숙제 배정 줄 찾기 */
+function ewHwAssignRow_(sid, assignmentId) {
+  var sidU = ewNorm_(sid).toUpperCase(), aid = ewNorm_(assignmentId);
+  if (!sidU || !aid) return null;
+  try { ewEnsureCols_(EW.SHEET_HW, EW_HDR.hw); } catch (e0) { }
+  var rd = ewRead_(EW.SHEET_HW, EW_HDR.hw);
+  for (var i = 0; i < rd.rows.length; i++) {
+    var o = ewRow_(rd, rd.rows[i]);
+    if (ewNorm_(o.studentId).toUpperCase() !== sidU) continue;
+    if (ewHwKind_(o) !== 'word') continue;
+    var at = ewAtStr_(o.at);
+    if (at === aid || ewNorm_(o.at) === aid) return ewHwOut_(o);
+  }
+  return null;
+}
+
+/** 사진 확인에 쓸 기대 단어 목록을 정한다.
+ *  ① 배정(assignmentId) ② 단어장·Day(vocabId+days) ③ 화면이 준 expectedWords ④ 범용(단어 DB 미등록)
+ *  · ①②는 서버가 시트에서 직접 읽어 화면이 오래된 목록을 들고 있어도 배정과 어긋나지 않게 한다.
+ *  · 아무 문맥도 없으면 null (화면은 Day 를 고르라는 기존 안내를 본다). */
+function ewHwExpectedFor_(a, s) {
   a = a || {};
-  var s = ewHwStudent_(a);
-  var b64 = String(a.b64 == null ? '' : a.b64).replace(/^data:[^,]*,/, '').replace(/\s+/g, '');
-  var mime = ewNorm_(a.mime) || 'image/jpeg';
-  if (!/^image\//.test(mime)) mime = 'image/jpeg';
-  if (!b64) throw ewErr_('사진 내용이 없습니다.', 'NO_IMAGE');
-  if (b64.length > EW.GEMINI_PHOTO_MAX_B64) throw ewErr_('사진이 너무 큽니다 — 조금 작게 찍어 주세요.', 'TOO_BIG');
-  var vid = ewNorm_(a.vocabId);
-  var days = a.days;
-  if (Object.prototype.toString.call(days) !== '[object Array]') days = String(days == null ? '' : days).split(',');
-  var want = {};
-  for (var i = 0; i < days.length; i++) { var d = ewNorm_(days[i]); if (d) want[d] = 1; }
-  var data = ewVocabBooks_();
-  var items = data.items[vid] || [];
-  var list = [];
-  for (var j = 0; j < items.length && list.length < 120; j++) {
-    if (Object.keys(want).length && !want[items[j].unit]) continue;
-    list.push(items[j]);
-  }
-  if (!vid || !Object.keys(want).length || !list.length) {
-    return ewOk_({ available: false, ai: { ok: null, found: [], reason: '' },
-                   message: 'Day 를 고르면 사진 내용을 확인할 수 있어요.' });
-  }
-  if (!ewGeminiKey_()) {
-    return ewOk_({ available: false, ai: { ok: null, found: [], reason: '' },
-                   message: 'AI 사진 확인이 설정되지 않았습니다.' });
-  }
-  var dayList = Object.keys(want).join(', ') || '전체';
-  var wordsLine = list.map(function (w) { return w.word + (w.mean ? ' (' + w.mean + ')' : ''); }).join(', ');
-  var prompt = '너는 한국 학원의 영어 단어 숙제 공책을 아주 깐깐하게 검수하는 선생님이다.\n'
-    + '오늘 학생(' + ewNorm_(s.name) + ')이 외운 단어 범위: ' + dayList + '\n'
-    + '단어 목록: ' + wordsLine + '\n'
-    + '첨부된 사진은 학생이 오늘 단어를 공책(또는 종이)에 여러 번 쓰며 연습한 사진이다. 아래 순서대로 검수하라.\n'
-    + '1) 사진에서 오늘 단어 범위의 영어 단어와 한글 뜻이 실제로 보이는지 확인한다. 사진이 공책·단어 필기가 아니거나 오늘 단어가 거의 없이 전혀 다른 내용이면 ok=false, unreadable=false, problems=[] 로 한다.\n'
-    + '2) 단어마다 글씨(획)와 철자를 한 자 한 자 검수한다. 아래는 모두 불량 단어로 센다.\n'
-    + '   · 획이 무너지거나 휘갈겨 써서(날려 써서) 알파벳을 다른 글자로 읽게 되는 단어(예: Mercury·Venus 가 뭉개짐)\n'
-    + '   · 철자 오타(예: Saturn→Satam, Jupiter→Jupitar)\n'
-    + '   · 중간에 쓰다 만 단어(예: telescope→teles, Venus→Ven)\n'
-    + '   · 한글 뜻이 뭉개져 읽기 어려운 단어\n'
-    + '3) 불량 단어가 서로 다른 단어 기준으로 2개 이상이거나 전체 단어의 20% 이상이면 반드시 unreadable=true, ok=null 로 판정한다(관대하게 넘기지 말 것). reason 에는 다시 써야 할 구체적 단어와 사유를 한국어 40자 이내로 적는다(예: "Saturn→Satam 철자, telescope→teles 쓰다 만 단어").\n'
-    + '4) 불량 단어가 없으면 problems=[] · ok=true · unreadable=false. 불량 단어가 1개뿐이면 problems 에 그 단어를 적고 ok=true, unreadable=false 로 한다.\n'
-    + '5) 사진이 너무 흐리거나 어둡거나 잘려서 단어를 읽어 낼 수 없으면 unreadable=true, ok=null 로 하고 reason 에 다시 찍을 이유를 적는다.\n'
-    + '6) 문제가 조금이라도 보이면 불량 단어로 세어 problems 에 "단어(사유)" 형식으로 적는다.\n'
-    + '반드시 아래 JSON 형식으로만 답하라(다른 말 금지):\n'
-    + '{"ok": true 또는 false 또는 null, "unreadable": true 또는 false, "found": ["사진에서 보인 단어"], "problems": ["불량 단어와 사유(예: Saturn→Satam 철자)"], "reason": "한국어로 짧게(40자 이내)"}';
-  /* v5.13.1 — 공책 사진 판독도 최신 full flash(ewPhotoModel_() → gemini-flash-latest = gemini-3.8-flash)로 본다 */
-  var r = ewModelCall_([{ text: prompt }, { inline_data: { mime_type: mime, data: b64 } }], ewPhotoModel_(), 2048, ewPhotoModelDown_, EW.PHOTO_MODEL_DOWN_PROP);
-  if (!r.ok) {
-    /* v5.14 — 판정 실패는 거절이 아니다. 화면이 쉬었다 다시 보낸다(rateLimited 면 더 오래 — retryAfterSec) */
-    return ewOk_({ available: true, rejected: false, saved: false, rateLimited: r.rateLimited === true,
-                   retryAfterSec: r.retryAfterSec || 0,
-                   ai: { ok: null, unreadable: false, found: [], problems: [], reason: '' },
-                   message: r.error || 'AI 확인을 하지 못했습니다.', version: EW.VERSION });
-  }
-  var jj = r.json;
-  if (!jj || typeof jj !== 'object' || (!('ok' in jj) && !('unreadable' in jj))) {
-    /* 형식이 깨진 응답 — flash-lite 로 한 번 더 받아 보고, 그래도 안 되면 거절이 아니라 '판정 못 함'(화면이 다시 시도) */
-    if (r.model !== EW.PRON_MODEL_FALLBACK) {
-      var rFb = ewModelCall_([{ text: prompt }, { inline_data: { mime_type: mime, data: b64 } }], EW.PRON_MODEL_FALLBACK, 2048, null, '');
-      if (rFb.ok && rFb.json && typeof rFb.json === 'object' && (('ok' in rFb.json) || ('unreadable' in rFb.json))) { r = rFb; jj = rFb.json; }
-      if (!rFb.ok && rFb.rateLimited === true) {
-        return ewOk_({ available: true, rejected: false, saved: false, rateLimited: true, retryAfterSec: rFb.retryAfterSec || 0,
-                       ai: { ok: null, unreadable: false, found: [], problems: [], reason: '' },
-                       message: rFb.error || 'AI 확인을 하지 못했습니다.', version: EW.VERSION });
+  var assign = null;
+  if (a.assignmentId) { try { assign = ewHwAssignRow_(s && s.id, a.assignmentId); } catch (eA) { assign = null; } }
+  var vid = assign ? ewNorm_(assign.vocabId) : ewNorm_(a.vocabId);
+  var days = assign ? ewHwDaysOf_(assign.days) : [];
+  var cliDays = ewHwDaysOf_(a.days);
+  if (cliDays.length) days = cliDays;
+  var title = assign ? ewNorm_(assign.vocabTitle) : ewNorm_(a.vocabTitle || a.bookTitle || a.book);
+  var data = null, items = [], words = [], vocabKnown = false;
+  if (vid) {
+    try { data = ewVocabBooks_(); } catch (e0) { data = { books: [], items: {} }; }
+    var books = (data && data.books) || [];
+    for (var b = 0; b < books.length; b++) {
+      if (books[b].vocabId === vid) { vocabKnown = true; if (!title) title = ewNorm_(books[b].title); }
+    }
+    items = ((data && data.items && data.items[vid]) || []);
+    if (items.length) vocabKnown = true;
+    if (items.length && days.length) {
+      var want = {};
+      for (var i = 0; i < days.length; i++) want[days[i]] = 1;
+      for (var j = 0; j < items.length && words.length < 120; j++) {
+        if (!want[ewNorm_(items[j].unit)]) continue;
+        if (!ewNorm_(items[j].word)) continue;
+        words.push({ en: ewNorm_(items[j].word), ko: ewNorm_(items[j].mean) });
       }
     }
-    if (!jj || typeof jj !== 'object' || (!('ok' in jj) && !('unreadable' in jj))) {
-      return ewOk_({ available: true, rejected: false, saved: false,
-                     ai: { ok: null, unreadable: false, found: [], problems: [], reason: '' },
-                     message: 'AI 응답을 읽지 못했습니다. 다시 시도해 주세요.', version: EW.VERSION });
+  }
+  if (words.length) {
+    return { mode: 'db', dbMatched: true, vocabId: vid, days: days, title: title || vid, vocabKnown: true,
+             source: assign ? 'assignment' : 'vocab', words: words };
+  }
+  var exp = ewHwNormExpected_(a.expectedWords);
+  if (exp.length) {
+    return { mode: 'db', dbMatched: true, vocabId: vid, days: days, title: title || vid, vocabKnown: vocabKnown,
+             source: 'expectedWords', words: exp };
+  }
+  if (!vid && !days.length && !title) return null;
+  return { mode: 'generic', dbMatched: false, vocabId: vid, days: days, title: title || vid || '직접 입력한 교재',
+           vocabKnown: vocabKnown, source: 'generic', words: [] };
+}
+
+var EW_HW_GENERIC_NOTICE = '단어 DB 미등록 교재라 사진 내 단어 기준으로 5회+뜻1회·글씨 검수됨 (전체 누락 대조 불가)';
+
+/** 검수 요약 문장 — 사진 한 장 결과와 여러 장 합산 결과가 같이 쓴다 */
+function ewHwSummaryText_(sm) {
+  var bits = [];
+  if (!sm) return '';
+  if (sm.mode === 'generic') bits.push('사진 내 단어 ' + (sm.foundTotal || 0) + '개');
+  else bits.push((sm.foundTotal || 0) + '/' + (sm.expectedTotal || 0) + '개 확인');
+  var miss = sm.missingWords || [];
+  if (miss.length) bits.push('누락 ' + miss.length + '개(' + miss.slice(0, 3).join(', ') + (miss.length > 3 ? ' 외' : '') + ')');
+  var ins = sm.insufficientCountWords || [];
+  if (ins.length) {
+    bits.push('5회 미만·뜻 누락 ' + ins.length + '개(' + ins.slice(0, 3).map(function (x) {
+      return x.word + ' ' + x.enCount + '/' + EW.HW_WORD_COUNT + (x.koFound ? '' : ' 뜻없음');
+    }).join(', ') + (ins.length > 3 ? ' 외' : '') + ')');
+  }
+  var hp = sm.handwritingProblems || [];
+  bits.push(hp.length ? ('글씨 지적 ' + hp.length + '건') : '글씨 통과');
+  if (sm.notice) bits.push(sm.notice);
+  return bits.join(' · ');
+}
+
+/** 여러 장 사진의 단어 세기(words)를 합산해 Day 전체 검수 요약을 만든다.
+ *  expected: [{en,ko}] (db 모드) · photos: [{ok,unreadable,words:[{word,enCount,koFound}],problems,handwritingScore}]
+ *  opt: {mode:'db'|'generic'} */
+function ewHwAggWords_(expected, photos, opt) {
+  opt = opt || {};
+  var isGen = opt.mode === 'generic';
+  var exp = ewHwNormExpected_(expected);
+  var list = (Object.prototype.toString.call(photos) === '[object Array]') ? photos : [];
+  var acc = {}, order = [], problems = [], pset = {}, scores = [], photoCount = 0, unreadCount = 0, withAi = 0;
+  for (var i = 0; i < list.length; i++) {
+    var p = list[i] || {};
+    photoCount++;
+    if (p.unreadable === true) unreadCount++;
+    var pr = (Object.prototype.toString.call(p.problems) === '[object Array]') ? p.problems : [];
+    for (var q = 0; q < pr.length; q++) {
+      var s1 = ewNorm_(pr[q]).slice(0, 80);
+      if (s1 && !pset[s1]) { pset[s1] = 1; problems.push(s1); }
+    }
+    if (p.handwritingScore !== null && p.handwritingScore !== undefined && p.handwritingScore !== '') {
+      var sc = Number(p.handwritingScore);
+      if (!isNaN(sc)) scores.push(sc);
+    }
+    var ws = (Object.prototype.toString.call(p.words) === '[object Array]') ? p.words : [];
+    if (ws.length) withAi++;
+    for (var w = 0; w < ws.length; w++) {
+      var e = ws[w] || {};
+      var en = ewNorm_(e.word || e.en || e.w || '');
+      if (!en) continue;
+      var k = en.toLowerCase().replace(/\s+/g, ' ');
+      if (!acc[k]) { acc[k] = { word: en.slice(0, 40), enCount: 0, koFound: false }; order.push(k); }
+      var cnt = parseInt(e.enCount != null ? e.enCount : e.count, 10);
+      if (isNaN(cnt) || cnt < 0) cnt = 0;
+      acc[k].enCount += cnt;
+      if (e.koFound === true) acc[k].koFound = true;
     }
   }
+  var counts = [], missing = [], insufficient = [];
+  if (!isGen) {
+    for (var j = 0; j < exp.length; j++) {
+      var k2 = exp[j].en.toLowerCase().replace(/\s+/g, ' ');
+      var a2 = acc[k2] || { enCount: 0, koFound: false };
+      var one = { word: exp[j].en, enCount: a2.enCount, koFound: a2.koFound };
+      counts.push(one);
+      if (one.enCount <= 0) missing.push(exp[j].en);
+      else if (one.enCount < EW.HW_WORD_COUNT || !one.koFound) insufficient.push(one);
+    }
+  } else {
+    for (var g = 0; g < order.length; g++) {
+      var a3 = acc[order[g]];
+      var c2 = { word: a3.word, enCount: a3.enCount, koFound: a3.koFound };
+      counts.push(c2);
+      if (c2.enCount < EW.HW_WORD_COUNT || !c2.koFound) insufficient.push(c2);
+    }
+  }
+  var foundTotal = 0;
+  for (var f = 0; f < counts.length; f++) if (counts[f].enCount > 0) foundTotal++;
+  var expectedTotal = isGen ? counts.length : exp.length;
+  var hScore = null;
+  if (scores.length) {
+    var sum = 0;
+    for (var si = 0; si < scores.length; si++) sum += scores[si];
+    hScore = Math.round(sum / scores.length);
+  }
+  var hOk = problems.length === 0 && unreadCount === 0;
+  var complete = hOk && insufficient.length === 0 && (isGen ? (counts.length > 0 && foundTotal === counts.length) : (missing.length === 0));
+  var sm = {
+    mode: isGen ? 'generic' : 'db', dbMatched: !isGen,
+    expectedTotal: expectedTotal, foundTotal: foundTotal,
+    coverage: isGen ? '' : (foundTotal + '/' + expectedTotal),
+    missingWords: missing, insufficientCountWords: insufficient,
+    handwritingOk: hOk, handwritingScore: hScore, handwritingProblems: problems,
+    complete: complete, photoCount: photoCount, photosWithAi: withAi,
+    notice: isGen ? EW_HW_GENERIC_NOTICE : ''
+  };
+  sm.summary = ewHwSummaryText_(sm);
+  return sm;
+}
+
+/** 사진 한 장 판정 결과(Gemini JSON) → 화면·시트가 쓰는 구조로 바꾼다. */
+function ewHwPhotoJudge_(jj, exp, model) {
+  jj = jj || {};
+  var isGen = exp.mode === 'generic';
+  var expected = exp.words || [];
   var okV = ewTriBool_(jj.ok);
   var unread = ewTriBool_(jj.unreadable) === true;
   var found = [];
   if (Object.prototype.toString.call(jj.found) === '[object Array]') {
-    for (var f = 0; f < jj.found.length && f < 20; f++) {
+    for (var f = 0; f < jj.found.length && f < 40; f++) {
       var wf = ewNorm_(jj.found[f]);
       if (wf) found.push(wf.slice(0, 40));
     }
@@ -4380,24 +4710,219 @@ function ewWbHwPhotoCheck(a) {
       if (wpr) problems.push(wpr.slice(0, 60));
     }
   }
+  var extraWords = [];
+  if (Object.prototype.toString.call(jj.extraWords) === '[object Array]') {
+    for (var ex = 0; ex < jj.extraWords.length && ex < 30; ex++) {
+      var we = ewNorm_(jj.extraWords[ex]);
+      if (we) extraWords.push(we.slice(0, 40));
+    }
+  }
   var reason = ewNorm_(jj.reason).slice(0, 120);
-  /* v5.13 — 모델이 ok=true 로 넘겨도 불량 단어가 2개 이상이거나 전체(오늘 단어 수)의 20% 이상이면 거절한다 */
-  var nWords = list.length;
+  var hOkRaw = ewTriBool_(jj.handwritingOk);
+  var hScore = null;
+  if (jj.handwritingScore !== null && jj.handwritingScore !== undefined && jj.handwritingScore !== '') {
+    var hsN = Number(jj.handwritingScore);
+    if (!isNaN(hsN)) hScore = Math.max(0, Math.min(100, Math.round(hsN)));
+  }
+
+  /* 모델이 센 단어: [{en|word, enCount, koFound}] → 키맵 */
+  var rawWords = Object.prototype.toString.call(jj.words) === '[object Array]' ? jj.words : [];
+  var modelMap = {}, order = [];
+  for (var i = 0; i < rawWords.length && i < 200; i++) {
+    var w = rawWords[i];
+    if (!w) continue;
+    var en = '', cnt = 0, kf = false;
+    if (typeof w === 'string') { en = ewNorm_(w); }
+    else {
+      en = ewNorm_(w.en || w.word || w.w || w.english || '');
+      var rawc = w.enCount != null ? w.enCount : (w.count != null ? w.count : (w.en_count != null ? w.en_count : w.times));
+      cnt = parseInt(rawc, 10);
+      if (isNaN(cnt) || cnt < 0) cnt = 0;
+      if (cnt > 50) cnt = 50;
+      kf = (w.koFound === true || w.ko === true || w.meanFound === true || w.ko_found === true
+            || ewTriBool_(w.koFound) === true || Number(w.koCount) > 0);
+    }
+    if (!en) continue;
+    var key = en.toLowerCase().replace(/\s+/g, ' ').slice(0, 40);
+    if (!modelMap[key]) { modelMap[key] = { word: en.slice(0, 40), enCount: 0, koFound: false }; order.push(key); }
+    modelMap[key].enCount += cnt;
+    if (kf) modelMap[key].koFound = true;
+  }
+
+  var counts = [], missing = [], insufficient = [];
+  if (!isGen) {
+    var expKeys = {};
+    for (var e1 = 0; e1 < expected.length; e1++) {
+      var xw = expected[e1];
+      var k2 = xw.en.toLowerCase().replace(/\s+/g, ' ');
+      expKeys[k2] = 1;
+      var hit = modelMap[k2];
+      var enCount = hit ? hit.enCount : 0;
+      var koFound = hit ? hit.koFound : false;
+      counts.push({ word: xw.en, enCount: enCount, koFound: koFound });
+      if (enCount <= 0) missing.push(xw.en);
+      else if (enCount < EW.HW_WORD_COUNT || !koFound) insufficient.push({ word: xw.en, enCount: enCount, koFound: koFound });
+    }
+    for (var o = 0; o < order.length; o++) {
+      if (expKeys[order[o]]) continue;
+      if (extraWords.indexOf(modelMap[order[o]].word) < 0) extraWords.push(modelMap[order[o]].word);
+    }
+    if (extraWords.length > 30) extraWords = extraWords.slice(0, 30);
+  } else {
+    for (var g = 0; g < order.length; g++) {
+      var mw = modelMap[order[g]];
+      counts.push({ word: mw.word, enCount: mw.enCount, koFound: mw.koFound });
+      if (mw.enCount < EW.HW_WORD_COUNT || !mw.koFound) insufficient.push({ word: mw.word, enCount: mw.enCount, koFound: mw.koFound });
+    }
+  }
+  var expectedTotal = isGen ? counts.length : expected.length;
+  var foundTotal = 0;
+  for (var c = 0; c < counts.length; c++) if (counts[c].enCount > 0) foundTotal++;
+
+  /* v5.13 거절 기준 유지 — 불량 단어 2개 이상 또는 전체의 20% 이상이면 unreadable */
+  var nWords = isGen ? Math.max(counts.length, 1) : expected.length;
   var badRatio = nWords > 0 ? problems.length / nWords : 0;
   var problemsReject = problems.length >= 2 || (problems.length >= 1 && badRatio >= 0.2);
   if (problemsReject) {
     if (!unread || !reason) reason = problems.slice(0, 3).join(' · ').slice(0, 120) || reason;
     unread = true;
   }
-  /* v5.10 — 글씨가 흐리거나 날려 판독이 어려우면 판단 불가(ok=null)와 함께 거절로 돌려준다 */
+  var hOk = (hOkRaw === true || hOkRaw === false) ? hOkRaw : (problems.length === 0);
+  if (problemsReject) hOk = false;
+
   if (unread || okV === null) {
     return ewOk_({ available: true, rejected: true, saved: false,
-                   ai: { ok: null, unreadable: true, found: [], problems: problems, reason: reason, model: r.model || '' },
+                   mode: exp.mode, dbMatched: exp.dbMatched, expectedTotal: expectedTotal, foundTotal: 0,
+                   missingWords: [], insufficientCountWords: [],
+                   handwritingOk: false, handwritingScore: hScore, summary: reason || EW.SG_REJECT_MSG,
+                   ai: { ok: null, unreadable: true, found: [], problems: problems, reason: reason,
+                         model: model || '', words: [], extraWords: extraWords, handwritingOk: false, handwritingScore: hScore },
                    message: EW.SG_REJECT_MSG, version: EW.VERSION });
   }
-  var msg = okV === true ? '오늘 단어 범위와 맞아 보입니다.' : '오늘 단어와 달라 보입니다 — 다시 찍어 주세요.';
+  var smBase = {
+    mode: exp.mode, dbMatched: exp.dbMatched,
+    expectedTotal: expectedTotal, foundTotal: foundTotal,
+    missingWords: missing, insufficientCountWords: insufficient,
+    handwritingOk: hOk, handwritingScore: hScore, handwritingProblems: problems,
+    notice: isGen ? EW_HW_GENERIC_NOTICE : ''
+  };
+  smBase.summary = ewHwSummaryText_(smBase);
+  var msg = okV === true
+    ? (isGen ? ('사진에서 단어 ' + foundTotal + '개를 확인했어요.') : ('단어 ' + foundTotal + '/' + expectedTotal + '개를 확인했어요.'))
+    : '오늘 단어와 달라 보입니다 — 다시 찍어 주세요.';
   return ewOk_({ available: true, rejected: false, saved: false,
-                 ai: { ok: okV, unreadable: false, found: found, problems: problems, reason: reason, model: r.model || '' }, message: msg, version: EW.VERSION });
+                 mode: exp.mode, dbMatched: exp.dbMatched, source: exp.source,
+                 expectedTotal: expectedTotal, foundTotal: foundTotal,
+                 missingWords: missing, insufficientCountWords: insufficient,
+                 handwritingOk: hOk, handwritingScore: hScore, summary: smBase.summary,
+                 ai: { ok: okV, unreadable: false, found: found, problems: problems, reason: reason,
+                       model: model || '', words: counts, extraWords: extraWords,
+                       handwritingOk: hOk, handwritingScore: hScore },
+                 message: msg, version: EW.VERSION });
+}
+
+/** 공책 사진 검수 — 단어당 영어 5번 + 한글 뜻 1번, 배정 Day 전체 대조.
+ *  입력: { studentId, code, vocabId, days, assignmentId?, expectedWords?, vocabTitle?, photoIndex?, photoTotal?, mime, b64 }
+ *  출력: { available, rejected, saved:false, mode:'db'|'generic', dbMatched, expectedTotal, foundTotal,
+ *          missingWords, insufficientCountWords:[{word,enCount,koFound}], handwritingOk, handwritingScore,
+ *          summary, ai:{ok,unreadable,found,problems,reason,model,words,extraWords,handwritingOk,handwritingScore},
+ *          message, version }  ← v5.14 폴백·429 응답 모양과 호환 */
+function ewWbHwPhotoCheck(a) {
+  a = a || {};
+  var s = ewHwStudent_(a);
+  var b64 = String(a.b64 == null ? '' : a.b64).replace(/^data:[^,]*,/, '').replace(/\s+/g, '');
+  var mime = ewNorm_(a.mime) || 'image/jpeg';
+  if (!/^image\//.test(mime)) mime = 'image/jpeg';
+  if (!b64) throw ewErr_('사진 내용이 없습니다.', 'NO_IMAGE');
+  if (b64.length > EW.GEMINI_PHOTO_MAX_B64) throw ewErr_('사진이 너무 큽니다 — 조금 작게 찍어 주세요.', 'TOO_BIG');
+  var exp = ewHwExpectedFor_(a, s);
+  if (!exp) {
+    return ewOk_({ available: false, ai: { ok: null, found: [], reason: '' },
+                   message: 'Day 를 고르면 사진 내용을 확인할 수 있어요.' });
+  }
+  if (!ewGeminiKey_()) {
+    return ewOk_({ available: false, mode: exp.mode, dbMatched: exp.dbMatched,
+                   ai: { ok: null, found: [], reason: '' },
+                   message: 'AI 사진 확인이 설정되지 않았습니다.' });
+  }
+  var isGen = exp.mode === 'generic';
+  var dayList = (exp.days || []).join(', ') || '범위 미지정';
+  var pNo = parseInt(a.photoIndex, 10), pTot = parseInt(a.photoTotal, 10);
+  var photoDesc = (pTot > 0 && pNo >= 0) ? ('제출한 공책 사진 ' + pTot + '장 중 ' + (pNo + 1) + '번째 사진') : '제출한 공책 사진';
+  var prompt;
+  if (isGen) {
+    prompt = '너는 한국 학원의 영어 단어 숙제 공책을 아주 깐깐하게 검수하는 선생님이다.\n'
+      + '학생(' + ewNorm_(s.name) + ')이 외운 교재·범위: ' + (exp.title || '직접 입력한 교재') + ' · ' + dayList + '\n'
+      + '이 교재는 단어장 DB에 등록돼 있지 않아 정해진 단어 목록이 없다. 첨부된 사진은 ' + photoDesc + '이다.\n'
+      + '사진에 보이는 영어 단어를 기준으로 아래 순서대로 검수하라.\n'
+      + '1) 사진에 보이는 서로 다른 영어 단어마다 영어로 몇 번 쓰였는지(enCount)와 한글 뜻이 쓰였는지(koFound)를 센다. 기준은 단어당 영어 5번 + 한글 뜻 1번이다.\n'
+      + '2) 단어마다 글씨(획)와 철자를 한 자 한 자 검수한다. 아래는 모두 불량(problems)으로 센다.\n'
+      + '   · 획이 무너지거나 휘갈겨 써서(날려 써서) 알파벳을 다른 글자로 읽게 되는 단어\n'
+      + '   · 철자 오타(예: Saturn→Satam, Jupiter→Jupitar)\n'
+      + '   · 중간에 쓰다 만 단어(예: telescope→teles, Venus→Ven)\n'
+      + '   · 한글 뜻이 뭉개져 읽기 어려운 단어\n'
+      + '3) 불량 단어가 서로 다른 단어 기준으로 2개 이상이거나 전체 단어의 20% 이상이면 반드시 unreadable=true, ok=null 로 판정한다(관대하게 넘기지 말 것). reason 에는 다시 써야 할 구체적 단어와 사유를 한국어 40자 이내로 적는다.\n'
+      + '4) 불량 단어가 없으면 problems=[] · ok=true · unreadable=false. 불량 단어가 1개뿐이면 problems 에 그 단어를 적고 ok=true, unreadable=false 로 한다.\n'
+      + '5) 사진이 너무 흐리거나 어둡거나 잘려서 단어를 읽어 낼 수 없으면 unreadable=true, ok=null 로 하고 reason 에 다시 찍을 이유를 적는다.\n'
+      + '6) 사진이 공책·단어 필기가 아니면 ok=false, unreadable=false, words=[] 로 한다.\n'
+      + '7) handwritingOk(글씨 전체가 깔끔한지 true/false), handwritingScore(0~100) 도 적는다.\n'
+      + '8) 단어를 세는 것은 이 사진에 보이는 것만 센다(다른 사진에 있어도 여기에는 쓰지 않는다).\n'
+      + '반드시 아래 JSON 형식으로만 답하라(다른 말 금지):\n'
+      + '{"ok": true 또는 false 또는 null, "unreadable": true 또는 false, "handwritingOk": true 또는 false, "handwritingScore": 0~100, '
+      + '"words": [{"en": "사진에 보인 영어 단어", "enCount": 5, "koFound": true}], "extraWords": [], '
+      + '"problems": ["불량 단어와 사유(예: Saturn→Satam 철자)"], "reason": "한국어로 짧게(40자 이내)"}';
+  } else {
+    var wordsLine = (exp.words || []).map(function (w) { return w.en + (w.ko ? ' (' + w.ko + ')' : ''); }).join(', ');
+    prompt = '너는 한국 학원의 영어 단어 숙제 공책을 아주 깐깐하게 검수하는 선생님이다.\n'
+      + '학생(' + ewNorm_(s.name) + ')이 외운 단어장·범위: ' + (exp.title || '') + ' · ' + dayList + '\n'
+      + '단어 목록: ' + wordsLine + '\n'
+      + '첨부된 사진은 ' + photoDesc + '이다. 이 제출은 사진이 여러 장일 수 있다. 아래 순서대로 검수하라.\n'
+      + '1) 이 사진에 보이는 것만 세어라. 다른 사진에 있을 단어는 이 사진에 안 보일 수 있으니, 안 보이는 단어는 words 에 "enCount": 0, "koFound": false 로 적어라(누락으로 단정하지 말 것).\n'
+      + '2) 단어 목록의 단어마다: 이 사진에 그 영어 단어가 몇 번 쓰였는지(enCount), 한글 뜻이 한 번이라도 쓰였는지(koFound)를 센다. 기준은 단어당 영어 5번 + 한글 뜻 1번이다. 5번을 다 안 쓰고 3번·4번만 쓴 것도 enCount 에 그 횟수를 그대로 적는다.\n'
+      + '3) 단어마다 글씨(획)와 철자를 한 자 한 자 검수한다. 아래는 모두 불량(problems)으로 센다.\n'
+      + '   · 획이 무너지거나 휘갈겨 써서(날려 써서) 알파벳을 다른 글자로 읽게 되는 단어(예: Mercury·Venus 가 뭉개짐)\n'
+      + '   · 철자 오타(예: Saturn→Satam, Jupiter→Jupitar)\n'
+      + '   · 중간에 쓰다 만 단어(예: telescope→teles, Venus→Ven)\n'
+      + '   · 한글 뜻이 뭉개져 읽기 어려운 단어\n'
+      + '4) 불량 단어가 서로 다른 단어 기준으로 2개 이상이거나 전체 단어의 20% 이상이면 반드시 unreadable=true, ok=null 로 판정한다(관대하게 넘기지 말 것). reason 에는 다시 써야 할 구체적 단어와 사유를 한국어 40자 이내로 적는다(예: "Saturn→Satam 철자, telescope→teles 쓰다 만 단어").\n'
+      + '5) 불량 단어가 없으면 problems=[] · ok=true · unreadable=false. 불량 단어가 1개뿐이면 problems 에 그 단어를 적고 ok=true, unreadable=false 로 한다.\n'
+      + '6) 사진이 너무 흐리거나 어둡거나 잘려서 단어를 읽어 낼 수 없으면 unreadable=true, ok=null 로 하고 reason 에 다시 찍을 이유를 적는다.\n'
+      + '7) 사진이 공책·단어 필기가 아니거나 단어 목록과 전혀 다른 내용이면 ok=false, unreadable=false, words 에 목록 단어를 enCount 0 으로 적는다.\n'
+      + '8) handwritingOk(글씨 전체가 깔끔한지 true/false), handwritingScore(0~100) 도 적는다.\n'
+      + '9) 목록에 없는 영어 단어가 보이면 extraWords 에 적는다.\n'
+      + '반드시 아래 JSON 형식으로만 답하라(다른 말 금지):\n'
+      + '{"ok": true 또는 false 또는 null, "unreadable": true 또는 false, "handwritingOk": true 또는 false, "handwritingScore": 0~100, '
+      + '"words": [{"en": "단어 목록의 단어", "enCount": 5, "koFound": true}], "extraWords": [], '
+      + '"problems": ["불량 단어와 사유(예: Saturn→Satam 철자)"], "reason": "한국어로 짧게(40자 이내)"}';
+  }
+  var callParts = [{ text: prompt }, { inline_data: { mime_type: mime, data: b64 } }];
+  var r = ewModelCall_(callParts, ewPhotoModel_(), EW.HW_PHOTO_MAX_OUT, ewPhotoModelDown_, EW.PHOTO_MODEL_DOWN_PROP);
+  if (!r.ok) {
+    return ewOk_({ available: true, rejected: false, saved: false, mode: exp.mode, dbMatched: exp.dbMatched,
+                   rateLimited: r.rateLimited === true, retryAfterSec: r.retryAfterSec || 0,
+                   ai: { ok: null, unreadable: false, found: [], problems: [], reason: '' },
+                   message: r.error || 'AI 확인을 하지 못했습니다.', version: EW.VERSION });
+  }
+  var jj = r.json;
+  function shapeOk(j) { return !!j && typeof j === 'object' && (('ok' in j) || ('unreadable' in j) || ('words' in j)); }
+  if (!shapeOk(jj)) {
+    if (r.model !== EW.PRON_MODEL_FALLBACK) {
+      var rFb = ewModelCall_(callParts, EW.PRON_MODEL_FALLBACK, EW.HW_PHOTO_MAX_OUT, null, '');
+      if (rFb.ok && shapeOk(rFb.json)) { r = rFb; jj = rFb.json; }
+      if (!rFb.ok && rFb.rateLimited === true) {
+        return ewOk_({ available: true, rejected: false, saved: false, mode: exp.mode, dbMatched: exp.dbMatched,
+                       rateLimited: true, retryAfterSec: rFb.retryAfterSec || 0,
+                       ai: { ok: null, unreadable: false, found: [], problems: [], reason: '' },
+                       message: rFb.error || 'AI 확인을 하지 못했습니다.', version: EW.VERSION });
+      }
+    }
+    if (!shapeOk(jj)) {
+      return ewOk_({ available: true, rejected: false, saved: false, mode: exp.mode, dbMatched: exp.dbMatched,
+                     ai: { ok: null, unreadable: false, found: [], problems: [], reason: '' },
+                     message: 'AI 응답을 읽지 못했습니다. 다시 시도해 주세요.', version: EW.VERSION });
+    }
+  }
+  return ewHwPhotoJudge_(jj, exp, r.model || '');
 }
 
 /** 들린 말과 목표 단어의 철자 유사도(0~1). 한글·빈 값처럼 비교할 수 없으면 -1.
@@ -7133,6 +7658,7 @@ var EW_API = (function () {
     ewWbHwFile: ewWbHwFile,
     ewWbHwFinish: ewWbHwFinish,
     ewWbHwList: ewWbHwList,
+    ewWbHwUnsubmitted: ewWbHwUnsubmitted,   /* v5.15 — 🚨 숙제 안 한 학생(미제출) */
     ewWbHwReview: ewWbHwReview,
     ewWbHwMedia: ewWbHwMedia,
     ewWbWordTest: ewWbWordTest,
