@@ -185,6 +185,13 @@
  *                      ④ ewHwAggWords_ 결과에 photosUnchecked 추가 · 발음(Azure)·사진 확인(ewWbHwPhotoCheck) 경로는 그대로
  *                      ⑤ EW.VERSION 을 2026-12-23.v5.17 로 표시 — /exec?fn=ewWbHealth 의 version 으로 확인
  *
+ * 2026-12-23 · 배포 v26 — 통합 숙제 제출(hwu*) 추가 (기존 ew* 코드 변경 없음 · EW.VERSION 문자열은 v5.17 그대로)
+ *                      ① 학생 통합 입구 hw.html: hwuStudents(공용 PIN 4자리) · hwuStudentHome(학년·오늘 영어 단어숙제·오늘 낸 숙제)
+ *                      ② hwuUploadStart · hwuUploadPhoto · hwuFinish — Drive 「WINNERS_통합숙제」/YYYY-MM-DD/{submitId}_{학생명}_{과목}/P01.jpg…
+ *                        + 시트 「통합_숙제제출」 한 줄(reportTarget 자동: 클리닉→권유리+원장 · 수학+고등→황인태+원장 · 그 밖 수학→원장)
+ *                      ③ 숙제 검사(hwuList·hwuReview·hwuPhoto) — 원장 0524(전체) · 황인태 5437(황인태+원장 대상만)
+ *                      ④ /exec?fn=hwuHealth → { ok, hwu:'hwu-1', version, today, sheet, folder, students, rows }
+ *
  * 수학 오답함(WINNERS_수학오답함.gs 계열)과 같은 방식으로 맞춘다.
  *  · 화면은 google.script.run(정적 호스팅에서는 bridge.js)으로 아래 함수를 부른다.
  *  · bridge 는 {bridge:1, key, fn, args:[{...}]} 를 POST 하고, doPost 가
@@ -8034,7 +8041,17 @@ var EW_API = (function () {
     ewWbStudentGradePhoto: ewWbStudentGradePhoto,
     ewWbStudentPhoto: ewWbStudentPhoto,
     /* v5.10 — 학생 배정 숙제 보기 */
-    ewWbStudentHomework: ewWbStudentHomework
+    ewWbStudentHomework: ewWbStudentHomework,
+    /* 배포 v26 (2026-12-23) — 통합 숙제 제출(hw.html · 숙제 검사) hwu* */
+    hwuHealth: hwuHealth,
+    hwuStudents: hwuStudents,
+    hwuStudentHome: hwuStudentHome,
+    hwuUploadStart: hwuUploadStart,
+    hwuUploadPhoto: hwuUploadPhoto,
+    hwuFinish: hwuFinish,
+    hwuList: hwuList,
+    hwuReview: hwuReview,
+    hwuPhoto: hwuPhoto
   };
 })();
 
@@ -8159,4 +8176,478 @@ function ewHealthLog(prefix) {
   var msg = lines.join('\n');
   try { SpreadsheetApp.getUi().alert(msg); } catch (e) { Logger.log(msg); }
   return r;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   통합 숙제 제출 (hwu*) — 2026-12-23 (GAS 배포 v26) · 신규
+   ──────────────────────────────────────────────────────────────────
+   · 학생 통합 입구(hw.html)에서 [수학]·[클리닉] 숙제 사진을 올리면
+     Drive 「WINNERS_통합숙제」/YYYY-MM-DD/{submitId}_{학생명}_{과목}/P01.jpg… 와
+     시트 「통합_숙제제출」 에 한 줄로 저장한다.
+   · 원장(math-wrong.html [숙제 검사] 탭) · 황인태 선생님(math-hw-check.html)이
+     제출 사진을 보고 검수 상태(검수완료/부족분/재제출필요)를 남긴다.
+   · 기존 영어 단어숙제(ew*) 코드는 건드리지 않는다 — 함수 이름은 모두 hwu 로 시작한다.
+   · 보고 대상(reportTarget) 자동 규칙:
+       클리닉(학년 무관)                          → 권유리+원장
+       수학 + (고1·고2·고3 또는 [고등] 체크 Y)      → 황인태+원장
+       그 밖의 수학                                → 원장
+   · 색인(EW_API)에 hwuHealth·hwuStudents·hwuStudentHome·hwuUploadStart·hwuUploadPhoto·
+     hwuFinish·hwuList·hwuReview·hwuPhoto 를 등록한다.
+   ══════════════════════════════════════════════════════════════════ */
+
+var HWU = {
+  VERSION: 'hwu-1',
+  SHEET: '통합_숙제제출',
+  FOLDER_NAME: 'WINNERS_통합숙제',
+  FOLDER_PROP: 'HWU_ROOT_FOLDER_ID',
+  MAX_PHOTOS: 12,                  /* 한 제출에 받는 사진 수 상한(화면은 10장 안내) */
+  MAX_B64: 12 * 1024 * 1024,       /* 사진 1장 상한(원본 바이트) — 영어 단어숙제와 같다 */
+  REVIEW_PENDING: '검수대기',
+  REVIEW_OK: '통과',
+  REVIEW_NEED: '보완필요',
+  TEACHER_SHEET: 'WINNERS_수학선생님_v1'
+};
+
+/* 「통합_숙제제출」 머리글 — 순서를 바꾸지 말고 뒤에만 덧붙인다.
+   (reviewResult 는 검수 버튼 이름: 검수완료 | 부족분 | 재제출필요 — 맨 뒤 덧붙인 열) */
+var HWU_HDR = ['submitId', 'submittedAt', 'date', 'studentId', 'studentName', 'grade', 'subject',
+  'isHighSchool', 'bookOrNote', 'pageInfo', 'photoCount', 'photoIds', 'folderId', 'reportTarget',
+  'reviewStatus', 'reviewNote', 'reviewedBy', 'reviewedAt', 'sentAljaAt', 'reviewResult'];
+
+/* ── 작은 도우미 ─────────────────────────────────────────────── */
+
+function hwuIsHighGrade_(g) {
+  var s = ewNorm_(g).replace(/\s+/g, '');
+  return /^고[1-3]$/.test(s) || s.indexOf('고등') === 0;
+}
+
+/** 보고 대상 자동 계산 — 지희 님 확정 규칙 */
+function hwuReportTarget_(subject, grade, isHigh) {
+  if (subject === '클리닉') return '권유리+원장';
+  if (subject === '수학' && (hwuIsHighGrade_(grade) || String(isHigh || '').toUpperCase() === 'Y')) return '황인태+원장';
+  return '원장';
+}
+
+function hwuOk_(obj) {
+  var o = obj || {};
+  o.ok = true;
+  o.hwu = HWU.VERSION;
+  o.version = EW.VERSION;
+  return o;
+}
+
+function hwuRoot_() {
+  var id = ewPropGet_(HWU.FOLDER_PROP);
+  if (id) { try { return DriveApp.getFolderById(id); } catch (e) { } }
+  var it = DriveApp.getFoldersByName(HWU.FOLDER_NAME);
+  var f = it.hasNext() ? it.next() : DriveApp.createFolder(HWU.FOLDER_NAME);
+  try { PropertiesService.getScriptProperties().setProperty(HWU.FOLDER_PROP, f.getId()); } catch (e2) { }
+  return f;
+}
+
+function hwuSub_(parent, name) {
+  var it = parent.getFoldersByName(name);
+  if (it.hasNext()) return it.next();
+  return parent.createFolder(name);
+}
+
+/** submitId(HWU-YYYYMMDD-XXXX) 로 제출 폴더 찾기 — 「YYYY-MM-DD/{submitId}_{학생명}_{과목}」 */
+function hwuFindFolder_(submitId) {
+  var sid = String(submitId || '').toUpperCase();
+  var ds = sid.split('-');
+  var ymd = ds.length >= 2 ? ds[1] : '';
+  var dateName = ymd.length === 8 ? (ymd.slice(0, 4) + '-' + ymd.slice(4, 6) + '-' + ymd.slice(6, 8)) : '';
+  var root;
+  try { root = hwuRoot_(); } catch (e) { return null; }
+  var day = null;
+  if (dateName) {
+    var it = root.getFoldersByName(dateName);
+    if (it.hasNext()) day = it.next();
+  }
+  if (day) {
+    var subs = day.getFolders();
+    while (subs.hasNext()) {
+      var f = subs.next();
+      var nm = f.getName();
+      if (nm.indexOf(sid + '_') === 0 || nm === sid) return f;
+    }
+  }
+  return null;
+}
+
+function hwuNewId_() {
+  var d = ewToday_().replace(/-/g, '');
+  var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  var s = '';
+  for (var i = 0; i < 4; i++) s += chars.charAt(Math.floor(Math.random() * chars.length));
+  return 'HWU-' + d + '-' + s;
+}
+
+/** 제출 한 줄 → 화면/API 용 */
+function hwuRowOut_(o) {
+  var ids = String(o.photoIds || '').split(',').filter(function (x) { return !!x; });
+  return {
+    submitId: ewNorm_(o.submitId), submittedAt: ewAtStr_(o.submittedAt), date: ewDateStr_(o.date),
+    studentId: ewNorm_(o.studentId), studentName: ewNorm_(o.studentName), grade: ewNorm_(o.grade),
+    subject: ewNorm_(o.subject), isHighSchool: String(ewNorm_(o.isHighSchool)).toUpperCase() === 'Y' ? 'Y' : 'N',
+    bookOrNote: ewNorm_(o.bookOrNote), pageInfo: ewNorm_(o.pageInfo),
+    photoCount: parseInt(o.photoCount, 10) || ids.length, photoIds: ids, folderId: ewNorm_(o.folderId),
+    reportTarget: ewNorm_(o.reportTarget) || '원장',
+    reviewStatus: ewNorm_(o.reviewStatus) || HWU.REVIEW_PENDING,
+    reviewResult: ewNorm_(o.reviewResult), reviewNote: ewNorm_(o.reviewNote),
+    reviewedBy: ewNorm_(o.reviewedBy), reviewedAt: ewAtStr_(o.reviewedAt), sentAljaAt: ewAtStr_(o.sentAljaAt)
+  };
+}
+
+/** 검수 화면 권한 — 원장(0524, 전체) · 황인태(5437, 황인태+원장 대상만). 그 밖의 PIN 은 막는다. */
+function hwuTeacher_(pin) {
+  var p = String(pin == null ? '' : pin).replace(/[^0-9]/g, '');
+  if (!/^[0-9]{4}$/.test(p)) throw ewErr_('선생님 PIN 4자리를 넣어 주세요.', 'BAD_PIN');
+  var name = '';
+  try {
+    var rd = ewRead_(HWU.TEACHER_SHEET, ['슬롯', '이름', '핀', '사용', '메모', '공개범위']);
+    for (var i = 0; i < rd.rows.length; i++) {
+      var o = ewRow_(rd, rd.rows[i]);
+      if (ewNorm_(o['핀']).replace(/[^0-9]/g, '') !== p) continue;
+      if (String(ewNorm_(o['사용'])).toUpperCase() === 'N') continue;
+      name = ewNorm_(o['이름']);
+      break;
+    }
+  } catch (e) { name = ''; }
+  if (!name) {
+    if (p === '0524') name = '원장';
+    else if (p === '5437') name = '황인태';
+  }
+  var admin = (name === '원장');
+  if (!admin && name !== '황인태') {
+    throw ewErr_('이 화면은 황인태 선생님(5437)과 원장(0524)만 쓸 수 있습니다.', 'AUTH');
+  }
+  return { name: name, role: admin ? 'admin' : 'teacher', admin: admin, pin: p,
+           restrict: admin ? '' : '황인태+원장' };
+}
+
+/* ── ① 상태 점검 ─────────────────────────────────────────────── */
+
+function hwuHealth(a) {
+  a = a || {};
+  var cnt = 0, sc = 0;
+  try {
+    var rd = ewRead_(HWU.SHEET, HWU_HDR);
+    for (var i = 0; i < rd.rows.length; i++) {
+      if (ewNorm_(ewRow_(rd, rd.rows[i]).submitId)) cnt++;
+    }
+  } catch (e) { }
+  try { sc = ewStudents_().length; } catch (e2) { }
+  return hwuOk_({ app: 'WINNERS 통합 숙제', today: ewToday_(), sheet: HWU.SHEET,
+                  folder: HWU.FOLDER_NAME, students: sc, rows: cnt });
+}
+
+/* ── ② 학생 PIN 조회 (공용 PIN 4자리 — 형제·이름 구분) ───────────── */
+
+function hwuStudents(a) {
+  a = a || {};
+  var pin = String(a.pin == null ? '' : a.pin).replace(/[^0-9]/g, '');
+  if (!/^[0-9]{4}$/.test(pin)) throw ewErr_('PIN(출결번호) 4자리를 눌러 주세요.', 'BAD_PIN');
+  var all = ewStudents_();
+  var exact = [], testAny = [];
+  for (var i = 0; i < all.length; i++) {
+    var s = all[i];
+    var att = String(s.att == null ? '' : s.att).replace(/[^0-9]/g, '');
+    var hit = !!att && (att === pin || att.slice(-4) === pin);
+    if (ewIsTestAccount_(s)) {
+      if (!att) { if (pin === '0000') testAny.push(s); }
+      else if (hit) exact.push(s);
+    } else if (hit) exact.push(s);
+  }
+  var list = exact.length ? exact : testAny;
+  var out = [];
+  for (var j = 0; j < list.length; j++) {
+    var x = list[j];
+    out.push({ id: x.id, name: x.name, grade: x.grade, cls: x.cls, course: x.course,
+               english: ewEnglishCourse_(x), high: hwuIsHighGrade_(x.grade) });
+  }
+  return hwuOk_({ students: out, count: out.length });
+}
+
+/* ── ③ 학생 홈 — 학년(승급 후 C열) · 오늘 영어 단어숙제 · 오늘 낸 숙제 ── */
+
+function hwuStudentHome(a) {
+  a = a || {};
+  var s = ewHwStudent_({ studentId: a.studentId, code: a.pin });
+  var today = ewToday_();
+
+  /* 오늘 배정된 영어 단어숙제 (영어_숙제배정 — kind=word, due=오늘) */
+  var wordRows = [];
+  try {
+    var rows = ewHwRowsFor_(s.id) || [];
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      if (r.kind !== 'word') continue;
+      var due = String(r.due || '').slice(0, 10);
+      if (due !== today) continue;
+      wordRows.push({ vocabId: r.vocabId, vocabTitle: r.vocabTitle, days: r.days || [], due: due,
+                      done: !!r.done, doneDays: r.doneDays || [], remainingDays: r.remainingDays || [],
+                      totalDays: r.totalDays || 0, doneAt: r.doneAt || '' });
+    }
+  } catch (e) { wordRows = []; }
+
+  /* 오늘 낸 통합 숙제(수학·클리닉) */
+  var subs = [];
+  try {
+    var rd = ewRead_(HWU.SHEET, HWU_HDR);
+    for (var k = rd.rows.length - 1; k >= 0 && subs.length < 10; k--) {
+      var o = ewRow_(rd, rd.rows[k]);
+      if (!ewNorm_(o.submitId)) continue;
+      if (String(ewNorm_(o.studentId)).toUpperCase() !== String(s.id).toUpperCase()) continue;
+      if (ewDateStr_(o.date) !== today) continue;
+      var ro = hwuRowOut_(o);
+      subs.push({ submitId: ro.submitId, submittedAt: ro.submittedAt, subject: ro.subject,
+                  isHighSchool: ro.isHighSchool, photoCount: ro.photoCount,
+                  reviewStatus: ro.reviewStatus, reviewResult: ro.reviewResult, reportTarget: ro.reportTarget });
+    }
+  } catch (e2) { subs = []; }
+
+  return hwuOk_({
+    today: today,
+    student: { id: s.id, name: s.name, grade: s.grade, cls: s.cls, course: s.course,
+               english: ewEnglishCourse_(s), high: hwuIsHighGrade_(s.grade) },
+    wordHw: wordRows, wordHwCount: wordRows.length,
+    todaySubs: subs
+  });
+}
+
+/* ── ④ 제출: 시작 → 사진 올리기 → 마무리 ────────────────────────── */
+
+function hwuUploadStart(a) {
+  a = a || {};
+  var s = ewHwStudent_({ studentId: a.studentId, code: a.pin });
+  var subject = ewNorm_(a.subject);
+  if (subject !== '수학' && subject !== '클리닉') throw ewErr_('과목을 [수학] 또는 [클리닉] 중에서 골라 주세요.', 'BAD_SUBJECT');
+  var high = (subject === '수학' && (hwuIsHighGrade_(s.grade) || String(ewNorm_(a.isHighSchool)).toUpperCase() === 'Y')) ? 'Y' : 'N';
+  var submitId = '', folder = null;
+  var nm = String(s.name || '').replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 20) || s.id;
+  ewLock_(function () {
+    for (var t = 0; t < 6; t++) {
+      var id = hwuNewId_();
+      if (hwuFindFolder_(id)) continue;
+      var root = hwuRoot_();
+      var day = hwuSub_(root, ewToday_());
+      var f = day.createFolder(id + '_' + nm + '_' + subject);
+      submitId = id; folder = f;
+      break;
+    }
+  });
+  if (!folder) throw ewErr_('제출 폴더를 만들지 못했습니다. 잠시 뒤 다시 해 보세요.', 'NO_FOLDER');
+  return hwuOk_({ submitId: submitId, folderId: folder.getId(), folder: folder.getName(),
+                  subject: subject, isHighSchool: high,
+                  reportTarget: hwuReportTarget_(subject, s.grade, high), date: ewToday_(),
+                  student: { id: s.id, name: s.name, grade: s.grade } });
+}
+
+/** 사진 한 장 — submitId 폴더에 P01.jpg … (두 번째부터 P02…) */
+function hwuUploadPhoto(a) {
+  a = a || {};
+  ewHwStudent_({ studentId: a.studentId, code: a.pin });
+  var submitId = String(ewNorm_(a.submitId)).toUpperCase();
+  if (!/^HWU-\d{8}-[A-Z0-9]{4}$/.test(submitId)) throw ewErr_('제출 번호가 올바르지 않습니다.', 'BAD_SUBMIT');
+  var b64 = String(a.b64 || '').replace(/^data:[^,]*,/, '').replace(/\s+/g, '');
+  if (!b64) throw ewErr_('올릴 사진이 없습니다.', 'NO_DATA');
+  var bytes = Utilities.base64Decode(b64);
+  if (bytes.length > HWU.MAX_B64) throw ewErr_('사진이 너무 큽니다(12MB 초과) — 조금 작게 찍어 주세요.', 'TOO_BIG');
+  var idx = parseInt(a.idx, 10);
+  if (isNaN(idx) || idx < 0 || idx >= 30) idx = 0;
+  var folder = hwuFindFolder_(submitId);
+  if (!folder) throw ewErr_('제출 폴더를 찾지 못했습니다 — 처음부터 다시 해 주세요.', 'NO_FOLDER');
+  var mime = ewNorm_(a.mime) || 'image/jpeg';
+  var ext = mime.indexOf('png') >= 0 ? 'png' : 'jpg';
+  var no = (idx + 1 < 10 ? '0' : '') + (idx + 1);
+  var name = 'P' + no + '.' + ext;
+  /* 다시 보낸 요청이면 이미 올라간 같은 이름·같은 크기 파일을 그대로 돌려준다(중복 방지) */
+  var prev = folder.getFilesByName(name);
+  while (prev.hasNext()) {
+    var pf = prev.next();
+    if (pf.getSize() === bytes.length) {
+      return hwuOk_({ submitId: submitId, fileId: pf.getId(), name: name, bytes: bytes.length, idx: idx, reused: true });
+    }
+    try { pf.setTrashed(true); } catch (eT) { }
+  }
+  var blob = Utilities.newBlob(bytes, mime, name);
+  var f = folder.createFile(blob);
+  return hwuOk_({ submitId: submitId, fileId: f.getId(), name: name, bytes: bytes.length, idx: idx });
+}
+
+/** 숙제 마무리 — 시트 「통합_숙제제출」 한 줄 추가(같은 submitId 는 한 번만) */
+function hwuFinish(a) {
+  a = a || {};
+  var s = ewHwStudent_({ studentId: a.studentId, code: a.pin });
+  var submitId = String(ewNorm_(a.submitId)).toUpperCase();
+  if (!/^HWU-\d{8}-[A-Z0-9]{4}$/.test(submitId)) throw ewErr_('제출 번호가 올바르지 않습니다.', 'BAD_SUBMIT');
+  var rd = ewRead_(HWU.SHEET, HWU_HDR);
+  for (var i = 0; i < rd.rows.length; i++) {
+    var o0 = ewRow_(rd, rd.rows[i]);
+    if (String(ewNorm_(o0.submitId)).toUpperCase() !== submitId) continue;
+    var prevRow = hwuRowOut_(o0);
+    return hwuOk_({ submitId: submitId, existing: true, row: prevRow, reportTarget: prevRow.reportTarget,
+                    message: '이미 접수된 제출입니다.' });
+  }
+  var subject = ewNorm_(a.subject);
+  if (subject !== '수학' && subject !== '클리닉') throw ewErr_('과목을 [수학] 또는 [클리닉] 중에서 골라 주세요.', 'BAD_SUBJECT');
+  var folder = hwuFindFolder_(submitId);
+  if (!folder) throw ewErr_('제출 폴더를 찾지 못했습니다 — 처음부터 다시 해 주세요.', 'NO_FOLDER');
+
+  var files = [], it = folder.getFiles();
+  while (it.hasNext()) {
+    var f = it.next();
+    if (/^P\d+\.(jpg|jpeg|png)$/i.test(f.getName())) files.push(f);
+  }
+  files.sort(function (x, y) { return x.getName() < y.getName() ? -1 : (x.getName() > y.getName() ? 1 : 0); });
+  if (!files.length) throw ewErr_('올린 사진이 없습니다. 사진을 한 장 이상 올려 주세요.', 'NO_PHOTO');
+  if (files.length > HWU.MAX_PHOTOS) files = files.slice(0, HWU.MAX_PHOTOS);
+  var ids = [];
+  for (var j = 0; j < files.length; j++) ids.push(files[j].getId());
+
+  var high = (subject === '수학' && (hwuIsHighGrade_(s.grade) || String(ewNorm_(a.isHighSchool)).toUpperCase() === 'Y')) ? 'Y' : 'N';
+  var one = {
+    submitId: submitId, submittedAt: ewNow_(), date: ewToday_(),
+    studentId: s.id, studentName: s.name, grade: s.grade,
+    subject: subject, isHighSchool: high,
+    bookOrNote: String(a.bookOrNote == null ? '' : a.bookOrNote).replace(/\s+/g, ' ').trim().slice(0, 120),
+    pageInfo: String(a.pageInfo == null ? '' : a.pageInfo).replace(/\s+/g, ' ').trim().slice(0, 60),
+    photoCount: ids.length, photoIds: ids.join(','), folderId: folder.getId(),
+    reportTarget: hwuReportTarget_(subject, s.grade, high),
+    reviewStatus: HWU.REVIEW_PENDING, reviewNote: '', reviewedBy: '', reviewedAt: '', sentAljaAt: '',
+    reviewResult: ''
+  };
+  ewLock_(function () { ewAppend_(rd, one); });
+  var row = hwuRowOut_(one);
+  return hwuOk_({ submitId: submitId, row: row, reportTarget: one.reportTarget,
+                  message: '숙제 제출이 접수되었습니다.' });
+}
+
+/* ── ⑤ 검수 화면: 목록(미제출·집계 포함) ─────────────────────────── */
+
+function hwuList(a) {
+  a = a || {};
+  var t = hwuTeacher_(a.pin);
+  var date = ewDateStr_(a.date) || ewToday_();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) date = ewToday_();
+  var filter = ewNorm_(a.filter) || '전체';
+  if (filter !== '전체' && filter !== '수학' && filter !== '클리닉' && filter !== '고등') filter = '전체';
+  if (t.restrict) filter = '고등';   /* 황인태 = 자기 보고 대상(고등)만 */
+
+  var rd = ewRead_(HWU.SHEET, HWU_HDR);
+  var dayRows = [];
+  for (var i = rd.rows.length - 1; i >= 0; i--) {
+    var o = ewRow_(rd, rd.rows[i]);
+    if (!ewNorm_(o.submitId)) continue;
+    if (ewDateStr_(o.date) !== date) continue;
+    dayRows.push(hwuRowOut_(o));
+  }
+  var out = [];
+  for (var j = 0; j < dayRows.length; j++) {
+    var r = dayRows[j];
+    if (t.restrict && r.reportTarget !== t.restrict) continue;
+    if (filter === '수학' && r.subject !== '수학') continue;
+    if (filter === '클리닉' && r.subject !== '클리닉') continue;
+    if (filter === '고등' && !(r.subject === '수학' && r.isHighSchool === 'Y')) continue;
+    out.push(r);
+  }
+
+  /* 같은 날 제출(위 필터에 맞는 것)이 없는 수학 재원생 = 미제출 */
+  var submitted = {};
+  for (var k = 0; k < out.length; k++) submitted[String(out[k].studentId).toUpperCase()] = 1;
+  var missing = [];
+  if (filter !== '클리닉') {
+    var all = ewStudents_();
+    for (var q = 0; q < all.length; q++) {
+      var s = all[q];
+      if (ewIsTestAccount_(s)) continue;
+      var c = ewNorm_(s.course).replace(/\s+/g, '');
+      if (c.indexOf('수학') < 0 && c.indexOf('영수') < 0) continue;
+      if (filter === '고등') { if (!hwuIsHighGrade_(s.grade)) continue; }
+      if (submitted[String(s.id).toUpperCase()]) continue;
+      missing.push({ id: s.id, name: s.name, grade: s.grade });
+    }
+    missing.sort(function (x, y) {
+      return ewGradeRank_(x.grade) - ewGradeRank_(y.grade) || String(x.name).localeCompare(String(y.name), 'ko');
+    });
+  }
+
+  var cPending = 0, cOk = 0, cNeed = 0;
+  for (var x = 0; x < out.length; x++) {
+    if (out[x].reviewStatus === HWU.REVIEW_OK) cOk++;
+    else if (out[x].reviewStatus === HWU.REVIEW_NEED) cNeed++;
+    else cPending++;
+  }
+
+  return hwuOk_({
+    date: date, filter: filter,
+    viewer: { name: t.name, role: t.role, admin: t.admin }, restrict: t.restrict,
+    rows: out, count: out.length,
+    unsubmitted: missing, unsubmittedCount: missing.length,
+    counts: { total: out.length, pending: cPending, ok: cOk, need: cNeed }
+  });
+}
+
+/* ── ⑥ 검수 저장: 검수완료(통과) · 부족분/재제출필요(보완필요) ───────── */
+
+function hwuReview(a) {
+  a = a || {};
+  var t = hwuTeacher_(a.pin);
+  var id = String(ewNorm_(a.submitId)).toUpperCase();
+  if (!id) throw ewErr_('어떤 제출인지 알 수 없습니다.', 'NO_SUBMIT');
+  var result = ewNorm_(a.result);
+  var status = '';
+  if (result === '검수완료') status = HWU.REVIEW_OK;
+  else if (result === '부족분' || result === '재제출필요') status = HWU.REVIEW_NEED;
+  else if (result === '검수대기') status = HWU.REVIEW_PENDING;
+  else throw ewErr_('검수 결과를 [검수완료]·[부족분]·[재제출필요] 중에서 골라 주세요.', 'BAD_RESULT');
+
+  var rd = ewRead_(HWU.SHEET, HWU_HDR);
+  var hitRow = -1, cur = null;
+  for (var i = 0; i < rd.rows.length; i++) {
+    var o = ewRow_(rd, rd.rows[i]);
+    if (String(ewNorm_(o.submitId)).toUpperCase() === id) { hitRow = i + 2; cur = o; break; }
+  }
+  if (hitRow < 0) throw ewErr_('제출 기록을 찾지 못했습니다.', 'NOT_FOUND');
+  if (t.restrict && ewNorm_(cur.reportTarget) !== t.restrict) {
+    throw ewErr_('황인태 선생님은 자기 보고 대상(고등) 제출만 검수할 수 있습니다.', 'AUTH_SCOPE');
+  }
+  var one = {};
+  for (var k2 in rd.idx) if (Object.prototype.hasOwnProperty.call(rd.idx, k2)) one[k2] = cur[k2];
+  one.reviewStatus = status;
+  one.reviewResult = (result === '검수대기') ? '' : result;
+  one.reviewNote = String(a.reviewNote == null ? '' : a.reviewNote).replace(/\s+/g, ' ').trim().slice(0, 300);
+  one.reviewedBy = (status === HWU.REVIEW_PENDING) ? '' : t.name;
+  one.reviewedAt = (status === HWU.REVIEW_PENDING) ? '' : ewNow_();
+  ewLock_(function () { ewUpdate_(rd, hitRow, one); });
+  return hwuOk_({ submitId: id, row: hwuRowOut_(one), message: '검수 상태를 저장했습니다.' });
+}
+
+/* ── ⑦ 사진 원본(확대 보기) — 교사 핀 필요 ─────────────────────────── */
+
+function hwuPhoto(a) {
+  a = a || {};
+  var t = hwuTeacher_(a.pin);
+  var id = String(ewNorm_(a.submitId)).toUpperCase();
+  var idx = parseInt(a.idx, 10);
+  if (isNaN(idx) || idx < 0) idx = 0;
+  var rd = ewRead_(HWU.SHEET, HWU_HDR);
+  var row = null;
+  for (var i = 0; i < rd.rows.length; i++) {
+    var o = ewRow_(rd, rd.rows[i]);
+    if (String(ewNorm_(o.submitId)).toUpperCase() === id) { row = o; break; }
+  }
+  if (!row) throw ewErr_('제출 기록을 찾지 못했습니다.', 'NOT_FOUND');
+  if (t.restrict && ewNorm_(row.reportTarget) !== t.restrict) throw ewErr_('이 제출을 볼 권한이 없습니다.', 'AUTH_SCOPE');
+  var ids = String(row.photoIds || '').split(',').filter(function (x) { return !!x; });
+  if (!ids.length) throw ewErr_('사진이 없습니다.', 'NO_FILE');
+  if (idx >= ids.length) throw ewErr_('그 번호의 사진이 없습니다.', 'NO_FILE');
+  var f = DriveApp.getFileById(ids[idx]);
+  var blob = f.getBlob();
+  var bytes = blob.getBytes();
+  if (bytes.length > 8 * 1024 * 1024) throw ewErr_('사진이 너무 큽니다(8MB 초과) — 화면에서 바로 보기 어렵습니다.', 'TOO_BIG');
+  return hwuOk_({ submitId: id, idx: idx, name: f.getName(),
+                  mime: blob.getContentType() || 'image/jpeg',
+                  b64: Utilities.base64Encode(bytes), bytes: bytes.length, count: ids.length });
 }

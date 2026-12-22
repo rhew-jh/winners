@@ -21,12 +21,19 @@
   .d{font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.5}
   .badge{font-size:10.5px;font-weight:700;color:var(--green);background:var(--mint);border-radius:999px;padding:3px 8px}
   .note{font-size:12px;color:var(--muted);margin-top:26px;line-height:1.6;border-top:1px solid var(--line);padding-top:14px}
+  a.card.main{background:#eef6ff;border-color:#b9d3f2;box-shadow:0 2px 10px rgba(23,71,119,.12);margin-bottom:16px}
+  a.card.main .t{font-size:17px}
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>위너스 학원 화면</h1>
   <p class="sub">폰·태블릿에서 바로 여는 주소입니다. (구글 로그인 필요 없음 · 화면 안에서 이름·핀 입력)</p>
+
+  <a class="card main" href="hw.html">
+    <div class="t">🏫 숙제 제출 <span class="badge">학생용 · 통합</span></div>
+    <div class="d">PIN 4자리 로그인 → <b>[수학] · [영어] · [클리닉]</b> 고르기 · 사진 여러 장 올리기(카메라·앨범) · 고등특강 체크 → 황인태 선생님 전달</div>
+  </a>
 
   <h2>클리닉</h2>
   <a class="card" href="clinic.html">
@@ -42,6 +49,10 @@
   <a class="card" href="math-wrong.html">
     <div class="t">숙제 오답 체크 <span class="badge">페이지별 터치</span></div>
     <div class="d">학년 → 학생 → 교재 → 페이지 줄마다 틀린 번호 터치 → [저장]. 줄마다 중간 저장 · 완료페이지 숨기기 · 학원 PC 콘솔 오답함으로 전달</div>
+  </a>
+  <a class="card" href="math-hw-check.html">
+    <div class="t">숙제 검사 <span class="badge">황인태 · 원장</span></div>
+    <div class="d">통합 숙제 제출 사진 확인 · 검수(검수완료/부족분/재제출필요) · 황인태 선생님 전용 화면(PIN 5437 · 원장 0524)</div>
   </a>
 
   <h2>수학 기출</h2>

@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WINNERS 숙제 제출</title>
+<style>
+  :root{--navy:#12447e;--blue:#1f6fd0;--ink:#1d2b3a;--mut:#6f8093;--line:#dce5ef;--bg:#f2f6fc;
+    --teal:#f2711c;--teal2:#fff1e6;--green:#1f6f4a;--mint:#e8f5ee;--red:#b42318;--red2:#fdecec;}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',system-ui,sans-serif}
+  body{padding:12px 10px 40px}
+  .hw{max-width:480px;margin:0 auto}
+  .hw *{min-width:0}
+  .hw-top{display:flex;align-items:center;gap:8px;margin:2px 2px 10px}
+  .hw-logo{font-size:18px;font-weight:900;color:var(--navy);letter-spacing:-.02em}
+  .hw-logo b{color:var(--teal)}
+  .hw-who{margin-left:auto;font-size:13px;font-weight:800;color:#125f8c;text-align:right}
+  .hide{display:none!important}
+  .hw-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 14px;
+    box-shadow:0 4px 14px rgba(20,40,70,.05);margin-bottom:10px}
+  .hw-h{font-size:19px;font-weight:900;color:var(--navy);letter-spacing:-.02em}
+  .hw-sub{font-size:13.5px;color:var(--mut);margin:5px 0 10px;line-height:1.5}
+  .hw-dots{font-size:30px;letter-spacing:9px;text-align:center;font-weight:900;color:var(--navy);height:40px}
+  .hw-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+  .hw-key{min-height:56px;font-size:21px;font-weight:900;border:1px solid #d3e0ec;background:#f7fafd;
+    color:var(--navy);border-radius:12px;cursor:pointer}
+  .hw-key:active{background:#e6eef7}
+  .hw-key.del{font-size:15px}
+  .hw-key.ok{font-size:15px;background:var(--teal2);border-color:#f6c9a1;color:#b45309}
+  .hw-btn{display:block;width:100%;min-height:48px;border-radius:12px;border:1px solid var(--navy);
+    background:var(--navy);color:#fff;font-weight:900;font-size:15.5px;cursor:pointer;padding:8px 12px;margin-top:8px}
+  .hw-btn:active{opacity:.9}
+  .hw-btn.ghost{background:#fff;color:var(--navy);border-color:#cdd9e6}
+  .hw-btn.line{background:#f7fafd;color:var(--navy);border-color:#cdd9e6}
+  .hw-btn:disabled{opacity:.55}
+  .hw-2btn{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  .hw-2btn .hw-btn{margin-top:0}
+  .hw-note{font-size:13px;color:var(--mut);margin:8px 2px;line-height:1.5;min-height:18px}
+  .hw-note.err{color:var(--red);font-weight:700}
+  .hw-note.ok{color:var(--green);font-weight:700}
+  .hw-pick{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+  .hw-pick .hw-btn{margin-top:0}
+  .hw-stu{margin-left:auto}
+  /* 과목 버튼 */
+  .hw-subjs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0 12px}
+  .hw-subj{min-height:86px;border-radius:16px;border:1px solid #cdd9e6;background:#f7fafd;color:var(--navy);
+    font-weight:900;font-size:16px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 4px}
+  .hw-subj .ico{font-size:24px;line-height:1.1}
+  .hw-subj small{font-size:10.5px;font-weight:700;color:var(--mut);display:block}
+  .hw-subj.on{background:#174777;border-color:#174777;color:#fff}
+  .hw-subj.on small{color:#cfe0f2}
+  .hw-subj.eng{background:#eef6ff;border-color:#b9d3f2}
+  .hw-subj.clinic{background:#f1fbf5;border-color:#bfe0cf}
+  /* 영어 카드 */
+  .hw-eng{background:#f4f9ff;border:1px solid #c5daf3;border-radius:14px;padding:12px;margin-bottom:10px}
+  .hw-eng .t{font-size:14px;font-weight:900;color:#12447e;margin-bottom:4px}
+  .hw-eng .row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 0;border-top:1px dashed #cfe0f0;font-size:13.5px;font-weight:800;color:#203c5c}
+  .hw-eng .row:first-of-type{border-top:0}
+  .hw-eng .pill{display:inline-block;border-radius:999px;padding:2px 8px;font-size:11.5px;font-weight:800;border:1px solid #d5dfeb;background:#fff;color:#47607a}
+  .hw-eng .pill.done{background:var(--mint);border-color:#a9d6bb;color:var(--green)}
+  .hw-eng .pill.wait{background:#fff7e6;border-color:#f3d08a;color:#a05a00}
+  .hw-eng .link{display:block;margin-top:6px;text-align:center;text-decoration:none;min-height:44px;line-height:44px;
+    border-radius:12px;background:#174777;color:#fff;font-weight:900;font-size:14.5px}
+  .hw-eng .mini{display:block;margin-top:6px;text-align:center;text-decoration:none;font-size:12.5px;font-weight:800;color:#1769bd}
+  /* 오늘 낸 숙제 */
+  .hw-today{margin:4px 0 10px}
+  .hw-today .tt{font-size:13px;font-weight:900;color:var(--navy);margin:8px 2px 4px}
+  .hw-today .it{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:7px 10px;margin-top:5px;font-size:13px;font-weight:800;color:#2d4a66}
+  .hw-today .it .st{margin-left:auto;border-radius:999px;padding:2px 8px;font-size:11.5px;border:1px solid #d5dfeb;background:#f1f4f9;color:#47607a}
+  .hw-today .it .st.ok{background:var(--mint);border-color:#a9d6bb;color:var(--green)}
+  .hw-today .it .st.need{background:var(--red2);border-color:#f2b8b8;color:var(--red)}
+  /* 폼 */
+  .hw-back{border:0;background:none;color:#1769bd;font-weight:800;font-size:13.5px;padding:4px 0;cursor:pointer}
+  .hw-field{margin:10px 0 0}
+  .hw-lab{display:block;font-size:12.5px;font-weight:800;color:#47607a;margin-bottom:4px}
+  .hw-in{width:100%;min-height:44px;border:1px solid #cdd9e6;border-radius:11px;padding:6px 10px;font-size:15px;
+    font-family:inherit;background:#fff;color:inherit}
+  .hw-chk{display:flex;align-items:flex-start;gap:8px;background:var(--teal2);border:1px solid #f6c9a1;border-radius:12px;padding:10px 11px;margin-top:8px}
+  .hw-chk input{width:22px;height:22px;margin:1px 0 0;flex:0 0 auto;accent-color:#b45309}
+  .hw-chk label{font-size:14.5px;font-weight:900;color:#8a3f00;line-height:1.4}
+  .hw-chk .d{font-size:12px;color:#a1601c;font-weight:700;line-height:1.5;margin-top:2px}
+  .hw-photos{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .hw-thumb{position:relative;width:84px;height:84px;border-radius:10px;overflow:hidden;border:1px solid #cdd9e6;background:#000}
+  .hw-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .hw-thumb .x{position:absolute;right:2px;top:2px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:15px;font-weight:900;line-height:1;cursor:pointer}
+  .hw-addrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  .hw-add{min-height:46px;border-radius:11px;border:1px solid #b9d3f2;background:#f2f8ff;color:#1769bd;
+    font-weight:900;font-size:14px;display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer}
+  .hw-add input{display:none}
+  .hw-target{font-size:12.5px;font-weight:800;color:#5b2ea6;background:#f3ecff;border:1px solid #cdb8f0;border-radius:10px;padding:7px 10px;margin-top:8px;line-height:1.5}
+  .hw-done-ico{font-size:44px;text-align:center;line-height:1}
+  .hw-foot{font-size:12px;color:var(--mut);line-height:1.6;margin-top:14px;text-align:center}
+</style>
+</head>
+<body>
+<div class="hw" id="hwRoot">
+  <div class="hw-top">
+    <div class="hw-logo">WINNERS <b>숙제 제출</b></div>
+    <div class="hw-who" id="hwWho"></div>
+  </div>
+
+  <!-- ① PIN 로그인 -->
+  <section id="vLogin">
+    <div class="hw-card">
+      <div class="hw-h">🎒 숙제 제출</div>
+      <div class="hw-sub">선생님께 받은 PIN(출결번호) 4자리를 눌러 주세요.</div>
+      <div class="hw-dots" id="hwDots" data-k="hw-dots"></div>
+      <div class="hw-pad" id="hwPad" data-k="hw-pad"></div>
+      <button type="button" class="hw-btn" id="hwGo" data-k="hw-go">확인</button>
+      <div class="hw-note" id="hwLoginMsg" data-k="hw-login-msg"></div>
+      <div class="hw-note" style="font-size:12px">PIN을 모르면 학원 선생님께 물어보세요.</div>
+    </div>
+  </section>
+
+  <!-- ② 학생 확인 -->
+  <section id="vConfirm" class="hide">
+    <div class="hw-card">
+      <div class="hw-h">학생 확인</div>
+      <div class="hw-sub" style="font-size:20px;font-weight:900;color:var(--navy);margin-top:12px" id="hwConfirmName" data-k="hw-confirm-name"></div>
+      <div class="hw-sub">PIN이 맞는 학생을 찾았어요. 본인 이름이 맞는지 확인해 주세요.</div>
+      <div class="hw-2btn">
+        <button type="button" class="hw-btn" id="hwYes" data-k="hw-yes">맞아요</button>
+        <button type="button" class="hw-btn ghost" id="hwNo" data-k="hw-no">아니에요</button>
+      </div>
+      <div class="hw-note" id="hwConfirmMsg"></div>
+    </div>
+  </section>
+
+  <!-- ②-2 같은 PIN 여러 명 -->
+  <section id="vPick" class="hide">
+    <div class="hw-card">
+      <div class="hw-h">누구인가요?</div>
+      <div class="hw-sub">같은 PIN을 쓰는 친구가 여러 명이에요. 자기 이름을 눌러 주세요.</div>
+      <div class="hw-pick" id="hwPick"></div>
+      <button type="button" class="hw-btn ghost" id="hwPickNo" data-k="hw-no">아니에요, 다시 입력</button>
+    </div>
+  </section>
+
+  <!-- ③ 과목 고르기 (홈) -->
+  <section id="vHome" class="hide">
+    <div class="hw-card">
+      <div class="hw-h" id="hwHello">오늘 숙제를 낼 과목을 골라 주세요</div>
+      <div class="hw-sub" id="hwGradeLine"></div>
+      <div class="hw-subjs">
+        <button type="button" class="hw-subj" data-k="hw-subj-수학" id="hwSubjMath"><span class="ico">📐</span>수학<small>사진 제출</small></button>
+        <button type="button" class="hw-subj eng" data-k="hw-subj-영어" id="hwSubjEng"><span class="ico">🔤</span>영어<small>단어숙제</small></button>
+        <button type="button" class="hw-subj clinic" data-k="hw-subj-클리닉" id="hwSubjClinic"><span class="ico">🌱</span>클리닉<small>사진 제출</small></button>
+      </div>
+
+      <!-- 영어: 오늘 배정된 단어숙제 -->
+      <div class="hw-eng" id="hwEngCard" data-k="hw-eng-card">
+        <div class="t">🔤 영어 — 오늘의 단어숙제</div>
+        <div id="hwEngBody" data-k="hw-eng-body"></div>
+        <a class="link" id="hwEngLink" data-k="hw-eng-link" href="english-wrong.html?mode=wordhw">영어 숙제하러 가기 →</a>
+        <div class="hw-note" style="font-size:12px;margin:6px 0 0">영어 화면에서 PIN 4자리를 한 번 더 누르면 돼요.</div>
+      </div>
+
+      <!-- 오늘 낸 숙제 -->
+      <div class="hw-today" id="hwToday" data-k="hw-today"></div>
+
+      <button type="button" class="hw-btn ghost hw-stu" id="hwSwitch" data-k="hw-switch" style="margin-top:6px">학생 바꾸기</button>
+    </div>
+  </section>
+
+  <!-- ④ 제출 폼 -->
+  <section id="vForm" class="hide">
+    <div class="hw-card">
+      <button type="button" class="hw-back" id="hwFormBack" data-k="hw-form-back">← 과목 다시 고르기</button>
+      <div class="hw-h" id="hwFormTitle" style="margin-top:4px">수학 숙제 제출</div>
+      <div class="hw-sub" id="hwFormSub"></div>
+
+      <div class="hw-chk hide" id="hwHighWrap">
+        <input type="checkbox" id="hwHighChk" data-k="hw-high-chk">
+        <label for="hwHighChk">고등특강 / 고등 수학
+          <span class="d" id="hwHighDesc">고등특강을 듣는 친구만 체크하세요 — 황인태 선생님께 전달됩니다.</span>
+        </label>
+      </div>
+
+      <div class="hw-field">
+        <label class="hw-lab" for="hwBook" id="hwBookLab">교재명 (선택)</label>
+        <input class="hw-in" id="hwBook" data-k="hw-book" type="text" maxlength="120" placeholder="예: 쎈 중3-1" autocomplete="off">
+      </div>
+      <div class="hw-field">
+        <label class="hw-lab" for="hwPage">쪽수 (선택)</label>
+        <input class="hw-in" id="hwPage" data-k="hw-page" type="text" maxlength="60" placeholder="예: 32~35쪽" autocomplete="off">
+      </div>
+
+      <div class="hw-field">
+        <span class="hw-lab">사진 (여러 장 가능 · 최대 10장)</span>
+        <div class="hw-photos" id="hwPhotos" data-k="hw-photos"></div>
+        <div class="hw-addrow">
+          <label class="hw-add">📷 사진 찍기
+            <input type="file" accept="image/*" capture="environment" id="hwCam" data-k="hw-photo-cam">
+          </label>
+          <label class="hw-add">🖼 앨범에서
+            <input type="file" accept="image/*" multiple id="hwFile" data-k="hw-photo-file">
+          </label>
+        </div>
+      </div>
+
+      <div class="hw-target" id="hwTarget" data-k="hw-target"></div>
+      <button type="button" class="hw-btn" id="hwSubmit" data-k="hw-submit">숙제 제출</button>
+      <div class="hw-note" id="hwFormMsg" data-k="hw-form-msg"></div>
+    </div>
+  </section>
+
+  <!-- ⑤ 제출 완료 -->
+  <section id="vDone" class="hide">
+    <div class="hw-card">
+      <div class="hw-done-ico">✅</div>
+      <div class="hw-h" style="text-align:center;margin-top:8px">제출 완료!</div>
+      <div class="hw-sub" id="hwDoneSub" style="text-align:center"></div>
+      <div class="hw-target" id="hwDoneTarget" data-k="hw-done-target" style="text-align:center"></div>
+      <button type="button" class="hw-btn" id="hwDoneHome" data-k="hw-done-home">다른 숙제 내기</button>
+    </div>
+  </section>
+
+  <div class="hw-foot">WINNERS 해법영수학원 · 제출한 사진은 선생님이 확인합니다.</div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var EXEC = 'https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec';
+  var MAX_PHOTOS = 10;
+
+  function $(id) { return document.getElementById(id); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function api(fn, arg) {
+    var body = JSON.stringify({ bridge: 1, fn: fn, args: [arg || {}] });
+    return fetch(EXEC, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: body, redirect: 'follow', cache: 'no-store'
+    }).then(function (r) {
+      if (!r.ok) throw new Error('서버가 잠시 불안정해요 (' + r.status + ')');
+      return r.text();
+    }).then(function (t) {
+      var j;
+      try { j = JSON.parse(t); } catch (e) { throw new Error('서버 응답을 읽지 못했습니다'); }
+      if (j && j.ok === false) {
+        var err = new Error(j.error || '요청을 처리하지 못했습니다.');
+        err.code = j.code || '';
+        throw err;
+      }
+      return j || {};
+    });
+  }
+  function hhmm(at) {
+    var m = /(\d{1,2}):(\d{2})/.exec(String(at || ''));
+    return m ? (pad(m[1]) + ':' + m[2]) : String(at || '');
+  }
+
+  var S = {
+    pin: '', students: [], student: null, home: null,
+    subject: '', photos: [], busy: false,
+    pending: null,   /* {submitId, uploaded:{}} */
+    step: 'login'
+  };
+
+  var views = { login: $('vLogin'), confirm: $('vConfirm'), pick: $('vPick'), home: $('vHome'), form: $('vForm'), done: $('vDone') };
+  function show(step) {
+    S.step = step;
+    Object.keys(views).forEach(function (k) { views[k].classList.toggle('hide', k !== step); });
+    try { window.scrollTo(0, 0); } catch (e) { }
+  }
+
+  /* ───────────── ① 로그인 ───────────── */
+  var code = '';
+  var dotsEl = $('hwDots'), padEl = $('hwPad'), loginMsg = $('hwLoginMsg'), goBtn = $('hwGo');
+  function paintDots() {
+    var s = '';
+    for (var i = 0; i < 4; i++) s += (i < code.length ? '●' : '○') + (i < 3 ? ' ' : '');
+    dotsEl.textContent = s;
+  }
+  function sayLogin(t, err) {
+    loginMsg.textContent = t || '';
+    loginMsg.className = 'hw-note' + (err ? ' err' : '');
+  }
+  function keyPush(k) {
+    if (S.busy) return;
+    if (k === '지움') { code = code.slice(0, -1); paintDots(); return; }
+    if (k === '↵') { lookup(code); return; }
+    if (code.length >= 4) return;
+    code += String(k);
+    paintDots();
+    if (code.length === 4) setTimeout(function () { lookup(code); }, 120);
+  }
+  [1, 2, 3, 4, 5, 6, 7, 8, 9, '지움', 0, '↵'].forEach(function (k) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'hw-key' + (k === '↵' ? ' ok' : '') + (k === '지움' ? ' del' : '');
+    b.textContent = String(k);
+    b.setAttribute('data-k', 'hw-key-' + k);
+    b.onclick = function () { keyPush(k); };
+    padEl.appendChild(b);
+  });
+  goBtn.onclick = function () { lookup(code); };
+
+  function lookup(pin) {
+    if (S.busy) return;
+    var p = String(pin || '').replace(/[^0-9]/g, '');
+    if (p.length < 4) { sayLogin('PIN 4자리를 눌러 주세요.', true); return; }
+    S.busy = true;
+    sayLogin('확인 중…');
+    api('hwuStudents', { pin: p }).then(function (r) {
+      S.busy = false;
+      var list = r.students || [];
+      S.pin = p;
+      if (!list.length) {
+        code = ''; paintDots();
+        sayLogin('일치하는 학생이 없어요. PIN(출결번호) 4자리를 다시 확인해 주세요.', true);
+        return;
+      }
+      if (list.length === 1) { paintConfirm(list[0]); return; }
+      paintPick(list);
+    }).catch(function (e) {
+      S.busy = false;
+      code = ''; paintDots();
+      sayLogin((e && e.message) || '확인하지 못했습니다. 잠시 뒤 다시 눌러 주세요.', true);
+    });
+  }
+
+  function paintConfirm(s) {
+    $('hwConfirmName').textContent = (s.name || '') + ' 학생 맞나요?';
+    $('hwConfirmMsg').textContent = '';
+    $('hwYes').onclick = function () { enter(s); };
+    $('hwNo').onclick = function () { code = ''; paintDots(); sayLogin(''); show('login'); };
+    show('confirm');
+  }
+  function paintPick(list) {
+    var box = $('hwPick');
+    box.innerHTML = '';
+    list.forEach(function (s) {
+      var b = el('button', 'hw-btn line', (s.name || s.id) + (s.grade ? ' · ' + s.grade : ''));
+      b.type = 'button';
+      b.setAttribute('data-k', 'hw-pick-name');
+      b.onclick = function () { enter(s); };
+      box.appendChild(b);
+    });
+    $('hwPickNo').onclick = function () { code = ''; paintDots(); sayLogin(''); show('login'); };
+    show('pick');
+  }
+
+  function enter(s) {
+    if (S.busy) return;
+    S.busy = true;
+    sayLogin('들어가는 중…');
+    api('hwuStudentHome', { studentId: s.id, pin: S.pin }).then(function (r) {
+      S.busy = false;
+      S.student = r.student || s;
+      S.home = r;
+      renderHome();
+      show('home');
+    }).catch(function (e) {
+      S.busy = false;
+      sayLogin((e && e.message) || '들어가지 못했습니다. 다시 시도해 주세요.', true);
+    });
+  }
+
+  /* ───────────── ③ 홈 ───────────── */
+  function renderHome() {
+    var st = S.student || {};
+    $('hwWho').textContent = (st.name || '') + (st.grade ? ' · ' + st.grade : '');
+    $('hwHello').textContent = (st.name || '') + ' 학생, 오늘 숙제를 낼 과목을 골라 주세요';
+    $('hwGradeLine').textContent = '학년: ' + (st.grade || '미등록') + (st.high ? ' · 고등부' : '') + (st.english ? ' · 영어 수강' : '');
+
+    /* 영어 카드 */
+    var body = $('hwEngBody');
+    body.innerHTML = '';
+    var wl = (S.home && S.home.wordHw) || [];
+    if (!wl.length) {
+      body.appendChild(el('div', 'hw-sub', '오늘 배정된 영어 단어숙제는 없어요.'));
+    } else {
+      wl.forEach(function (w) {
+        var row = el('div', 'row');
+        row.appendChild(document.createTextNode('📋 ' + (w.vocabTitle || w.vocabId || '단어숙제')));
+        row.appendChild(document.createTextNode(' · ' + ((w.days || []).join(', ') || 'Day')));
+        var pill = el('span', 'pill ' + (w.done ? 'done' : 'wait'), w.done ? '제출 완료' : '아직 안 냄');
+        row.appendChild(pill);
+        body.appendChild(row);
+      });
+    }
+    $('hwEngLink').setAttribute('href', 'english-wrong.html?mode=wordhw');
+
+    /* 오늘 낸 숙제 */
+    var td = $('hwToday');
+    td.innerHTML = '';
+    var subs = (S.home && S.home.todaySubs) || [];
+    if (subs.length) {
+      td.appendChild(el('div', 'tt', '📥 오늘 낸 숙제'));
+      subs.forEach(function (x) {
+        var it = el('div', 'it');
+        it.appendChild(document.createTextNode((x.subject || '') + (x.isHighSchool === 'Y' && x.subject === '수학' ? ' (고등)' : '')));
+        it.appendChild(document.createTextNode(' · ' + hhmm(x.submittedAt) + ' · 사진 ' + (x.photoCount || 0) + '장'));
+        var stx = el('span', 'st' + (x.reviewStatus === '통과' ? ' ok' : (x.reviewStatus === '보완필요' ? ' need' : '')),
+          x.reviewStatus === '통과' ? '검수완료' : (x.reviewStatus === '보완필요' ? (x.reviewResult || '보완필요') : '검수대기'));
+        it.appendChild(stx);
+        td.appendChild(it);
+      });
+    }
+
+    $('hwSubjMath').onclick = function () { openForm('수학'); };
+    $('hwSubjClinic').onclick = function () { openForm('클리닉'); };
+    $('hwSubjEng').onclick = function () { window.location.href = 'english-wrong.html?mode=wordhw'; };
+    $('hwSwitch').onclick = function () { resetToLogin(); };
+  }
+
+  function resetToLogin() {
+    S.student = null; S.home = null; S.photos = []; S.pending = null; S.subject = '';
+    S.pin = ''; code = ''; paintDots(); sayLogin('');
+    $('hwWho').textContent = '';
+    show('login');
+  }
+
+  /* ───────────── ④ 폼 ───────────── */
+  var chkHigh = $('hwHighChk'), highWrap = $('hwHighWrap');
+  function openForm(subject) {
+    S.subject = subject;
+    S.photos = [];
+    S.pending = null;
+    var st = S.student || {};
+    $('hwFormTitle').textContent = subject === '수학' ? '📐 수학 숙제 제출' : '🌱 클리닉 숙제 제출';
+    $('hwFormSub').textContent = subject === '수학'
+      ? '따로 배정이 없어도 오늘 푼 숙제 사진을 올리면 선생님이 확인해요.'
+      : '클리닉에서 푼 숙제 사진을 올려 주세요. (교재·쪽수는 비워도 됩니다)';
+    $('hwBookLab').textContent = subject === '수학' ? '교재명 (선택)' : '과목 · 교재 (선택)';
+    $('hwBook').placeholder = subject === '수학' ? '예: 쎈 중3-1 / 고등특강 교재' : '예: 과학 / 오투 2-2';
+    $('hwPage').placeholder = '예: 32~35쪽';
+    $('hwBook').value = '';
+    $('hwPage').value = '';
+    $('hwFormMsg').textContent = '';
+    $('hwFormMsg').className = 'hw-note';
+
+    if (subject === '수학') {
+      highWrap.classList.remove('hide');
+      if (st.high) {
+        chkHigh.checked = true;
+        chkHigh.disabled = true;
+        $('hwHighDesc').textContent = '고등학생은 고등 수학 숙제로 자동 전달됩니다 — 황인태 선생님께 전달됩니다.';
+      } else {
+        chkHigh.checked = false;
+        chkHigh.disabled = false;
+        $('hwHighDesc').textContent = '고등특강을 듣는 친구만 체크하세요 — 황인태 선생님께 전달됩니다.';
+      }
+    } else {
+      highWrap.classList.add('hide');
+      chkHigh.checked = false;
+      chkHigh.disabled = false;
+    }
+    paintTarget();
+    paintPhotos();
+    setSubmitLabel();
+    show('form');
+  }
+  chkHigh.onchange = function () { paintTarget(); };
+
+  function reportTargetNow() {
+    var st = S.student || {};
+    if (S.subject === '클리닉') return '권유리+원장';
+    if (st.high || chkHigh.checked) return '황인태+원장';
+    return '원장';
+  }
+  function targetText(t) {
+    if (t === '황인태+원장') return '📨 황인태 선생님 + 원장님께 전달됩니다';
+    if (t === '권유리+원장') return '📨 권유리 선생님 + 원장님께 전달됩니다';
+    return '📨 원장님께 전달됩니다';
+  }
+  function paintTarget() {
+    $('hwTarget').textContent = targetText(reportTargetNow());
+  }
+
+  /* 사진 추가·압축 */
+  function addFiles(files) {
+    var arr = Array.prototype.slice.call(files || []);
+    if (!arr.length) return;
+    arr.forEach(function (f) {
+      if (!/^image\//.test(f.type || '')) { sayForm('사진 파일만 올릴 수 있어요.', true); return; }
+      if (S.photos.length >= MAX_PHOTOS) { sayForm('사진은 ' + MAX_PHOTOS + '장까지 올릴 수 있어요.', true); return; }
+      var rd = new FileReader();
+      rd.onload = function () {
+        var url = String(rd.result || '');
+        var im = new Image();
+        im.onload = function () {
+          shrink(im, function (b64, mime) {
+            S.photos.push({ url: url, b64: b64, mime: mime, name: f.name || 'photo' });
+            paintPhotos();
+          });
+        };
+        im.onerror = function () { sayForm('사진을 읽지 못했습니다 — 다른 사진으로 해보세요.', true); };
+        im.src = url;
+      };
+      rd.onerror = function () { sayForm('사진을 읽지 못했습니다.', true); };
+      rd.readAsDataURL(f);
+    });
+  }
+  function shrink(im, cb) {
+    var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height;
+    var max = 1400;
+    var r = Math.min(1, max / Math.max(w, h));
+    var cw = Math.max(1, Math.round(w * r)), ch = Math.max(1, Math.round(h * r));
+    var cv = document.createElement('canvas');
+    cv.width = cw; cv.height = ch;
+    var ctx = cv.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch);
+    ctx.drawImage(im, 0, 0, cw, ch);
+    var q = 0.82, out = cv.toDataURL('image/jpeg', q);
+    while (out.length > 700 * 1024 && q > 0.5) {
+      q -= 0.08;
+      out = cv.toDataURL('image/jpeg', q);
+    }
+    cb(out.split(',')[1] || '', 'image/jpeg');
+  }
+  function paintPhotos() {
+    var box = $('hwPhotos');
+    box.innerHTML = '';
+    S.photos.forEach(function (p, i) {
+      var d = el('div', 'hw-thumb');
+      var img = document.createElement('img');
+      img.src = p.url; img.alt = '사진 ' + (i + 1);
+      d.appendChild(img);
+      var x = el('button', 'x', '×');
+      x.type = 'button';
+      x.setAttribute('data-k', 'hw-photo-del');
+      x.title = '사진 빼기';
+      x.onclick = function () { S.photos.splice(i, 1); paintPhotos(); };
+      d.appendChild(x);
+      box.appendChild(d);
+    });
+    if (S.photos.length) {
+      box.appendChild(el('div', 'hw-note', '사진 ' + S.photos.length + '장'));
+    } else {
+      box.appendChild(el('div', 'hw-note', '아직 사진이 없어요.'));
+    }
+  }
+  $('hwCam').onchange = function () { var fs = this.files; addFiles(fs); this.value = ''; };
+  $('hwFile').onchange = function () { var fs = this.files; addFiles(fs); this.value = ''; };
+
+  function sayForm(t, err) {
+    $('hwFormMsg').textContent = t || '';
+    $('hwFormMsg').className = 'hw-note' + (err ? ' err' : '');
+  }
+  function setSubmitLabel() {
+    var b = $('hwSubmit');
+    b.disabled = !!S.busy;
+    b.textContent = S.busy ? '올리는 중…' : (S.subject === '클리닉' ? '클리닉 숙제 제출' : '수학 숙제 제출');
+  }
+
+  $('hwFormBack').onclick = function () {
+    if (S.busy) return;
+    S.photos = []; S.pending = null;
+    show('home');
+  };
+
+  /* 제출 */
+  $('hwSubmit').onclick = function () { doSubmit(); };
+  function doSubmit() {
+    if (S.busy) return;
+    if (!S.photos.length) { sayForm('사진을 한 장 이상 올려 주세요.', true); return; }
+    var st = S.student || {};
+    var subject = S.subject;
+    var isHigh = (subject === '수학' && (st.high || chkHigh.checked)) ? 'Y' : 'N';
+    var book = ($('hwBook').value || '').trim();
+    var page = ($('hwPage').value || '').trim();
+    S.busy = true; setSubmitLabel();
+    sayForm('올리는 중…');
+    if (!S.pending) S.pending = { submitId: '', uploaded: {} };
+    var P = S.pending;
+
+    var pStart = P.submitId ? Promise.resolve({ submitId: P.submitId }) :
+      api('hwuUploadStart', { pin: S.pin, studentId: st.id, subject: subject, isHighSchool: isHigh, bookOrNote: book, pageInfo: page })
+        .then(function (r) { P.submitId = r.submitId; return r; });
+
+    pStart.then(function () {
+      var chain = Promise.resolve();
+      S.photos.forEach(function (ph, i) {
+        chain = chain.then(function () {
+          if (P.uploaded[i]) return null;
+          sayForm('사진 ' + (i + 1) + '/' + S.photos.length + ' 올리는 중…');
+          return api('hwuUploadPhoto', { pin: S.pin, studentId: st.id, submitId: P.submitId, idx: i, b64: ph.b64, mime: ph.mime })
+            .then(function () { P.uploaded[i] = 1; });
+        });
+      });
+      return chain;
+    }).then(function () {
+      sayForm('제출 확인 중…');
+      return api('hwuFinish', { pin: S.pin, studentId: st.id, submitId: P.submitId, subject: subject,
+        isHighSchool: isHigh, bookOrNote: book, pageInfo: page });
+    }).then(function (r) {
+      S.busy = false; setSubmitLabel();
+      S.pending = null;
+      var subj = subject;
+      var nphotos = (r.row && r.row.photoCount) || S.photos.length;
+      var rt = (r.row && r.row.reportTarget) || reportTargetNow();
+      S.photos = [];
+      $('hwDoneSub').textContent = (st.name || '') + ' 학생 · ' + subj + ' 숙제 사진 ' + nphotos + '장을 냈어요. (' + hhmm(r.row && r.row.submittedAt) + ')';
+      $('hwDoneTarget').textContent = targetText(rt);
+      show('done');
+      /* 홈 데이터 새로고침(오늘 낸 숙제 반영) */
+      api('hwuStudentHome', { studentId: st.id, pin: S.pin }).then(function (h) {
+        S.home = h; if (h.student) S.student = h.student;
+      }).catch(function () { });
+    }).catch(function (e) {
+      S.busy = false; setSubmitLabel();
+      sayForm((e && e.message) || '제출하지 못했습니다. 잠시 뒤 다시 시도해 주세요.', true);
+    });
+  }
+
+  $('hwDoneHome').onclick = function () {
+    renderHome();
+    show('home');
+  };
+
+  paintDots();
+  show('login');
+})();
+</script>
+</body>
+</html>

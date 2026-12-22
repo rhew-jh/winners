@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WINNERS 숙제 검사</title>
+<style>
+  :root{--navy:#12447e;--ink:#1d2b3a;--mut:#6f8093;--line:#dce5ef;--bg:#f2f6fc;--teal:#f2711c;}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',system-ui,sans-serif}
+  body{padding:12px}
+  .hck-wrap{max-width:1080px;margin:0 auto}
+  .hck-top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .hck-logo{font-size:17px;font-weight:900;color:var(--navy);letter-spacing:-.02em}
+  .hck-logo b{color:var(--teal)}
+  .hck-sub{font-size:12.5px;color:var(--mut);font-weight:700}
+  .hck-out{margin-left:auto;min-height:34px;padding:0 12px;border-radius:9px;border:1px solid #d3e0ec;
+    background:#eef4f8;color:#2d5470;font-weight:800;font-size:12.5px;cursor:pointer}
+  .hide{display:none!important}
+  /* 로그인 */
+  .hck-login{max-width:420px;margin:6vh auto 0;background:#fff;border:1px solid var(--line);border-radius:18px;
+    padding:20px 18px;box-shadow:0 10px 30px rgba(20,40,70,.08)}
+  .hck-ltt{font-size:20px;font-weight:900;color:var(--navy)}
+  .hck-lsub{font-size:13.5px;color:var(--mut);margin:6px 0 12px;line-height:1.5}
+  .hck-dots{font-size:30px;letter-spacing:10px;text-align:center;font-weight:900;color:var(--navy);height:40px}
+  .hck-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+  .hck-key{min-height:56px;font-size:21px;font-weight:900;border:1px solid #d3e0ec;background:#f7fafd;
+    color:var(--navy);border-radius:12px;cursor:pointer}
+  .hck-key:active{background:#e6eef7}
+  .hck-key.del{font-size:15px}
+  .hck-key.ok{font-size:15px;background:#fff1e6;border-color:#f6c9a1;color:#b45309}
+  .hck-msg{font-size:13.5px;color:var(--mut);margin:8px 2px;line-height:1.5;min-height:20px}
+  .hck-msg.err{color:#b42318;font-weight:700}
+  .hck-note{font-size:12px;color:var(--mut);line-height:1.6;margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
+  .hck-who{font-size:13px;font-weight:800;color:#125f8c}
+</style>
+</head>
+<body>
+<div class="hck-wrap">
+  <div class="hck-top">
+    <div>
+      <div class="hck-logo">WINNERS <b>숙제 검사</b></div>
+      <div class="hck-sub">통합 숙제 제출 확인 · 황인태 선생님 전용 화면</div>
+    </div>
+    <button type="button" class="hck-out hide" id="hckOut">선생님 바꾸기</button>
+  </div>
+
+  <div class="hck-login" id="hckLogin">
+    <div class="hck-ltt">선생님 PIN 4자리</div>
+    <div class="hck-lsub">황인태 선생님(5437) · 원장(0524)만 들어올 수 있습니다.</div>
+    <div class="hck-dots" id="hckDots" data-k="hck-dots"></div>
+    <div class="hck-pad" id="hckPad" data-k="hck-pad"></div>
+    <button type="button" class="hck-key ok" style="width:100%;min-height:48px;font-size:16px" id="hckGo" data-k="hck-go">확인</button>
+    <div class="hck-msg" id="hckMsg" data-k="hck-msg"></div>
+    <div class="hck-note">기본으로 황인태 선생님께 보고되는 숙제(고등 수학 · 중학생 [고등] 체크분)만 보입니다.<br>
+      원장 PIN(0524)으로 들어오면 전체 보기와 과목 필터를 쓸 수 있습니다.</div>
+  </div>
+
+  <div id="hckApp" class="hide">
+    <div class="hck-who" id="hckWho" style="margin-bottom:6px"></div>
+    <div id="hckHost" data-k="hck-host"></div>
+  </div>
+</div>
+
+<script src="hw-check.js?v=1"></script>
+<script>
+(function () {
+  var H = window.WINNERS_HWCHECK;
+  var EXEC = H.EXEC, api = H.api;
+  var pin = '', viewer = null, ctl = null;
+
+  var loginEl = document.getElementById('hckLogin');
+  var appEl = document.getElementById('hckApp');
+  var dotsEl = document.getElementById('hckDots');
+  var padEl = document.getElementById('hckPad');
+  var msgEl = document.getElementById('hckMsg');
+  var goEl = document.getElementById('hckGo');
+  var outEl = document.getElementById('hckOut');
+  var whoEl = document.getElementById('hckWho');
+
+  var code = '';
+  function paintDots() {
+    var s = '';
+    for (var i = 0; i < 4; i++) s += (i < code.length ? '●' : '○') + (i < 3 ? ' ' : '');
+    dotsEl.textContent = s;
+  }
+  function say(t, err) {
+    msgEl.textContent = t || '';
+    msgEl.className = 'hck-msg' + (err ? ' err' : '');
+  }
+  function push(k) {
+    if (k === '지움') { code = code.slice(0, -1); paintDots(); return; }
+    if (k === '↵') { tryLogin(code); return; }
+    if (code.length >= 4) return;
+    code += String(k);
+    paintDots();
+    if (code.length === 4) setTimeout(function () { tryLogin(code); }, 120);
+  }
+  [1, 2, 3, 4, 5, 6, 7, 8, 9, '지움', 0, '↵'].forEach(function (k) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'hck-key' + (k === '↵' ? ' ok' : '') + (k === '지움' ? ' del' : '');
+    b.textContent = String(k);
+    b.setAttribute('data-k', 'hck-key-' + k);
+    b.onclick = function () { push(k); };
+    padEl.appendChild(b);
+  });
+  goEl.onclick = function () { tryLogin(code); };
+
+  function tryLogin(p) {
+    var v = String(p || '').replace(/[^0-9]/g, '');
+    if (v.length < 4) { say('PIN 4자리를 눌러 주세요.', true); return; }
+    say('확인 중…');
+    api('hwuList', { pin: v, date: H.todayStr(), filter: '고등' }).then(function (res) {
+      pin = v;
+      viewer = res.viewer || null;
+      enterApp();
+    }).catch(function (e) {
+      code = ''; paintDots();
+      if (e && e.code === 'AUTH') say('이 화면은 황인태 선생님(5437)과 원장(0524) PIN으로만 열 수 있습니다.', true);
+      else if (e && e.code === 'BAD_PIN') say('PIN 4자리를 눌러 주세요.', true);
+      else say((e && e.message) || '확인하지 못했습니다. 잠시 뒤 다시 눌러 주세요.', true);
+    });
+  }
+
+  function enterApp() {
+    loginEl.classList.add('hide');
+    appEl.classList.remove('hide');
+    outEl.classList.remove('hide');
+    whoEl.textContent = (viewer ? (viewer.name + (viewer.role === 'admin' ? ' (원장)' : ' 선생님')) : '') +
+      (viewer && viewer.role === 'admin' ? ' — 전체 보기 · 필터 사용 가능' : ' — 황인태 선생님 보고 대상만');
+    ctl = H.mount(document.getElementById('hckHost'), {
+      getPin: function () { return pin; },
+      defaultFilter: '고등',
+      allowFilter: !!(viewer && viewer.role === 'admin')
+    });
+    ctl.reload();
+  }
+
+  outEl.onclick = function () {
+    pin = ''; viewer = null; ctl = null; code = '';
+    paintDots();
+    say('');
+    document.getElementById('hckHost').innerHTML = '';
+    appEl.classList.add('hide');
+    outEl.classList.add('hide');
+    loginEl.classList.remove('hide');
+  };
+  paintDots();
+})();
+</script>
+</body>
+</html>

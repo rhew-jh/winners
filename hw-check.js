@@ -1,0 +1,449 @@
+/* ------------------------------------------------------------------
+   WINNERS 통합 숙제 검사 — 공용 위젯 (2026-12-23)
+   · math-wrong.html 의 [숙제 검사] 탭(원장 등)과 math-hw-check.html(황인태 전용)이 같이 쓴다.
+   · 서버: english_wrong_gas.gs 의 hwu* 엔드포인트(같은 영어 GAS 배포 URL).
+       hwuList  { pin, date, filter }      → 날짜별 제출 목록 · 미제출 · 집계
+       hwuReview{ pin, submitId, result, reviewNote } → 검수 상태 저장(검수완료/부족분/재제출필요)
+       hwuPhoto { pin, submitId, idx }     → 사진 원본(확대 보기, base64)
+   · 인증: 원장 PIN 0524(전체) · 황인태 PIN 5437(황인태+원장 대상만) — 서버에서도 막는다.
+   사용법:
+     var ctl = WINNERS_HWCHECK.mount(containerEl, {
+        getPin: function(){ return pin; },     // 지금 로그인한 PIN
+        defaultFilter: '전체' | '고등',
+        allowFilter: true | false,             // 원장만 필터 칩 표시
+        onViewer: function(viewer){ ... }
+     });
+     ctl.reload();
+   ------------------------------------------------------------------ */
+(function (global) {
+  'use strict';
+
+  var EXEC = 'https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec';
+  var FILTERS = ['전체', '수학', '클리닉', '고등'];
+  var CSS_ID = 'hwc-style-v1';
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function btn(cls, text) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = cls;
+    if (text != null) b.textContent = text;
+    return b;
+  }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function todayStr() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+  function hhmm(at) {
+    var m = /(\d{1,2}):(\d{2})/.exec(String(at || ''));
+    return m ? (pad2(m[1]) + ':' + m[2]) : String(at || '');
+  }
+
+  /* 서버 호출 — text/plain POST (CORS preflight 없음) → GAS 302 Location GET 결과(JSON) */
+  function api(fn, arg) {
+    var body = JSON.stringify({ bridge: 1, fn: fn, args: [arg || {}] });
+    return fetch(EXEC, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: body, redirect: 'follow', cache: 'no-store'
+    }).then(function (r) {
+      if (!r.ok) throw new Error('서버가 잠시 불안정해요 (' + r.status + ')');
+      return r.text();
+    }).then(function (t) {
+      var j;
+      try { j = JSON.parse(t); }
+      catch (e) { throw new Error('서버 응답을 읽지 못했습니다'); }
+      if (j && j.ok === false) {
+        var err = new Error(j.error || '요청을 처리하지 못했습니다.');
+        err.code = j.code || '';
+        throw err;
+      }
+      return j || {};
+    });
+  }
+
+  function injectCss() {
+    if (document.getElementById(CSS_ID)) return;
+    var s = document.createElement('style');
+    s.id = CSS_ID;
+    s.textContent = [
+      '.hwc{font-family:\'Apple SD Gothic Neo\',\'Malgun Gothic\',\'Noto Sans KR\',system-ui,sans-serif;color:#1d2b3a;max-width:1080px}',
+      '.hwc *{box-sizing:border-box}',
+      '.hwc-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0 6px}',
+      '.hwc-date{min-height:40px;border:1px solid #cdd9e6;border-radius:10px;padding:4px 8px;font-weight:800;font-size:14px;color:#12447e;background:#fff}',
+      '.hwc-ref{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid #d3e0ec;background:#eef4f8;color:#2d5470;font-weight:800;font-size:13.5px;cursor:pointer}',
+      '.hwc-ref:active{background:#dfeaf4}',
+      '.hwc-who{margin-left:auto;font-size:12.5px;font-weight:800;color:#125f8c}',
+      '.hwc-filters{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}',
+      '.hwc-chip{min-height:36px;padding:0 13px;border-radius:999px;border:1px solid #d3e0ec;background:#fff;color:#2d5470;font-weight:800;font-size:13px;cursor:pointer}',
+      '.hwc-chip.on{background:#174777;border-color:#174777;color:#fff}',
+      '.hwc-sum{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}',
+      '.hwc-pill{display:inline-flex;align-items:center;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:800;border:1px solid #d5dfeb;background:#f1f4f9;color:#47607a;white-space:nowrap}',
+      '.hwc-pill.wait{background:#fff7e6;border-color:#f3d08a;color:#a05a00}',
+      '.hwc-pill.ok{background:#e8f5ee;border-color:#a9d6bb;color:#1f6f4a}',
+      '.hwc-pill.need{background:#fdecec;border-color:#f2b8b8;color:#b42318}',
+      '.hwc-pill.high{background:#e9f0ff;border-color:#b5c9f2;color:#1a3f8f}',
+      '.hwc-pill.tgt{background:#f3ecff;border-color:#cdb8f0;color:#5b2ea6}',
+      '.hwc-miss{background:#fff;border:1px dashed #cdd9e6;border-radius:12px;padding:8px 10px;margin:4px 0 10px;font-size:13px;line-height:1.7}',
+      '.hwc-miss b{font-size:13px;color:#12447e}',
+      '.hwc-mchip{display:inline-block;background:#eef2f8;border-radius:999px;padding:2px 9px;margin:2px 4px 0 0;font-size:12px;font-weight:700;color:#3c5872}',
+      '.hwc-msg{font-size:13.5px;color:#6f8093;padding:10px 2px;line-height:1.5}',
+      '.hwc-msg.err{color:#b42318;font-weight:700}',
+      '.hwc-list{display:flex;flex-direction:column;gap:10px}',
+      '.hwc-card{background:#fff;border:1px solid #dce5ef;border-radius:16px;padding:12px 13px;box-shadow:0 1px 2px rgba(20,40,70,.04)}',
+      '.hwc-card.need{border-color:#efb9b9}',
+      '.hwc-card.ok{border-color:#bfe0cf}',
+      '.hwc-chead{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:4px}',
+      '.hwc-name{font-size:17px;font-weight:900;color:#12447e}',
+      '.hwc-grade{font-size:13px;font-weight:800;color:#47607a}',
+      '.hwc-meta{font-size:13px;color:#3c5872;line-height:1.6;margin:2px 0}',
+      '.hwc-meta .k{color:#8194a8;font-weight:700;margin-right:3px}',
+      '.hwc-photos{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}',
+      '.hwc-photo{min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #cfe0f0;background:#f2f8ff;color:#1769bd;font-weight:800;font-size:13px;cursor:pointer}',
+      '.hwc-photo:active{background:#e2efff}',
+      '.hwc-note{width:100%;min-height:40px;border:1px solid #cdd9e6;border-radius:10px;padding:6px 10px;font-size:14px;font-family:inherit;margin-top:6px;background:#fbfdff;color:inherit}',
+      '.hwc-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}',
+      '.hwc-act{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid #d3e0ec;background:#fff;color:#2d5470;font-weight:800;font-size:13.5px;cursor:pointer}',
+      '.hwc-act.ok{border-color:#9dcfaf;background:#e8f5ee;color:#1f6f4a}',
+      '.hwc-act.need{border-color:#f0b1a8;background:#fdecec;color:#b42318}',
+      '.hwc-act.redo{border-color:#f0c987;background:#fff7e6;color:#a05a00}',
+      '.hwc-act.on{box-shadow:0 0 0 2px rgba(23,71,119,.25)}',
+      '.hwc-saved{font-size:12px;color:#6f8093;margin-top:6px}',
+      '.hwc-modal{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(8,18,34,.86);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px}',
+      '.hwc-modal img{max-width:96vw;max-height:76vh;border-radius:8px;background:#fff;object-fit:contain}',
+      '.hwc-mbar{display:flex;align-items:center;gap:8px;margin-top:10px;color:#fff;font-weight:800;font-size:14px}',
+      '.hwc-mbtn{min-height:42px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.12);color:#fff;font-weight:800;font-size:14px;cursor:pointer}',
+      '.hwc-mcap{color:#dbe6f2;font-size:13px;margin-top:4px}'
+    ].join('\n');
+    (document.head || document.documentElement).appendChild(s);
+  }
+
+  function mount(container, opt) {
+    opt = opt || {};
+    injectCss();
+    if (!container) throw new Error('hwc container missing');
+    container.innerHTML = '';
+
+    var st = {
+      date: todayStr(),
+      filter: opt.defaultFilter === '고등' ? '고등' : (opt.defaultFilter === '수학' || opt.defaultFilter === '클리닉' ? opt.defaultFilter : '전체'),
+      data: null, loading: false, err: '', viewer: null, allowFilter: !!opt.allowFilter,
+      notes: {}, modal: null, seq: 0
+    };
+
+    var root = el('div', 'hwc');
+    container.appendChild(root);
+
+    /* ── 상단 바 ── */
+    var top = el('div', 'hwc-top');
+    var dateIn = document.createElement('input');
+    dateIn.type = 'date';
+    dateIn.className = 'hwc-date';
+    dateIn.setAttribute('data-k', 'hwc-date');
+    dateIn.value = st.date;
+    dateIn.onchange = function () {
+      st.date = dateIn.value || todayStr();
+      load();
+    };
+    top.appendChild(dateIn);
+
+    var refBtn = btn('hwc-ref', '🔄 새로고침');
+    refBtn.setAttribute('data-k', 'hwc-ref');
+    refBtn.onclick = function () { load(); };
+    top.appendChild(refBtn);
+
+    var who = el('span', 'hwc-who', '');
+    who.setAttribute('data-k', 'hwc-who');
+    top.appendChild(who);
+    root.appendChild(top);
+
+    /* ── 필터 칩 (원장만) ── */
+    var filters = el('div', 'hwc-filters');
+    filters.setAttribute('data-k', 'hwc-filters');
+    root.appendChild(filters);
+
+    /* ── 집계 ── */
+    var sum = el('div', 'hwc-sum');
+    sum.setAttribute('data-k', 'hwc-sum');
+    root.appendChild(sum);
+
+    /* ── 미제출 ── */
+    var miss = el('div', 'hwc-miss');
+    miss.setAttribute('data-k', 'hwc-miss');
+    root.appendChild(miss);
+
+    var msg = el('div', 'hwc-msg', '불러오는 중…');
+    msg.setAttribute('data-k', 'hwc-msg');
+    root.appendChild(msg);
+
+    var list = el('div', 'hwc-list');
+    list.setAttribute('data-k', 'hwc-list');
+    root.appendChild(list);
+
+    function paintFilters() {
+      filters.innerHTML = '';
+      if (!st.allowFilter) { filters.style.display = 'none'; return; }
+      filters.style.display = '';
+      var show = FILTERS;
+      if (st.viewer && st.viewer.role !== 'admin') show = ['고등'];
+      show.forEach(function (f) {
+        var c = btn('hwc-chip' + (st.filter === f ? ' on' : ''), f === '고등' ? '고등(황인태 대상)' : f);
+        c.setAttribute('data-k', 'hwc-filter-' + f);
+        c.onclick = function () {
+          if (st.filter === f) return;
+          st.filter = f;
+          paintFilters();
+          load();
+        };
+        filters.appendChild(c);
+      });
+    }
+
+    function paintSum() {
+      sum.innerHTML = '';
+      var d = st.data;
+      if (!d) return;
+      function pill(cls, txt) {
+        var p = el('span', 'hwc-pill ' + cls, txt);
+        sum.appendChild(p);
+      }
+      pill('wait', '검수대기 ' + (d.counts ? d.counts.pending || 0 : 0));
+      pill('ok', '검수완료 ' + (d.counts ? d.counts.ok || 0 : 0));
+      pill('need', '보완필요 ' + (d.counts ? d.counts.need || 0 : 0));
+      pill('miss', '제출 ' + (d.count || 0) + '건');
+      pill('miss', '미제출 ' + (d.unsubmittedCount || 0) + '명');
+    }
+
+    function paintMiss() {
+      miss.innerHTML = '';
+      var d = st.data;
+      if (!d) { miss.style.display = 'none'; return; }
+      miss.style.display = '';
+      var ms = d.unsubmitted || [];
+      var b = el('b', '', '미제출 ' + ms.length + '명');
+      miss.appendChild(b);
+      if (!ms.length) { miss.appendChild(el('span', '', ' — 이 날 제출한 학생은 모두 냈어요.')); return; }
+      if (d.filter === '클리닉') { miss.appendChild(el('span', '', ' — 클리닉은 대상 명단이 따로 없어 미제출을 세지 않습니다.')); return; }
+      ms.forEach(function (s) {
+        miss.appendChild(el('span', 'hwc-mchip', (s.name || '') + (s.grade ? ' · ' + s.grade : '')));
+      });
+    }
+
+    function paintList() {
+      list.innerHTML = '';
+      var d = st.data;
+      if (!d) return;
+      if (!d.rows || !d.rows.length) {
+        list.appendChild(el('div', 'hwc-msg', '이 날은 ' + (st.filter === '전체' ? '' : '[' + st.filter + '] ') + '제출된 숙제가 없습니다.'));
+        return;
+      }
+      d.rows.forEach(function (r) {
+        list.appendChild(card(r));
+      });
+    }
+
+    function card(r) {
+      var c = el('div', 'hwc-card' + (r.reviewStatus === '통과' ? ' ok' : (r.reviewStatus === '보완필요' ? ' need' : '')));
+      c.setAttribute('data-k', 'hwc-card');
+      c.setAttribute('data-submit', r.submitId);
+
+      var head = el('div', 'hwc-chead');
+      head.appendChild(el('span', 'hwc-name', r.studentName || r.studentId));
+      if (r.grade) head.appendChild(el('span', 'hwc-grade', r.grade));
+      head.appendChild(el('span', 'hwc-pill', r.subject || '수학'));
+      if (r.isHighSchool === 'Y') head.appendChild(el('span', 'hwc-pill high', r.subject === '클리닉' ? '고등 체크' : '고등'));
+      head.appendChild(el('span', 'hwc-pill tgt', '보고: ' + (r.reportTarget || '원장')));
+      if (r.reviewStatus === '통과') head.appendChild(el('span', 'hwc-pill ok', '검수완료'));
+      else if (r.reviewStatus === '보완필요') head.appendChild(el('span', 'hwc-pill need', '보완필요' + (r.reviewResult && r.reviewResult !== '검수완료' ? ' · ' + r.reviewResult : '')));
+      else head.appendChild(el('span', 'hwc-pill wait', '검수대기'));
+      c.appendChild(head);
+
+      var meta = el('div', 'hwc-meta');
+      meta.appendChild(el('span', 'k', '제출'));
+      meta.appendChild(document.createTextNode(' ' + hhmm(r.submittedAt) + ' · 사진 ' + (r.photoCount || 0) + '장'));
+      if (r.bookOrNote) { meta.appendChild(document.createTextNode(' · ')); meta.appendChild(el('span', 'k', '교재')); meta.appendChild(document.createTextNode(' ' + r.bookOrNote)); }
+      if (r.pageInfo) { meta.appendChild(document.createTextNode(' · ')); meta.appendChild(el('span', 'k', '쪽')); meta.appendChild(document.createTextNode(' ' + r.pageInfo)); }
+      c.appendChild(meta);
+
+      /* 사진 — 누르면 원본(모달 확대) */
+      var ph = el('div', 'hwc-photos');
+      (r.photoIds || []).forEach(function (fid, i) {
+        var b = btn('hwc-photo', '📷 사진 ' + (i + 1));
+        b.setAttribute('data-k', 'hwc-photo-' + i);
+        b.onclick = function () { openModal(r, i); };
+        ph.appendChild(b);
+      });
+      c.appendChild(ph);
+
+      /* 메모 */
+      var noteIn = document.createElement('input');
+      noteIn.type = 'text';
+      noteIn.className = 'hwc-note';
+      noteIn.setAttribute('data-k', 'hwc-note');
+      noteIn.placeholder = '검수 메모 (예: 3쪽 풀이 누락 — 다시 풀어오기)';
+      noteIn.maxLength = 300;
+      noteIn.value = (st.notes[r.submitId] != null) ? st.notes[r.submitId] : (r.reviewNote || '');
+      noteIn.oninput = function () { st.notes[r.submitId] = noteIn.value; };
+      c.appendChild(noteIn);
+
+      /* 검수 버튼 */
+      var acts = el('div', 'hwc-acts');
+      [['검수완료', 'ok', '검수완료'], ['부족분', 'need', '부족분'], ['재제출필요', 'redo', '재제출필요']].forEach(function (x) {
+        var b = btn('hwc-act ' + x[1] + (r.reviewResult === x[0] ? ' on' : ''), x[2]);
+        b.setAttribute('data-k', 'hwc-review-' + x[0]);
+        b.onclick = function () { saveReview(r, x[0], noteIn.value, b); };
+        acts.appendChild(b);
+      });
+      c.appendChild(acts);
+
+      if (r.reviewedAt || r.reviewedBy) {
+        c.appendChild(el('div', 'hwc-saved', '검수: ' + (r.reviewedBy || '') + ' · ' + String(r.reviewedAt || '').slice(0, 16)));
+      }
+      return c;
+    }
+
+    function saveReview(r, result, note, b) {
+      if (b) b.disabled = true;
+      var pin = '';
+      try { pin = String(opt.getPin ? (opt.getPin() || '') : ''); } catch (e) { pin = ''; }
+      api('hwuReview', { pin: pin, submitId: r.submitId, result: result, reviewNote: note || '' }).then(function (res) {
+        if (b) b.disabled = false;
+        if (res && res.row) {
+          var row = res.row;
+          /* 목록의 해당 행을 서버 응답으로 교체 */
+          for (var i = 0; i < (st.data.rows || []).length; i++) {
+            if (st.data.rows[i].submitId === row.submitId) { st.data.rows[i] = row; break; }
+          }
+          var cnt = { total: st.data.rows.length, pending: 0, ok: 0, need: 0 };
+          st.data.rows.forEach(function (x) {
+            if (x.reviewStatus === '통과') cnt.ok++;
+            else if (x.reviewStatus === '보완필요') cnt.need++;
+            else cnt.pending++;
+          });
+          st.data.counts = cnt;
+          delete st.notes[row.submitId];
+          paintSum();
+          paintList();
+        }
+      }).catch(function (e) {
+        if (b) b.disabled = false;
+        alert('저장하지 못했습니다: ' + ((e && e.message) || e));
+      });
+    }
+
+    /* ── 사진 확대 모달 ── */
+    var modalEl = null;
+    function closeModal() {
+      if (modalEl && modalEl.parentNode) modalEl.parentNode.removeChild(modalEl);
+      modalEl = null;
+      st.modal = null;
+    }
+    function openModal(r, idx) {
+      closeModal();
+      st.modal = { r: r, idx: idx };
+      var m = el('div', 'hwc-modal');
+      m.setAttribute('data-k', 'hwc-modal');
+      var img = document.createElement('img');
+      img.alt = (r.studentName || '') + ' 사진 ' + (idx + 1);
+      img.setAttribute('data-k', 'hwc-modal-img');
+      m.appendChild(img);
+      var bar = el('div', 'hwc-mbar');
+      var prev = btn('hwc-mbtn', '← 이전');
+      prev.onclick = function (ev) { ev.stopPropagation(); showIdx(idx - 1); };
+      var next = btn('hwc-mbtn', '다음 →');
+      next.onclick = function (ev) { ev.stopPropagation(); showIdx(idx + 1); };
+      var close = btn('hwc-mbtn', '닫기 ✕');
+      close.setAttribute('data-k', 'hwc-modal-close');
+      close.onclick = function (ev) { ev.stopPropagation(); closeModal(); };
+      bar.appendChild(prev); bar.appendChild(next); bar.appendChild(close);
+      m.appendChild(bar);
+      var cap = el('div', 'hwc-mcap', '불러오는 중…');
+      cap.setAttribute('data-k', 'hwc-modal-cap');
+      m.appendChild(cap);
+      m.onclick = function (ev) { if (ev.target === m) closeModal(); };
+      document.body.appendChild(m);
+      modalEl = m;
+
+      var total = (r.photoIds || []).length;
+      function showIdx(i) {
+        if (i < 0 || i >= total) return;
+        idx = i; st.modal.idx = i;
+        img.style.display = 'none';
+        cap.textContent = (r.studentName || '') + ' · 사진 ' + (i + 1) + '/' + total + ' 불러오는 중…';
+        prev.disabled = i <= 0; next.disabled = i >= total - 1;
+        api('hwuPhoto', { pin: String(opt.getPin ? (opt.getPin() || '') : ''), submitId: r.submitId, idx: i }).then(function (res) {
+          if (!st.modal || st.modal.idx !== i || st.modal.r.submitId !== r.submitId) return;
+          img.src = 'data:' + (res.mime || 'image/jpeg') + ';base64,' + res.b64;
+          img.style.display = '';
+          cap.textContent = (r.studentName || '') + ' · ' + (r.grade || '') + ' · ' + (r.subject || '') + ' · 사진 ' + (i + 1) + '/' + total + ' (' + res.name + ')';
+        }).catch(function (e) {
+          cap.textContent = '사진을 불러오지 못했습니다: ' + ((e && e.message) || e);
+        });
+      }
+      showPrevNextStart();
+      function showPrevNextStart() { showIdx(idx); }
+    }
+
+    /* ── 목록 불러오기 ── */
+    function load() {
+      var seq = ++st.seq;
+      st.loading = true;
+      st.err = '';
+      msg.className = 'hwc-msg';
+      msg.textContent = '불러오는 중…';
+      msg.style.display = '';
+      list.innerHTML = '';
+      var pin = '';
+      try { pin = String(opt.getPin ? (opt.getPin() || '') : ''); } catch (e) { pin = ''; }
+      api('hwuList', { pin: pin, date: st.date, filter: st.filter }).then(function (res) {
+        if (seq !== st.seq) return;
+        st.loading = false;
+        st.data = res;
+        st.viewer = res.viewer || null;
+        if (res.viewer) {
+          who.textContent = (res.viewer.name || '') + (res.viewer.role === 'admin' ? ' (원장)' : ' 선생님') + (res.restrict ? ' · ' + res.restrict + ' 대상' : '');
+          if (opt.onViewer) { try { opt.onViewer(res.viewer); } catch (e) { } }
+        }
+        /* 원장이 아니면 필터는 고등(황인태 대상)으로 고정 */
+        if (!st.viewer || st.viewer.role !== 'admin') { st.filter = '고등'; st.allowFilter = false; }
+        paintFilters();
+        msg.style.display = 'none';
+        paintSum();
+        paintMiss();
+        paintList();
+      }).catch(function (e) {
+        if (seq !== st.seq) return;
+        st.loading = false;
+        st.data = null;
+        sum.innerHTML = '';
+        miss.style.display = 'none';
+        msg.style.display = '';
+        msg.className = 'hwc-msg err';
+        var m = (e && e.message) || '불러오지 못했습니다.';
+        if (e && e.code === 'AUTH') m = '이 화면은 황인태 선생님(5437)과 원장(0524) PIN으로만 열 수 있습니다.';
+        msg.textContent = m;
+      });
+    }
+
+    paintFilters();
+    paintSum();
+
+    var ctl = {
+      reload: load,
+      getState: function () { return st; },
+      setDate: function (d) { if (d) { st.date = d; dateIn.value = d; } },
+      setFilter: function (f) { st.filter = f; paintFilters(); load(); },
+      closeModal: closeModal
+    };
+    global.WINNERS_HWCHECK_LAST = ctl;
+    return ctl;
+  }
+
+  global.WINNERS_HWCHECK = { EXEC: EXEC, mount: mount, api: api, todayStr: todayStr };
+})(typeof window !== 'undefined' ? window : this);

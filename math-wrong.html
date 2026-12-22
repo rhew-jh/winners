@@ -6,6 +6,7 @@
 <script src="bridge.js?v=8"></script>
 <script src="photo-upload.js?v=10"></script>
 <script src="ans-img.js?v=6"></script>
+<script src="hw-check.js?v=1"></script>
 <style>
 :root{
   /* 2026-11-28 UI 4번 — 블루 & 오렌지 */
@@ -1722,7 +1723,8 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       ['howhy', '⑥ 하와이매쓰 채점', '출제 · O/X 저장'],
       ['board', '⑦ 주간 누적 현황', '반별 월~금'],
       ['blank', '📝 개념 쪽지시험', '용어·공식 빈칸 · 기본 연산'],
-      ['notes', '📒 개념노트 인쇄', '이름·학년·단원 → 인쇄']
+      ['notes', '📒 개념노트 인쇄', '이름·학년·단원 → 인쇄'],
+      ['hwcheck', '📥 숙제 검사', '통합 숙제 제출·검수']
     ];
     var tabBtns = {};
     tabDefs.forEach(function (t) {
@@ -1739,7 +1741,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
 
     var panels = el('div');
     var panelEls = {};
-    ['wrong', 'comment', 'retest', 'assign', 'paper', 'howhy', 'board', 'blank', 'notes', 'admin'].forEach(function (k) {
+    ['wrong', 'comment', 'retest', 'assign', 'paper', 'howhy', 'board', 'blank', 'notes', 'hwcheck', 'admin'].forEach(function (k) {
       panelEls[k] = el('div', k === 'wrong' ? '' : 'hide');
       panels.appendChild(panelEls[k]);
     });
@@ -10387,6 +10389,30 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       }
     }
 
+    /* ═══════════════ 📥 숙제 검사(통합 숙제 제출) — 2026-12-23 ═══════════════
+       hw.html 로 학생이 낸 [수학]·[클리닉] 숙제 사진을 날짜·과목별로 보고 검수한다.
+       실제 화면은 hw-check.js(공용 위젯)가 그리고, 서버는 영어 GAS 의 hwu*(hwuList·hwuReview·hwuPhoto)다.
+       원장 PIN(0524)은 전체, 황인태 선생님 PIN(5437)은 자기 보고 대상(황인태+원장)만 서버에서도 제한된다. */
+    var HWC = { ctl: null };
+    function hwcOpen() {
+      try {
+        var panel = panelEls.hwcheck;
+        if (!panel) return;
+        if (!HWC.ctl) {
+          if (!global.WINNERS_HWCHECK) {
+            panel.innerHTML = '<div style="padding:12px;font-size:13.5px;color:#b42318">숙제 검사 화면(hw-check.js)을 불러오지 못했습니다. 새로고침해 주세요.</div>';
+            return;
+          }
+          HWC.ctl = global.WINNERS_HWCHECK.mount(panel, {
+            getPin: function () { return pinArg(); },
+            defaultFilter: '전체',
+            allowFilter: true
+          });
+        }
+        HWC.ctl.reload();
+      } catch (e) { }
+    }
+
     /* ═══════════════ 탭·부트 ═══════════════ */
     function pinArg() { return S.teacher && S.teacher.pin ? S.teacher.pin : ''; }
 
@@ -10401,6 +10427,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       if (k === 'board') wbLoad();
       if (k === 'blank') bqOpen();
       if (k === 'notes') ntOpen();
+      if (k === 'hwcheck') hwcOpen();
       if (k === 'admin') {
         /* 토큰이 있을 때만 자동으로 불러온다. 빈 칸이면 안내만 (빨간 오류 먼저 띄우지 않음). */
         var tk = (S.admin || (gTok && gTok.value) || '').trim();
