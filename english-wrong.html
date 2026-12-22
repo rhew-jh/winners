@@ -6856,8 +6856,9 @@ body.ew-hwbody{background:#eef4fb}
       return;
     }
     if (agg.withAi === 0) {
-      var note = '';
-      (HW.photos || []).forEach(function (p) { if (!note && p.aiNote) note = p.aiNote; });
+      var anyAi = false, note = '';
+      (HW.photos || []).forEach(function (p) { if (p.ai) anyAi = true; if (!note && p.aiNote) note = p.aiNote; });
+      if (!anyAi) { box.className = 'hw-aisum hide'; return; }   /* 아직 Day 미선택 등 — 조용히 감춘다 */
       box.appendChild(el('div', 'hw-line mut', 'AI 검수 결과를 받지 못했어요' + (note ? ' — ' + note : '') + '. 사진은 그대로 낼 수 있습니다.'));
       return;
     }
