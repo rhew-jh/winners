@@ -607,6 +607,7 @@
       /* 홈 데이터 새로고침(오늘 낸 숙제 반영) */
       api('hwuStudentHome', { studentId: st.id, pin: S.pin }).then(function (h) {
         S.home = h; if (h.student) S.student = h.student;
+        if (S.step === 'home') renderHome();
       }).catch(function () { });
     }).catch(function (e) {
       S.busy = false; setSubmitLabel();
