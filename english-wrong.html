@@ -40,7 +40,7 @@
 <title>WINNERS 영어 채점</title>
 <!-- 배포: 아래 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣고, 같은 폴더에 bridge.js 를 두면 된다.
      GAS 화면으로 직접 열면 google.script.run 이 있어 이 설정은 쓰이지 않는다. -->
-<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-22.v5.15",imgBase:""};
+<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-22.v5.16",imgBase:""};
 /* 배포할 때 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣는다. bridge.js 가 이 값을 읽는다.
    imgBase 는 답지 그림 경로의 앞부분(예: Drive 폴더를 웹에 공개한 주소). 비우면 교재데이터에 적힌 경로를 그대로 쓴다.
    v5.14 — timeout 150초: 공책 사진 판독(gemini-flash-latest → 실패 시 flash-lite 폴백)은 한 번에 60초 넘게 걸릴 수 있다.
@@ -685,6 +685,13 @@ body.ew-hwbody{background:#eef4fb}
      ④ 교사 확인 카드에 사진 합산 검수 요약(커버리지·5회 미만·뜻 누락·누락·글씨 판정)을 보여 준다.
      ⑤ 단어장 DB에 없는 교재(직접 입력 교재명·Day)는 범용 모드: 사진에 보이는 단어 기준 5회+뜻1회·글씨 검수,
         「단어 DB 미등록 교재라 사진 내 단어 기준…(전체 누락 대조 불가)」 안내를 화면·교사 카드에 그대로 표시.
+   · 2026-12-22 v5.16 — 발음 평가 1순위 Azure AI Speech(무료 F0 · koreacentral) 연결(GAS v5.16과 함께 배포):
+     ① 녹음 WAV 인코더를 모노 16kHz 16bit PCM 으로 바꿔(2초 ≈ 64KB) ewWbHwPronCheck 로 보낸다 —
+        Azure 짧은 오디오 REST 가 받는 형식(audio/wav; codecs=audio/pcm; samplerate=16000).
+        WAV 인코딩에 실패하면 원본 녹음(webm/mp4)을 그대로 보내고 서버가 Gemini 로 폴백한다.
+     ② 판정 결과의 엔진(engine: azure | gemini-fallback)·정확도 점수(score)를 녹음 기록(words[].src·score)에 남긴다.
+        학생 화면 통과 문구에 정확도 점수(정확도 N점), 교사 단어숙제 카드에 「AI 판정 (Azure 발음평가)」 표시.
+     ③ 공책 사진 확인(ewWbHwPhotoCheck)은 Gemini 그대로 — 건드리지 않는다.
    ══════════════════════════════════════════════════════════════════════ */
 (function (global) {
   'use strict';
@@ -5979,11 +5986,13 @@ body.ew-hwbody{background:#eef4fb}
       p.appendChild(el('b', Number(x.pronOk) === Number(x.pronTotal) ? 'ok' : 'no', String(x.pronOk || 0)));
       p.appendChild(document.createTextNode(' / ' + x.pronTotal + (x.pronUnknown ? ' · 인식 안 됨 ' + x.pronUnknown : '')));
       var wds = x.words || [];
-      if (wds.some(function (w) { return w && w.src === 'gemini'; })) p.appendChild(document.createTextNode(' · AI 판정'));
+      var hasAz = wds.some(function (w) { return w && w.src === 'azure'; });
+      if (hasAz || wds.some(function (w) { return w && (w.src === 'gemini' || w.src === 'gemini-fallback'); }))
+        p.appendChild(document.createTextNode(' · AI 판정' + (hasAz ? ' (Azure 발음평가)' : '')));
       var bad = wds.filter(function (w) { return w && w.ok === false; });
       if (bad.length) {
         p.appendChild(document.createTextNode(' — 다시 볼 단어: ' + bad.slice(0, 8).map(function (w) {
-          return w.w + (w.heard ? '(' + w.heard + ')' : '');
+          return w.w + (w.heard ? '(' + w.heard + ')' : '') + (typeof w.score === 'number' && w.score > 1 ? ' ' + w.score + '점' : '');
         }).join(', ')));
         var badNote = bad.filter(function (w) { return w && w.note; }).slice(0, 3).map(function (w) { return w.note; });
         if (badNote.length) p.appendChild(document.createTextNode(' [' + badNote.join(' / ') + ']'));
@@ -7373,8 +7382,9 @@ body.ew-hwbody{background:#eef4fb}
         if (rec.aiPending) {
           row.appendChild(el('div', 'hw-verdict mut', 'AI 가 발음을 확인하는 중…' + (rec.aiWait ? ' (' + rec.aiWait + ')' : '')));
         } else {
+          var scTxt = (typeof rec.score === 'number' && rec.score > 1) ? (' · 정확도 ' + rec.score + '점') : '';
           var v = rec.ok === true
-            ? el('div', 'hw-verdict ok', '✓ 발음 확인 — 「' + (rec.heard || w.word) + '」 로 들렸어요.')
+            ? el('div', 'hw-verdict ok', '✓ 발음 확인 — 「' + (rec.heard || w.word) + '」 로 들렸어요.' + scTxt)
             : (rec.ok === false
               ? el('div', 'hw-verdict bad', '발음이 불명확해요 — 「' + (rec.heard || '?') + '」 로 들렸습니다.'
                   + (rec.note ? ' (' + rec.note + ')' : '') + ' [다시 녹음] 을 눌러 주세요.')
@@ -7675,8 +7685,9 @@ body.ew-hwbody{background:#eef4fb}
     }, 700);
   }
 
-  /* 녹음 Blob → 모노 8kHz 16bit WAV base64 (Gemini 가 받는 audio/wav 형식)
-     v5.2 — 16kHz → 8kHz 로 낮춰 전송량을 절반으로(사람 말은 8kHz 로도 충분히 들린다),
+  /* 녹음 Blob → 모노 16kHz 16bit PCM WAV base64 (Azure 발음 평가·Gemini 가 받는 audio/wav 형식)
+     v5.2 — 16kHz → 8kHz 로 낮춰 전송량을 절반으로 줄였었다.
+     v5.16 — Azure 짧은 오디오 발음 평가가 16kHz PCM WAV 만 받으므로 다시 16kHz 로 만든다(2초 ≈ 64KB).
      앞뒤 무음은 가볍게 잘라 낸다(말하는 부분은 그대로, 0.06초 여유 + 최소 0.3초는 남김). */
   function hwWavFromBlob(blob) {
     return new Promise(function (resolve) {
@@ -7697,7 +7708,7 @@ body.ew-hwbody{background:#eef4fb}
               var sr0 = audioBuf.sampleRate, ch0 = audioBuf.numberOfChannels;
               var chData = [];
               for (var c = 0; c < ch0; c++) chData.push(audioBuf.getChannelData(c));
-              var target = 8000;
+              var target = 16000;
               var ratio = sr0 / target;
               var outLen = Math.max(1, Math.round(audioBuf.length / ratio));
               var pcm = new Int16Array(outLen);
@@ -7750,10 +7761,10 @@ body.ew-hwbody{background:#eef4fb}
       for (; s < n; s++) { if (Math.abs(pcm[s]) >= thr) break; }
       for (; e > s; e--) { if (Math.abs(pcm[e]) >= thr) break; }
       if (s >= e) return pcm;
-      var pad = Math.round((rate || 8000) * 0.06);
+      var pad = Math.round((rate || 16000) * 0.06);
       s = Math.max(0, s - pad);
       e = Math.min(n - 1, e + pad);
-      if (e - s + 1 < (rate || 8000) * 0.3) return pcm;
+      if (e - s + 1 < (rate || 16000) * 0.3) return pcm;
       return pcm.subarray ? pcm.subarray(s, e + 1) : pcm.slice(s, e + 1);
     } catch (e) { return pcm; }
   }
@@ -7821,9 +7832,15 @@ body.ew-hwbody{background:#eef4fb}
     return job.stock.then(function (b64) {
       if (stale()) return null;
       if (!b64) {
-        rec.aiPending = false; rec.aiNote = '';
-        hwPaintWords(); hwPaintSum();
-        return null;
+        /* v5.16 — 16kHz WAV 인코딩에 실패하면(구형 브라우저·디코딩 오류) 원본 녹음을 그대로 보낸다.
+           서버는 16kHz WAV 가 아니면 Azure 평가를 건너뛰고 Gemini 판정으로 폴백한다. */
+        return hwBlobB64(rec.blob).then(function (raw) {
+          if (stale() || !raw) { rec.aiPending = false; rec.aiNote = ''; hwPaintWords(); hwPaintSum(); return null; }
+          return srv('ewWbHwPronCheck', {
+            studentId: HW.student.id, code: HW.code, word: job.word, mean: job.mean,
+            mime: rec.mime || 'audio/webm', b64: raw
+          });
+        });
       }
       return srv('ewWbHwPronCheck', {
         studentId: HW.student.id, code: HW.code, word: job.word, mean: job.mean,
@@ -7842,10 +7859,14 @@ body.ew-hwbody{background:#eef4fb}
         HWP.gapMs = Math.max(HW_GAP_MIN, Math.round(HWP.gapMs * 0.85));
         rec.aiPending = false;
         rec.ok = r.ai.ok;
-        rec.src = 'gemini';
+        /* v5.16 — 어느 엔진이 판정했는지(Azure 1순위 · Gemini 폴백)와 정확도 점수를 남긴다 */
+        rec.engine = r.engine || r.ai.engine || 'gemini';
+        rec.src = rec.engine === 'azure' ? 'azure' : 'gemini';
         rec.heard = r.ai.heard || rec.heard || '';
         rec.note = r.ai.reason || '';
-        rec.score = rec.ok ? 1 : 0;
+        rec.score = (typeof r.score === 'number') ? r.score
+          : ((r.ai.score != null && r.ai.score !== '') ? r.ai.score : (rec.ok ? 1 : 0));
+        rec.weakPhonemes = r.weakPhonemes || r.ai.weakPhonemes || [];
         rec.aiTry = 0; rec.aiNote = ''; rec.aiWait = '';
         hwPaintWords(); hwPaintSum();
         if (rec.ok === false) hwSay('발음이 불명확해요 — 「' + (rec.heard || '?') + '」 로 들렸습니다. 다시 녹음해 주세요.', 'err');

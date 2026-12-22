@@ -156,6 +156,22 @@
  *                      ⑥ ewWbHwWords — registered(단어장 DB 등록 여부)·matched(그 Day 단어 유무) 를 함께 돌려준다
  *                      ⑦ EW.VERSION 을 2026-12-22.v5.15 로 표시 — /exec?action=ewWbHealth 의 version 으로 확인
  *
+ * 2026-12-22 · v5.16 — 발음 평가 1순위로 Azure AI Speech Pronunciation Assessment(무료 F0 · koreacentral) 연결
+ *                      ① ewWbHwPronCheck — 16kHz 16bit 모노 PCM WAV 녹음을 Azure 짧은 오디오 REST 로 보내
+ *                        단어 AccuracyScore·ErrorType·음소별 AccuracyScore 로 합격/불합격을 정한다(engine:'azure')
+ *                        · RecognitionStatus 가 Success 가 아니거나(NoMatch·InitialSilenceTimeout) 불합격
+ *                        · ErrorType Omission/Insertion/Mispronunciation → 불합격
+ *                        · 단어 정확도 < 75 또는 음소 정확도 < 55(첫소리·끝소리·모음 모두) → 불합격
+ *                        · 응답에 engine·score·recognized·weakPhonemes 를 싣고 ai.ok/heard/reason 모양은 그대로 유지
+ *                      ② 무료 F0 는 동시 요청 1개 — LockService.getScriptLock().tryLock(9초) 로 한 번에 하나만 돌린다
+ *                      ③ 키 없음·WAV 아님(구형 8kHz 캐시 화면)·잠금 시간 초과·429/401/403/5xx·타임아웃·잘못된 응답이면
+ *                        기존 Gemini 발음 판정(blind 2단계)으로 자동 폴백(engine:'gemini-fallback' · fallbackReason)
+ *                        월 한도 소진(429·403 + quota 문구)은 EW_AZURE_DOWN_UNTIL 로 1시간 기억해 곧바로 Gemini 로 간다
+ *                      ④ 키는 스크립트 속성 AZURE_SPEECH_KEY(지역 AZURE_SPEECH_REGION 기본 koreacentral)에서만 읽는다.
+ *                        코드·저장소·응답에 키를 적지 않는다(ewWbHealth 의 ai.azure 는 설정 여부·지역만)
+ *                      ⑤ 공책 사진 확인(ewWbHwPhotoCheck)은 Gemini 그대로 — 건드리지 않는다
+ *                      ⑥ EW.VERSION 을 2026-12-22.v5.16 로 표시 — /exec?fn=ewWbHealth 의 version 으로 확인
+ *
  * 수학 오답함(WINNERS_수학오답함.gs 계열)과 같은 방식으로 맞춘다.
  *  · 화면은 google.script.run(정적 호스팅에서는 bridge.js)으로 아래 함수를 부른다.
  *  · bridge 는 {bridge:1, key, fn, args:[{...}]} 를 POST 하고, doPost 가
@@ -172,7 +188,7 @@
  */
 
 var EW = {
-  VERSION: '2026-12-22.v5.15',
+  VERSION: '2026-12-22.v5.16',
   SHEET_BOOK: '영어_교재데이터',
   SHEET_SCORE: '영어_채점기록',
   SHEET_RETEST: '영어_재출제',
@@ -262,6 +278,19 @@ var EW = {
   HW_PHOTO_MAX_OUT: 4096,    /* v5.15 — 사진 판독 응답 최대 토큰(단어 120개까지 words[] 를 다 받도록 2048 → 4096) */
   /* v5.3 — 발음 판정 규칙 표시(blind 2단계). 응답의 rule·stage 값으로 배포본을 확인할 수 있다. */
   PRON_RULE: 'blind-v2',
+  /* v5.16 — Azure AI Speech 발음 평가(무료 F0 · koreacentral)가 발음 판정 1순위.
+     키는 스크립트 속성 AZURE_SPEECH_KEY 에서만 읽고, 지역은 AZURE_SPEECH_REGION(기본 koreacentral).
+     실패하면 기존 Gemini 판정으로 자동 폴백한다(engine:'gemini-fallback'). */
+  AZURE_SPEECH_KEY_PROP: 'AZURE_SPEECH_KEY',
+  AZURE_SPEECH_REGION_PROP: 'AZURE_SPEECH_REGION',
+  AZURE_SPEECH_REGION_DEFAULT: 'koreacentral',
+  AZURE_PRON_URL: 'https://{region}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1?language=en-US&format=detailed',
+  AZURE_PRON_CONTENT_TYPE: 'audio/wav; codecs=audio/pcm; samplerate=16000',
+  AZURE_PRON_LOCK_MS: 9000,             /* F0 는 동시 요청 1개 — 잠금을 최대 9초까지 기다린다(넘으면 Gemini 폴백) */
+  AZURE_PRON_ACC_FAIL: 75,              /* 단어 AccuracyScore 가 이보다 낮으면 불합격 */
+  AZURE_PRON_PHON_FAIL: 55,             /* 음소 AccuracyScore 가 이보다 낮으면 불합격(첫소리·끝소리·모음) */
+  AZURE_PRON_COOLDOWN_PROP: 'EW_AZURE_DOWN_UNTIL',   /* 월 한도 소진을 잠시 기억하는 시각(ms) */
+  AZURE_PRON_COOLDOWN_TTL_MS: 60 * 60 * 1000,        /* 1시간 */
   GEMINI_ENDPOINT: 'https://generativelanguage.googleapis.com/v1beta/models/',
   GEMINI_PHOTO_MAX_B64: 2400000,   /* 사진 확인 요청 1장 상한(약 1.8MB 원본) */
   GEMINI_AUDIO_MAX_B64: 2400000,   /* 발음 확인 요청 1개 상한 */
@@ -1340,7 +1369,9 @@ function ewWbHealth(a) {
                 pronModelProp: ewPropGet_(EW.PRON_MODEL_PROP) || '',
                 photoModelProp: ewPropGet_(EW.PHOTO_MODEL_PROP) || '',
                 pronDown: ewPropGet_(EW.PRON_MODEL_DOWN_PROP) || '',
-                photoDown: ewPropGet_(EW.PHOTO_MODEL_DOWN_PROP) || '' };
+                photoDown: ewPropGet_(EW.PHOTO_MODEL_DOWN_PROP) || '',
+                /* v5.16 — Azure 발음 평가 진단(비밀 없음: 키 설정 여부·지역·쿨다운 기한만) */
+                azure: ewAzureInfo_(), pronEngine: 'azure-f0' };
   } catch (eAi) { }
   return ewOk_(info);
 }
@@ -5249,6 +5280,222 @@ function ewPronEdge_(heard, word) {
   return { bad: false, why: '' };
 }
 
+/* ── v5.16 · Azure AI Speech 발음 평가(무료 F0 · koreacentral) ──────────────
+   발음 판정의 1순위 엔진. 짧은 오디오 REST API(16kHz 16bit 모노 PCM WAV)로
+   단어 정확도·ErrorType·음소별 정확도를 받아 합격/불합격을 정한다.
+   · 키는 스크립트 속성 AZURE_SPEECH_KEY 에서만 읽는다(코드·저장소·화면에 적지 않는다)
+   · 무료 F0 는 동시 요청 1개뿐이라 LockService 로 한 번에 하나만 돌린다
+   · 키 없음 · 월 한도 소진(1시간 쿨다운) · 429 · 401/403 · 5xx · 타임아웃 · WAV 아님 · 잠금 시간 초과
+     → 기존 Gemini 판정(blind 2단계)으로 폴백한다
+   ─────────────────────────────────────────────────────────────────────────── */
+
+/** Azure 발음 평가 설정. 키가 없거나 월 한도 쿨다운 중이면 null. */
+function ewAzureCfg_() {
+  var key = String(ewPropGet_(EW.AZURE_SPEECH_KEY_PROP) || '').replace(/\s+/g, '');
+  if (!key) return null;
+  var until = parseInt(String(ewPropGet_(EW.AZURE_PRON_COOLDOWN_PROP) || '0'), 10) || 0;
+  if (until > Date.now()) return null;
+  var region = String(ewPropGet_(EW.AZURE_SPEECH_REGION_PROP) || '').replace(/[^a-z0-9-]/gi, '').toLowerCase();
+  return { key: key, region: region || EW.AZURE_SPEECH_REGION_DEFAULT };
+}
+
+/** Azure 발음 평가 진단값(비밀 없음 — 키 설정 여부·지역·쿨다운 기한만). ewWbHealth 가 싣는다. */
+function ewAzureInfo_() {
+  var keyOn = !!String(ewPropGet_(EW.AZURE_SPEECH_KEY_PROP) || '').replace(/\s+/g, '');
+  var region = String(ewPropGet_(EW.AZURE_SPEECH_REGION_PROP) || '').replace(/[^a-z0-9-]/gi, '').toLowerCase() || EW.AZURE_SPEECH_REGION_DEFAULT;
+  var until = parseInt(String(ewPropGet_(EW.AZURE_PRON_COOLDOWN_PROP) || '0'), 10) || 0;
+  return { configured: keyOn, region: region, downUntil: until > Date.now() ? until : 0 };
+}
+
+/** 월 한도 소진(무료 F0 시간 한도)을 잠시 기억한다 — 그동안은 바로 Gemini 로 간다. */
+function ewAzureDown_() {
+  try { PropertiesService.getScriptProperties().setProperty(EW.AZURE_PRON_COOLDOWN_PROP, String(Date.now() + EW.AZURE_PRON_COOLDOWN_TTL_MS)); } catch (e) { }
+}
+
+/** base64 오디오가 16kHz · 16bit · 모노 PCM WAV 인지 검사한다.
+ *  아니면 null → 호출 쪽은 Azure 를 건너뛰고 Gemini 로 폴백한다(구형 캐시 화면의 8kHz WAV 포함). */
+function ewAzureWav_(b64) {
+  var bytes;
+  try { bytes = Utilities.base64Decode(b64); } catch (e) { return null; }
+  if (!bytes || bytes.length < 46) return null;
+  function u16(i) { return (bytes[i] & 255) | ((bytes[i + 1] & 255) << 8); }
+  function u32(i) { return ((bytes[i] & 255) | ((bytes[i + 1] & 255) << 8) | ((bytes[i + 2] & 255) << 16) | ((bytes[i + 3] & 255) << 24)) >>> 0; }
+  function tag(i) { return String.fromCharCode(bytes[i] & 255, bytes[i + 1] & 255, bytes[i + 2] & 255, bytes[i + 3] & 255); }
+  if (tag(0) !== 'RIFF' || tag(8) !== 'WAVE') return null;
+  var p = 12, fmt = -1, dataLen = 0;
+  while (p + 8 <= bytes.length) {
+    var id = tag(p), sz = u32(p + 4);
+    if (id === 'fmt ') fmt = p + 8;
+    if (id === 'data') { dataLen = sz; break; }
+    p += 8 + sz + (sz & 1);
+  }
+  if (fmt < 0 || fmt + 16 > bytes.length) return null;
+  if (u16(fmt) !== 1 || u16(fmt + 2) !== 1 || u32(fmt + 4) !== 16000 || u16(fmt + 14) !== 16) return null;
+  if (!dataLen || dataLen <= 44) return null;
+  return { bytes: bytes, rate: 16000, dataLen: Math.min(dataLen, bytes.length - 44) };
+}
+
+/** Azure 짧은 오디오 발음 평가 REST 1회 호출.
+ *  돌려주는 모양: {ok:true, code:200, json} | {ok:false, kind:'quota'|'rate'|'auth'|'http'|'net'|'bad', code} */
+function ewAzurePost_(cfg, wav, word) {
+  var pa = { ReferenceText: word, GradingSystem: 'HundredMark', Granularity: 'Phoneme',
+             Dimension: 'Comprehensive', EnableMiscue: true };
+  var url = EW.AZURE_PRON_URL.replace('{region}', cfg.region);
+  var r = null;
+  try {
+    r = UrlFetchApp.fetch(url, {
+      method: 'post',
+      contentType: EW.AZURE_PRON_CONTENT_TYPE,
+      headers: {
+        'Ocp-Apim-Subscription-Key': cfg.key,
+        'Pronunciation-Assessment': Utilities.base64Encode(JSON.stringify(pa), Utilities.Charset.UTF_8),
+        'Accept': 'application/json'
+      },
+      payload: wav.bytes,
+      muteHttpExceptions: true
+    });
+  } catch (e) { return { ok: false, kind: 'net', code: -1 }; }
+  var code = -1, raw = '';
+  try { code = r.getResponseCode(); } catch (e1) { code = -1; }
+  try { raw = String(r.getContentText() || ''); } catch (e2) { raw = ''; }
+  if (code === 200) {
+    var js = null;
+    try { js = JSON.parse(raw); } catch (e3) { js = null; }
+    if (!js || typeof js !== 'object') return { ok: false, kind: 'bad_response', code: 200 };
+    return { ok: true, code: 200, json: js };
+  }
+  var quotaLike = /quota|1007|monthly|allowance|한도/i.test(raw);
+  if (code === 429) return { ok: false, kind: quotaLike ? 'quota' : 'rate', code: code };
+  if (code === 403) return { ok: false, kind: quotaLike ? 'quota' : 'auth', code: code };
+  if (code === 401) return { ok: false, kind: 'auth', code: code };
+  return { ok: false, kind: 'http', code: code };
+}
+
+/** Azure 응답 JSON 을 합격/불합격으로 판정한다(한국 중·초등 학습자 기준).
+ *   · RecognitionStatus 가 Success 가 아니면 불합격(NoMatch·InitialSilenceTimeout 등)
+ *   · ErrorType 이 Omission·Insertion·Mispronunciation 이면 불합격
+ *   · 단어 AccuracyScore < 75 → 불합격
+ *   · 음소 AccuracyScore < 55 인 소리가 있으면 불합격(첫소리·끝소리·모음 모두 — year→ear, r/l, 끝소리 탈락, 모음 오류)
+ *  돌려주는 모양: {invalid:true} 이면 호출 쪽이 Gemini 로 폴백한다. */
+function ewAzureJudge_(j, word) {
+  var res = { ok: null, recognized: '', score: 0, errorType: '', status: '', phonemes: [], weakPhonemes: [],
+              reason: '', first: null, codaJudge: null };
+  var st = String((j && j.RecognitionStatus) || '');
+  res.status = st;
+  if (st !== 'Success') {
+    res.ok = false;
+    res.reason = (st === 'InitialSilenceTimeout' || st === 'BabbleTimeout')
+      ? '소리가 거의 안 들렸어요 — 다시 녹음해 주세요'
+      : '단어가 또렷하게 들리지 않았어요 — 다시 녹음해 주세요';
+    return res;
+  }
+  var nb = (j.NBest && j.NBest[0]) || null;
+  if (!nb) return { invalid: true };
+  var words = nb.Words || [];
+  if (!words.length) return { invalid: true };
+  var wantWord = String(word == null ? '' : word).toLowerCase().replace(/[^a-z]/g, '');
+  var w0 = null;
+  for (var wi = 0; wi < words.length; wi++) {
+    if (String(words[wi].Word || '').toLowerCase().replace(/[^a-z]/g, '') === wantWord) { w0 = words[wi]; break; }
+  }
+  if (!w0) w0 = words[0];
+  var rawHeard = String(nb.Display || w0.Word || j.DisplayText || '').replace(/[^A-Za-z' -]/g, ' ').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+  res.recognized = rawHeard;
+  var acc = Number(nb.AccuracyScore);
+  if (isNaN(acc) && w0.AccuracyScore != null) acc = Number(w0.AccuracyScore);
+  if (isNaN(acc)) acc = 0;
+  res.score = Math.round(acc);
+  var et = String((w0.ErrorType || (nb.PronunciationAssessment && nb.PronunciationAssessment.ErrorType) || 'None'));
+  /* v5.16 — 여러 단어가 들어 있으면(EnableMiscue) 어느 단어든 Omission·Insertion·Mispronunciation 이면 불합격 */
+  for (var wj = 0; wj < words.length; wj++) {
+    var we = String(words[wj].ErrorType || 'None');
+    if (we === 'Omission' || we === 'Insertion' || we === 'Mispronunciation') { et = we; break; }
+  }
+  res.errorType = et;
+  var ph = w0.Phonemes || [];
+  for (var i = 0; i < ph.length; i++) {
+    var p = { phoneme: String(ph[i].Phoneme || ''), score: Math.round(Number(ph[i].AccuracyScore) || 0),
+              pos: (i === 0 ? 'first' : (i === ph.length - 1 ? 'last' : 'mid')) };
+    res.phonemes.push(p);
+    if (p.score < EW.AZURE_PRON_PHON_FAIL) res.weakPhonemes.push(p);
+  }
+  var first = res.phonemes.length ? res.phonemes[0] : null;
+  var last = res.phonemes.length > 1 ? res.phonemes[res.phonemes.length - 1] : null;
+  res.first = first ? first.score >= EW.AZURE_PRON_PHON_FAIL : null;
+  res.codaJudge = last ? last.score >= EW.AZURE_PRON_PHON_FAIL : null;
+  var weakest = null;
+  for (var k = 0; k < res.phonemes.length; k++) if (!weakest || res.phonemes[k].score < weakest.score) weakest = res.phonemes[k];
+  var accFail = acc < EW.AZURE_PRON_ACC_FAIL;
+  if (et === 'Omission') {
+    res.ok = false;
+    res.reason = '단어를 끝까지 읽지 않았어요 — 다시 녹음해 주세요';
+    return res;
+  }
+  if (et === 'Insertion') {
+    res.ok = false;
+    res.reason = '단어에 없는 소리가 들어갔어요 — 단어만 또렷하게 읽어 주세요';
+    return res;
+  }
+  if (accFail || et === 'Mispronunciation' || res.weakPhonemes.length) {
+    res.ok = false;
+    if (accFail) {
+      if (weakest && weakest.pos === 'first') res.reason = '첫 소리(' + weakest.phoneme + ')가 잘 안 들렸어요 (정확도 ' + res.score + '점)';
+      else if (weakest && weakest.pos === 'last') res.reason = '끝 소리(' + weakest.phoneme + ')가 약해요 (정확도 ' + res.score + '점)';
+      else if (weakest) res.reason = '소리 \'' + weakest.phoneme + '\'가 약해요 (정확도 ' + res.score + '점) — 다시 또렷하게 읽어 주세요';
+      else res.reason = '정확도 ' + res.score + '점 — 다시 또렷하게 읽어 주세요';
+    } else if (first && first.score < EW.AZURE_PRON_PHON_FAIL) {
+      res.reason = '첫 소리(' + first.phoneme + ')가 잘 안 들렸어요';
+    } else if (last && last.score < EW.AZURE_PRON_PHON_FAIL) {
+      res.reason = '끝 소리(' + last.phoneme + ')를 또렷하게 발음해 주세요';
+    } else if (et === 'Mispronunciation') {
+      res.reason = weakest ? ('소리 \'' + weakest.phoneme + '\'가 약해요 — 다시 또렷하게 읽어 주세요')
+                           : '발음이 정확하지 않아요 — 다시 또렷하게 읽어 주세요';
+    } else if (weakest) {
+      res.reason = weakest.pos === 'first' ? ('첫 소리(' + weakest.phoneme + ')가 잘 안 들렸어요')
+        : (weakest.pos === 'last' ? ('끝 소리(' + weakest.phoneme + ')를 또렷하게 발음해 주세요')
+          : ('소리 \'' + weakest.phoneme + '\'가 약해요 — 다시 또렷하게 읽어 주세요'));
+    } else {
+      res.reason = '발음이 정확하지 않아요 — 다시 또렷하게 읽어 주세요';
+    }
+    return res;
+  }
+  res.ok = true;
+  res.reason = '';
+  return res;
+}
+
+/** 잠금 안에서 Azure 발음 평가 1회 — 실패하면 {fallback:'azure_…'} 를 돌려준다. */
+function ewAzurePron_(cfg, wav, word) {
+  var r = ewAzurePost_(cfg, wav, word);
+  if (!r.ok) {
+    if (r.kind === 'quota') { ewAzureDown_(); return { fallback: 'azure_quota' }; }
+    return { fallback: 'azure_' + r.kind };
+  }
+  var v = ewAzureJudge_(r.json, word);
+  if (!v || v.invalid) return { fallback: 'azure_bad_response' };
+  return v;
+}
+
+/** Azure 판정 결과를 기존 Gemini 응답과 같은 모양으로 돌려준다
+ *  (available·ai.ok·ai.heard·ai.reason 유지 + engine·score·recognized·weakPhonemes). */
+function ewAzureResp_(v, word) {
+  var okV = v.ok;
+  var reason = String(v.reason || '').slice(0, 120);
+  var msg = okV === true ? '발음이 정확합니다.'
+    : ('발음이 정확하지 않아요 — ' + (reason || '다시 녹음해 주세요'));
+  var heard = v.recognized || '';
+  return ewOk_({ available: true, rule: EW.PRON_RULE, stage: 'azure', engine: 'azure',
+                 score: v.score, recognized: heard, weakPhonemes: v.weakPhonemes,
+                 ai: { ok: okV, heard: heard, phon: '', guess: heard, reason: reason,
+                       sim: ewPronSim_(heard, word), flipped: false, coda: '', codaOk: null,
+                       first: v.first, vowels: null, codaJudge: v.codaJudge,
+                       syls: null, wordSyls: ewPronSylOfWord_(word), model: 'azure-speech',
+                       engine: 'azure', score: v.score, accuracy: v.score,
+                       errorType: v.errorType, status: v.status,
+                       phonemes: v.phonemes, weakPhonemes: v.weakPhonemes },
+                 message: msg, version: EW.VERSION });
+}
+
 /** 단어 발음 판정 — v5.3: ①목표 단어를 주지 않는 받아쓰기 ②서버 규칙(끝소리·음절) ③필요할 때만 채점(최대 2회 호출).
  *  v5.13 — ① sim>=0.85 지름길 제거: 1단계 guess 가 목표 단어와 완전히 같고(철자 일치) clean=true 일 때만 3단계를 건너뛴다
  *            ② 3단계 채점에 첫소리·모음·끝소리 검사(first·vowels·coda)를 넣고 서버 후처리(첫소리·끝소리 어긋남)를 더한다
@@ -5263,8 +5510,33 @@ function ewWbHwPronCheck(a) {
   if (b64.length > EW.GEMINI_AUDIO_MAX_B64) throw ewErr_('녹음이 너무 깁니다 — 짧게 다시 녹음해 주세요.', 'TOO_BIG');
   var mime = ewNorm_(a.mime) || 'audio/wav';
   if (!/^audio\//.test(mime)) mime = 'audio/wav';
-  if (!ewGeminiKey_()) {
-    return ewOk_({ available: false, rule: EW.PRON_RULE, stage: 'blind',
+
+  /* ── v5.16 · 1순위: Azure AI Speech 발음 평가(무료 F0 — 동시 1개, LockService 로 줄 세운다) ── */
+  var fbReason = '';
+  var azKey = !!String(ewPropGet_(EW.AZURE_SPEECH_KEY_PROP) || '').replace(/\s+/g, '');
+  var azCfg = ewAzureCfg_();
+  var wav = null;
+  if (!azCfg) fbReason = azKey ? 'azure_cooldown' : 'no_key';
+  else {
+    wav = ewAzureWav_(b64);
+    if (!wav) fbReason = 'non_wav';       /* 16kHz WAV 가 아니면(구형 캐시 화면 등) Azure 를 건너뛰고 Gemini 로 */
+  }
+  if (!fbReason) {
+    var azLock = null, azLocked = false;
+    try { azLock = LockService.getScriptLock(); azLocked = azLock.tryLock(EW.AZURE_PRON_LOCK_MS); } catch (eL) { azLocked = false; }
+    if (!azLocked) fbReason = 'lock';
+    else {
+      var azRes = null;
+      try { azRes = ewAzurePron_(azCfg, wav, word); } finally { try { azLock.releaseLock(); } catch (eR) { } }
+      if (azRes && !azRes.fallback) return ewAzureResp_(azRes, word);
+      fbReason = (azRes && azRes.fallback) || 'azure_bad_response';
+    }
+  }
+
+  /* ── 2순위(폴백): 기존 Gemini 발음 판정(v5.13 blind 2단계) — Azure 가 안 되면 그대로 쓴다 ── */
+  var gemKey = ewGeminiKey_();
+  if (!gemKey) {
+    return ewOk_({ available: false, rule: EW.PRON_RULE, stage: 'blind', engine: '', fallbackReason: fbReason,
                    ai: { ok: null, heard: '', phon: '', guess: '', reason: '', sim: -1, flipped: false },
                    message: 'AI 발음 확인이 설정되지 않았습니다.' });
   }
@@ -5289,6 +5561,7 @@ function ewWbHwPronCheck(a) {
     /* v5.14 — 429(요청 한도)면 rateLimited·retryAfterSec 을 실어 보내 화면이 쉬었다 다시 보내게 한다 */
     return ewOk_({ available: true, rule: EW.PRON_RULE, stage: 'blind', rateLimited: r1.rateLimited === true,
                    retryAfterSec: r1.retryAfterSec || 0,
+                   engine: 'gemini-fallback', fallbackReason: fbReason,
                    ai: { ok: null, heard: '', phon: '', guess: '', reason: '', sim: -1, flipped: false },
                    message: r1.error || 'AI 발음을 확인하지 못했습니다.' });
   }
@@ -5350,6 +5623,7 @@ function ewWbHwPronCheck(a) {
     if (!r2.ok) {
       return ewOk_({ available: true, rule: EW.PRON_RULE, stage: 'judge', rateLimited: r2.rateLimited === true,
                      retryAfterSec: r2.retryAfterSec || 0,
+                     engine: 'gemini-fallback', fallbackReason: fbReason,
                      ai: { ok: null, heard: heard, phon: phon, guess: guess, reason: r2.error || '', sim: sim, flipped: false },
                      message: r2.error || 'AI 발음을 확인하지 못했습니다.' });
     }
@@ -5388,10 +5662,12 @@ function ewWbHwPronCheck(a) {
     : (okV === false ? ('발음이 정확하지 않아요 — ' + (reason || '다시 녹음해 주세요'))
       : (reason ? (reason + ' — 다시 녹음해 주세요.') : '발음을 판단하지 못했습니다 — 다시 녹음해 주세요.'));
   return ewOk_({ available: true, rule: EW.PRON_RULE, stage: stage,
+                 engine: 'gemini-fallback', fallbackReason: fbReason,
                  ai: { ok: okV, heard: heard, phon: phon, guess: guess, reason: reason,
                        sim: sim, flipped: flipped, coda: coda.need, codaOk: coda.ok,
                        first: jFirst, vowels: jVowels, codaJudge: jCoda,
-                       syls: pinfo.n, wordSyls: nWord, model: r1.model },
+                       syls: pinfo.n, wordSyls: nWord, model: r1.model,
+                       engine: 'gemini-fallback', fallbackReason: fbReason },
                  message: msg, version: EW.VERSION });
 }
 
