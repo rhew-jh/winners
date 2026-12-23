@@ -199,6 +199,15 @@
  *                      ④ hwuReview: solutionReason 저장(보낸 경우에만 바꿈 · 기존 reviewNote 와 함께)
  *                      ⑤ hwuList·hwuPhoto 등 행 출력(hwuRowOut_)에 hasSolution·solutionReason 포함 · /exec?fn=hwuHealth 의 hwu:'hwu-2'
  *
+ * 2026-12-24 · 배포 v28 — 통합 숙제 제출(hwu*) 사진 제출 즉시 AI 1차 채점·오답률 (ew* 코드·EW.VERSION 변경 없음)
+ *                      ① 시트 「통합_숙제제출」 W~AD열: aiStatus(done|no_key|error|'') · aiWrongNumbers · aiWrongCount · aiTotalCount · aiWrongRate · aiSolOk · aiSolNote · aiDetailJson (A~V 22열 그대로)
+ *                      ② 신규 hwuAutoGrade{ submitId, studentId?, pin, force? } — 학생 PIN(본인) 또는 교사 PIN(0524/5437)
+ *                        · 교재명·쪽수로 「WINNERS_수학교재_구조_v1」·「WINNERS_수학빠른정답_v1」 정답 매칭 → Gemini에 사진+정답을 주고 문항별 O/X/? + 풀이과정(식)·글씨체 판정
+ *                        · 답지 없는 교재/매칭 실패 → aiStatus 'no_key' + 사진만 보고 풀이과정(식)·글씨체만 1차 확인
+ *                        · 429·네트워크 오류는 지수 백오프로 최대 2회 재시도, 그래도 실패하면 aiStatus 'error' + '선생님이 직접 확인해 드릴게요.' (제출은 실패시키지 않음)
+ *                      ③ hwuReview: wrongNumbers·wrongCount·totalCount·wrongRate 를 보낸 경우에만 수정 저장(안 보내면 기존 값 보존) · 자동 오답률 계산
+ *                      ④ hwuRowOut_·hwuList·hwuStudentHome: AI 1차 채점 필드 포함 · /exec?fn=hwuHealth 의 hwu:'hwu-3'
+ *
  * 수학 오답함(WINNERS_수학오답함.gs 계열)과 같은 방식으로 맞춘다.
  *  · 화면은 google.script.run(정적 호스팅에서는 bridge.js)으로 아래 함수를 부른다.
  *  · bridge 는 {bridge:1, key, fn, args:[{...}]} 를 POST 하고, doPost 가
@@ -8058,7 +8067,9 @@ var EW_API = (function () {
     hwuFinish: hwuFinish,
     hwuList: hwuList,
     hwuReview: hwuReview,
-    hwuPhoto: hwuPhoto
+    hwuPhoto: hwuPhoto,
+    /* 배포 v28 (2026-12-24) — 사진 제출 즉시 AI 1차 채점·오답률 */
+    hwuAutoGrade: hwuAutoGrade
   };
 })();
 
@@ -8203,7 +8214,7 @@ function ewHealthLog(prefix) {
    ══════════════════════════════════════════════════════════════════ */
 
 var HWU = {
-  VERSION: 'hwu-2',
+  VERSION: 'hwu-3',
   SHEET: '통합_숙제제출',
   FOLDER_NAME: 'WINNERS_통합숙제',
   FOLDER_PROP: 'HWU_ROOT_FOLDER_ID',
@@ -8212,16 +8223,27 @@ var HWU = {
   REVIEW_PENDING: '검수대기',
   REVIEW_OK: '통과',
   REVIEW_NEED: '보완필요',
-  TEACHER_SHEET: 'WINNERS_수학선생님_v1'
+  TEACHER_SHEET: 'WINNERS_수학선생님_v1',
+  /* v28 — AI 1차 채점: 수학 교재 구조·빠른정답 시트(하와이매쓰_학원자동관리) */
+  AK_SHEET: 'WINNERS_수학빠른정답_v1',
+  BOOK_SHEET: 'WINNERS_수학교재_구조_v1',
+  AI_MAX_PHOTOS: 5,
+  AI_MAX_PAGES: 10,
+  AI_MAX_QUESTIONS: 60,
+  AI_MAX_DETAIL: 3000,
+  AI_RETRY_WAITS: [1500, 3500],     /* 429·네트워크 실패 시 지수 백오프(최대 2회 재시도) */
+  AI_ERR_NOTE: '선생님이 직접 확인해 드릴게요.'
 };
 
 /* 「통합_숙제제출」 머리글 — 순서를 바꾸지 말고 뒤에만 덧붙인다.
    (reviewResult 는 검수 버튼 이름: 검수완료 | 부족분 | 재제출필요 — T열,
-    U열 hasSolution: Y|N|'' · V열 solutionReason — 2026-12-23 배포 v27 에서 덧붙인 열) */
+    U열 hasSolution: Y|N|'' · V열 solutionReason — 2026-12-23 배포 v27 에서 덧붙인 열,
+    W~AD열 AI 1차 채점 — 2026-12-24 배포 v28 에서 덧붙인 열 · A~V 22열은 그대로) */
 var HWU_HDR = ['submitId', 'submittedAt', 'date', 'studentId', 'studentName', 'grade', 'subject',
   'isHighSchool', 'bookOrNote', 'pageInfo', 'photoCount', 'photoIds', 'folderId', 'reportTarget',
   'reviewStatus', 'reviewNote', 'reviewedBy', 'reviewedAt', 'sentAljaAt', 'reviewResult',
-  'hasSolution', 'solutionReason'];
+  'hasSolution', 'solutionReason',
+  'aiStatus', 'aiWrongNumbers', 'aiWrongCount', 'aiTotalCount', 'aiWrongRate', 'aiSolOk', 'aiSolNote', 'aiDetailJson'];
 
 /* ── 작은 도우미 ─────────────────────────────────────────────── */
 
@@ -8265,6 +8287,19 @@ function hwuRoot_() {
   return f;
 }
 
+/** 「통합_숙제제출」 W~AD열(30열)이 들어가도록 그리드 열을 늘리고 머리글을 덧붙인다. A~V 22열과 값은 건드리지 않는다. (v28) */
+function hwuEnsureAiCols_() {
+  try {
+    var sh = ewSs_().getSheetByName(HWU.SHEET);
+    var need = HWU_HDR.length;
+    if (sh && typeof sh.getMaxColumns === 'function') {
+      var mc = sh.getMaxColumns();
+      if (mc < need && typeof sh.insertColumnsAfter === 'function') sh.insertColumnsAfter(mc, need - mc);
+    }
+    ewEnsureCols_(HWU.SHEET, HWU_HDR);
+  } catch (e) { }
+}
+
 function hwuSub_(parent, name) {
   var it = parent.getFoldersByName(name);
   if (it.hasNext()) return it.next();
@@ -8306,7 +8341,7 @@ function hwuNewId_() {
 /** 제출 한 줄 → 화면/API 용 */
 function hwuRowOut_(o) {
   var ids = String(o.photoIds || '').split(',').filter(function (x) { return !!x; });
-  return {
+  var out = {
     submitId: ewNorm_(o.submitId), submittedAt: ewAtStr_(o.submittedAt), date: ewDateStr_(o.date),
     studentId: ewNorm_(o.studentId), studentName: ewNorm_(o.studentName), grade: ewNorm_(o.grade),
     subject: ewNorm_(o.subject), isHighSchool: String(ewNorm_(o.isHighSchool)).toUpperCase() === 'Y' ? 'Y' : 'N',
@@ -8318,6 +8353,10 @@ function hwuRowOut_(o) {
     reviewedBy: ewNorm_(o.reviewedBy), reviewedAt: ewAtStr_(o.reviewedAt), sentAljaAt: ewAtStr_(o.sentAljaAt),
     hasSolution: hwuSol_(o.hasSolution), solutionReason: ewNorm_(o.solutionReason)
   };
+  /* v28 — AI 1차 채점 필드(W~AD) */
+  var ai = hwuAiOut_(o);
+  for (var ak in ai) if (Object.prototype.hasOwnProperty.call(ai, ak)) out[ak] = ai[ak];
+  return out;
 }
 
 /** 검수 화면 권한 — 원장(0524, 전체) · 황인태(5437, 황인태+원장 대상만). 그 밖의 PIN 은 막는다. */
@@ -8426,7 +8465,10 @@ function hwuStudentHome(a) {
                   isHighSchool: ro.isHighSchool, photoCount: ro.photoCount,
                   hasSolution: ro.hasSolution, solutionReason: ro.solutionReason,
                   reviewStatus: ro.reviewStatus, reviewResult: ro.reviewResult,
-                  reviewNote: ro.reviewNote, reportTarget: ro.reportTarget });
+                  reviewNote: ro.reviewNote, reportTarget: ro.reportTarget,
+                  aiStatus: ro.aiStatus, aiWrongNumbers: ro.aiWrongNumbers, aiWrongCount: ro.aiWrongCount,
+                  aiTotalCount: ro.aiTotalCount, aiWrongRate: ro.aiWrongRate,
+                  aiSolOk: ro.aiSolOk, aiSolNote: ro.aiSolNote });
     }
   } catch (e2) { subs = []; }
 
@@ -8506,6 +8548,7 @@ function hwuFinish(a) {
   var s = ewHwStudent_({ studentId: a.studentId, code: a.pin });
   var submitId = String(ewNorm_(a.submitId)).toUpperCase();
   if (!/^HWU-\d{8}-[A-Z0-9]{4}$/.test(submitId)) throw ewErr_('제출 번호가 올바르지 않습니다.', 'BAD_SUBMIT');
+  hwuEnsureAiCols_();
   var rd = ewRead_(HWU.SHEET, HWU_HDR);
   for (var i = 0; i < rd.rows.length; i++) {
     var o0 = ewRow_(rd, rd.rows[i]);
@@ -8627,6 +8670,7 @@ function hwuReview(a) {
   else if (result === '검수대기') status = HWU.REVIEW_PENDING;
   else throw ewErr_('검수 결과를 [검수완료]·[부족분]·[재제출필요] 중에서 골라 주세요.', 'BAD_RESULT');
 
+  hwuEnsureAiCols_();
   var rd = ewRead_(HWU.SHEET, HWU_HDR);
   var hitRow = -1, cur = null;
   for (var i = 0; i < rd.rows.length; i++) {
@@ -8645,6 +8689,30 @@ function hwuReview(a) {
   /* solutionReason 은 보낸 경우에만 바꾼다 — 옛 화면(칸 없음)이 기존 사유를 지우지 않도록 */
   if (Object.prototype.hasOwnProperty.call(a, 'solutionReason')) {
     one.solutionReason = String(a.solutionReason == null ? '' : a.solutionReason).replace(/\s+/g, ' ').trim().slice(0, 200);
+  }
+  /* v28 — AI 가채점 결과를 선생님이 확정·수정 (보낸 필드만 바꾼다 · 안 보내면 기존 값 보존 · 하위 호환) */
+  var hWN = Object.prototype.hasOwnProperty.call(a, 'wrongNumbers');
+  var hWC = Object.prototype.hasOwnProperty.call(a, 'wrongCount');
+  var hTC = Object.prototype.hasOwnProperty.call(a, 'totalCount');
+  var hWR = Object.prototype.hasOwnProperty.call(a, 'wrongRate');
+  if (hWN || hWC || hTC || hWR) {
+    var curWN = hwuAiWrongStr_(cur.aiWrongNumbers);
+    var nWN = hWN ? hwuAiWrongStr_(a.wrongNumbers) : curWN;
+    var nWC = hWC ? hwuAiInt_(a.wrongCount) : (hWN ? ewNums_(nWN).length : hwuAiInt_(cur.aiWrongCount));
+    var nTC = hTC ? hwuAiInt_(a.totalCount) : hwuAiInt_(cur.aiTotalCount);
+    var nWR;
+    if (hWR) {
+      nWR = hwuAiInt_(a.wrongRate);
+      if (nWR !== '') nWR = Math.max(0, Math.min(100, nWR));
+    } else if (nWC !== '' && nTC !== '' && nTC > 0) {
+      nWR = hwuAiRate_(nWC, nTC);
+    } else {
+      nWR = (hWN || hWC || hTC) ? '' : hwuAiInt_(cur.aiWrongRate);
+    }
+    one.aiWrongNumbers = nWN;
+    one.aiWrongCount = nWC;
+    one.aiTotalCount = nTC;
+    one.aiWrongRate = nWR;
   }
   one.reviewedBy = (status === HWU.REVIEW_PENDING) ? '' : t.name;
   one.reviewedAt = (status === HWU.REVIEW_PENDING) ? '' : ewNow_();
@@ -8678,4 +8746,525 @@ function hwuPhoto(a) {
   return hwuOk_({ submitId: id, idx: idx, name: f.getName(),
                   mime: blob.getContentType() || 'image/jpeg',
                   b64: Utilities.base64Encode(bytes), bytes: bytes.length, count: ids.length });
+}
+
+
+/* ══════════════════════════════════════════════════════════════════
+   v28 (2026-12-24 · hwu-3) — 사진 제출 즉시 AI 1차 채점 · 오답률
+   ──────────────────────────────────────────────────────────────────
+   · hwuAutoGrade{ submitId, studentId?, pin, force? }
+       학생(본인 PIN) 또는 교사(0524/5437)가 호출한다.
+       ① 교재명(bookOrNote)·쪽수(pageInfo)로 「WINNERS_수학교재_구조_v1」 의 교재를 찾고
+          「WINNERS_수학빠른정답_v1」 (교재ID·쪽·문항·정답) 에서 그 쪽들 정답을 모은다.
+       ② 정답이 있으면 사진 + 정답 목록을 Gemini(flash-lite · EW.GEMINI_MODEL)에 주고
+          문항별 O/X/? 와 풀이과정(식)·글씨체를 1차 판정 → aiStatus 'done'
+          aiWrongNumbers·aiWrongCount·aiTotalCount·aiWrongRate(틀린수/채점한수) 저장.
+       ③ 정답 매칭 실패(답지 미등록·쪽수 없음)면 사진만 보고 풀이과정(식)·글씨체만 확인 → aiStatus 'no_key'
+          (문항 정오·오답률은 비워 둔다 → 화면은 '답지 미등록 · 선생님 채점' 안내).
+       ④ 429·네트워크·5xx 는 지수 백오프(1.5초 → 3.5초)로 최대 2회 재시도.
+          그래도 실패하면 aiStatus 'error' · aiSolNote '선생님이 직접 확인해 드릴게요.' — 제출은 실패시키지 않는다.
+   · 이미 'done'/'no_key' 인 행은 다시 부르면 저장된 결과를 돌려준다(force:1 이면 재채점).
+   · 시트 여분 열 W~AD 를 쓰고 A~V 22열은 손대지 않는다. 기존 ew* 함수는 쓰기만 한다.
+   ══════════════════════════════════════════════════════════════════ */
+
+/** AI 상태값 정리 — done | no_key | error | '' */
+function hwuAiStatus_(v) {
+  var s = String(ewNorm_(v)).toLowerCase();
+  return (s === 'done' || s === 'no_key' || s === 'error') ? s : '';
+}
+
+/** 0 이상 정수 또는 '' */
+function hwuAiInt_(v) {
+  if (v === '' || v == null) return '';
+  var n = parseInt(String(v).replace(/[^0-9]/g, ''), 10);
+  if (isNaN(n) || n < 0) return '';
+  return n;
+}
+
+/** 틀린 수/전체 수 → 오답률 정수 퍼센트(0~100) 또는 '' */
+function hwuAiRate_(wrong, total) {
+  var w = hwuAiInt_(wrong), t = hwuAiInt_(total);
+  if (w === '' || t === '' || t <= 0) return '';
+  return Math.max(0, Math.min(100, Math.round(w * 100 / t)));
+}
+
+/** 틀린 번호 목록 정리 — 배열·"3,7,12"·"3번, 7번" → "3,7,12" (정렬·중복제거) */
+function hwuAiWrongStr_(v) {
+  return ewNums_(v).join(',');
+}
+
+/** W~AD열 → 화면/API 용 AI 필드 */
+function hwuAiOut_(o) {
+  var d = '';
+  var raw = ewNorm_(o.aiDetailJson);
+  if (raw) { try { d = JSON.parse(raw); } catch (e) { d = ''; } }
+  var sol = String(ewNorm_(o.aiSolOk)).toUpperCase();
+  return {
+    aiStatus: hwuAiStatus_(o.aiStatus),
+    aiWrongNumbers: hwuAiWrongStr_(o.aiWrongNumbers),
+    aiWrongCount: hwuAiInt_(o.aiWrongCount),
+    aiTotalCount: hwuAiInt_(o.aiTotalCount),
+    aiWrongRate: hwuAiInt_(o.aiWrongRate),
+    aiSolOk: (sol === 'Y' || sol === 'N') ? sol : '',
+    aiSolNote: ewNorm_(o.aiSolNote),
+    aiDetail: d
+  };
+}
+
+/** JSON 문자열로 만들되 AI_MAX_DETAIL 을 넘으면 문항별 상세(res)를 빼고 줄인다. */
+function hwuDetailJson_(obj) {
+  var s = '';
+  try { s = JSON.stringify(obj); } catch (e) { return ''; }
+  if (s.length <= HWU.AI_MAX_DETAIL) return s;
+  var small = {};
+  for (var k in obj) if (Object.prototype.hasOwnProperty.call(obj, k) && k !== 'res') small[k] = obj[k];
+  small.resOmitted = true;
+  try { s = JSON.stringify(small); } catch (e2) { return ''; }
+  if (s.length <= HWU.AI_MAX_DETAIL) return s;
+  return s.slice(0, HWU.AI_MAX_DETAIL - 16) + ',"trunc":true}';
+}
+
+/* ── 교재명 매칭 ─────────────────────────────────────────────────── */
+
+function hwuNormKeyRaw_(s) {
+  return String(s == null ? '' : s).toLowerCase()
+    .replace(/\(.*?\)/g, '')
+    .replace(/[\s_\-+·.,\/\\~'"“”‘’\[\]{}<>]/g, '');
+}
+
+function hwuNormKeyLoose_(s) {
+  return hwuNormKeyRaw_(s)
+    .replace(/22개정|개정/g, '')
+    .replace(/중등|초등|고등/g, '')
+    .replace(/[중초고]/g, '')
+    .replace(/수학/g, '');
+}
+
+/** 「WINNERS_수학교재_구조_v1」 (교재ID, 교재명) 목록 */
+function hwuBookCands_() {
+  var sh = null;
+  try { sh = ewSs_().getSheetByName(HWU.BOOK_SHEET); } catch (e) { sh = null; }
+  if (!sh) return [];
+  var last = 0;
+  try { last = sh.getLastRow(); } catch (e1) { last = 0; }
+  if (last < 2) return [];
+  var vals = [];
+  try { vals = sh.getRange(2, 1, last - 1, 2).getValues(); } catch (e2) { return []; }
+  var out = [], seen = {};
+  for (var i = 0; i < vals.length; i++) {
+    var id = ewNorm_(vals[i][0]), nm = ewNorm_(vals[i][1]);
+    if (!id || seen[id]) continue;
+    seen[id] = 1;
+    out.push({ bookId: id, name: nm });
+  }
+  return out;
+}
+
+/** 학생이 적은 교재명 → 등록 교재 1개. 애매하면 null(→ no_key 로 안전 처리). */
+function hwuMatchBook_(query, books) {
+  var q = ewNorm_(query);
+  if (!q || !books || !books.length) return null;
+  var qRaw = hwuNormKeyRaw_(q), qLoose = hwuNormKeyLoose_(q);
+  if (!qLoose) return null;
+  var qConcept = q.indexOf('개념편') >= 0, qType = q.indexOf('유형편') >= 0;
+  var q2 = q.indexOf('2회') >= 0, qMid = q.indexOf('중간') >= 0, qFin = q.indexOf('기말') >= 0;
+  var scored = [];
+  for (var i = 0; i < books.length; i++) {
+    var b = books[i], nm = b.name || '';
+    var tail = b.bookId.indexOf('/') >= 0 ? b.bookId.split('/').pop() : b.bookId;
+    var cands = [nm, tail, b.bookId];
+    var best = 0;
+    for (var j = 0; j < cands.length; j++) {
+      var cR = hwuNormKeyRaw_(cands[j]), cL = hwuNormKeyLoose_(cands[j]);
+      if (!cL) continue;
+      var sc = 0;
+      if (cR === qRaw) sc = 100;
+      else if (cL === qLoose) sc = 85;
+      else if (qLoose.length >= 3 && cL.indexOf(qLoose) >= 0) sc = 60;
+      else if (cL.length >= 3 && qLoose.indexOf(cL) >= 0 && cL.length >= qLoose.length * 0.6) sc = 55;
+      if (sc > best) best = sc;
+    }
+    if (best <= 0) continue;
+    var combined = nm + ' ' + tail;
+    if (qConcept && combined.indexOf('개념편') < 0) continue;
+    if (qType && combined.indexOf('유형편') < 0) continue;
+    if (q2 && combined.indexOf('2회') < 0) continue;
+    if (qMid && combined.indexOf('중간') < 0) continue;
+    if (qFin && combined.indexOf('기말') < 0) continue;
+    scored.push({ book: b, score: best });
+  }
+  scored.sort(function (a, c) { return c.score - a.score; });
+  if (!scored.length) return null;
+  if (scored.length > 1 && scored[1].score === scored[0].score) return null;
+  return scored[0].book;
+}
+
+/** 쪽수 문자열("32~35쪽" · "10" · "18-21" · "10,12쪽") → 정수 쪽 배열 */
+function hwuPages_(s) {
+  var t = String(s == null ? '' : s).replace(/페이지|쪽|page|p\./gi, ' ');
+  var out = [], seen = {};
+  var re = /(\d+)\s*(?:[-~～–—]\s*(\d+))?/g, m;
+  while ((m = re.exec(t))) {
+    var a = parseInt(m[1], 10);
+    var b = m[2] != null ? parseInt(m[2], 10) : a;
+    if (isNaN(a) || a <= 0 || a > 1000) continue;
+    if (isNaN(b) || b < a) b = a;
+    if (b - a > 30) b = a;
+    for (var n = a; n <= b; n++) if (!seen[n]) { seen[n] = 1; out.push(n); }
+  }
+  out.sort(function (x, y) { return x - y; });
+  if (out.length > 40) out = out.slice(0, 40);
+  return out;
+}
+
+/** 「WINNERS_수학빠른정답_v1」 에서 교재ID·쪽의 정답 행만 꺼낸다. [{page,no,answer}] */
+function hwuAnswerRows_(bookId, pages) {
+  var sh = null;
+  try { sh = ewSs_().getSheetByName(HWU.AK_SHEET); } catch (e) { return []; }
+  if (!sh) return [];
+  var pageMap = {};
+  for (var i = 0; i < pages.length; i++) pageMap[String(pages[i])] = 1;
+  var rows = [];
+  try {
+    if (typeof sh.createTextFinder === 'function') {
+      var finder = sh.createTextFinder(bookId).matchEntireCell(true).findAll();
+      if (finder && finder.length) {
+        var minR = 0, maxR = 0;
+        for (var f = 0; f < finder.length; f++) {
+          var rr = finder[f].getRow();
+          if (rr <= 1) continue;
+          if (!minR || rr < minR) minR = rr;
+          if (rr > maxR) maxR = rr;
+        }
+        if (minR) rows = sh.getRange(minR, 1, maxR - minR + 1, 4).getValues();
+      }
+    } else {
+      rows = sh.getDataRange().getValues();
+    }
+  } catch (e2) { return []; }
+  var out = [];
+  for (var k = 0; k < rows.length; k++) {
+    var r = rows[k] || [];
+    if (ewNorm_(r[0]) !== bookId) continue;
+    var pg = parseInt(String(r[1]).replace(/[^0-9]/g, ''), 10);
+    if (!pageMap[String(pg)]) continue;
+    var no = parseInt(String(r[2]).replace(/[^0-9]/g, ''), 10);
+    var ans = ewNorm_(r[3]);
+    if (!no || !ans) continue;
+    out.push({ page: pg, no: no, answer: ans });
+  }
+  out.sort(function (x, y) { return x.page - y.page || x.no - y.no; });
+  return out;
+}
+
+/** 제출 행 → { book, pages, questions:[{page,no,answer}] } 또는 null */
+function hwuKeyFor_(row) {
+  var book = hwuMatchBook_(row.bookOrNote, hwuBookCands_());
+  if (!book) return null;
+  var pages = hwuPages_(row.pageInfo);
+  if (pages.length > HWU.AI_MAX_PAGES) pages = pages.slice(0, HWU.AI_MAX_PAGES);
+  var qs = [];
+  if (pages.length) {
+    var all = hwuAnswerRows_(book.bookId, pages);
+    var seen = {};
+    for (var i = 0; i < all.length && qs.length < HWU.AI_MAX_QUESTIONS; i++) {
+      var k = all[i].page + '|' + all[i].no;
+      if (seen[k]) continue;
+      seen[k] = 1;
+      qs.push(all[i]);
+    }
+  }
+  return { book: book, pages: pages, questions: qs };
+}
+
+/* ── Gemini 프롬프트 ─────────────────────────────────────────────── */
+
+function hwuKeyPrompt_(row, key, photoCount) {
+  var byPage = {}, order = [];
+  for (var i = 0; i < key.questions.length; i++) {
+    var q = key.questions[i];
+    if (!byPage[q.page]) { byPage[q.page] = []; order.push(q.page); }
+    byPage[q.page].push(q.no + ': ' + q.answer);
+  }
+  var lines = [];
+  for (var j = 0; j < order.length; j++) lines.push('[' + order[j] + '쪽] ' + byPage[order[j]].join(' / '));
+  return '너는 한국 수학 학원의 숙제 사진 1차 채점 도우미다.\n'
+    + '학생: ' + ewNorm_(row.studentName) + ' (' + ewNorm_(row.grade) + ') · 과목: ' + ewNorm_(row.subject) + '\n'
+    + '교재: ' + (key.book.name || key.book.bookId) + ' · 범위: ' + ewNorm_(row.pageInfo) + '\n'
+    + '첨부된 사진은 학생이 낸 숙제 사진 ' + photoCount + '장이다. 사진 속 문제 번호와 학생이 손으로 쓴 답을 읽어 아래 정답과 대조하라.\n'
+    + '정답 목록(쪽/문제번호: 정답):\n' + lines.join('\n') + '\n'
+    + '규칙:\n'
+    + '1) 정답 목록의 각 문항마다 학생 답을 판정: 맞으면 mark="O", 틀리면 mark="X", 문제가 보이는데 답이 비어 있으면 "X", 읽을 수 없으면 "?" 로 하라.\n'
+    + '2) 사진에 아예 없는 문항은 results 에 넣지 마라.\n'
+    + '3) 풀이과정(식): 문제 옆·아래에 계산 식이나 풀이 과정이 쓰여 있으면 solutionOk=true. 답만 적고 식이 없거나 일부 문항(1개 이상)에 식이 없으면 solutionOk=false 로 하고 solutionNote 에 구체적으로 적어라. 예: "3번, 7번에 풀이 식이 없습니다. 식을 써서 다시 올려 주세요."\n'
+    + '4) 글씨체: 글씨가 흐리거나 날려 읽기 어려운 문항이 있으면 handwritingOk=false, handwritingNote 에 "글씨를 알아보기 어려운 문항이 있습니다." 처럼 적어라. 아니면 true 와 "" .\n'
+    + '5) 사진이 흐리거나 잘려 대부분 문항을 판독할 수 없으면 results 를 비워 두고 readable=false 로 하라.\n'
+    + '반드시 아래 JSON 형식으로만 답하라(다른 말 금지):\n'
+    + '{"readable": true, "results": [{"page": 20, "no": 74, "mark": "O", "studentAnswer": "⑤", "reason": ""}], "solutionOk": true, "solutionNote": "", "handwritingOk": true, "handwritingNote": ""}';
+}
+
+function hwuNoKeyPrompt_(row, key, photoCount) {
+  var matched;
+  if (key && key.book) {
+    var bn = key.book.name || key.book.bookId;
+    if (key.pages && key.pages.length) {
+      matched = '교재 "' + bn + '" 의 ' + key.pages.join(', ') + '쪽 정답은 등록돼 있지 않다.\n';
+    } else {
+      matched = '교재 "' + bn + '" 는 등록돼 있지만 쪽수 정보가 없어 문항 정답을 찾지 못했다.\n';
+    }
+  } else {
+    matched = '교재 "' + (ewNorm_(row.bookOrNote) || '미입력') + '"(쪽 ' + (ewNorm_(row.pageInfo) || '미입력') + ')는 정답지가 등록돼 있지 않다.\n';
+  }
+  return '너는 한국 수학 학원의 숙제 사진 1차 확인 도우미다.\n'
+    + '학생: ' + ewNorm_(row.studentName) + ' (' + ewNorm_(row.grade) + ') · 과목: ' + ewNorm_(row.subject) + '\n'
+    + '첨부된 사진은 학생이 낸 숙제 사진 ' + photoCount + '장이다.\n'
+    + matched
+    + '문항 정오 채점은 하지 말고, 아래 두 가지만 확인하라.\n'
+    + '1) 풀이과정(식): 문제 옆·아래에 계산 식이나 풀이 과정이 쓰여 있는지. 답만 적고 식이 없거나 일부 문항(1개 이상)에 식이 없으면 solOk=false 로 하고 solNote 에 구체적으로 적어라. 예: "3번, 7번에 풀이 식이 없습니다. 식을 써서 다시 올려 주세요."\n'
+    + '2) 글씨체: 글씨가 흐리거나 날려 읽기 어려운 문항이 있으면 handwritingOk=false, handwritingNote 에 "글씨를 알아보기 어려운 문항이 있습니다." 처럼 적어라. 아니면 true 와 "" .\n'
+    + '3) 사진이 흐리거나 잘려서 확인할 수 없으면 solOk=null, solNote 에 다시 찍을 이유를 적어라.\n'
+    + '반드시 아래 JSON 형식으로만 답하라(다른 말 금지):\n'
+    + '{"solOk": true, "solNote": "", "handwritingOk": true, "handwritingNote": ""}';
+}
+
+/* ── Gemini 호출 — 429·네트워크 오류 지수 백오프 최대 2회 재시도 ───── */
+
+function hwuGeminiGrade_(parts) {
+  var key = ewGeminiKey_();
+  if (!key) return { ok: false, skipped: true, error: 'AI 판정이 설정되지 않았습니다.' };
+  var url = EW.GEMINI_ENDPOINT + EW.GEMINI_MODEL + ':generateContent';
+  var gen = ewGeminiGradeGen_();
+  var base = { contents: [{ role: 'user', parts: parts }], generationConfig: gen };
+  var genNoThink = {};
+  for (var gk in gen) if (Object.prototype.hasOwnProperty.call(gen, gk) && gk !== 'thinkingConfig') genNoThink[gk] = gen[gk];
+  var waits = HWU.AI_RETRY_WAITS;
+  var lastErr = { ok: false, status: -1, error: 'AI 연결에 실패했습니다.' };
+  function once(g) {
+    try {
+      var res = UrlFetchApp.fetch(url, { method: 'post', contentType: 'application/json',
+        headers: { 'x-goog-api-key': key }, payload: JSON.stringify({ contents: base.contents, generationConfig: g }), muteHttpExceptions: true });
+      return { code: res.getResponseCode(), raw: res.getContentText() };
+    } catch (e) {
+      return { code: -1, raw: '' };
+    }
+  }
+  for (var attempt = 0; attempt <= waits.length; attempt++) {
+    var code = -1, raw = '';
+    var rr = once(gen);
+    code = rr.code; raw = rr.raw;
+    if (code === 400) { rr = once(genNoThink); code = rr.code; raw = rr.raw; }   /* thinking 설정 거부 → 1회 폴백 */
+    if (code >= 200 && code < 300) {
+      var j = null;
+      try { j = JSON.parse(raw); } catch (eJ) { j = null; }
+      var cand = (j && j.candidates && j.candidates[0]) || null;
+      var out = '';
+      if (cand && cand.content && cand.content.parts) {
+        for (var i = 0; i < cand.content.parts.length; i++) {
+          var pt = cand.content.parts[i];
+          if (pt && !pt.thought && typeof pt.text === 'string') out += pt.text;
+        }
+      }
+      if (out) return { ok: true, text: out, json: ewGeminiParse_(out), model: EW.GEMINI_MODEL };
+      lastErr = { ok: false, status: code, error: 'AI가 답을 비워 보냈습니다.' };
+    } else {
+      var retryable = (code === 429 || code === 408 || code >= 500 || code === -1);
+      var msg = code === 429 ? 'AI 요청이 잠시 많아요. 조금 뒤 다시 해 주세요.'
+        : (code === -1 ? 'AI 연결에 실패했습니다.' : ('AI 응답 오류(' + code + ')'));
+      lastErr = { ok: false, status: code, error: msg };
+      if (!retryable) break;
+    }
+    if (attempt < waits.length) {
+      try { Utilities.sleep(waits[attempt] + Math.floor(Math.random() * 500)); } catch (eS) { }
+    }
+  }
+  return lastErr;
+}
+
+/* ── 판정 로직 ───────────────────────────────────────────────────── */
+
+function hwuGradeCore_(row, photos) {
+  var res = { aiStatus: '', aiWrongNumbers: '', aiWrongCount: '', aiTotalCount: '', aiWrongRate: '',
+              aiSolOk: '', aiSolNote: '', aiDetailJson: '' };
+  if (!photos.length) {
+    res.aiStatus = 'error';
+    res.aiSolNote = HWU.AI_ERR_NOTE;
+    res.aiDetailJson = hwuDetailJson_({ v: 28, err: 'no_photo' });
+    return res;
+  }
+  var key = null;
+  try { key = hwuKeyFor_(row); } catch (eK) { key = null; }
+  var keyOk = !!(key && key.questions && key.questions.length);
+  var prompt = keyOk ? hwuKeyPrompt_(row, key, photos.length) : hwuNoKeyPrompt_(row, key, photos.length);
+  var parts = [{ text: prompt }];
+  for (var i = 0; i < photos.length; i++) parts.push({ inline_data: { mime_type: photos[i].mime, data: photos[i].b64 } });
+
+  var r = hwuGeminiGrade_(parts);
+  if (!r || !r.ok) {
+    res.aiStatus = 'error';
+    res.aiSolNote = HWU.AI_ERR_NOTE;
+    res.aiDetailJson = hwuDetailJson_({ v: 28, mode: keyOk ? 'key' : 'no_key', err: String((r && r.error) || 'ai_fail'),
+      status: (r && r.status) || 0, skipped: !!(r && r.skipped) });
+    return res;
+  }
+  var jj = r.json;
+  if (!jj || typeof jj !== 'object' || Object.prototype.toString.call(jj) === '[object Array]') {
+    res.aiStatus = 'error';
+    res.aiSolNote = HWU.AI_ERR_NOTE;
+    res.aiDetailJson = hwuDetailJson_({ v: 28, mode: keyOk ? 'key' : 'no_key', err: 'bad_json' });
+    return res;
+  }
+
+  /* 풀이과정(식)·글씨체 — 두 모드 공통 */
+  var solRaw = Object.prototype.hasOwnProperty.call(jj, 'solutionOk') ? jj.solutionOk : jj.solOk;
+  var solBool = ewTriBool_(solRaw);
+  var handBool = ewTriBool_(jj.handwritingOk);
+  var solNote = ewNorm_(jj.solutionNote != null ? jj.solutionNote : jj.solNote);
+  var handNote = ewNorm_(jj.handwritingNote);
+  var notes = [];
+  if (solNote) notes.push(solNote);
+  if (handNote) notes.push(handNote);
+  if (solBool === false && !solNote) notes.unshift('식(풀이과정)이 없는 문항이 있습니다. 식을 써서 다시 올려 주세요.');
+  if (handBool === false && !handNote) notes.push('글씨를 알아보기 어려운 문항이 있습니다.');
+  res.aiSolOk = solBool === true ? 'Y' : (solBool === false ? 'N' : '');
+  res.aiSolNote = notes.join(' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+
+  if (!keyOk) {
+    res.aiStatus = 'no_key';
+    res.aiDetailJson = hwuDetailJson_({ v: 28, mode: 'no_key', model: r.model || EW.GEMINI_MODEL,
+      bookId: key && key.book ? key.book.bookId : '', pages: key && key.pages ? key.pages.join(',') : '',
+      solOk: solBool, solNote: solNote, handOk: handBool, handNote: handNote });
+    return res;
+  }
+
+  /* 정답 모드 — 문항별 O/X/? */
+  var qs = key.questions;
+  var byKey = {}, byNo = {};
+  for (var q = 0; q < qs.length; q++) {
+    byKey[qs[q].page + '|' + qs[q].no] = qs[q];
+    if (!byNo[qs[q].no]) byNo[qs[q].no] = [];
+    byNo[qs[q].no].push(qs[q]);
+  }
+  var rawRes = Object.prototype.toString.call(jj.results) === '[object Array]' ? jj.results : [];
+  var status = {}, detailRes = [], judged = 0, wrongList = [], unclearList = [];
+  for (var ri = 0; ri < rawRes.length; ri++) {
+    var x = rawRes[ri] || {};
+    var no = parseInt(String(x.no == null ? '' : x.no).replace(/[^0-9]/g, ''), 10);
+    if (!no) continue;
+    var pg = parseInt(String(x.page == null ? '' : x.page).replace(/[^0-9]/g, ''), 10) || 0;
+    var qq = null;
+    if (pg && byKey[pg + '|' + no]) qq = byKey[pg + '|' + no];
+    else if (byNo[no] && byNo[no].length === 1) {
+      /* 쪽을 안 적었거나 달라도, 이 번호가 범위 안에서 유일하면 그 문항으로 본다 */
+      qq = byNo[no][0];
+    }
+    if (!qq) continue;
+    var kk = qq.page + '|' + qq.no;
+    if (status[kk]) continue;
+    var mk = String(x.mark == null ? '' : x.mark).trim().toUpperCase();
+    var m = '?';
+    if (mk === 'O' || mk === '○' || mk === '맞음' || mk === '정답' || mk === 'TRUE' || mk === 'CORRECT') m = 'O';
+    else if (mk === 'X' || mk === '✕' || mk === '×' || mk === '틀림' || mk === '오답' || mk === 'FALSE' || mk === 'WRONG') m = 'X';
+    status[kk] = m;
+    if (m === 'O' || m === 'X') judged++;
+    if (m === 'X') wrongList.push(qq.no);
+    if (m === '?') unclearList.push(qq.no);
+    detailRes.push({ p: qq.page, n: qq.no, m: m,
+      a: String(x.studentAnswer == null ? '' : x.studentAnswer).slice(0, 24),
+      r: String(x.reason == null ? '' : x.reason).slice(0, 40) });
+  }
+  if (!judged) {
+    res.aiStatus = 'error';
+    res.aiSolNote = (ewTriBool_(jj.readable) === false ? '사진을 읽기 어려워요. ' : 'AI가 문항을 채점하지 못했어요. ') + HWU.AI_ERR_NOTE;
+    res.aiDetailJson = hwuDetailJson_({ v: 28, mode: 'key', err: 'no_marks', bookId: key.book.bookId,
+      pages: key.pages.join(','), total: qs.length, solOk: solBool, solNote: solNote });
+    return res;
+  }
+  var wNums = ewNums_(wrongList.join(','));
+  res.aiStatus = 'done';
+  res.aiWrongNumbers = wNums.join(',');
+  res.aiWrongCount = wNums.length;
+  res.aiTotalCount = judged;
+  res.aiWrongRate = hwuAiRate_(wNums.length, judged);
+  res.aiDetailJson = hwuDetailJson_({ v: 28, mode: 'key', model: r.model || EW.GEMINI_MODEL,
+    bookId: key.book.bookId, bookName: key.book.name || '', pages: key.pages.join(','),
+    total: qs.length, judged: judged, wrong: wNums, unclear: ewNums_(unclearList.join(',')),
+    res: detailRes, solOk: solBool, solNote: solNote, handOk: handBool, handNote: handNote });
+  return res;
+}
+
+/** AI 결과를 W~AD열에만 저장 — 잠금 안에서 행을 다시 읽어 다른 열은 건드리지 않는다. */
+function hwuSaveAi_(submitId, f) {
+  ewLock_(function () {
+    hwuEnsureAiCols_();
+    var rd = ewRead_(HWU.SHEET, HWU_HDR);
+    var hitRow = -1, cur = null;
+    for (var i = 0; i < rd.rows.length; i++) {
+      var o = ewRow_(rd, rd.rows[i]);
+      if (String(ewNorm_(o.submitId)).toUpperCase() === submitId) { hitRow = i + 2; cur = o; break; }
+    }
+    if (hitRow < 0) return;
+    var one = {};
+    for (var k in rd.idx) if (Object.prototype.hasOwnProperty.call(rd.idx, k)) one[k] = cur[k];
+    for (var k2 in f) if (Object.prototype.hasOwnProperty.call(f, k2)) one[k2] = f[k2];
+    ewUpdate_(rd, hitRow, one);
+  });
+}
+
+/* ── 공개 엔드포인트: hwuAutoGrade ────────────────────────────────── */
+
+function hwuAutoGrade(a) {
+  a = a || {};
+  var submitId = String(ewNorm_(a.submitId)).toUpperCase();
+  if (!/^HWU-\d{8}-[A-Z0-9]{4}$/.test(submitId)) throw ewErr_('제출 번호가 올바르지 않습니다.', 'BAD_SUBMIT');
+  hwuEnsureAiCols_();
+  var rd = ewRead_(HWU.SHEET, HWU_HDR);
+  var hitRow = -1, cur = null;
+  for (var i = 0; i < rd.rows.length; i++) {
+    var o = ewRow_(rd, rd.rows[i]);
+    if (String(ewNorm_(o.submitId)).toUpperCase() === submitId) { hitRow = i + 2; cur = o; break; }
+  }
+  if (hitRow < 0) throw ewErr_('제출 기록을 찾지 못했습니다.', 'NOT_FOUND');
+
+  /* 인증 — 교사(0524/5437) 또는 본인 학생 PIN */
+  var t = null;
+  try { t = hwuTeacher_(a.pin); } catch (eT) { t = null; }
+  if (t) {
+    if (t.restrict && ewNorm_(cur.reportTarget) !== t.restrict) throw ewErr_('이 제출을 볼 권한이 없습니다.', 'AUTH_SCOPE');
+  } else {
+    var sid = ewNorm_(a.studentId) || ewNorm_(cur.studentId);
+    if (String(sid).toUpperCase() !== String(ewNorm_(cur.studentId)).toUpperCase()) {
+      throw ewErr_('본인 숙제만 AI 채점을 요청할 수 있습니다.', 'AUTH');
+    }
+    ewHwStudent_({ studentId: sid, code: a.pin });
+  }
+
+  var curOut = hwuRowOut_(cur);
+  var force = (String(a.force || '') === '1' || a.force === true);
+  if (!force && (curOut.aiStatus === 'done' || curOut.aiStatus === 'no_key')) {
+    return hwuOk_({ submitId: submitId, cached: true, row: curOut });
+  }
+
+  /* 사진(최대 5장) */
+  var photos = [], ids = curOut.photoIds || [];
+  for (var p = 0; p < ids.length && photos.length < HWU.AI_MAX_PHOTOS; p++) {
+    try {
+      var f = DriveApp.getFileById(ids[p]);
+      var blob = f.getBlob();
+      var bytes = blob.getBytes();
+      var mime = blob.getContentType() || 'image/jpeg';
+      if (!/^image\//.test(mime)) mime = 'image/jpeg';
+      photos.push({ mime: mime, b64: Utilities.base64Encode(bytes) });
+    } catch (eP) { }
+  }
+
+  var out = hwuGradeCore_(curOut, photos);
+  hwuSaveAi_(submitId, out);
+
+  var rd2 = ewRead_(HWU.SHEET, HWU_HDR);
+  var fresh = null;
+  for (var q = 0; q < rd2.rows.length; q++) {
+    var o2 = ewRow_(rd2, rd2.rows[q]);
+    if (String(ewNorm_(o2.submitId)).toUpperCase() === submitId) { fresh = hwuRowOut_(o2); break; }
+  }
+  return hwuOk_({ submitId: submitId, cached: false, row: fresh || curOut });
 }

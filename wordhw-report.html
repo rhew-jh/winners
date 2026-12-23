@@ -142,6 +142,15 @@
     border-radius:50%;background:var(--green);color:#fff;font-size:10px;font-weight:900}
   .hwid{margin-top:10px;text-align:right;font-size:10.5px;font-weight:700;color:#9aa7b8;letter-spacing:.02em}
 
+  /* 오답률 배지 (v28) */
+  .ratebar{display:flex;flex-wrap:wrap;align-items:center;gap:5px 7px;margin-top:8px}
+  .ratebadge{display:inline-flex;align-items:center;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:900;
+    background:#fdecec;color:var(--red);border:1px solid var(--redl);white-space:nowrap}
+  .ratebar.pron .ratebadge{background:var(--amberbg);color:var(--amber);border-color:var(--amberl)}
+  .ratebar.zero .ratebadge{background:var(--mint);color:var(--green);border-color:var(--mintl)}
+  .ratecnt{font-size:11.5px;font-weight:800;color:var(--muted)}
+  .ratenote{font-size:11px;font-weight:700;color:var(--muted);background:#eff3f9;border-radius:999px;padding:2px 7px}
+
   /* 상태 */
   .state{background:#fff;border:1px dashed #cfd9e6;border-radius:16px;padding:28px 16px;text-align:center;
     color:var(--muted);font-size:13.5px;font-weight:700}
@@ -262,6 +271,44 @@
     var m = map[st] || map.unknown;
     return { cls: m[0], label: m[1], passedCount: pc, total: total };
   }
+  /* 오답률 — wrongRate(명확한 필드) → wrongCount/totalCount → 발음 통과 기준 순. 없으면 null */
+  function rateInfo(r){
+    if(!r) return null;
+    var wr = r.wrongRate;
+    if(wr != null && wr !== '' && isFinite(Number(wr))){
+      var rate = Math.max(0, Math.min(100, Math.round(Number(wr))));
+      var wc = (r.wrongCount != null && r.wrongCount !== '' && isFinite(Number(r.wrongCount))) ? Number(r.wrongCount) : null;
+      var tc = (r.totalCount != null && r.totalCount !== '' && isFinite(Number(r.totalCount))) ? Number(r.totalCount) : null;
+      return { rate: rate, kind: 'wrong', label: '오답률', count: wc, total: tc, unit: '문항',
+               note: r.wrongRateNote ? String(r.wrongRateNote) : '' };
+    }
+    var wc2 = r.wrongCount, tc2 = r.totalCount;
+    if(wc2 != null && wc2 !== '' && tc2 != null && tc2 !== '' && isFinite(Number(wc2)) && isFinite(Number(tc2)) && Number(tc2) > 0){
+      var w = Number(wc2), t = Number(tc2);
+      return { rate: Math.max(0, Math.min(100, Math.round(w * 100 / t))), kind: 'wrong', label: '오답률', count: w, total: t, unit: '문항',
+               note: r.wrongRateNote ? String(r.wrongRateNote) : '' };
+    }
+    if(r.pronunciation){
+      var pi = pronInfo(r.pronunciation);
+      if(pi.total != null && pi.total > 0 && pi.passedCount != null){
+        var w2 = Math.max(0, pi.total - pi.passedCount);
+        return { rate: Math.max(0, Math.min(100, Math.round(w2 * 100 / pi.total))), kind: 'pron', label: '발음 오답률',
+                 count: w2, total: pi.total, unit: '단어', note: r.wrongRateNote ? String(r.wrongRateNote) : '' };
+      }
+    }
+    return null;
+  }
+  function rateHtml(r){
+    var ri = rateInfo(r);
+    if(!ri) return '';
+    var cnt = (ri.count != null && ri.total != null)
+      ? ' <span class="ratecnt">(' + esc(numTxt(ri.count)) + '/' + esc(numTxt(ri.total)) + esc(ri.unit) + ')</span>' : '';
+    var note = (ri.kind === 'pron' ? '<span class="ratenote">발음 통과 기준</span>' : '')
+      + (ri.note ? '<span class="ratenote">' + esc(ri.note) + '</span>' : '');
+    return '<div class="ratebar ' + ri.kind + (ri.rate === 0 ? ' zero' : '') + '">' +
+      '<span class="ratebadge">' + esc(ri.label) + ' ' + esc(numTxt(ri.rate)) + '%</span>' + cnt + note +
+    '</div>';
+  }
   function smsInfo(s){
     if(s == null) return { sent: false, text: '문자 정보 없음' };
     if(typeof s === 'boolean') return { sent: s, text: s ? '문자 발송 완료' : '문자 미발송' };
@@ -365,7 +412,7 @@
       '<div class="meta">' + book +
         '<span class="badge ' + (sms.sent ? 'ok' : 'wait') + '">' + (sms.sent ? '✓ ' : '') + esc(sms.text) + '</span>' +
       '</div>' +
-      pronHtml(r) + body +
+      pronHtml(r) + rateHtml(r) + body +
       (r.homeworkId ? '<div class="hwid">' + esc(r.homeworkId) + '</div>' : '') +
     '</article>';
   }
@@ -402,6 +449,18 @@
     }).join('');
     $('studentChips').innerHTML = chips;
 
+    var rates = list.map(function(r){ return rateInfo(r); });
+    var explicit = rates.filter(function(x){ return x && x.kind === 'wrong'; });
+    var pronOnly = rates.filter(function(x){ return x && x.kind === 'pron'; });
+    var rateStats = '';
+    if(explicit.length){
+      var avgR = Math.round(explicit.reduce(function(s, x){ return s + x.rate; }, 0) / explicit.length);
+      rateStats += '<span class="stat ' + (avgR === 0 ? 'ok' : 'warn') + '">오답률 평균 ' + avgR + '% (' + explicit.length + '명)</span>';
+    }
+    if(pronOnly.length){
+      var avgP = Math.round(pronOnly.reduce(function(s, x){ return s + x.rate; }, 0) / pronOnly.length);
+      rateStats += '<span class="stat ' + (avgP === 0 ? 'ok' : 'warn') + '">발음 오답률 평균 ' + avgP + '% (' + pronOnly.length + '명)</span>';
+    }
     $('daybar').innerHTML =
       '<div class="dayhead"><div class="daytitle"><span class="dot"></span>' + esc(p.long) + ' 제출분</div>' +
       '<span class="cnt">' + n + '건</span></div>' +
@@ -409,6 +468,7 @@
         '<span class="stat ' + (pass === n ? 'ok' : 'warn') + '">발음 통과 ' + pass + '/' + n + '</span>' +
         '<span class="stat ' + (flag ? 'warn' : 'ok') + '">' + (flag ? '보완 필요 ' + flag + '명' : '누락·부족·오타 없음') + '</span>' +
         '<span class="stat ' + (sms === n ? 'ok' : 'warn') + '">문자 발송 ' + sms + '/' + n + '</span>' +
+        rateStats +
       '</div>';
   }
 

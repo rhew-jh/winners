@@ -103,6 +103,26 @@
   .hw-target{font-size:12.5px;font-weight:800;color:#5b2ea6;background:#f3ecff;border:1px solid #cdb8f0;border-radius:10px;padding:7px 10px;margin-top:8px;line-height:1.5}
   .hw-done-ico{font-size:44px;text-align:center;line-height:1}
   .hw-foot{font-size:12px;color:var(--mut);line-height:1.6;margin-top:14px;text-align:center}
+  /* v28 — AI 1차 채점 결과 카드 */
+  .hw-ai{margin-top:12px;border:1px solid #dce5ef;border-radius:14px;padding:12px 12px 10px;background:#f8fbff;text-align:left}
+  .hw-ai .ai-load{font-size:14.5px;font-weight:900;color:#12447e;display:flex;align-items:center;gap:8px;line-height:1.4}
+  .hw-ai .ai-spin{width:16px;height:16px;border:3px solid #cfe0f0;border-top-color:#1f6fd0;border-radius:50%;display:inline-block;animation:hwspin .8s linear infinite;flex:0 0 auto}
+  @keyframes hwspin{to{transform:rotate(360deg)}}
+  .hw-ai .ai-big{font-size:18px;font-weight:900;color:#b42318;line-height:1.35;letter-spacing:-.02em}
+  .hw-ai .ai-big.good{color:#1f6f4a}
+  .hw-ai .ai-rate{display:inline-block;border-radius:999px;padding:4px 11px;font-size:13.5px;font-weight:900;margin-top:6px;
+    background:#fdecec;border:1px solid #f2b8b8;color:#b42318}
+  .hw-ai .ai-rate.good{background:#e8f5ee;border-color:#a9d6bb;color:#1f6f4a}
+  .hw-ai .ai-line{font-size:13.5px;font-weight:800;color:#2d4a66;line-height:1.5;margin-top:4px}
+  .hw-ai .ai-sol{margin-top:8px;border-radius:11px;padding:9px 10px;font-size:13.5px;font-weight:800;line-height:1.5;
+    background:#fff1e6;border:1px solid #f0a488;border-left:5px solid #d9480f;color:#8a1c12;word-break:break-word}
+  .hw-ai .ai-sol.soft{background:#fffaf0;border-color:#f0c987;border-left-color:#d98a00;color:#7a3f00}
+  .hw-ai .ai-sol .t{display:block;font-size:14.5px;font-weight:900;margin-bottom:2px}
+  .hw-ai .ai-foot{font-size:12px;color:#6f8093;font-weight:700;margin-top:8px;line-height:1.5}
+  .hw-today .it .ai-rate-badge{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:900;border:1px solid #f2b8b8;background:#fdecec;color:#b42318;white-space:nowrap}
+  .hw-today .it .ai-rate-badge.good{background:var(--mint);border-color:#a9d6bb;color:var(--green)}
+  .hw-today .it .ai-line{font-size:12.5px;font-weight:800;color:#2d4a66;margin-top:5px;line-height:1.5}
+  .hw-today .it .ai-sol{font-size:12.5px;font-weight:800;color:#8a1c12;background:#fff1e6;border:1px dashed #f0a488;border-radius:8px;padding:5px 8px;margin-top:5px;line-height:1.5;word-break:break-word}
 </style>
 </head>
 <body>
@@ -238,6 +258,7 @@
       <div class="hw-h" style="text-align:center;margin-top:8px">제출 완료!</div>
       <div class="hw-sub" id="hwDoneSub" style="text-align:center"></div>
       <div class="hw-target" id="hwDoneTarget" data-k="hw-done-target" style="text-align:center"></div>
+      <div id="hwAiBox" data-k="hw-ai-box"></div>
       <button type="button" class="hw-btn" id="hwDoneHome" data-k="hw-done-home">다른 숙제 내기</button>
     </div>
   </section>
@@ -289,6 +310,7 @@
     pin: '', students: [], student: null, home: null,
     subject: '', photos: [], busy: false,
     pending: null,   /* {submitId, uploaded:{}} */
+    ai: null,        /* hwuAutoGrade 결과 row (AI 1차 채점) */
     step: 'login'
   };
 
@@ -434,10 +456,44 @@
           sn.setAttribute('data-k', 'hw-today-sol-none');
           top.appendChild(sn);
         }
+        /* v28 — AI 1차 채점 오답률 배지 */
+        if (x.aiStatus === 'done' && x.aiWrongRate !== '' && x.aiWrongRate != null) {
+          var awc = (x.aiWrongCount === '' || x.aiWrongCount == null) ? 0 : Number(x.aiWrongCount);
+          var arb = el('span', 'ai-rate-badge' + (awc === 0 ? ' good' : ''), '오답률 ' + x.aiWrongRate + '%');
+          arb.setAttribute('data-k', 'hw-today-ai-rate');
+          top.appendChild(arb);
+        }
         var stx = el('span', 'st' + (x.reviewStatus === '통과' ? ' ok' : (x.reviewStatus === '보완필요' ? ' need' : '')),
           x.reviewStatus === '통과' ? '검수완료' : (x.reviewStatus === '보완필요' ? (x.reviewResult || '보완필요') : '검수대기'));
         top.appendChild(stx);
         it.appendChild(top);
+        /* v28 — AI 1차 채점: 틀린 번호 · 답지 미등록 안내 · 풀이(식) 안내 */
+        if (x.aiStatus === 'done' && x.aiWrongRate !== '' && x.aiWrongRate != null) {
+          var awc2 = (x.aiWrongCount === '' || x.aiWrongCount == null) ? 0 : Number(x.aiWrongCount);
+          if (awc2 > 0) {
+            var anums = String(x.aiWrongNumbers || '').split(',').filter(function (s) { return s !== ''; }).join(', ');
+            var al = el('div', 'ai-line', (anums ? anums + '번 ' : awc2 + '문항 ') + '틀렸어요');
+            al.setAttribute('data-k', 'hw-today-ai-wrong');
+            it.appendChild(al);
+          } else {
+            var al0 = el('div', 'ai-line', 'AI 1차 채점: 다 맞았어요');
+            al0.setAttribute('data-k', 'hw-today-ai-wrong');
+            it.appendChild(al0);
+          }
+        } else if (x.aiStatus === 'no_key') {
+          var al2 = el('div', 'ai-line', '풀이과정 1차 확인 완료 · 문항 채점은 선생님이 확인해요');
+          al2.setAttribute('data-k', 'hw-today-ai-nokey');
+          it.appendChild(al2);
+        }
+        if (x.aiSolOk === 'N') {
+          var asb = el('div', 'ai-sol', '✍️ ' + (x.aiSolNote || '식(풀이과정)을 써서 다시 올려 주세요!'));
+          asb.setAttribute('data-k', 'hw-today-ai-sol');
+          it.appendChild(asb);
+        } else if (x.aiSolNote) {
+          var asl = el('div', 'ai-line', '✍️ ' + x.aiSolNote);
+          asl.setAttribute('data-k', 'hw-today-ai-sol');
+          it.appendChild(asl);
+        }
         /* 선생님이 남긴 풀이과정·글씨체 사유와 검수 메모 — 학생 화면에도 그대로 보여 준다 */
         if (x.solutionReason) {
           var w1 = el('div', 'why');
@@ -464,9 +520,10 @@
   }
 
   function resetToLogin() {
-    S.student = null; S.home = null; S.photos = []; S.pending = null; S.subject = '';
+    S.student = null; S.home = null; S.photos = []; S.pending = null; S.subject = ''; S.ai = null;
     S.pin = ''; code = ''; paintDots(); sayLogin('');
     $('hwWho').textContent = '';
+    $('hwAiBox').innerHTML = '';
     show('login');
   }
 
@@ -476,6 +533,8 @@
     S.subject = subject;
     S.photos = [];
     S.pending = null;
+    S.ai = null;
+    $('hwAiBox').innerHTML = '';
     var st = S.student || {};
     $('hwFormTitle').textContent = subject === '수학' ? '📐 수학 숙제 제출' : '🌱 클리닉 숙제 제출';
     $('hwFormSub').textContent = subject === '수학'
@@ -631,6 +690,82 @@
     show('home');
   };
 
+  /* ── v28 — AI 1차 채점 결과 카드 ───────────────────────────── */
+  function refreshHomeSilent(studentId, pin) {
+    if (!studentId || !pin) return;
+    api('hwuStudentHome', { studentId: studentId, pin: pin }).then(function (h) {
+      if (S.student && S.student.id !== studentId) return;
+      S.home = h; if (h.student) S.student = h.student;
+      if (S.step === 'home') renderHome();
+    }).catch(function () { });
+  }
+  function paintAiLoading() {
+    var box = $('hwAiBox');
+    box.innerHTML = '';
+    var d = el('div', 'hw-ai');
+    d.setAttribute('data-k', 'hw-ai-loading');
+    var l = el('div', 'ai-load');
+    l.appendChild(el('span', 'ai-spin'));
+    l.appendChild(document.createTextNode('AI가 사진을 채점하고 있어요…'));
+    d.appendChild(l);
+    d.appendChild(el('div', 'ai-foot', '채점이 끝나면 결과가 바로 보여요. 잠시만 기다려 주세요.'));
+    box.appendChild(d);
+  }
+  function paintAiResult() {
+    var box = $('hwAiBox');
+    box.innerHTML = '';
+    var x = S.ai || {};
+    var stt = x.aiStatus || '';
+    if (!stt) return;
+    var d = el('div', 'hw-ai');
+    d.setAttribute('data-k', 'hw-ai-result');
+    var solNote = x.aiSolNote || '';
+    if (stt === 'done' && x.aiWrongRate !== '' && x.aiWrongRate != null) {
+      var wc = (x.aiWrongCount === '' || x.aiWrongCount == null) ? 0 : Number(x.aiWrongCount);
+      var tc = Number(x.aiTotalCount) || 0;
+      var rate = Number(x.aiWrongRate);
+      if (wc > 0) {
+        var nums = String(x.aiWrongNumbers || '').split(',').map(function (s) { return parseInt(s, 10); })
+          .filter(function (n) { return !isNaN(n); });
+        var big = el('div', 'ai-big', nums.map(function (n) { return n + '번'; }).join(', ') + ' 틀렸어요!');
+        big.setAttribute('data-k', 'hw-ai-wrong');
+        d.appendChild(big);
+        var rb = el('span', 'ai-rate', '오답률 ' + rate + '% (' + wc + '/' + tc + '문항)');
+        rb.setAttribute('data-k', 'hw-ai-rate');
+        d.appendChild(rb);
+      } else {
+        var big0 = el('div', 'ai-big good', '다 맞았어요! (오답률 0%)');
+        big0.setAttribute('data-k', 'hw-ai-allcorrect');
+        d.appendChild(big0);
+        var rb0 = el('span', 'ai-rate good', '오답률 0% (' + wc + '/' + tc + '문항)');
+        rb0.setAttribute('data-k', 'hw-ai-rate');
+        d.appendChild(rb0);
+      }
+    } else if (stt === 'no_key') {
+      var l1 = el('div', 'ai-line', '풀이과정 1차 확인 완료 · 문항 채점은 선생님이 확인해요');
+      l1.setAttribute('data-k', 'hw-ai-nokey');
+      d.appendChild(l1);
+    } else if (stt === 'error') {
+      var l2 = el('div', 'ai-line', solNote || '선생님이 직접 확인해 드릴게요.');
+      l2.setAttribute('data-k', 'hw-ai-error');
+      d.appendChild(l2);
+    }
+    if (x.aiSolOk === 'N') {
+      var sb = el('div', 'ai-sol');
+      sb.setAttribute('data-k', 'hw-ai-sol');
+      sb.appendChild(el('span', 't', '✍️ 식(풀이과정)을 써서 다시 올려 주세요!'));
+      sb.appendChild(document.createTextNode(solNote || '풀이 식이 없는 문항이 있습니다.'));
+      d.appendChild(sb);
+    } else if (solNote) {
+      var sb2 = el('div', 'ai-sol soft');
+      sb2.setAttribute('data-k', 'hw-ai-sol');
+      sb2.appendChild(document.createTextNode('✍️ ' + solNote));
+      d.appendChild(sb2);
+    }
+    if (stt === 'done' || stt === 'no_key' || stt === 'error') d.appendChild(el('div', 'ai-foot', '최종 확인은 선생님이 다시 검사해요.'));
+    box.appendChild(d);
+  }
+
   /* 제출 */
   $('hwSubmit').onclick = function () { doSubmit(); };
   function doSubmit() {
@@ -668,6 +803,8 @@
         isHighSchool: isHigh, bookOrNote: book, pageInfo: page, hasSolution: hasSolution });
     }).then(function (r) {
       S.busy = false; setSubmitLabel();
+      var submitIdNow = P.submitId;
+      var studentIdNow = st.id, pinNow = S.pin;
       S.pending = null;
       var subj = subject;
       var nphotos = (r.row && r.row.photoCount) || S.photos.length;
@@ -676,12 +813,22 @@
       $('hwDoneSub').textContent = (st.name || '') + ' 학생 · ' + subj + ' 숙제 사진 ' + nphotos + '장을 냈어요. (' + hhmm(r.row && r.row.submittedAt) + ')'
         + (hasSolution === 'N' ? ' · 풀이과정 없음으로 표시' : '');
       $('hwDoneTarget').textContent = targetText(rt);
+      S.ai = null;
+      paintAiLoading();
       show('done');
+      /* v28 — 사진 업로드 완료 직후 AI 1차 채점(hwuAutoGrade)을 바로 부른다.
+         제출 자체는 이미 완료 — AI 호출이 실패해도 제출 화면은 그대로 둔다. */
+      api('hwuAutoGrade', { submitId: submitIdNow, studentId: studentIdNow, pin: pinNow }).then(function (res) {
+        S.ai = (res && res.row) || null;
+        if (S.step === 'done') paintAiResult();
+        refreshHomeSilent(studentIdNow, pinNow);
+      }).catch(function () {
+        S.ai = { aiStatus: 'error', aiSolNote: '선생님이 직접 확인해 드려요.' };
+        if (S.step === 'done') paintAiResult();
+        refreshHomeSilent(studentIdNow, pinNow);
+      });
       /* 홈 데이터 새로고침(오늘 낸 숙제 반영) */
-      api('hwuStudentHome', { studentId: st.id, pin: S.pin }).then(function (h) {
-        S.home = h; if (h.student) S.student = h.student;
-        if (S.step === 'home') renderHome();
-      }).catch(function () { });
+      refreshHomeSilent(studentIdNow, pinNow);
     }).catch(function (e) {
       S.busy = false; setSubmitLabel();
       sayForm((e && e.message) || '제출하지 못했습니다. 잠시 뒤 다시 시도해 주세요.', true);

@@ -3,7 +3,8 @@
    · math-wrong.html 의 [숙제 검사] 탭(원장 등)과 math-hw-check.html(황인태 전용)이 같이 쓴다.
    · 서버: english_wrong_gas.gs 의 hwu* 엔드포인트(같은 영어 GAS 배포 URL).
        hwuList  { pin, date, filter }      → 날짜별 제출 목록 · 미제출 · 집계
-       hwuReview{ pin, submitId, result, reviewNote } → 검수 상태 저장(검수완료/부족분/재제출필요)
+       hwuReview{ pin, submitId, result, reviewNote, solutionReason, wrongNumbers?, wrongCount?, totalCount?, wrongRate? }
+                                            → 검수 상태 저장 + AI 1차 채점 오답률 확정/수정(보낸 필드만 바뀜)
        hwuPhoto { pin, submitId, idx }     → 사진 원본(확대 보기, base64)
    · 인증: 원장 PIN 0524(전체) · 황인태 PIN 5437(황인태+원장 대상만) — 서버에서도 막는다.
    사용법:
@@ -46,6 +47,24 @@
     var m = /(\d{1,2}):(\d{2})/.exec(String(at || ''));
     /* m[1] 은 문자열('08') — pad2('08') 이 '008' 이 되지 않도록 숫자로 바꿔 0을 채운다 */
     return m ? (pad2(parseInt(m[1], 10)) + ':' + m[2]) : String(at || '');
+  }
+  /* 틀린 번호 입력("3, 7, 12" · "3번, 7번" · "3-5") → 정렬된 숫자 배열 */
+  function parseWrongNums(v) {
+    var out = [], seen = {};
+    String(v == null ? '' : v).replace(/[\[\]{}"']/g, ' ').split(/[,;\s]+/).forEach(function (t) {
+      if (!t) return;
+      var m = /^(\d+)\s*[-~]\s*(\d+)$/.exec(t);
+      if (m) {
+        var a = parseInt(m[1], 10), b = parseInt(m[2], 10);
+        if (a > b) { var tmp = a; a = b; b = tmp; }
+        for (var n = a; n <= b && n - a < 200; n++) if (n > 0 && !seen[n]) { seen[n] = 1; out.push(n); }
+        return;
+      }
+      var q = parseInt(String(t).replace(/[^0-9]/g, ''), 10);
+      if (!isNaN(q) && q > 0 && !seen[q]) { seen[q] = 1; out.push(q); }
+    });
+    out.sort(function (x, y) { return x - y; });
+    return out;
   }
 
   /* 서버 호출 — text/plain POST (CORS preflight 없음) → GAS 302 Location GET 결과(JSON) */
@@ -94,6 +113,27 @@
       '.hwc-pill.high{background:#e9f0ff;border-color:#b5c9f2;color:#1a3f8f}',
       '.hwc-pill.tgt{background:#f3ecff;border-color:#cdb8f0;color:#5b2ea6}',
       '.hwc-pill.solnone{background:#fff1e6;border-color:#f0a488;color:#a5300a}',
+      '.hwc-pill.ai{background:#eef6ff;border-color:#b9d3f2;color:#1a4f8f}',
+      '.hwc-pill.aiwait{background:#fff7e6;border-color:#f3d08a;color:#a05a00}',
+      '.hwc-aibox{margin-top:8px;border:1px solid #cfe0f0;background:#f7fbff;border-radius:12px;padding:9px 10px}',
+      '.hwc-aibox.warn{border-color:#f0c987;background:#fffaf0}',
+      '.hwc-aihead{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:4px}',
+      '.hwc-ailab{font-size:12.5px;font-weight:900;color:#12447e}',
+      '.hwc-aipill{display:inline-flex;align-items:center;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:900;border:1px solid #d5dfeb;background:#fff;color:#47607a;white-space:nowrap}',
+      '.hwc-aipill.rate{background:#fdecec;border-color:#f2b8b8;color:#b42318}',
+      '.hwc-aipill.rate.zero{background:#e8f5ee;border-color:#a9d6bb;color:#1f6f4a}',
+      '.hwc-aipill.nokey{background:#fff7e6;border-color:#f3d08a;color:#a05a00}',
+      '.hwc-aipill.err{background:#fdecec;border-color:#f2b8b8;color:#b42318}',
+      '.hwc-ailine{font-size:12.5px;font-weight:800;color:#2d4a66;line-height:1.55;margin:2px 0}',
+      '.hwc-aisol{font-size:12.5px;font-weight:800;color:#8a3f00;background:#fff;border:1px dashed #f0c987;border-radius:8px;padding:5px 8px;margin:4px 0;line-height:1.5}',
+      '.hwc-aiedit{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}',
+      '.hwc-aifield{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:800;color:#47607a}',
+      '.hwc-aiin{height:36px;border:1px solid #cdd9e6;border-radius:8px;padding:0 8px;font-size:13.5px;font-weight:800;color:#12447e;background:#fff;font-family:inherit}',
+      '.hwc-aiin.num{width:64px}',
+      '.hwc-aiin.wn{width:132px}',
+      '.hwc-aipreview{font-size:12.5px;font-weight:900;color:#b42318}',
+      '.hwc-aipreview.zero{color:#1f6f4a}',
+      '.hwc-aipreview.empty{color:#6f8093;font-weight:800}',
       '.hwc-solbox{margin-top:8px;border:1px solid #f0c987;background:#fffaf0;border-radius:10px;padding:8px 9px}',
       '.hwc-sollab{font-size:12.5px;font-weight:900;color:#8a3f00;margin-bottom:2px}',
       '.hwc-solchips{display:flex;flex-wrap:wrap;gap:5px;margin:2px 0 4px}',
@@ -147,7 +187,7 @@
       date: todayStr(),
       filter: opt.defaultFilter === '고등' ? '고등' : (opt.defaultFilter === '수학' || opt.defaultFilter === '클리닉' ? opt.defaultFilter : '전체'),
       data: null, loading: false, err: '', viewer: null, allowFilter: !!opt.allowFilter,
-      notes: {}, solReasons: {}, modal: null, seq: 0, missOpen: false
+      notes: {}, solReasons: {}, aiEdits: {}, modal: null, seq: 0, missOpen: false
     };
 
     var root = el('div', 'hwc');
@@ -229,9 +269,15 @@
       pill('wait', '검수대기 ' + (d.counts ? d.counts.pending || 0 : 0));
       pill('ok', '검수완료 ' + (d.counts ? d.counts.ok || 0 : 0));
       pill('need', '보완필요 ' + (d.counts ? d.counts.need || 0 : 0));
-      var nSolNone = 0;
-      (d.rows || []).forEach(function (x) { if (x.hasSolution === 'N') nSolNone++; });
+      var nSolNone = 0, nRated = 0, sumRate = 0, nAiNeed = 0;
+      (d.rows || []).forEach(function (x) {
+        if (x.hasSolution === 'N') nSolNone++;
+        var hasRate = (x.aiStatus === 'done' && x.aiWrongRate !== '' && x.aiWrongRate != null && isFinite(Number(x.aiWrongRate)));
+        if (hasRate) { nRated++; sumRate += Number(x.aiWrongRate); } else nAiNeed++;
+      });
       if (nSolNone > 0) pill('solnone', '풀이과정 없음 ' + nSolNone);
+      if (nRated > 0) pill('ai', 'AI 평균 오답률 ' + Math.round(sumRate / nRated) + '%');
+      if (nAiNeed > 0) pill('aiwait', 'AI 확인 필요 ' + nAiNeed);
       pill('miss', '제출 ' + (d.count || 0) + '건');
       pill('miss', '미제출 ' + (d.unsubmittedCount || 0) + '명');
     }
@@ -315,6 +361,70 @@
       });
       c.appendChild(ph);
 
+      /* ── AI 1차 채점 박스 (v28) ── */
+      var aiDone = (r.aiStatus === 'done' && r.aiWrongRate !== '' && r.aiWrongRate != null);
+      var aiBox = el('div', 'hwc-aibox' + (aiDone ? '' : ' warn'));
+      aiBox.setAttribute('data-k', 'hwc-aibox');
+      var aiHead = el('div', 'hwc-aihead');
+      aiHead.appendChild(el('span', 'hwc-ailab', '🤖 AI 1차 채점'));
+      if (aiDone) {
+        var wc0 = (r.aiWrongCount === '' || r.aiWrongCount == null) ? 0 : Number(r.aiWrongCount);
+        var tc0 = (r.aiTotalCount === '' || r.aiTotalCount == null) ? 0 : Number(r.aiTotalCount);
+        aiHead.appendChild(el('span', 'hwc-aipill rate' + (wc0 === 0 ? ' zero' : ''), '오답률 ' + r.aiWrongRate + '%'));
+        var wnTxt = String(r.aiWrongNumbers || '').split(',').filter(function (s) { return s !== ''; }).join(', ');
+        aiHead.appendChild(el('span', 'hwc-pill', wc0 + '/' + tc0 + '문항 · ' + (wc0 > 0 ? ('틀린 번호 ' + wnTxt) : '틀린 번호 없음')));
+      } else if (r.aiStatus === 'no_key') {
+        aiHead.appendChild(el('span', 'hwc-aipill nokey', '답지 미등록 · 문항 채점은 선생님이 확인'));
+      } else if (r.aiStatus === 'error') {
+        aiHead.appendChild(el('span', 'hwc-aipill err', 'AI 확인 실패 · 선생님이 직접 확인'));
+      } else {
+        aiHead.appendChild(el('span', 'hwc-aipill', 'AI 1차 채점 전'));
+      }
+      aiBox.appendChild(aiHead);
+      if (r.aiSolOk === 'Y' || r.aiSolOk === 'N' || r.aiSolNote) {
+        var solTxt = '풀이과정(식): ' + (r.aiSolOk === 'Y' ? '식 보임' : (r.aiSolOk === 'N' ? '식 부족' : '미판정'));
+        if (r.aiSolNote) solTxt += ' — ' + r.aiSolNote;
+        var solLine = el('div', (r.aiSolOk === 'N' ? 'hwc-aisol' : 'hwc-ailine'), solTxt);
+        solLine.setAttribute('data-k', 'hwc-ai-sol');
+        aiBox.appendChild(solLine);
+      }
+      /* 선생님 수정 — 틀린 번호 · 전체 문항 수 → 오답률 자동 계산 */
+      var aed = st.aiEdits[r.submitId] || {};
+      var editRow = el('div', 'hwc-aiedit');
+      var lb1 = el('label', 'hwc-aifield', '틀린 번호 ');
+      var wnIn = document.createElement('input');
+      wnIn.type = 'text'; wnIn.className = 'hwc-aiin wn'; wnIn.placeholder = '예: 3, 7, 12';
+      wnIn.setAttribute('data-k', 'hwc-ai-wrongnums');
+      wnIn.value = (aed.wn != null) ? aed.wn : (r.aiWrongNumbers || '');
+      var lb2 = el('label', 'hwc-aifield', '전체 문항 ');
+      var tcIn = document.createElement('input');
+      tcIn.type = 'text'; tcIn.inputMode = 'numeric'; tcIn.className = 'hwc-aiin num'; tcIn.placeholder = '예: 15';
+      tcIn.setAttribute('data-k', 'hwc-ai-total');
+      tcIn.value = (aed.tc != null) ? aed.tc : ((r.aiTotalCount === '' || r.aiTotalCount == null) ? '' : String(r.aiTotalCount));
+      var prev = el('span', 'hwc-aipreview');
+      prev.setAttribute('data-k', 'hwc-ai-preview');
+      function calcAi(silent) {
+        st.aiEdits[r.submitId] = { wn: wnIn.value, tc: tcIn.value };
+        var nums = parseWrongNums(wnIn.value);
+        var tcStr = String(tcIn.value || '').replace(/[^0-9]/g, '');
+        var tc = tcStr ? parseInt(tcStr, 10) : '';
+        var wc = nums.length;
+        var wr = (tc !== '' && tc > 0) ? Math.max(0, Math.min(100, Math.round(wc * 100 / tc))) : '';
+        if (!silent) {
+          if (wr === '') { prev.textContent = '전체 문항 수를 넣으면 오답률이 계산돼요'; prev.className = 'hwc-aipreview empty'; }
+          else { prev.textContent = '오답률 ' + wr + '% (' + wc + '/' + tc + '문항)'; prev.className = 'hwc-aipreview' + (wc === 0 ? ' zero' : ''); }
+        }
+        return { wn: nums.join(','), wc: wc, tc: tc, wr: wr };
+      }
+      wnIn.oninput = function () { calcAi(false); };
+      tcIn.oninput = function () { calcAi(false); };
+      calcAi(false);
+      editRow.appendChild(lb1); editRow.appendChild(wnIn);
+      editRow.appendChild(lb2); editRow.appendChild(tcIn);
+      editRow.appendChild(prev);
+      aiBox.appendChild(editRow);
+      c.appendChild(aiBox);
+
       /* 메모 */
       var noteIn = document.createElement('input');
       noteIn.type = 'text';
@@ -370,7 +480,7 @@
       [['검수완료', 'ok', '검수완료'], ['부족분', 'need', '부족분'], ['재제출필요', 'redo', '재제출필요']].forEach(function (x) {
         var b = btn('hwc-act ' + x[1] + (r.reviewResult === x[0] ? ' on' : ''), x[2]);
         b.setAttribute('data-k', 'hwc-review-' + x[0]);
-        b.onclick = function () { saveReview(r, x[0], noteIn.value, solIn.value, b); };
+        b.onclick = function () { saveReview(r, x[0], noteIn.value, solIn.value, b, calcAi(true)); };
         acts.appendChild(b);
       });
       c.appendChild(acts);
@@ -384,11 +494,18 @@
       return c;
     }
 
-    function saveReview(r, result, note, solReason, b) {
+    function saveReview(r, result, note, solReason, b, aiCalc) {
       if (b) b.disabled = true;
       var pin = '';
       try { pin = String(opt.getPin ? (opt.getPin() || '') : ''); } catch (e) { pin = ''; }
-      api('hwuReview', { pin: pin, submitId: r.submitId, result: result, reviewNote: note || '', solutionReason: solReason || '' }).then(function (res) {
+      var payload = { pin: pin, submitId: r.submitId, result: result, reviewNote: note || '', solutionReason: solReason || '' };
+      if (aiCalc) {
+        payload.wrongNumbers = aiCalc.wn || '';
+        payload.wrongCount = aiCalc.wc;
+        payload.totalCount = aiCalc.tc;
+        payload.wrongRate = aiCalc.wr;
+      }
+      api('hwuReview', payload).then(function (res) {
         if (b) b.disabled = false;
         if (res && res.row) {
           var row = res.row;
@@ -405,6 +522,7 @@
           st.data.counts = cnt;
           delete st.notes[row.submitId];
           delete st.solReasons[row.submitId];
+          delete st.aiEdits[row.submitId];
           paintSum();
           paintList();
         }
