@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23T19:30:00+09:00",
+  "updatedAt": "2026-12-24T04:04:22+09:00",
   "reports": [
     {
       "date": "2026-12-22",
@@ -19,27 +19,194 @@
         "total": 30,
         "average": 91.7,
         "lowest": [
-          { "word": "knowledge", "score": 80 },
-          { "word": "pupil", "score": 81 }
+          {
+            "word": "knowledge",
+            "score": 80
+          },
+          {
+            "word": "pupil",
+            "score": 81
+          }
         ]
       },
-      "missing": ["absent"],
+      "missing": [
+        "absent"
+      ],
       "lowCount": [
-        { "word": "exam", "count": 3 },
-        { "word": "college", "count": 4 },
-        { "word": "scholarship", "count": 3 },
-        { "word": "pay attention", "count": 4 }
+        {
+          "word": "exam",
+          "count": 3
+        },
+        {
+          "word": "college",
+          "count": 4
+        },
+        {
+          "word": "scholarship",
+          "count": 3
+        },
+        {
+          "word": "pay attention",
+          "count": 4
+        }
       ],
       "typos": [
-        { "word": "kindergarten", "written": "kingdergarten", "count": 5, "note": "5회 모두" },
-        { "word": "memorize", "written": "meomorize", "count": 3, "note": "뒤 3회" },
-        { "word": "elementary", "written": "elemetary", "note": "마지막" },
-        { "word": "graduate", "written": "garaduate", "note": "첫 회" }
+        {
+          "word": "kindergarten",
+          "written": "kingdergarten",
+          "count": 5,
+          "note": "5회 모두"
+        },
+        {
+          "word": "memorize",
+          "written": "meomorize",
+          "count": 3,
+          "note": "뒤 3회"
+        },
+        {
+          "word": "elementary",
+          "written": "elemetary",
+          "note": "마지막"
+        },
+        {
+          "word": "graduate",
+          "written": "garaduate",
+          "note": "첫 회"
+        }
       ],
       "notes": [
         "pay attention(to 누락)",
         "play a role(in 누락·잘림)",
         "instruct 뜻: 교수하다"
+      ]
+    },
+    {
+      "date": "2026-12-22",
+      "student": "김연우",
+      "day": "Day 21~24",
+      "book": "Word Master 중등실력",
+      "submittedAt": "00:39",
+      "homeworkId": "HW-20261222-GHKD",
+      "parentSms": {
+        "sent": true,
+        "at": "12/23 21:42"
+      },
+      "pronunciation": {
+        "status": "partial",
+        "passedCount": 16,
+        "total": 90
+      },
+      "missing": [
+        "Day 21: recommend, appetite, be ready to, either A or B",
+        "Day 22: flipper, binoculars, snorkel, pebble, expose, all day long, look forward to ~ ing, throw away",
+        "Day 23: anniversary, congratulate, Thanksgiving, Halloween, reindeer, lantern, stuff, crowded, take place, be similar to",
+        "Day 24: merry-go-round, flea market, botanical garden, aquarium, thermos, peak, rapids, get together, because of, be filled with"
+      ],
+      "lowCount": [
+        {
+          "word": "wait for",
+          "count": 1
+        },
+        {
+          "word": "total",
+          "count": 2
+        }
+      ],
+      "typos": [
+        {
+          "word": "beverage",
+          "written": "berage·beverge"
+        },
+        {
+          "word": "amusement",
+          "written": "amus ement",
+          "note": "일부"
+        }
+      ],
+      "notes": [
+        "발음 미판정 44개(시스템 오류·오디오 미인식 등으로 AI 판정 안 됨), 불통과 30개",
+        "사진 직접 확인 정정: Day 21도 P04에 25/30 작성됨(ingredient까지, 시트 words 배열만 누락)",
+        "Day 22(P02) 22/30(float까지), Day 23(P03) 20/30(turkey까지, 뒤에 trick 3회 재작성), Day 24(P01) 20/30(amusement까지)",
+        "wait for는 wait만 1회 작성",
+        "단어당 3회씩 작성 기준"
+      ]
+    },
+    {
+      "date": "2026-12-23",
+      "student": "최현우",
+      "day": "Day 35",
+      "book": "Word Master 중등실력",
+      "submittedAt": "19:31",
+      "homeworkId": "HW-20261223-4M9U",
+      "parentSms": {
+        "sent": true,
+        "at": "12/23 21:42"
+      },
+      "pronunciation": {
+        "status": "passed",
+        "passedCount": 30,
+        "total": 30,
+        "average": 92.1,
+        "lowest": [
+          {
+            "word": "tutor",
+            "score": 84
+          },
+          {
+            "word": "college",
+            "score": 85
+          },
+          {
+            "word": "academic",
+            "score": 85
+          },
+          {
+            "word": "kindergarten",
+            "score": 85
+          }
+        ]
+      },
+      "missing": [],
+      "lowCount": [
+        {
+          "word": "scholarship",
+          "count": 3
+        },
+        {
+          "word": "pay attention",
+          "count": 4
+        }
+      ],
+      "typos": [
+        {
+          "word": "kindergarten",
+          "written": "kingdergarten",
+          "count": 5,
+          "note": "5회 모두"
+        },
+        {
+          "word": "memorize",
+          "written": "meomarize",
+          "count": 4,
+          "note": "4회"
+        },
+        {
+          "word": "memorize",
+          "written": "meomerize",
+          "count": 1,
+          "note": "1회"
+        },
+        {
+          "word": "pupil",
+          "written": "pupill",
+          "count": 4,
+          "note": "4회"
+        }
+      ],
+      "notes": [
+        "12/22 Day 35 재제출(사진 누락 없음, 30단어 모두 작성 — 일부 횟수 부족)",
+        "12/22 지적된 elementary·graduate·exam·college는 바르게 수정",
+        "pay attention(to 누락), play a role(in 누락)"
       ]
     }
   ]
