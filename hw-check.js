@@ -20,6 +20,8 @@
 
   var EXEC = 'https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec';
   var FILTERS = ['전체', '수학', '클리닉', '고등'];
+  /* 풀이과정/글씨체 상태 사유 — 검수 화면 빠른 입력 칩 (직접 입력도 가능) */
+  var SOL_CHIPS = ['글씨를 알아보기 어려움', '계산 과정 생략', '연습장 풀이 누락'];
   var CSS_ID = 'hwc-style-v1';
 
   function el(tag, cls, text) {
@@ -42,7 +44,8 @@
   }
   function hhmm(at) {
     var m = /(\d{1,2}):(\d{2})/.exec(String(at || ''));
-    return m ? (pad2(m[1]) + ':' + m[2]) : String(at || '');
+    /* m[1] 은 문자열('08') — pad2('08') 이 '008' 이 되지 않도록 숫자로 바꿔 0을 채운다 */
+    return m ? (pad2(parseInt(m[1], 10)) + ':' + m[2]) : String(at || '');
   }
 
   /* 서버 호출 — text/plain POST (CORS preflight 없음) → GAS 302 Location GET 결과(JSON) */
@@ -90,6 +93,13 @@
       '.hwc-pill.need{background:#fdecec;border-color:#f2b8b8;color:#b42318}',
       '.hwc-pill.high{background:#e9f0ff;border-color:#b5c9f2;color:#1a3f8f}',
       '.hwc-pill.tgt{background:#f3ecff;border-color:#cdb8f0;color:#5b2ea6}',
+      '.hwc-pill.solnone{background:#fff1e6;border-color:#f0a488;color:#a5300a}',
+      '.hwc-solbox{margin-top:8px;border:1px solid #f0c987;background:#fffaf0;border-radius:10px;padding:8px 9px}',
+      '.hwc-sollab{font-size:12.5px;font-weight:900;color:#8a3f00;margin-bottom:2px}',
+      '.hwc-solchips{display:flex;flex-wrap:wrap;gap:5px;margin:2px 0 4px}',
+      '.hwc-solchip{min-height:32px;padding:0 10px;border-radius:999px;border:1px solid #f0c987;background:#fff;color:#8a4b00;font-weight:800;font-size:12.5px;cursor:pointer}',
+      '.hwc-solchip.on{background:#ffe7c2;border-color:#e3a34d;color:#6b3200}',
+      '.hwc-note.sol{border-color:#f0c987;background:#fffdf7}',
       '.hwc-miss{background:#fff;border:1px dashed #cdd9e6;border-radius:12px;padding:8px 10px;margin:4px 0 10px;font-size:13px;line-height:1.7}',
       '.hwc-miss b{font-size:13px;color:#12447e}',
       '.hwc-missh{display:flex;align-items:center;gap:6px;flex-wrap:wrap}',
@@ -137,7 +147,7 @@
       date: todayStr(),
       filter: opt.defaultFilter === '고등' ? '고등' : (opt.defaultFilter === '수학' || opt.defaultFilter === '클리닉' ? opt.defaultFilter : '전체'),
       data: null, loading: false, err: '', viewer: null, allowFilter: !!opt.allowFilter,
-      notes: {}, modal: null, seq: 0, missOpen: false
+      notes: {}, solReasons: {}, modal: null, seq: 0, missOpen: false
     };
 
     var root = el('div', 'hwc');
@@ -219,6 +229,9 @@
       pill('wait', '검수대기 ' + (d.counts ? d.counts.pending || 0 : 0));
       pill('ok', '검수완료 ' + (d.counts ? d.counts.ok || 0 : 0));
       pill('need', '보완필요 ' + (d.counts ? d.counts.need || 0 : 0));
+      var nSolNone = 0;
+      (d.rows || []).forEach(function (x) { if (x.hasSolution === 'N') nSolNone++; });
+      if (nSolNone > 0) pill('solnone', '풀이과정 없음 ' + nSolNone);
       pill('miss', '제출 ' + (d.count || 0) + '건');
       pill('miss', '미제출 ' + (d.unsubmittedCount || 0) + '명');
     }
@@ -275,6 +288,11 @@
       head.appendChild(el('span', 'hwc-pill', r.subject || '수학'));
       if (r.isHighSchool === 'Y') head.appendChild(el('span', 'hwc-pill high', r.subject === '클리닉' ? '고등 체크' : '고등'));
       head.appendChild(el('span', 'hwc-pill tgt', '보고: ' + (r.reportTarget || '원장')));
+      if (r.hasSolution === 'N') {
+        var sn = el('span', 'hwc-pill solnone', '풀이과정 없음');
+        sn.setAttribute('data-k', 'hwc-sol-none');
+        head.appendChild(sn);
+      }
       if (r.reviewStatus === '통과') head.appendChild(el('span', 'hwc-pill ok', '검수완료'));
       else if (r.reviewStatus === '보완필요') head.appendChild(el('span', 'hwc-pill need', '보완필요' + (r.reviewResult && r.reviewResult !== '검수완료' ? ' · ' + r.reviewResult : '')));
       else head.appendChild(el('span', 'hwc-pill wait', '검수대기'));
@@ -308,27 +326,69 @@
       noteIn.oninput = function () { st.notes[r.submitId] = noteIn.value; };
       c.appendChild(noteIn);
 
+      /* 풀이과정/글씨체 상태 사유 — 빠른 칩 + 직접 입력 (reviewNote 와 함께 저장) */
+      var solBox = el('div', 'hwc-solbox');
+      solBox.setAttribute('data-k', 'hwc-solbox');
+      solBox.appendChild(el('div', 'hwc-sollab', '✍️ 풀이과정/글씨체 상태 사유'));
+      var chipRow = el('div', 'hwc-solchips');
+      var chipEls = [];
+      var solIn = document.createElement('input');
+      solIn.type = 'text';
+      solIn.className = 'hwc-note sol';
+      solIn.setAttribute('data-k', 'hwc-solreason');
+      solIn.placeholder = '예: 글씨를 알아보기 어려움 · 계산 과정 생략';
+      solIn.maxLength = 200;
+      solIn.value = (st.solReasons[r.submitId] != null) ? st.solReasons[r.submitId] : (r.solutionReason || '');
+      function paintChips() {
+        var v = String(solIn.value || '');
+        chipEls.forEach(function (o) { o.b.className = 'hwc-solchip' + (v.indexOf(o.t) >= 0 ? ' on' : ''); });
+      }
+      SOL_CHIPS.forEach(function (t, ci) {
+        var b = btn('hwc-solchip', t);
+        b.setAttribute('data-k', 'hwc-solchip-' + ci);
+        b.onclick = function () {
+          var cur = String(solIn.value || '').trim();
+          var parts = cur ? cur.split(/\s*,\s*/).filter(function (x) { return !!x; }) : [];
+          var at = parts.indexOf(t);
+          if (at >= 0) parts.splice(at, 1);
+          else parts.push(t);
+          solIn.value = parts.join(', ');
+          st.solReasons[r.submitId] = solIn.value;
+          paintChips();
+        };
+        chipRow.appendChild(b);
+        chipEls.push({ b: b, t: t });
+      });
+      solBox.appendChild(chipRow);
+      solIn.oninput = function () { st.solReasons[r.submitId] = solIn.value; paintChips(); };
+      paintChips();
+      solBox.appendChild(solIn);
+      c.appendChild(solBox);
+
       /* 검수 버튼 */
       var acts = el('div', 'hwc-acts');
       [['검수완료', 'ok', '검수완료'], ['부족분', 'need', '부족분'], ['재제출필요', 'redo', '재제출필요']].forEach(function (x) {
         var b = btn('hwc-act ' + x[1] + (r.reviewResult === x[0] ? ' on' : ''), x[2]);
         b.setAttribute('data-k', 'hwc-review-' + x[0]);
-        b.onclick = function () { saveReview(r, x[0], noteIn.value, b); };
+        b.onclick = function () { saveReview(r, x[0], noteIn.value, solIn.value, b); };
         acts.appendChild(b);
       });
       c.appendChild(acts);
 
       if (r.reviewedAt || r.reviewedBy) {
-        c.appendChild(el('div', 'hwc-saved', '검수: ' + (r.reviewedBy || '') + ' · ' + String(r.reviewedAt || '').slice(0, 16)));
+        var savedTxt = '검수: ' + (r.reviewedBy || '') + ' · ' + String(r.reviewedAt || '').slice(0, 16);
+        if (r.solutionReason) savedTxt += ' · 사유: ' + r.solutionReason;
+        if (r.reviewNote) savedTxt += ' · 메모: ' + r.reviewNote;
+        c.appendChild(el('div', 'hwc-saved', savedTxt));
       }
       return c;
     }
 
-    function saveReview(r, result, note, b) {
+    function saveReview(r, result, note, solReason, b) {
       if (b) b.disabled = true;
       var pin = '';
       try { pin = String(opt.getPin ? (opt.getPin() || '') : ''); } catch (e) { pin = ''; }
-      api('hwuReview', { pin: pin, submitId: r.submitId, result: result, reviewNote: note || '' }).then(function (res) {
+      api('hwuReview', { pin: pin, submitId: r.submitId, result: result, reviewNote: note || '', solutionReason: solReason || '' }).then(function (res) {
         if (b) b.disabled = false;
         if (res && res.row) {
           var row = res.row;
@@ -344,6 +404,7 @@
           });
           st.data.counts = cnt;
           delete st.notes[row.submitId];
+          delete st.solReasons[row.submitId];
           paintSum();
           paintList();
         }

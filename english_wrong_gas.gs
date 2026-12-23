@@ -192,6 +192,13 @@
  *                      ③ 숙제 검사(hwuList·hwuReview·hwuPhoto) — 원장 0524(전체) · 황인태 5437(황인태+원장 대상만)
  *                      ④ /exec?fn=hwuHealth → { ok, hwu:'hwu-1', version, today, sheet, folder, students, rows }
  *
+ * 2026-12-23 · 배포 v27 — 통합 숙제 제출(hwu*) 풀이과정·사유 표시 업그레이드 (ew* 코드·EW.VERSION 변경 없음)
+ *                      ① 시트 「통합_숙제제출」 U열 hasSolution(Y|N|'') · V열 solutionReason 머리글 추가(A~T 그대로)
+ *                      ② hwuUploadStart·hwuFinish: 수학 제출에 hasSolution(Y|N|'') 저장 · 클리닉은 ''
+ *                      ③ hwuStudentHome: 오늘 낸 숙제에 hasSolution·solutionReason·reviewNote 도 함께 돌려준다(학생 화면 노출)
+ *                      ④ hwuReview: solutionReason 저장(보낸 경우에만 바꿈 · 기존 reviewNote 와 함께)
+ *                      ⑤ hwuList·hwuPhoto 등 행 출력(hwuRowOut_)에 hasSolution·solutionReason 포함 · /exec?fn=hwuHealth 의 hwu:'hwu-2'
+ *
  * 수학 오답함(WINNERS_수학오답함.gs 계열)과 같은 방식으로 맞춘다.
  *  · 화면은 google.script.run(정적 호스팅에서는 bridge.js)으로 아래 함수를 부른다.
  *  · bridge 는 {bridge:1, key, fn, args:[{...}]} 를 POST 하고, doPost 가
@@ -8196,7 +8203,7 @@ function ewHealthLog(prefix) {
    ══════════════════════════════════════════════════════════════════ */
 
 var HWU = {
-  VERSION: 'hwu-1',
+  VERSION: 'hwu-2',
   SHEET: '통합_숙제제출',
   FOLDER_NAME: 'WINNERS_통합숙제',
   FOLDER_PROP: 'HWU_ROOT_FOLDER_ID',
@@ -8209,12 +8216,25 @@ var HWU = {
 };
 
 /* 「통합_숙제제출」 머리글 — 순서를 바꾸지 말고 뒤에만 덧붙인다.
-   (reviewResult 는 검수 버튼 이름: 검수완료 | 부족분 | 재제출필요 — 맨 뒤 덧붙인 열) */
+   (reviewResult 는 검수 버튼 이름: 검수완료 | 부족분 | 재제출필요 — T열,
+    U열 hasSolution: Y|N|'' · V열 solutionReason — 2026-12-23 배포 v27 에서 덧붙인 열) */
 var HWU_HDR = ['submitId', 'submittedAt', 'date', 'studentId', 'studentName', 'grade', 'subject',
   'isHighSchool', 'bookOrNote', 'pageInfo', 'photoCount', 'photoIds', 'folderId', 'reportTarget',
-  'reviewStatus', 'reviewNote', 'reviewedBy', 'reviewedAt', 'sentAljaAt', 'reviewResult'];
+  'reviewStatus', 'reviewNote', 'reviewedBy', 'reviewedAt', 'sentAljaAt', 'reviewResult',
+  'hasSolution', 'solutionReason'];
 
 /* ── 작은 도우미 ─────────────────────────────────────────────── */
+
+/** 풀이과정 있음(Y)/없음(N) — 그 밖의 값은 '' (기록 없음) */
+function hwuSol_(v) {
+  var s = String(ewNorm_(v)).toUpperCase();
+  return (s === 'Y' || s === 'N') ? s : '';
+}
+
+/** 제출 시 hasSolution — 수학만 받고 클리닉은 '' */
+function hwuSolForSubmit_(subject, v) {
+  return subject === '수학' ? hwuSol_(v) : '';
+}
 
 function hwuIsHighGrade_(g) {
   var s = ewNorm_(g).replace(/\s+/g, '');
@@ -8295,7 +8315,8 @@ function hwuRowOut_(o) {
     reportTarget: ewNorm_(o.reportTarget) || '원장',
     reviewStatus: ewNorm_(o.reviewStatus) || HWU.REVIEW_PENDING,
     reviewResult: ewNorm_(o.reviewResult), reviewNote: ewNorm_(o.reviewNote),
-    reviewedBy: ewNorm_(o.reviewedBy), reviewedAt: ewAtStr_(o.reviewedAt), sentAljaAt: ewAtStr_(o.sentAljaAt)
+    reviewedBy: ewNorm_(o.reviewedBy), reviewedAt: ewAtStr_(o.reviewedAt), sentAljaAt: ewAtStr_(o.sentAljaAt),
+    hasSolution: hwuSol_(o.hasSolution), solutionReason: ewNorm_(o.solutionReason)
   };
 }
 
@@ -8403,7 +8424,9 @@ function hwuStudentHome(a) {
       var ro = hwuRowOut_(o);
       subs.push({ submitId: ro.submitId, submittedAt: ro.submittedAt, subject: ro.subject,
                   isHighSchool: ro.isHighSchool, photoCount: ro.photoCount,
-                  reviewStatus: ro.reviewStatus, reviewResult: ro.reviewResult, reportTarget: ro.reportTarget });
+                  hasSolution: ro.hasSolution, solutionReason: ro.solutionReason,
+                  reviewStatus: ro.reviewStatus, reviewResult: ro.reviewResult,
+                  reviewNote: ro.reviewNote, reportTarget: ro.reportTarget });
     }
   } catch (e2) { subs = []; }
 
@@ -8424,6 +8447,7 @@ function hwuUploadStart(a) {
   var subject = ewNorm_(a.subject);
   if (subject !== '수학' && subject !== '클리닉') throw ewErr_('과목을 [수학] 또는 [클리닉] 중에서 골라 주세요.', 'BAD_SUBJECT');
   var high = (subject === '수학' && (hwuIsHighGrade_(s.grade) || String(ewNorm_(a.isHighSchool)).toUpperCase() === 'Y')) ? 'Y' : 'N';
+  var hasSolution = hwuSolForSubmit_(subject, a.hasSolution);
   var submitId = '', folder = null;
   var nm = String(s.name || '').replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 20) || s.id;
   ewLock_(function () {
@@ -8439,7 +8463,7 @@ function hwuUploadStart(a) {
   });
   if (!folder) throw ewErr_('제출 폴더를 만들지 못했습니다. 잠시 뒤 다시 해 보세요.', 'NO_FOLDER');
   return hwuOk_({ submitId: submitId, folderId: folder.getId(), folder: folder.getName(),
-                  subject: subject, isHighSchool: high,
+                  subject: subject, isHighSchool: high, hasSolution: hasSolution,
                   reportTarget: hwuReportTarget_(subject, s.grade, high), date: ewToday_(),
                   student: { id: s.id, name: s.name, grade: s.grade } });
 }
@@ -8516,7 +8540,7 @@ function hwuFinish(a) {
     photoCount: ids.length, photoIds: ids.join(','), folderId: folder.getId(),
     reportTarget: hwuReportTarget_(subject, s.grade, high),
     reviewStatus: HWU.REVIEW_PENDING, reviewNote: '', reviewedBy: '', reviewedAt: '', sentAljaAt: '',
-    reviewResult: ''
+    reviewResult: '', hasSolution: hwuSolForSubmit_(subject, a.hasSolution), solutionReason: ''
   };
   ewLock_(function () { ewAppend_(rd, one); });
   var row = hwuRowOut_(one);
@@ -8618,6 +8642,10 @@ function hwuReview(a) {
   one.reviewStatus = status;
   one.reviewResult = (result === '검수대기') ? '' : result;
   one.reviewNote = String(a.reviewNote == null ? '' : a.reviewNote).replace(/\s+/g, ' ').trim().slice(0, 300);
+  /* solutionReason 은 보낸 경우에만 바꾼다 — 옛 화면(칸 없음)이 기존 사유를 지우지 않도록 */
+  if (Object.prototype.hasOwnProperty.call(a, 'solutionReason')) {
+    one.solutionReason = String(a.solutionReason == null ? '' : a.solutionReason).replace(/\s+/g, ' ').trim().slice(0, 200);
+  }
   one.reviewedBy = (status === HWU.REVIEW_PENDING) ? '' : t.name;
   one.reviewedAt = (status === HWU.REVIEW_PENDING) ? '' : ewNow_();
   ewLock_(function () { ewUpdate_(rd, hitRow, one); });

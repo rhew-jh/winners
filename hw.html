@@ -67,10 +67,14 @@
   /* 오늘 낸 숙제 */
   .hw-today{margin:4px 0 10px}
   .hw-today .tt{font-size:13px;font-weight:900;color:var(--navy);margin:8px 2px 4px}
-  .hw-today .it{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:7px 10px;margin-top:5px;font-size:13px;font-weight:800;color:#2d4a66}
+  .hw-today .it{background:#fff;border:1px solid var(--line);border-radius:10px;padding:7px 10px;margin-top:5px;font-size:13px;font-weight:800;color:#2d4a66}
+  .hw-today .it .it-top{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
   .hw-today .it .st{margin-left:auto;border-radius:999px;padding:2px 8px;font-size:11.5px;border:1px solid #d5dfeb;background:#f1f4f9;color:#47607a}
   .hw-today .it .st.ok{background:var(--mint);border-color:#a9d6bb;color:var(--green)}
   .hw-today .it .st.need{background:var(--red2);border-color:#f2b8b8;color:var(--red)}
+  .hw-today .it .sol-none{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:900;border:1px solid #f0a488;background:#fff1e6;color:#a5300a;white-space:nowrap}
+  .hw-today .it .why{font-size:12.5px;font-weight:800;color:#8a3f00;background:#fffaf0;border:1px dashed #f0c987;border-radius:8px;padding:5px 8px;margin-top:5px;line-height:1.5;word-break:break-word}
+  .hw-today .it .why b{color:#6b3200}
   /* 폼 */
   .hw-back{border:0;background:none;color:#1769bd;font-weight:800;font-size:13.5px;padding:4px 0;cursor:pointer}
   .hw-field{margin:10px 0 0}
@@ -81,6 +85,13 @@
   .hw-chk input{width:22px;height:22px;margin:1px 0 0;flex:0 0 auto;accent-color:#b45309}
   .hw-chk label{font-size:14.5px;font-weight:900;color:#8a3f00;line-height:1.4}
   .hw-chk .d{font-size:12px;color:#a1601c;font-weight:700;line-height:1.5;margin-top:2px}
+  .hw-chk.nosol{background:var(--red2);border-color:#f2b8b8}
+  .hw-chk.nosol input{accent-color:#b42318}
+  .hw-chk.nosol label{color:#8a1c12}
+  .hw-chk.nosol .d{color:#a24036}
+  .hw-sol{background:#eef6ff;border:1.5px solid #9dc2ea;border-left:5px solid #1f6fd0;border-radius:12px;padding:10px 11px;margin-top:10px}
+  .hw-sol .t{font-size:14.5px;font-weight:900;color:#0f3f75;line-height:1.45}
+  .hw-sol .d{font-size:12.5px;font-weight:700;color:#2c5f95;line-height:1.5;margin-top:3px}
   .hw-photos{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
   .hw-thumb{position:relative;width:84px;height:84px;border-radius:10px;overflow:hidden;border:1px solid #cdd9e6;background:#000}
   .hw-thumb img{width:100%;height:100%;object-fit:cover;display:block}
@@ -187,6 +198,12 @@
         <input class="hw-in" id="hwPage" data-k="hw-page" type="text" maxlength="60" placeholder="예: 32~35쪽" autocomplete="off">
       </div>
 
+      <!-- 중·고등 수학: 문제지에 풀이과정이 없으면 노트 풀이 사진도 함께 -->
+      <div class="hw-sol hide" id="hwSolNotice" data-k="hw-sol-notice">
+        <div class="t">📝 문제지에 풀이과정이 없다면, 노트 풀이과정 사진도 함께 찍어 올려 주세요</div>
+        <div class="d">노트에 푼 풀이 사진은 아래 <b>사진 목록에 같이</b> 올리면 돼요. (사진은 여러 장 가능)</div>
+      </div>
+
       <div class="hw-field">
         <span class="hw-lab">사진 (여러 장 가능 · 최대 10장)</span>
         <div class="hw-photos" id="hwPhotos" data-k="hw-photos"></div>
@@ -198,6 +215,14 @@
             <input type="file" accept="image/*" multiple id="hwFile" data-k="hw-photo-file">
           </label>
         </div>
+      </div>
+
+      <!-- 중·고등 수학: 노트 풀이가 없으면 ‘풀이과정 없음’으로 선생님께 표시 -->
+      <div class="hw-chk nosol hide" id="hwNoSolWrap" data-k="hw-nosol-wrap">
+        <input type="checkbox" id="hwNoSol" data-k="hw-no-sol">
+        <label for="hwNoSol">노트 풀이가 없어요 (풀이과정 없음)
+          <span class="d">체크하면 선생님 화면에 ‘풀이과정 없음’으로 표시돼요. 문제지 사진만 올려도 돼요.</span>
+        </label>
       </div>
 
       <div class="hw-target" id="hwTarget" data-k="hw-target"></div>
@@ -256,7 +281,8 @@
   }
   function hhmm(at) {
     var m = /(\d{1,2}):(\d{2})/.exec(String(at || ''));
-    return m ? (pad(m[1]) + ':' + m[2]) : String(at || '');
+    /* m[1] 은 문자열('08') — pad('08') 이 '008' 이 되지 않도록 숫자로 바꿔 0을 채운다 */
+    return m ? (pad(parseInt(m[1], 10)) + ':' + m[2]) : String(at || '');
   }
 
   var S = {
@@ -399,11 +425,34 @@
       td.appendChild(el('div', 'tt', '📥 오늘 낸 숙제'));
       subs.forEach(function (x) {
         var it = el('div', 'it');
-        it.appendChild(document.createTextNode((x.subject || '') + (x.isHighSchool === 'Y' && x.subject === '수학' ? ' (고등)' : '')));
-        it.appendChild(document.createTextNode(' · ' + hhmm(x.submittedAt) + ' · 사진 ' + (x.photoCount || 0) + '장'));
+        it.setAttribute('data-k', 'hw-today-item');
+        var top = el('div', 'it-top');
+        top.appendChild(document.createTextNode((x.subject || '') + (x.isHighSchool === 'Y' && x.subject === '수학' ? ' (고등)' : '')));
+        top.appendChild(document.createTextNode(' · ' + hhmm(x.submittedAt) + ' · 사진 ' + (x.photoCount || 0) + '장'));
+        if (x.hasSolution === 'N') {
+          var sn = el('span', 'sol-none', '풀이과정 없음');
+          sn.setAttribute('data-k', 'hw-today-sol-none');
+          top.appendChild(sn);
+        }
         var stx = el('span', 'st' + (x.reviewStatus === '통과' ? ' ok' : (x.reviewStatus === '보완필요' ? ' need' : '')),
           x.reviewStatus === '통과' ? '검수완료' : (x.reviewStatus === '보완필요' ? (x.reviewResult || '보완필요') : '검수대기'));
-        it.appendChild(stx);
+        top.appendChild(stx);
+        it.appendChild(top);
+        /* 선생님이 남긴 풀이과정·글씨체 사유와 검수 메모 — 학생 화면에도 그대로 보여 준다 */
+        if (x.solutionReason) {
+          var w1 = el('div', 'why');
+          w1.setAttribute('data-k', 'hw-today-solution-reason');
+          w1.appendChild(el('b', '', '✍️ 풀이과정·글씨체: '));
+          w1.appendChild(document.createTextNode(x.solutionReason));
+          it.appendChild(w1);
+        }
+        if (x.reviewNote) {
+          var w2 = el('div', 'why');
+          w2.setAttribute('data-k', 'hw-today-review-note');
+          w2.appendChild(el('b', '', '📝 선생님 메모: '));
+          w2.appendChild(document.createTextNode(x.reviewNote));
+          it.appendChild(w2);
+        }
         td.appendChild(it);
       });
     }
@@ -439,6 +488,7 @@
     $('hwPage').value = '';
     $('hwFormMsg').textContent = '';
     $('hwFormMsg').className = 'hw-note';
+    chkNoSol.checked = false;
 
     if (subject === '수학') {
       highWrap.classList.remove('hide');
@@ -457,11 +507,32 @@
       chkHigh.disabled = false;
     }
     paintTarget();
+    paintSol();
     paintPhotos();
     setSubmitLabel();
     show('form');
   }
-  chkHigh.onchange = function () { paintTarget(); };
+
+  /* ── 중·고등 수학 풀이과정 안내 · ‘풀이과정 없음’ 체크 (2026-12-23) ──
+     중1~3 · 고1~3 · [고등] 체크 ON 인 모든 수학 제출에 적용한다(초등 수학·클리닉은 해당 없음). */
+  var solNotice = $('hwSolNotice'), noSolWrap = $('hwNoSolWrap'), chkNoSol = $('hwNoSol');
+  function isMidHighGrade(g) {
+    var s = String(g || '').replace(/\s+/g, '');
+    return /^중[1-3]/.test(s) || /^고[1-3]/.test(s) || s.indexOf('중등') === 0 || s.indexOf('고등') === 0;
+  }
+  function solApplies() {
+    if (S.subject !== '수학') return false;
+    var st = S.student || {};
+    if (st.high || chkHigh.checked) return true;
+    return isMidHighGrade(st.grade);
+  }
+  function paintSol() {
+    var on = solApplies();
+    solNotice.classList.toggle('hide', !on);
+    noSolWrap.classList.toggle('hide', !on);
+    if (!on) chkNoSol.checked = false;
+  }
+  chkHigh.onchange = function () { paintTarget(); paintSol(); };
 
   function reportTargetNow() {
     var st = S.student || {};
@@ -568,6 +639,7 @@
     var st = S.student || {};
     var subject = S.subject;
     var isHigh = (subject === '수학' && (st.high || chkHigh.checked)) ? 'Y' : 'N';
+    var hasSolution = solApplies() ? (chkNoSol.checked ? 'N' : 'Y') : '';
     var book = ($('hwBook').value || '').trim();
     var page = ($('hwPage').value || '').trim();
     S.busy = true; setSubmitLabel();
@@ -576,7 +648,7 @@
     var P = S.pending;
 
     var pStart = P.submitId ? Promise.resolve({ submitId: P.submitId }) :
-      api('hwuUploadStart', { pin: S.pin, studentId: st.id, subject: subject, isHighSchool: isHigh, bookOrNote: book, pageInfo: page })
+      api('hwuUploadStart', { pin: S.pin, studentId: st.id, subject: subject, isHighSchool: isHigh, bookOrNote: book, pageInfo: page, hasSolution: hasSolution })
         .then(function (r) { P.submitId = r.submitId; return r; });
 
     pStart.then(function () {
@@ -593,7 +665,7 @@
     }).then(function () {
       sayForm('제출 확인 중…');
       return api('hwuFinish', { pin: S.pin, studentId: st.id, submitId: P.submitId, subject: subject,
-        isHighSchool: isHigh, bookOrNote: book, pageInfo: page });
+        isHighSchool: isHigh, bookOrNote: book, pageInfo: page, hasSolution: hasSolution });
     }).then(function (r) {
       S.busy = false; setSubmitLabel();
       S.pending = null;
@@ -601,7 +673,8 @@
       var nphotos = (r.row && r.row.photoCount) || S.photos.length;
       var rt = (r.row && r.row.reportTarget) || reportTargetNow();
       S.photos = [];
-      $('hwDoneSub').textContent = (st.name || '') + ' 학생 · ' + subj + ' 숙제 사진 ' + nphotos + '장을 냈어요. (' + hhmm(r.row && r.row.submittedAt) + ')';
+      $('hwDoneSub').textContent = (st.name || '') + ' 학생 · ' + subj + ' 숙제 사진 ' + nphotos + '장을 냈어요. (' + hhmm(r.row && r.row.submittedAt) + ')'
+        + (hasSolution === 'N' ? ' · 풀이과정 없음으로 표시' : '');
       $('hwDoneTarget').textContent = targetText(rt);
       show('done');
       /* 홈 데이터 새로고침(오늘 낸 숙제 반영) */
