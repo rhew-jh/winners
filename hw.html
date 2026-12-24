@@ -260,12 +260,12 @@
         <div class="hw-note" id="hwBookChipMsg" data-k="hw-book-chip-msg" style="font-size:12px;min-height:16px"></div>
       </div>
       <div class="hw-field" id="hwBookField" data-k="hw-book-field">
-        <label class="hw-lab" for="hwBook" id="hwBookLab">교재명 (선택)</label>
+        <label class="hw-lab" for="hwBook" id="hwBookLab">교재명 (필수)</label>
         <input class="hw-in" id="hwBook" data-k="hw-book" type="text" maxlength="120" placeholder="예: 쎈 중3-1" autocomplete="off" list="hwBookList">
         <datalist id="hwBookList" data-k="hw-book-list"></datalist>
       </div>
       <div class="hw-field">
-        <label class="hw-lab" for="hwPage">쪽수 (선택)</label>
+        <label class="hw-lab" for="hwPage" id="hwPageLab">쪽수 (필수)</label>
         <input class="hw-in" id="hwPage" data-k="hw-page" type="text" maxlength="60" placeholder="예: 32~35쪽" autocomplete="off">
       </div>
       <div class="hw-field" id="hwDoneField" data-k="hw-done-field">
@@ -814,7 +814,8 @@
     $('hwFormSub').textContent = subject === '수학'
       ? '따로 배정이 없어도 오늘 푼 숙제 사진을 올리면 선생님이 확인해요.'
       : '클리닉에서 푼 숙제 사진을 올려 주세요. (교재·쪽수는 비워도 됩니다)';
-    $('hwBookLab').textContent = subject === '수학' ? '교재명 (선택)' : '과목 · 교재 (선택)';
+    $('hwBookLab').textContent = subject === '수학' ? '교재명 (필수)' : '과목 · 교재 (선택)';
+    $('hwPageLab').textContent = subject === '수학' ? '쪽수 (필수)' : '쪽수 (선택)';
     $('hwBook').placeholder = subject === '수학' ? '예: 쎈 중3-1 / 고등특강 교재' : '예: 과학 / 오투 2-2';
     $('hwPage').placeholder = '예: 32~35쪽';
     $('hwBook').value = '';
