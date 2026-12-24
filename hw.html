@@ -147,6 +147,25 @@
   .hw-week .wd.no_hw{background:#eef2f8;border-color:#cdd9e6;color:#47607a}
   .hw-week .wd.today{box-shadow:0 0 0 2px rgba(23,71,119,.25)}
   .hw-week .wnote{font-size:12px;color:var(--mut);font-weight:700;margin-top:5px;line-height:1.5}
+  /* v30 — 업로드 진행률·취소 · AI 대기 진행률 · 오늘 숙제 교재/쪽수 칩 */
+  .hw-prog{background:#f7fafd;border:1px solid #cdd9e6;border-radius:11px;padding:8px 10px;margin-top:8px}
+  .hw-prog .bar{height:8px;border-radius:999px;background:#e3ecf6;overflow:hidden}
+  .hw-prog .fill{height:100%;width:0%;background:linear-gradient(90deg,#1f6fd0,#174777);transition:width .2s}
+  .hw-prog .row{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12.5px;font-weight:900;color:#12447e}
+  .hw-prog .row .t{flex:1 1 auto;min-width:0;line-height:1.4;word-break:break-word}
+  .hw-cancel{min-height:36px;padding:0 12px;border-radius:9px;border:1px solid #f0b1a8;background:#fdecec;color:#b42318;
+    font-weight:900;font-size:12.5px;cursor:pointer;white-space:nowrap;font-family:inherit}
+  .hw-ai .ai-prog{height:8px;border-radius:999px;background:#e3ecf6;overflow:hidden;margin-top:7px}
+  .hw-ai .ai-prog .fill{height:100%;width:4%;background:linear-gradient(90deg,#7fb2ea,#1f6fd0);transition:width .5s}
+  .hw-ai .ai-row{display:flex;align-items:center;gap:8px;margin-top:6px}
+  .hw-ai .ai-time{font-size:12.5px;font-weight:800;color:#47607a;flex:1 1 auto;line-height:1.4}
+  .hw-today .it .it-book{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:900;
+    color:#12447e;background:#eef6ff;border:1px solid #b9d3f2;word-break:break-word}
+  .hw-today .it .it-page{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:900;
+    color:#3c5872;background:#f1f4f9;border:1px solid #d5dfeb;white-space:nowrap}
+  .hw-today .it .ai-unclear{font-size:12.5px;font-weight:800;color:#8a4b00;background:#fffaf0;border:1px dashed #f0c987;
+    border-radius:8px;padding:5px 8px;margin-top:5px;line-height:1.5}
+  .hw-in.bad{border-color:#e08585;background:#fff7f7}
 </style>
 </head>
 <body>
@@ -287,6 +306,13 @@
 
       <div class="hw-target" id="hwTarget" data-k="hw-target"></div>
       <button type="button" class="hw-btn" id="hwSubmit" data-k="hw-submit">숙제 제출</button>
+      <div class="hw-prog hide" id="hwProg" data-k="hw-prog">
+        <div class="bar"><div class="fill" id="hwProgFill" data-k="hw-prog-fill"></div></div>
+        <div class="row">
+          <span class="t" id="hwProgText" data-k="hw-prog-text">준비 중…</span>
+          <button type="button" class="hw-cancel" id="hwCancel" data-k="hw-cancel">취소</button>
+        </div>
+      </div>
       <div class="hw-note" id="hwFormMsg" data-k="hw-form-msg"></div>
     </div>
   </section>
@@ -320,13 +346,15 @@
     if (text != null) e.textContent = text;
     return e;
   }
-  function api(fn, arg) {
+  function api(fn, arg, signal) {
     var body = JSON.stringify({ bridge: 1, fn: fn, args: [arg || {}] });
-    return fetch(EXEC, {
+    var opt = {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: body, redirect: 'follow', cache: 'no-store'
-    }).then(function (r) {
+    };
+    if (signal) opt.signal = signal;
+    return fetch(EXEC, opt).then(function (r) {
       if (!r.ok) throw new Error('서버가 잠시 불안정해요 (' + r.status + ')');
       return r.text();
     }).then(function (t) {
@@ -349,13 +377,41 @@
   var S = {
     pin: '', students: [], student: null, home: null,
     subject: '', photos: [], busy: false,
-    pending: null,   /* {submitId, uploaded:{}} */
-    ai: null,        /* hwuAutoGrade 결과 row (AI 1차 채점) */
-    activeBooks: [], /* v29 — 선생님이 지정한 진행 중인 책 [{name, bookId}] */
-    catalog: [],     /* v29 — 등록 교재 전체 목록(자유 입력 datalist) */
-    bookName: '',    /* v29 — 고른 진행 책 이름 */
+    adding: 0,        /* v30 — 압축 중인 사진 수(10장 셈에 포함) */
+    pending: null,    /* {submitId, uploaded:{}} */
+    ai: null,         /* hwuAutoGrade 결과 row (AI 1차 채점) */
+    aiTimer: null, aiStart: 0, aiAbort: null, uploadAbort: null,
+    lastSig: '', lastSigAt: 0,   /* v30 — 같은 내용 연속 제출 잠금 */
+    activeBooks: [],  /* v29 — 선생님이 지정한 진행 중인 책 [{name, bookId}] */
+    catalog: [],      /* v29 — 등록 교재 전체 목록(자유 입력 datalist) */
+    bookName: '',     /* v29 — 고른 진행 책 이름 */
     step: 'login'
   };
+
+  /* v30 — 문자열 해시(FNV-1a + 길이): 같은 사진 내용 판별(중복 첨부 방지) */
+  function strHash(s) {
+    s = String(s == null ? '' : s);
+    var h = 0x811c9dc5;
+    for (var i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0;
+    }
+    return ('0000000' + h.toString(16)).slice(-8) + '-' + s.length;
+  }
+  /* v30 — 오답 번호 문자열 → 숫자 배열 (쉼표·공백 구분, 시트가 숫자로 바꾼 손상값은 빈 배열) */
+  function parseWrongNums(v) {
+    var raw = String(v == null ? '' : v).trim();
+    if (!raw) return [];
+    var toks = raw.split(/[,;/\s]+/).filter(function (s) { return s !== ''; });
+    if (toks.length === 1 && toks[0].replace(/[^0-9]/g, '').length >= 5) return [];
+    var out = [], seen = {};
+    toks.forEach(function (t) {
+      var n = parseInt(String(t).replace(/[^0-9]/g, ''), 10);
+      if (!isNaN(n) && n > 0 && n <= 10000 && !seen[n]) { seen[n] = 1; out.push(n); }
+    });
+    out.sort(function (x, y) { return x - y; });
+    return out;
+  }
 
   var views = { login: $('vLogin'), confirm: $('vConfirm'), pick: $('vPick'), home: $('vHome'), form: $('vForm'), done: $('vDone') };
   function show(step) {
@@ -538,7 +594,20 @@
         it.setAttribute('data-k', 'hw-today-item');
         var top = el('div', 'it-top');
         top.appendChild(document.createTextNode((x.subject || '') + (x.isHighSchool === 'Y' && x.subject === '수학' ? ' (고등)' : '')));
-        top.appendChild(document.createTextNode(' · ' + hhmm(x.submittedAt) + ' · 사진 ' + (x.photoCount || 0) + '장'
+        /* v30 — 오늘 낸 숙제 목록에 교재명·쪽수 표시 */
+        if (x.bookOrNote) {
+          var bkEl = el('span', 'it-book', x.bookOrNote);
+          bkEl.setAttribute('data-k', 'hw-today-book');
+          top.appendChild(bkEl);
+        }
+        if (x.pageInfo) {
+          var pgTxt = String(x.pageInfo);
+          if (pgTxt.indexOf('쪽') < 0) pgTxt += '쪽';
+          var pgEl = el('span', 'it-page', pgTxt);
+          pgEl.setAttribute('data-k', 'hw-today-page');
+          top.appendChild(pgEl);
+        }
+        top.appendChild(document.createTextNode(hhmm(x.submittedAt) + ' · 사진 ' + (x.photoCount || 0) + '장'
           + ((x.donePages !== '' && x.donePages != null) ? (' · ' + x.donePages + '쪽') : '')));
         if (x.hasSolution === 'N') {
           var sn = el('span', 'sol-none', '풀이과정 없음');
@@ -560,7 +629,8 @@
         if (x.aiStatus === 'done' && x.aiWrongRate !== '' && x.aiWrongRate != null) {
           var awc2 = (x.aiWrongCount === '' || x.aiWrongCount == null) ? 0 : Number(x.aiWrongCount);
           if (awc2 > 0) {
-            var anums = String(x.aiWrongNumbers || '').split(',').filter(function (s) { return s !== ''; }).join(', ');
+            var an = parseWrongNums(x.aiWrongNumbers);
+            var anums = an.join(', ');
             var al = el('div', 'ai-line', (anums ? anums + '번 ' : awc2 + '문항 ') + '틀렸어요');
             al.setAttribute('data-k', 'hw-today-ai-wrong');
             it.appendChild(al);
@@ -568,6 +638,13 @@
             var al0 = el('div', 'ai-line', 'AI 1차 채점: 다 맞았어요');
             al0.setAttribute('data-k', 'hw-today-ai-wrong');
             it.appendChild(al0);
+          }
+          var uncN = (x.aiUnclearCount === '' || x.aiUnclearCount == null) ? 0 : Number(x.aiUnclearCount);
+          if (uncN > 0) {
+            var uncA = parseWrongNums(x.aiUnclearNumbers || '');
+            var ul = el('div', 'ai-unclear', '🔎 선생님 확인 필요 ' + uncN + '문항' + (uncA.length ? ' (' + uncA.join(', ') + '번)' : ''));
+            ul.setAttribute('data-k', 'hw-today-ai-unclear');
+            it.appendChild(ul);
           }
         } else if (x.aiStatus === 'no_key') {
           var al2 = el('div', 'ai-line', '풀이과정 1차 확인 완료 · 문항 채점은 선생님이 확인해요');
@@ -609,10 +686,16 @@
   }
 
   function resetToLogin() {
+    stopAiTimer();
+    if (S.aiAbort) { try { S.aiAbort.abort(); } catch (e) { } }
+    if (S.uploadAbort) { try { S.uploadAbort.abort(); } catch (e2) { } }
+    S.aiAbort = null; S.uploadAbort = null;
     S.student = null; S.home = null; S.photos = []; S.pending = null; S.subject = ''; S.ai = null;
+    S.adding = 0; S.lastSig = ''; S.lastSigAt = 0;
     S.pin = ''; code = ''; paintDots(); sayLogin('');
     $('hwWho').textContent = '';
     $('hwAiBox').innerHTML = '';
+    hideProg();
     show('login');
   }
 
@@ -657,36 +740,68 @@
     $('hwBookChipMsg').textContent = S.bookName ? ('고른 책: ' + S.bookName) : '위에서 오늘 한 책을 하나 골라 주세요.';
   }
 
-  /* ── v29 — pageInfo 에서 푼 쪽수 자동 계산 (GAS hwuPages_ 와 같은 규칙) ── */
-  function pageCountFromInfo(v) {
-    var t = String(v == null ? '' : v).replace(/페이지|쪽|page|p\./gi, ' ');
-    var seen = {}, n = 0;
-    var re = /(\d+)\s*(?:[-~～–—]\s*(\d+))?/g, m;
+  /* ── v30 — 쪽수 문자열 파싱+검증 (GAS hwuParsePages_ 와 같은 규칙) ── */
+  var PAGE_MAX_NO = 2000, PAGE_MAX_SPAN = 30, PAGE_MAX_TOTAL = 12, DONE_MAX = 200;
+  function parsePageInfo(v) {
+    var raw = String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+    if (!raw) return { ok: false, code: 'NEED_PAGE', error: '쪽수를 적어 주세요. 예: 32~35쪽' };
+    var t = raw.replace(/페이지|쪽|page|p\./gi, ' ')
+      .replace(/\d+\s*(?:대단원|중단원|소단원|단원|차시|일차|유형|문항|번|회|과|장|절)/g, ' ');
+    var out = [], seen = {}, re = /(\d+)\s*(?:([-~～–—])\s*(\d+))?/g, m;
     while ((m = re.exec(t))) {
       var a = parseInt(m[1], 10);
-      var b = m[2] != null ? parseInt(m[2], 10) : a;
-      if (isNaN(a) || a <= 0 || a > 1000) continue;
-      if (isNaN(b) || b < a) b = a;
-      if (b - a > 30) b = a;
-      for (var i = a; i <= b; i++) if (!seen[i]) { seen[i] = 1; n++; }
+      if (isNaN(a) || a <= 0 || a > PAGE_MAX_NO) return { ok: false, code: 'BAD_PAGE', error: '쪽 번호는 1~' + PAGE_MAX_NO + ' 사이로 적어 주세요.' };
+      if (m[3] != null) {
+        var b = parseInt(m[3], 10);
+        if (isNaN(b) || b <= 0 || b > PAGE_MAX_NO) return { ok: false, code: 'BAD_PAGE', error: '쪽 번호는 1~' + PAGE_MAX_NO + ' 사이로 적어 주세요.' };
+        if (b < a) return { ok: false, code: 'REVERSED_PAGE', error: '쪽수 범위가 거꾸로 적혀 있어요(' + a + '-' + b + '). ' + b + '~' + a + '처럼 적어 주세요.' };
+        if (b - a > PAGE_MAX_SPAN) return { ok: false, code: 'TOO_WIDE_PAGE', error: '한 번에 ' + PAGE_MAX_SPAN + '쪽이 넘는 범위는 넣을 수 없어요. 예: 32~35쪽처럼 나눠 적어 주세요.' };
+        for (var n = a; n <= b; n++) if (!seen[n]) { seen[n] = 1; out.push(n); }
+      } else if (!seen[a]) { seen[a] = 1; out.push(a); }
     }
-    return Math.min(40, n);
+    if (!out.length) return { ok: false, code: 'BAD_PAGE', error: '쪽수를 읽지 못했어요. 예: 32~35쪽처럼 적어 주세요.' };
+    out.sort(function (x, y) { return x - y; });
+    if (out.length > PAGE_MAX_TOTAL) return { ok: false, code: 'TOO_MANY_PAGES', error: '쪽수는 한 번에 ' + PAGE_MAX_TOTAL + '쪽까지 넣을 수 있어요.' };
+    return { ok: true, pages: out };
   }
+  function pageCountFromInfo(v) { var r = parsePageInfo(v); return r.ok ? r.pages.length : 0; }
   function onPageInput() {
-    var v = $('hwPage').value;
-    var n = pageCountFromInfo(v);
-    if (n > 0) {
-      $('hwDonePages').value = n;
-      $('hwDoneHint').textContent = '쪽수 칸에서 ' + n + '쪽으로 계산했어요. 다르면 고쳐 주세요.';
-    } else {
+    var elP = $('hwPage');
+    var v = elP.value;
+    var r = parsePageInfo(v);
+    if (!String(v || '').trim()) {
+      elP.classList.remove('bad');
       $('hwDonePages').value = '';
-      $('hwDoneHint').textContent = v ? '쪽수를 읽지 못했어요 — 푼 쪽수를 직접 넣거나 선생님이 확인해요.' : '쪽수 칸에 범위를 쓰면 푼 쪽수를 자동으로 계산해요.';
+      $('hwDoneHint').className = 'hw-note';
+      $('hwDoneHint').textContent = '쪽수 칸에 범위를 쓰면 푼 쪽수를 자동으로 계산해요.';
+      return;
+    }
+    if (r.ok) {
+      elP.classList.remove('bad');
+      $('hwDonePages').classList.remove('bad');
+      $('hwDonePages').value = r.pages.length;
+      $('hwDoneHint').className = 'hw-note';
+      $('hwDoneHint').textContent = '쪽수 칸에서 ' + r.pages.length + '쪽으로 계산했어요 (' + r.pages.join(', ') + '쪽). 다르면 고쳐 주세요.';
+    } else {
+      elP.classList.add('bad');
+      $('hwDonePages').value = '';
+      $('hwDoneHint').className = 'hw-note err';
+      $('hwDoneHint').textContent = r.error;
     }
   }
   $('hwPage').addEventListener('input', onPageInput);
   $('hwDonePages').addEventListener('input', function () {
     var v = String(this.value || '').replace(/[^0-9]/g, '');
-    $('hwDoneHint').textContent = v === '' ? '비워 두면 선생님이 확인해요.' : ('푼 쪽수 ' + v + '쪽으로 저장돼요.');
+    var n = v === '' ? '' : parseInt(v, 10);
+    if (v !== '' && (n < 1 || n > DONE_MAX)) {
+      this.classList.add('bad');
+      $('hwDoneHint').className = 'hw-note err';
+      $('hwDoneHint').textContent = '푼 쪽수는 1~' + DONE_MAX + '쪽 사이로 넣어 주세요.';
+      return;
+    }
+    this.classList.remove('bad');
+    $('hwDoneHint').className = 'hw-note';
+    $('hwDoneHint').textContent = v === '' ? '비워 두면 쪽수 범위에서 자동으로 계산해요.' : ('푼 쪽수 ' + v + '쪽으로 저장돼요.');
   });
   function openForm(subject) {
     S.subject = subject;
@@ -704,8 +819,13 @@
     $('hwPage').placeholder = '예: 32~35쪽';
     $('hwBook').value = '';
     $('hwPage').value = '';
+    $('hwPage').classList.remove('bad');
     $('hwDonePages').value = '';
+    $('hwDonePages').classList.remove('bad');
+    $('hwDoneHint').className = 'hw-note';
     $('hwDoneHint').textContent = '';
+    hideProg();
+    S.adding = 0;
     $('hwDoneField').classList.toggle('hide', subject !== '수학');
     prepareBooks(subject);
     $('hwFormMsg').textContent = '';
@@ -771,43 +891,57 @@
     $('hwTarget').textContent = targetText(reportTargetNow());
   }
 
-  /* 사진 추가·압축 */
+  /* 사진 추가 — v30: 최대 10장 강제(압축 중 사진 포함) · 같은 사진(해시) 중복 차단 · 1600px/0.84 자동 압축 */
   function addFiles(files) {
     var arr = Array.prototype.slice.call(files || []);
     if (!arr.length) return;
+    if (S.busy) { sayForm('제출 중에는 사진을 바꿀 수 없어요.', true); return; }
     arr.forEach(function (f) {
       if (!/^image\//.test(f.type || '')) { sayForm('사진 파일만 올릴 수 있어요.', true); return; }
-      if (S.photos.length >= MAX_PHOTOS) { sayForm('사진은 ' + MAX_PHOTOS + '장까지 올릴 수 있어요.', true); return; }
+      if (S.photos.length + S.adding >= MAX_PHOTOS) {
+        sayForm('사진은 최대 ' + MAX_PHOTOS + '장까지 올릴 수 있어요. (지금 ' + (S.photos.length + S.adding) + '장)', true);
+        return;
+      }
+      S.adding++;
+      paintPhotos();
       var rd = new FileReader();
       rd.onload = function () {
         var url = String(rd.result || '');
         var im = new Image();
         im.onload = function () {
           shrink(im, function (b64, mime) {
-            S.photos.push({ url: url, b64: b64, mime: mime, name: f.name || 'photo' });
+            S.adding = Math.max(0, S.adding - 1);
+            var h = strHash(b64);
+            var dup = S.photos.some(function (p) { return p.hash === h; });
+            if (dup) { sayForm('이미 추가한 사진이에요 — 같은 사진은 한 번만 올려요.', true); paintPhotos(); return; }
+            if (S.photos.length >= MAX_PHOTOS) { sayForm('사진은 최대 ' + MAX_PHOTOS + '장까지 올릴 수 있어요.', true); paintPhotos(); return; }
+            S.photos.push({ url: ('data:' + mime + ';base64,' + b64), b64: b64, mime: mime,
+                            name: f.name || 'photo', hash: h, kb: Math.round(b64.length * 0.75 / 1024) });
+            S.pending = null;
             paintPhotos();
           });
         };
-        im.onerror = function () { sayForm('사진을 읽지 못했습니다 — 다른 사진으로 해보세요.', true); };
+        im.onerror = function () { S.adding = Math.max(0, S.adding - 1); sayForm('사진을 읽지 못했습니다 — 다른 사진으로 해보세요.', true); paintPhotos(); };
         im.src = url;
       };
-      rd.onerror = function () { sayForm('사진을 읽지 못했습니다.', true); };
+      rd.onerror = function () { S.adding = Math.max(0, S.adding - 1); sayForm('사진을 읽지 못했습니다.', true); paintPhotos(); };
       rd.readAsDataURL(f);
     });
   }
   function shrink(im, cb) {
     var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height;
-    var max = 1400;
+    var max = 1600;   /* v30 — 손글씨·체크 가독성 유지(1400→1600px) */
     var r = Math.min(1, max / Math.max(w, h));
     var cw = Math.max(1, Math.round(w * r)), ch = Math.max(1, Math.round(h * r));
     var cv = document.createElement('canvas');
     cv.width = cw; cv.height = ch;
     var ctx = cv.getContext('2d');
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch);
+    try { ctx.imageSmoothingQuality = 'high'; } catch (e) { }
     ctx.drawImage(im, 0, 0, cw, ch);
-    var q = 0.82, out = cv.toDataURL('image/jpeg', q);
-    while (out.length > 700 * 1024 && q > 0.5) {
-      q -= 0.08;
+    var q = 0.84, out = cv.toDataURL('image/jpeg', q);
+    while (out.length > 900 * 1024 && q > 0.5) {
+      q -= 0.07;
       out = cv.toDataURL('image/jpeg', q);
     }
     cb(out.split(',')[1] || '', 'image/jpeg');
@@ -824,15 +958,14 @@
       x.type = 'button';
       x.setAttribute('data-k', 'hw-photo-del');
       x.title = '사진 빼기';
-      x.onclick = function () { S.photos.splice(i, 1); paintPhotos(); };
+      x.onclick = function () { if (S.busy) return; S.photos.splice(i, 1); S.pending = null; paintPhotos(); };
       d.appendChild(x);
       box.appendChild(d);
     });
-    if (S.photos.length) {
-      box.appendChild(el('div', 'hw-note', '사진 ' + S.photos.length + '장'));
-    } else {
-      box.appendChild(el('div', 'hw-note', '아직 사진이 없어요.'));
-    }
+    var note = el('div', 'hw-note', '사진 ' + S.photos.length + '/' + MAX_PHOTOS + '장'
+      + (S.adding ? (' · 사진 준비 중 ' + S.adding + '장…') : (S.photos.length ? '' : ' — 아직 사진이 없어요.')));
+    note.setAttribute('data-k', 'hw-photo-count');
+    box.appendChild(note);
   }
   $('hwCam').onchange = function () { var fs = this.files; addFiles(fs); this.value = ''; };
   $('hwFile').onchange = function () { var fs = this.files; addFiles(fs); this.value = ''; };
@@ -862,7 +995,11 @@
       if (S.step === 'home') renderHome();
     }).catch(function () { });
   }
+  function stopAiTimer() {
+    if (S.aiTimer) { try { clearInterval(S.aiTimer); } catch (e) { } S.aiTimer = null; }
+  }
   function paintAiLoading() {
+    stopAiTimer();
     var box = $('hwAiBox');
     box.innerHTML = '';
     var d = el('div', 'hw-ai');
@@ -871,8 +1008,31 @@
     l.appendChild(el('span', 'ai-spin'));
     l.appendChild(document.createTextNode('AI가 사진을 채점하고 있어요…'));
     d.appendChild(l);
+    var pr = el('div', 'ai-prog');
+    var fill = el('div', 'fill');
+    fill.setAttribute('data-k', 'hw-ai-prog-fill');
+    pr.appendChild(fill);
+    d.appendChild(pr);
+    var row = el('div', 'ai-row');
+    var tm = el('span', 'ai-time', '0:00 · 사진이 많으면 1분 이상 걸릴 수 있어요');
+    tm.setAttribute('data-k', 'hw-ai-time');
+    row.appendChild(tm);
+    var cb = el('button', 'hw-cancel', '채점 취소');
+    cb.type = 'button';
+    cb.setAttribute('data-k', 'hw-ai-cancel');
+    cb.onclick = function () { if (S.aiAbort) { try { S.aiAbort.abort(); } catch (e) { } } };
+    row.appendChild(cb);
+    d.appendChild(row);
     d.appendChild(el('div', 'ai-foot', '채점이 끝나면 결과가 바로 보여요. 잠시만 기다려 주세요.'));
     box.appendChild(d);
+    S.aiStart = Date.now();
+    S.aiTimer = setInterval(function () {
+      if (!document.body.contains(d)) { stopAiTimer(); return; }
+      var sec = Math.floor((Date.now() - S.aiStart) / 1000);
+      var mm = Math.floor(sec / 60), ss = sec % 60;
+      tm.textContent = mm + ':' + pad(ss) + (sec >= 60 ? ' · 조금만 더 기다려 주세요…' : ' · 사진이 많으면 1분 이상 걸릴 수 있어요');
+      fill.style.width = Math.min(92, 8 + Math.round(sec * 84 / 60)) + '%';
+    }, 500);
   }
   function paintAiResult() {
     var box = $('hwAiBox');
@@ -887,10 +1047,10 @@
       var wc = (x.aiWrongCount === '' || x.aiWrongCount == null) ? 0 : Number(x.aiWrongCount);
       var tc = Number(x.aiTotalCount) || 0;
       var rate = Number(x.aiWrongRate);
+      /* v30 — 오답 번호는 쉼표로 구분: "879, 880, 881, 884번 틀렸어요!" */
+      var nums = parseWrongNums(x.aiWrongNumbers);
       if (wc > 0) {
-        var nums = String(x.aiWrongNumbers || '').split(',').map(function (s) { return parseInt(s, 10); })
-          .filter(function (n) { return !isNaN(n); });
-        var big = el('div', 'ai-big', nums.map(function (n) { return n + '번'; }).join(', ') + ' 틀렸어요!');
+        var big = el('div', 'ai-big', (nums.length ? (nums.join(', ') + '번') : (wc + '문항')) + ' 틀렸어요!');
         big.setAttribute('data-k', 'hw-ai-wrong');
         d.appendChild(big);
         var rb = el('span', 'ai-rate', '오답률 ' + rate + '% (' + wc + '/' + tc + '문항)');
@@ -904,10 +1064,22 @@
         rb0.setAttribute('data-k', 'hw-ai-rate');
         d.appendChild(rb0);
       }
+      /* v30 — 판독이 애매해 선생님 확인으로 넘긴 문항 */
+      var uncList = parseWrongNums(x.aiUnclearNumbers || '');
+      var uncCnt = (x.aiUnclearCount !== '' && x.aiUnclearCount != null) ? Number(x.aiUnclearCount) : uncList.length;
+      if (uncCnt > 0) {
+        var uEl = el('div', 'ai-line', '🔎 선생님 확인이 필요한 문항 ' + uncCnt + '개' + (uncList.length ? ' (' + uncList.join(', ') + '번)' : ''));
+        uEl.setAttribute('data-k', 'hw-ai-unclear');
+        d.appendChild(uEl);
+      }
     } else if (stt === 'no_key') {
       var l1 = el('div', 'ai-line', '풀이과정 1차 확인 완료 · 문항 채점은 선생님이 확인해요');
       l1.setAttribute('data-k', 'hw-ai-nokey');
       d.appendChild(l1);
+    } else if (stt === 'cancel') {
+      var lc = el('div', 'ai-line', '채점을 기다리지 않았어요 — 선생님이 직접 확인해 드릴게요.');
+      lc.setAttribute('data-k', 'hw-ai-canceled');
+      d.appendChild(lc);
     } else if (stt === 'error') {
       var l2 = el('div', 'ai-line', solNote || '선생님이 직접 확인해 드릴게요.');
       l2.setAttribute('data-k', 'hw-ai-error');
@@ -929,54 +1101,120 @@
     box.appendChild(d);
   }
 
+  /* ── v30 — 업로드 진행률·취소 UI ── */
+  var progEl = $('hwProg'), progFill = $('hwProgFill'), progText = $('hwProgText'), cancelBtn = $('hwCancel');
+  function showProg(text, pct) {
+    progEl.classList.remove('hide');
+    progText.textContent = text || '';
+    progFill.style.width = Math.max(0, Math.min(100, pct || 0)) + '%';
+  }
+  function hideProg() { progEl.classList.add('hide'); progFill.style.width = '0%'; }
+  cancelBtn.onclick = function () {
+    if (S.uploadAbort) { try { S.uploadAbort.abort(); } catch (e) { } }
+    if (S.aiAbort) { try { S.aiAbort.abort(); } catch (e2) { } }
+  };
+
   /* 제출 */
   $('hwSubmit').onclick = function () { doSubmit(); };
   function doSubmit() {
     if (S.busy) return;
+    if (S.adding > 0) { sayForm('사진을 준비하고 있어요 — 잠시 뒤 다시 눌러 주세요.', true); return; }
     if (!S.photos.length) { sayForm('사진을 한 장 이상 올려 주세요.', true); return; }
+    if (S.photos.length > MAX_PHOTOS) { sayForm('사진은 최대 ' + MAX_PHOTOS + '장까지 올릴 수 있어요.', true); return; }
     var st = S.student || {};
     var subject = S.subject;
     var isHigh = (subject === '수학' && (st.high || chkHigh.checked)) ? 'Y' : 'N';
     var hasSolution = solApplies() ? (chkNoSol.checked ? 'N' : 'Y') : '';
     var book = (subject === '수학' && S.activeBooks.length) ? S.bookName : (($('hwBook').value || '').trim());
-    if (subject === '수학' && S.activeBooks.length && !book) { sayForm('진행 중인 책을 하나 골라 주세요.', true); return; }
     var page = ($('hwPage').value || '').trim();
+    /* v30 — 제출 전 필수 입력(교재·쪽수) · 쪽수 범위 검증 */
+    var pageRes = { ok: false, pages: [] };
+    if (subject === '수학') {
+      if (!book) { sayForm('교재명을 적어 주세요 — 교재를 알아야 정답과 대조해 채점할 수 있어요.', true); return; }
+      if (!page) { sayForm('쪽수를 적어 주세요 — 쪽수를 알아야 채점할 수 있어요. 예: 32~35쪽', true); try { $('hwPage').focus(); } catch (e0) { } return; }
+      pageRes = parsePageInfo(page);
+      if (!pageRes.ok) { sayForm(pageRes.error, true); try { $('hwPage').focus(); } catch (e1) { } return; }
+    } else if (page) {
+      pageRes = parsePageInfo(page);
+      if (!pageRes.ok) { sayForm(pageRes.error, true); try { $('hwPage').focus(); } catch (e2) { } return; }
+    }
     var doneRaw = (subject === '수학') ? String($('hwDonePages').value || '').replace(/[^0-9]/g, '') : '';
-    var donePages = (doneRaw !== '') ? parseInt(doneRaw, 10) : ((subject === '수학') ? pageCountFromInfo(page) : '');
+    var donePages = '';
+    if (subject === '수학') {
+      donePages = (doneRaw !== '') ? parseInt(doneRaw, 10) : pageRes.pages.length;
+      if (isNaN(donePages) || donePages < 1 || donePages > DONE_MAX) { sayForm('푼 쪽수는 1~' + DONE_MAX + '쪽 사이로 넣어 주세요.', true); return; }
+    }
+    /* v30 — 같은 내용 연속 제출 잠금(버튼 연타·새로고침 반복 방지) */
+    var sig = [st.id || '', subject, book, page, S.photos.map(function (p) { return p.hash; }).join('-')].join('|');
+    if (S.lastSig === sig && (Date.now() - S.lastSigAt) < 8000) {
+      sayForm('방금 같은 내용으로 제출했어요 — 잠시 뒤 다시 확인해 주세요.', true); return;
+    }
     S.busy = true; setSubmitLabel();
     sayForm('올리는 중…');
+    showProg('제출 준비 중…', 2);
     if (!S.pending) S.pending = { submitId: '', uploaded: {} };
     var P = S.pending;
+    var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    S.uploadAbort = ctl;
+    var signal = ctl ? ctl.signal : undefined;
+    var total = S.photos.length, doneCnt = 0, doneBytes = 0, totBytes = 0;
+    S.photos.forEach(function (ph, i) { totBytes += (ph.b64 ? ph.b64.length : 1); if (P.uploaded[i]) doneBytes += (ph.b64 ? ph.b64.length : 1); });
+    function updProg(text) {
+      var frac = totBytes ? (doneBytes / totBytes) : 0;
+      showProg(text, Math.round(5 + frac * 85));
+    }
+    function uploadOne(i) {
+      return api('hwuUploadPhoto', { pin: S.pin, studentId: st.id, submitId: P.submitId, idx: i, b64: S.photos[i].b64, mime: S.photos[i].mime }, signal)
+        .then(function () {
+          P.uploaded[i] = 1;
+          doneCnt++; doneBytes += (S.photos[i].b64 ? S.photos[i].b64.length : 1);
+          updProg('사진 ' + doneCnt + '/' + total + ' 올리는 중… ' + Math.round(doneCnt * 100 / total) + '%');
+        });
+    }
 
     var pStart = P.submitId ? Promise.resolve({ submitId: P.submitId }) :
-      api('hwuUploadStart', { pin: S.pin, studentId: st.id, subject: subject, isHighSchool: isHigh, bookOrNote: book, pageInfo: page, hasSolution: hasSolution, donePages: donePages })
+      api('hwuUploadStart', { pin: S.pin, studentId: st.id, subject: subject, isHighSchool: isHigh, bookOrNote: book, pageInfo: page, hasSolution: hasSolution, donePages: donePages }, signal)
         .then(function (r) { P.submitId = r.submitId; return r; });
 
     pStart.then(function () {
-      var chain = Promise.resolve();
-      S.photos.forEach(function (ph, i) {
-        chain = chain.then(function () {
-          if (P.uploaded[i]) return null;
-          sayForm('사진 ' + (i + 1) + '/' + S.photos.length + ' 올리는 중…');
-          return api('hwuUploadPhoto', { pin: S.pin, studentId: st.id, submitId: P.submitId, idx: i, b64: ph.b64, mime: ph.mime })
-            .then(function () { P.uploaded[i] = 1; });
-        });
-      });
-      return chain;
+      updProg('사진 0/' + total + ' 올리는 중… 0%');
+      /* v30 — 최대 3장씩 동시에(병렬, 제한된 concurrency) */
+      var CONC = 3, nextIdx = 0, aborted = false;
+      function worker() {
+        if (aborted || nextIdx >= total) return Promise.resolve();
+        var i = nextIdx++;
+        if (P.uploaded[i]) {
+          doneCnt++; updProg('사진 ' + doneCnt + '/' + total + ' 올리는 중… ' + Math.round(doneCnt * 100 / total) + '%');
+          return worker();
+        }
+        return uploadOne(i).then(function () { return aborted ? null : worker(); })
+          .catch(function (e) {
+            if (e && e.name === 'AbortError') { aborted = true; return null; }
+            aborted = true; throw e;
+          });
+      }
+      var ws = [];
+      for (var w = 0; w < Math.min(CONC, total); w++) ws.push(worker());
+      return Promise.all(ws);
     }).then(function () {
-      sayForm('제출 확인 중…');
+      if (signal && signal.aborted) { var ae = new Error('aborted'); ae.name = 'AbortError'; throw ae; }
+      updProg('제출 확인 중… 95%');
       return api('hwuFinish', { pin: S.pin, studentId: st.id, submitId: P.submitId, subject: subject,
-        isHighSchool: isHigh, bookOrNote: book, pageInfo: page, hasSolution: hasSolution, donePages: donePages });
+        isHighSchool: isHigh, bookOrNote: book, pageInfo: page, hasSolution: hasSolution, donePages: donePages }, signal);
     }).then(function (r) {
-      S.busy = false; setSubmitLabel();
+      S.busy = false; S.uploadAbort = null; setSubmitLabel(); hideProg();
+      S.lastSig = sig; S.lastSigAt = Date.now();
       var submitIdNow = P.submitId;
       var studentIdNow = st.id, pinNow = S.pin;
       S.pending = null;
       var subj = subject;
       var nphotos = (r.row && r.row.photoCount) || S.photos.length;
       var rt = (r.row && r.row.reportTarget) || reportTargetNow();
+      var bookNow = (r.row && r.row.bookOrNote) || book;
+      var pageNow = (r.row && r.row.pageInfo) || page;
       S.photos = [];
       $('hwDoneSub').textContent = (st.name || '') + ' 학생 · ' + subj + ' 숙제 사진 ' + nphotos + '장을 냈어요. (' + hhmm(r.row && r.row.submittedAt) + ')'
+        + (bookNow ? ' · ' + bookNow : '') + (pageNow ? ' · ' + pageNow : '')
         + ((r.row && r.row.donePages !== '' && r.row.donePages != null) ? (' · ' + r.row.donePages + '쪽') : '')
         + (hasSolution === 'N' ? ' · 풀이과정 없음으로 표시' : '');
       $('hwDoneTarget').textContent = targetText(rt);
@@ -984,25 +1222,37 @@
       paintAiLoading();
       show('done');
       /* v28 — 사진 업로드 완료 직후 AI 1차 채점(hwuAutoGrade)을 바로 부른다.
-         제출 자체는 이미 완료 — AI 호출이 실패해도 제출 화면은 그대로 둔다. */
-      api('hwuAutoGrade', { submitId: submitIdNow, studentId: studentIdNow, pin: pinNow }).then(function (res) {
+         제출 자체는 이미 완료 — AI 호출이 실패해도 제출 화면은 그대로 둔다. v30 — 진행 시간·진행률·취소 */
+      var aiCtl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      S.aiAbort = aiCtl;
+      api('hwuAutoGrade', { submitId: submitIdNow, studentId: studentIdNow, pin: pinNow }, aiCtl ? aiCtl.signal : undefined).then(function (res) {
+        stopAiTimer(); S.aiAbort = null;
         S.ai = (res && res.row) || null;
         if (S.step === 'done') paintAiResult();
         refreshHomeSilent(studentIdNow, pinNow);
-      }).catch(function () {
-        S.ai = { aiStatus: 'error', aiSolNote: '선생님이 직접 확인해 드려요.' };
+      }).catch(function (err) {
+        stopAiTimer();
+        var wasAbort = err && err.name === 'AbortError';
+        S.aiAbort = null;
+        S.ai = wasAbort ? { aiStatus: 'cancel' } : { aiStatus: 'error', aiSolNote: '선생님이 직접 확인해 드려요.' };
         if (S.step === 'done') paintAiResult();
         refreshHomeSilent(studentIdNow, pinNow);
       });
       /* 홈 데이터 새로고침(오늘 낸 숙제 반영) */
       refreshHomeSilent(studentIdNow, pinNow);
     }).catch(function (e) {
-      S.busy = false; setSubmitLabel();
+      S.busy = false; S.uploadAbort = null; setSubmitLabel(); hideProg();
+      if (e && e.name === 'AbortError') {
+        sayForm('업로드를 취소했어요. 다시 제출하면 이미 올라간 사진은 건너뛰고 이어서 올려요.', true);
+        return;
+      }
       sayForm((e && e.message) || '제출하지 못했습니다. 잠시 뒤 다시 시도해 주세요.', true);
     });
   }
 
   $('hwDoneHome').onclick = function () {
+    stopAiTimer();
+    if (S.aiAbort) { try { S.aiAbort.abort(); } catch (e) { } S.aiAbort = null; }
     renderHome();
     show('home');
   };

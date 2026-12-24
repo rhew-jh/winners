@@ -209,6 +209,9 @@
  *                      ④ hwuRowOut_·hwuList·hwuStudentHome: AI 1차 채점 필드 포함 · /exec?fn=hwuHealth 의 hwu:'hwu-3'
  *
  * 2026-12-24 · 배포 v29 — 통합 숙제 제출(hwu*) 진행 중인 책 · 일일 기준 쪽수 주간 누적 · 오늘 숙제 없음 (ew* 코드·EW.VERSION 변경 없음)
+ * 2026-12-24 · 배포 v30 — 통합 숙제 제출(hwu-5) 채점 정확도·입력 검증·속도: 오답 번호 쉼표 유지(시트 숫자 변환 방지),
+ *   AI 프롬프트(동그라미·체크·박스 숫자만/중간 계산 무시/빨간 채점표시 무시/애매하면 '?'→선생님 확인/사진별 담당 쪽 고정),
+ *   사진 10장 강제·쪽수 범위 검증(역순·큰 범위)·교재/쪽수 필수·푼 쪽수 1~200·중복 제출 방지·사진 md5 채점 캐시 (ew* 코드·EW.VERSION 변경 없음)
  *                      ① 시트 「통합_숙제제출」 AE열 donePages 추가(A~AD 30열 그대로 · pageInfo 에서 자동 추출, 학생/선생님 수정 가능)
  *                      ② 새 탭 「통합_숙제설정」(studentId·studentName·activeBooksJson·dailyTargetPages·includeWeekend·updatedAt·updatedBy)
  *                        · 학생별 진행 중인 책(복수) · 일일 기준 쪽수 · 주말 포함. 행이 없으면 학년 기본값
@@ -8231,11 +8234,15 @@ function ewHealthLog(prefix) {
    ══════════════════════════════════════════════════════════════════ */
 
 var HWU = {
-  VERSION: 'hwu-4',
+  VERSION: 'hwu-5',
   SHEET: '통합_숙제제출',
   FOLDER_NAME: 'WINNERS_통합숙제',
   FOLDER_PROP: 'HWU_ROOT_FOLDER_ID',
-  MAX_PHOTOS: 12,                  /* 한 제출에 받는 사진 수 상한(화면은 10장 안내) */
+  MAX_PHOTOS: 10,                  /* 한 제출에 받는 사진 수 상한 — 화면·서버 모두 10장 강제 (v30) */
+  MAX_DONE_PAGES: 200,             /* 푼 쪽수 수동 입력 상한 (v30) */
+  MAX_PAGE_SPAN: 30,               /* 한 범위(a~b) 최대 쪽수 (v30) */
+  MAX_PAGES_TOTAL: 12,             /* 한 제출 최대 쪽수 (v30) */
+  MAX_PAGE_NO: 2000,               /* 쪽 번호 상한 (v30) */
   MAX_B64: 12 * 1024 * 1024,       /* 사진 1장 상한(원본 바이트) — 영어 단어숙제와 같다 */
   REVIEW_PENDING: '검수대기',
   REVIEW_OK: '통과',
@@ -8244,10 +8251,10 @@ var HWU = {
   /* v28 — AI 1차 채점: 수학 교재 구조·빠른정답 시트(하와이매쓰_학원자동관리) */
   AK_SHEET: 'WINNERS_수학빠른정답_v1',
   BOOK_SHEET: 'WINNERS_수학교재_구조_v1',
-  AI_MAX_PHOTOS: 5,
-  AI_MAX_PAGES: 10,
-  AI_MAX_QUESTIONS: 60,
-  AI_MAX_DETAIL: 3000,
+  AI_MAX_PHOTOS: 10,                /* v30 — 10장까지 AI 에 보낸다 */
+  AI_MAX_PAGES: 12,
+  AI_MAX_QUESTIONS: 80,
+  AI_MAX_DETAIL: 6000,
   AI_RETRY_WAITS: [1500, 3500],     /* 429·네트워크 실패 시 지수 백오프(최대 2회 재시도) */
   AI_ERR_NOTE: '선생님이 직접 확인해 드릴게요.',
   /* v29 — 진행 중인 책 · 일일 기준 쪽수 주간 누적 · 오늘 숙제 없음 */
@@ -8331,6 +8338,14 @@ function hwuEnsureAiCols_() {
       if (mc < need && typeof sh.insertColumnsAfter === 'function') sh.insertColumnsAfter(mc, need - mc);
     }
     ewEnsureCols_(HWU.SHEET, HWU_HDR);
+    /* v30 — aiWrongNumbers 열은 텍스트 서식('@'): "879, 880" 을 Sheets 가 숫자로 바꿔 쉼표를 없애지 못하게 한다 */
+    try {
+      var wCol = HWU_HDR.indexOf('aiWrongNumbers') + 1;
+      if (wCol > 0 && sh && typeof sh.getMaxRows === 'function' && typeof sh.getRange === 'function') {
+        var wRng = sh.getRange(2, wCol, Math.max(1, sh.getMaxRows() - 1), 1);
+        if (wRng && typeof wRng.setNumberFormat === 'function') wRng.setNumberFormat('@');
+      }
+    } catch (eFmt) { }
   } catch (e) { }
 }
 
@@ -8370,6 +8385,45 @@ function hwuNewId_() {
   var s = '';
   for (var i = 0; i < 4; i++) s += chars.charAt(Math.floor(Math.random() * chars.length));
   return 'HWU-' + d + '-' + s;
+}
+
+/** 사진 파일들의 md5 목록 (실패하면 이름·크기 대체) — v30 중복 제출 판별·채점 캐시 키 */
+function hwuFileMd5List_(files) {
+  var out = [];
+  for (var i = 0; i < files.length; i++) {
+    var h = '';
+    try { h = files[i].getMd5(); } catch (e) { h = ''; }
+    if (!h) { try { h = 'sz' + files[i].getSize() + ':' + files[i].getName(); } catch (e2) { h = ''; } }
+    out.push(h);
+  }
+  return out;
+}
+
+/** 같은 날 같은 학생 · 같은 과목 · 같은 교재 · 같은 쪽수 · 같은 사진(md5)으로 이미 제출했는지 (v30) */
+function hwuFindDuplicate_(rd, studentId, subject, bookVal, pageKey, files) {
+  try {
+    var mine = hwuFileMd5List_(files);
+    if (!mine.length) return false;
+    var sig = mine.join('|');
+    var today = ewToday_();
+    for (var i = rd.rows.length - 1; i >= 0 && i >= rd.rows.length - 15; i--) {
+      var o = ewRow_(rd, rd.rows[i]);
+      if (!ewNorm_(o.submitId)) continue;
+      if (ewDateStr_(o.date) !== today) continue;
+      if (String(ewNorm_(o.studentId)).toUpperCase() !== String(studentId).toUpperCase()) continue;
+      if (ewNorm_(o.subject) !== subject) continue;
+      if (ewNorm_(o.bookOrNote) !== bookVal) continue;
+      if (hwuPages_(o.pageInfo).join(',') !== pageKey) continue;
+      if ((parseInt(o.photoCount, 10) || 0) !== files.length) continue;
+      var fo = hwuFindFolder_(ewNorm_(o.submitId));
+      if (!fo) continue;
+      var fs = [], it = fo.getFiles();
+      while (it.hasNext()) { var f = it.next(); if (/^P\d+\.(jpg|jpeg|png)$/i.test(f.getName())) fs.push(f); }
+      fs.sort(function (x, y) { return x.getName() < y.getName() ? -1 : (x.getName() > y.getName() ? 1 : 0); });
+      if (hwuFileMd5List_(fs).join('|') === sig) return true;
+    }
+  } catch (e) { }
+  return false;
 }
 
 /** 제출 한 줄 → 화면/API 용 */
@@ -8513,6 +8567,7 @@ function hwuStudentHome(a) {
                     reviewNote: ro.reviewNote, reportTarget: ro.reportTarget,
                     aiStatus: ro.aiStatus, aiWrongNumbers: ro.aiWrongNumbers, aiWrongCount: ro.aiWrongCount,
                     aiTotalCount: ro.aiTotalCount, aiWrongRate: ro.aiWrongRate,
+                    aiUnclearNumbers: ro.aiUnclearNumbers, aiUnclearCount: ro.aiUnclearCount,
                     aiSolOk: ro.aiSolOk, aiSolNote: ro.aiSolNote });
       }
     }
@@ -8587,7 +8642,10 @@ function hwuUploadPhoto(a) {
   var bytes = Utilities.base64Decode(b64);
   if (bytes.length > HWU.MAX_B64) throw ewErr_('사진이 너무 큽니다(12MB 초과) — 조금 작게 찍어 주세요.', 'TOO_BIG');
   var idx = parseInt(a.idx, 10);
-  if (isNaN(idx) || idx < 0 || idx >= 30) idx = 0;
+  /* v30 — 사진은 최대 10장: 11번째(idx 10 이상)는 서버에서도 거부한다 */
+  if (isNaN(idx) || idx < 0 || idx >= HWU.MAX_PHOTOS) {
+    throw ewErr_('사진은 최대 ' + HWU.MAX_PHOTOS + '장까지 올릴 수 있어요.', 'TOO_MANY_PHOTOS');
+  }
   var folder = hwuFindFolder_(submitId);
   if (!folder) throw ewErr_('제출 폴더를 찾지 못했습니다 — 처음부터 다시 해 주세요.', 'NO_FOLDER');
   var mime = ewNorm_(a.mime) || 'image/jpeg';
@@ -8603,6 +8661,9 @@ function hwuUploadPhoto(a) {
     }
     try { pf.setTrashed(true); } catch (eT) { }
   }
+  var haveCnt = 0, itCnt = folder.getFiles();
+  while (itCnt.hasNext()) { var cf = itCnt.next(); if (/^P\d+\.(jpg|jpeg|png)$/i.test(cf.getName())) haveCnt++; }
+  if (haveCnt >= HWU.MAX_PHOTOS) throw ewErr_('사진은 최대 ' + HWU.MAX_PHOTOS + '장까지 올릴 수 있어요.', 'TOO_MANY_PHOTOS');
   var blob = Utilities.newBlob(bytes, mime, name);
   var f = folder.createFile(blob);
   return hwuOk_({ submitId: submitId, fileId: f.getId(), name: name, bytes: bytes.length, idx: idx });
@@ -8625,6 +8686,24 @@ function hwuFinish(a) {
   }
   var subject = ewNorm_(a.subject);
   if (subject !== '수학' && subject !== '클리닉') throw ewErr_('과목을 [수학] 또는 [클리닉] 중에서 골라 주세요.', 'BAD_SUBJECT');
+  var bookVal = String(a.bookOrNote == null ? '' : a.bookOrNote).replace(/\s+/g, ' ').trim().slice(0, 120);
+  var pageVal = String(a.pageInfo == null ? '' : a.pageInfo).replace(/\s+/g, ' ').trim().slice(0, 60);
+  /* v30 — 채점 불가 상태로 조용히 제출되지 않도록: 수학은 교재·쪽수 필수, 쪽수 범위 검증 */
+  if (subject === '수학') {
+    if (!bookVal) throw ewErr_('교재명을 적어 주세요 — 교재를 알아야 정답과 대조해 채점할 수 있어요.', 'NEED_BOOK');
+    if (!pageVal) throw ewErr_('쪽수를 적어 주세요 — 쪽수를 알아야 채점할 수 있어요. 예: 32~35쪽', 'NEED_PAGE');
+  }
+  var pageCheck = pageVal ? hwuParsePages_(pageVal) : { ok: false, code: 'NEED_PAGE', error: '쪽수를 적어 주세요. 예: 32~35쪽' };
+  if (pageVal && !pageCheck.ok) throw ewErr_(pageCheck.error, pageCheck.code);
+  if (subject === '수학' && !pageCheck.ok) throw ewErr_(pageCheck.error || '쪽수를 적어 주세요.', pageCheck.code || 'NEED_PAGE');
+  /* v30 — 푼 쪽수 수동 입력 상한(1~MAX_DONE_PAGES) · 0쪽 저장 차단 */
+  var rawDone = String(a.donePages == null ? '' : a.donePages).replace(/\s+/g, '');
+  if (subject === '수학' && rawDone !== '') {
+    var dnCheck = hwuAiInt_(rawDone);
+    if (dnCheck === '' || dnCheck < 1 || dnCheck > HWU.MAX_DONE_PAGES) {
+      throw ewErr_('푼 쪽수는 1~' + HWU.MAX_DONE_PAGES + '쪽 사이로 넣어 주세요.', 'BAD_DONE_PAGES');
+    }
+  }
   var folder = hwuFindFolder_(submitId);
   if (!folder) throw ewErr_('제출 폴더를 찾지 못했습니다 — 처음부터 다시 해 주세요.', 'NO_FOLDER');
 
@@ -8635,7 +8714,12 @@ function hwuFinish(a) {
   }
   files.sort(function (x, y) { return x.getName() < y.getName() ? -1 : (x.getName() > y.getName() ? 1 : 0); });
   if (!files.length) throw ewErr_('올린 사진이 없습니다. 사진을 한 장 이상 올려 주세요.', 'NO_PHOTO');
-  if (files.length > HWU.MAX_PHOTOS) files = files.slice(0, HWU.MAX_PHOTOS);
+  if (files.length > HWU.MAX_PHOTOS) throw ewErr_('사진은 최대 ' + HWU.MAX_PHOTOS + '장까지 올릴 수 있어요.', 'TOO_MANY_PHOTOS');
+  /* v30 — 같은 날 같은 학생이 같은 교재·쪽수·같은 사진(md5)으로 이미 낸 숙제면 중복 제출로 막는다 */
+  if (hwuFindDuplicate_(rd, s.id, subject, bookVal, pageCheck.ok ? pageCheck.pages.join(',') : '', files)) {
+    try { folder.setTrashed(true); } catch (eDup) { }
+    throw ewErr_('같은 사진·같은 쪽수로 이미 제출한 숙제가 있어요. 다시 낼 필요 없어요.', 'DUPLICATE');
+  }
   var ids = [];
   for (var j = 0; j < files.length; j++) ids.push(files[j].getId());
 
@@ -8644,13 +8728,13 @@ function hwuFinish(a) {
     submitId: submitId, submittedAt: ewNow_(), date: ewToday_(),
     studentId: s.id, studentName: s.name, grade: s.grade,
     subject: subject, isHighSchool: high,
-    bookOrNote: String(a.bookOrNote == null ? '' : a.bookOrNote).replace(/\s+/g, ' ').trim().slice(0, 120),
-    pageInfo: String(a.pageInfo == null ? '' : a.pageInfo).replace(/\s+/g, ' ').trim().slice(0, 60),
+    bookOrNote: bookVal,
+    pageInfo: pageVal,
     photoCount: ids.length, photoIds: ids.join(','), folderId: folder.getId(),
     reportTarget: hwuReportTarget_(subject, s.grade, high),
     reviewStatus: HWU.REVIEW_PENDING, reviewNote: '', reviewedBy: '', reviewedAt: '', sentAljaAt: '',
     reviewResult: '', hasSolution: hwuSolForSubmit_(subject, a.hasSolution), solutionReason: '',
-    donePages: hwuDonePages_(a.donePages, (a.pageInfo == null ? '' : a.pageInfo))   /* v29 — 푼 쪽수 */
+    donePages: hwuDonePages_(subject === '수학' ? a.donePages : '', subject === '수학' ? pageVal : '')   /* v29 — 푼 쪽수 · v30 검증 후 */
   };
   ewLock_(function () { ewAppend_(rd, one); });
   var row = hwuRowOut_(one);
@@ -8773,7 +8857,10 @@ function hwuReview(a) {
     if (dpStr === '') one.donePages = '';
     else {
       var dpN = hwuAiInt_(dpStr);
-      one.donePages = (dpN === '') ? '' : Math.min(1000, dpN);
+      if (dpN === '' || dpN < 1 || dpN > HWU.MAX_DONE_PAGES) {
+        throw ewErr_('푼 쪽수는 1~' + HWU.MAX_DONE_PAGES + '쪽 사이로 넣어 주세요.', 'BAD_DONE_PAGES');
+      }
+      one.donePages = dpN;
     }
   }
   /* solutionReason 은 보낸 경우에만 바꾼다 — 옛 화면(칸 없음)이 기존 사유를 지우지 않도록 */
@@ -8786,8 +8873,11 @@ function hwuReview(a) {
   var hTC = Object.prototype.hasOwnProperty.call(a, 'totalCount');
   var hWR = Object.prototype.hasOwnProperty.call(a, 'wrongRate');
   if (hWN || hWC || hTC || hWR) {
-    var curWN = hwuAiWrongStr_(cur.aiWrongNumbers);
+    var curAi = hwuAiOut_(cur);
+    var curWN = curAi.aiWrongNumbers;
     var nWN = hWN ? hwuAiWrongStr_(a.wrongNumbers) : curWN;
+    /* v30 — 옛 화면이 손상된 숫자(879880884 등)를 보내면 지금 행의 복구된 값으로 대체한다 */
+    if (hWN && /^\d{5,}$/.test(nWN) && curWN && curWN.indexOf(',') >= 0) nWN = curWN;
     var nWC = hWC ? hwuAiInt_(a.wrongCount) : (hWN ? ewNums_(nWN).length : hwuAiInt_(cur.aiWrongCount));
     var nTC = hTC ? hwuAiInt_(a.totalCount) : hwuAiInt_(cur.aiTotalCount);
     var nWR;
@@ -8799,7 +8889,7 @@ function hwuReview(a) {
     } else {
       nWR = (hWN || hWC || hTC) ? '' : hwuAiInt_(cur.aiWrongRate);
     }
-    one.aiWrongNumbers = nWN;
+    one.aiWrongNumbers = ewNums_(nWN).join(', ');   /* v30 — 시트 숫자 변환 방지(', ') */
     one.aiWrongCount = nWC;
     one.aiTotalCount = nTC;
     one.aiWrongRate = nWR;
@@ -8891,12 +8981,27 @@ function hwuAiOut_(o) {
   var raw = ewNorm_(o.aiDetailJson);
   if (raw) { try { d = JSON.parse(raw); } catch (e) { d = ''; } }
   var sol = String(ewNorm_(o.aiSolOk)).toUpperCase();
+  var rawWrong = ewNorm_(o.aiWrongNumbers);
+  var wrongStr = hwuAiWrongStr_(rawWrong);
+  var dWrong = (d && Object.prototype.toString.call(d.wrong) === '[object Array]') ? ewNums_(d.wrong) : [];
+  /* v30 — 예전 시트가 "879, 880" 을 숫자로 바꿔 저장해 버린 행(예: 879880884)은
+     같은 행의 aiDetail.wrong 으로 표시만 복구한다(시트 값은 건드리지 않는다). */
+  if (dWrong.length) {
+    var bare = String(rawWrong).replace(/[^0-9]/g, '');
+    var hasSep = /[,;\/\s]/.test(String(rawWrong));
+    if (!hasSep && bare.length >= 5 && wrongStr === bare) wrongStr = dWrong.join(',');
+  }
+  var wc = hwuAiInt_(o.aiWrongCount);
+  if (wc === '' && dWrong.length) wc = dWrong.length;
+  var unc = (d && d.unclear != null) ? ewNums_(d.unclear) : [];
   return {
     aiStatus: hwuAiStatus_(o.aiStatus),
-    aiWrongNumbers: hwuAiWrongStr_(o.aiWrongNumbers),
-    aiWrongCount: hwuAiInt_(o.aiWrongCount),
+    aiWrongNumbers: wrongStr,
+    aiWrongCount: wc,
     aiTotalCount: hwuAiInt_(o.aiTotalCount),
     aiWrongRate: hwuAiInt_(o.aiWrongRate),
+    aiUnclearNumbers: unc.join(','),
+    aiUnclearCount: unc.length,
     aiSolOk: (sol === 'Y' || sol === 'N') ? sol : '',
     aiSolNote: ewNorm_(o.aiSolNote),
     aiDetail: d
@@ -8993,22 +9098,46 @@ function hwuMatchBook_(query, books, minScore) {
   return scored[0].book;
 }
 
-/** 쪽수 문자열("32~35쪽" · "10" · "18-21" · "10,12쪽") → 정수 쪽 배열 */
-function hwuPages_(s) {
-  var t = String(s == null ? '' : s).replace(/페이지|쪽|page|p\./gi, ' ');
+/** 쪽수 문자열 파싱 + 검증 (v30) — 역순 범위·과도하게 큰 범위·비정상 쪽 번호는 오류로 돌려준다.
+    성공: { ok:true, pages:[...] } / 실패: { ok:false, code, error } */
+function hwuParsePages_(s) {
+  var raw = String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+  if (!raw) return { ok: false, code: 'NEED_PAGE', error: '쪽수를 적어 주세요. 예: 32~35쪽' };
+  var t = raw.replace(/페이지|쪽|page|p\./gi, ' ')
+    .replace(/\d+\s*(?:대단원|중단원|소단원|단원|차시|일차|유형|문항|번|회|과|장|절)/g, ' ');
   var out = [], seen = {};
-  var re = /(\d+)\s*(?:[-~～–—]\s*(\d+))?/g, m;
+  var re = /(\d+)\s*(?:([-~～–—])\s*(\d+))?/g, m;
   while ((m = re.exec(t))) {
     var a = parseInt(m[1], 10);
-    var b = m[2] != null ? parseInt(m[2], 10) : a;
-    if (isNaN(a) || a <= 0 || a > 1000) continue;
-    if (isNaN(b) || b < a) b = a;
-    if (b - a > 30) b = a;
-    for (var n = a; n <= b; n++) if (!seen[n]) { seen[n] = 1; out.push(n); }
+    if (isNaN(a) || a <= 0 || a > HWU.MAX_PAGE_NO) {
+      return { ok: false, code: 'BAD_PAGE', error: '쪽 번호는 1~' + HWU.MAX_PAGE_NO + ' 사이로 적어 주세요.' };
+    }
+    if (m[3] != null) {
+      var b = parseInt(m[3], 10);
+      if (isNaN(b) || b <= 0 || b > HWU.MAX_PAGE_NO) {
+        return { ok: false, code: 'BAD_PAGE', error: '쪽 번호는 1~' + HWU.MAX_PAGE_NO + ' 사이로 적어 주세요.' };
+      }
+      if (b < a) {
+        return { ok: false, code: 'REVERSED_PAGE', error: '쪽수 범위가 거꾸로 적혀 있어요(' + a + '-' + b + '). ' + b + '~' + a + '처럼 적어 주세요.' };
+      }
+      if (b - a > HWU.MAX_PAGE_SPAN) {
+        return { ok: false, code: 'TOO_WIDE_PAGE', error: '한 번에 ' + HWU.MAX_PAGE_SPAN + '쪽이 넘는 범위는 넣을 수 없어요. 예: 32~35쪽처럼 나눠 적어 주세요.' };
+      }
+      for (var n = a; n <= b; n++) if (!seen[n]) { seen[n] = 1; out.push(n); }
+    } else if (!seen[a]) { seen[a] = 1; out.push(a); }
   }
+  if (!out.length) return { ok: false, code: 'BAD_PAGE', error: '쪽수를 읽지 못했어요. 예: 32~35쪽처럼 적어 주세요.' };
   out.sort(function (x, y) { return x - y; });
-  if (out.length > 40) out = out.slice(0, 40);
-  return out;
+  if (out.length > HWU.MAX_PAGES_TOTAL) {
+    return { ok: false, code: 'TOO_MANY_PAGES', error: '쪽수는 한 번에 ' + HWU.MAX_PAGES_TOTAL + '쪽까지 넣을 수 있어요.' };
+  }
+  return { ok: true, pages: out };
+}
+
+/** 쪽수 문자열("32~35쪽" · "10" · "18-21" · "10,12쪽") → 정수 쪽 배열 (검증 실패면 빈 배열) */
+function hwuPages_(s) {
+  var r = hwuParsePages_(s);
+  return r.ok ? r.pages : [];
 }
 
 /** 「WINNERS_수학빠른정답_v1」 에서 교재ID·쪽의 정답 행만 꺼낸다. [{page,no,answer}] */
@@ -9102,19 +9231,39 @@ function hwuKeyPrompt_(row, key, photoCount) {
   }
   var lines = [];
   for (var j = 0; j < order.length; j++) lines.push('[' + order[j] + '쪽] ' + byPage[order[j]].join(' / '));
+  /* v30 — 사진별 담당 쪽을 먼저 고정한다. 사진 수 = 쪽 수 이면 사진 순서대로 한 쪽씩. */
+  var pgs = key.pages || [];
+  var mapLines = [];
+  if (pgs.length && photoCount === pgs.length) {
+    for (var m1 = 0; m1 < photoCount; m1++) mapLines.push('- 사진 ' + (m1 + 1) + ' → ' + pgs[m1] + '쪽만');
+  } else if (pgs.length === 1) {
+    for (var m2 = 0; m2 < photoCount; m2++) mapLines.push('- 사진 ' + (m2 + 1) + ' → ' + pgs[0] + '쪽만');
+  } else {
+    for (var m3 = 0; m3 < photoCount; m3++) {
+      mapLines.push('- 사진 ' + (m3 + 1) + ' → 사진에 인쇄된 쪽 번호를 보고 ' + pgs.join(', ') + '쪽 중 어느 쪽인지 먼저 정하라');
+    }
+  }
   return '너는 한국 수학 학원의 숙제 사진 1차 채점 도우미다.\n'
     + '학생: ' + ewNorm_(row.studentName) + ' (' + ewNorm_(row.grade) + ') · 과목: ' + ewNorm_(row.subject) + '\n'
     + '교재: ' + (key.book.name || key.book.bookId) + ' · 범위: ' + ewNorm_(row.pageInfo) + '\n'
-    + '첨부된 사진은 학생이 낸 숙제 사진 ' + photoCount + '장이다. 사진 속 문제 번호와 학생이 손으로 쓴 답을 읽어 아래 정답과 대조하라.\n'
-    + '정답 목록(쪽/문제번호: 정답):\n' + lines.join('\n') + '\n'
-    + '규칙:\n'
-    + '1) 정답 목록의 각 문항마다 학생 답을 판정: 맞으면 mark="O", 틀리면 mark="X", 문제가 보이는데 답이 비어 있으면 "X", 읽을 수 없으면 "?" 로 하라.\n'
-    + '2) 사진에 아예 없는 문항은 results 에 넣지 마라.\n'
-    + '3) 풀이과정(식): 문제 옆·아래에 계산 식이나 풀이 과정이 쓰여 있으면 solutionOk=true. 답만 적고 식이 없거나 일부 문항(1개 이상)에 식이 없으면 solutionOk=false 로 하고 solutionNote 에 구체적으로 적어라. 예: "3번, 7번에 풀이 식이 없습니다. 식을 써서 다시 올려 주세요."\n'
-    + '4) 글씨체: 글씨가 흐리거나 날려 읽기 어려운 문항이 있으면 handwritingOk=false, handwritingNote 에 "글씨를 알아보기 어려운 문항이 있습니다." 처럼 적어라. 아니면 true 와 "" .\n'
-    + '5) 사진이 흐리거나 잘려 대부분 문항을 판독할 수 없으면 results 를 비워 두고 readable=false 로 하라.\n'
-    + '반드시 아래 JSON 형식으로만 답하라(다른 말 금지):\n'
-    + '{"readable": true, "results": [{"page": 20, "no": 74, "mark": "O", "studentAnswer": "⑤", "reason": ""}], "solutionOk": true, "solutionNote": "", "handwritingOk": true, "handwritingNote": ""}';
+    + '첨부된 사진은 학생이 낸 숙제 사진 ' + photoCount + '장이다(보낸 순서대로 사진 1 … 사진 ' + photoCount + ').\n'
+    + '\n[사진별 담당 쪽 — 먼저 이대로 고정하고, 각 사진은 담당 쪽 안에서만 채점한다]\n' + mapLines.join('\n') + '\n'
+    + '\n[정답 목록(쪽/문제번호: 정답)]\n' + lines.join('\n') + '\n'
+    + '\n[판독·채점 규칙]\n'
+    + '1) 사진마다 담당 쪽의 문항만 판정한다. 사진에 다른 쪽 문제가 걸쳐 보여도 판정하지 마라(그 쪽 담당 사진에서만 판정). 담당 쪽에 없는 문항은 results 에 넣지 마라.\n'
+    + '2) 학생이 최종 답으로 표시한 것만 읽는다.\n'
+    + '   - 객관식: 보기 번호 옆에 동그라미(○)를 한 보기, 또는 체크(✓)를 한 보기가 답이다 — 동그라미와 체크 둘 다 답으로 인정한다. 보기 옆에 크게 적은 숫자(예: 보기 ④ 옆에 4), 네모·동그라미 박스 안의 숫자(예: [-1], [2])도 답이다.\n'
+    + '   - 서술형·단답형: 동그라미·박스 안의 최종 답(예: a=12, x=-6, 5±2√5)만 읽는다.\n'
+    + '   - 풀이과정 중간의 계산 숫자(예: 6x-3x², a=3, -1+0+1+2, 4a=-28 같은 식과 중간값)는 답이 아니므로 절대 답으로 읽지 마라.\n'
+    + '   - 문제 위에 선생님이 이미 그려 둔 빨간 채점 동그라미(큰 원)·X표시, 다른 보기에 그어진 X표시가 있어도 무시하고, 학생이 표시한 답(보기 동그라미·체크, 박스 안 숫자, 크게 적은 최종 답)을 우선 읽는다.\n'
+    + '   - 별표(★)·빈 답란처럼 최종 답이 없는 문항은 답이 없는 것 → mark="X", reason="최종 답이 없음(미완료)".\n'
+    + '3) 정답과 대조: 맞으면 mark="O", 틀리면 mark="X". 읽을 수 없거나 어느 것이 최종 답인지 애매하면(여러 표시가 겹치거나 일부가 잘린 경우 등) 절대 "X"로 확정하지 말고 mark="?"로 하라. "?"는 선생님이 확인한다. 객관식 정답이 ④이고 학생이 보기 ④에 동그라미·체크를 했거나 4라고 적었으면 맞은 답이다.\n'
+    + '4) 사진에 아예 없는 문항은 results 에 넣지 마라.\n'
+    + '5) 풀이과정(식): 문제 옆·아래에 계산 식이나 풀이 과정이 쓰여 있으면 solutionOk=true. 답만 적고 식이 없거나 일부 문항(1개 이상)에 식이 없으면 solutionOk=false 로 하고 solutionNote 에 구체적으로 적어라. 예: "3번, 7번에 풀이 식이 없습니다. 식을 써서 다시 올려 주세요."\n'
+    + '6) 글씨체: 글씨가 흐리거나 날려 읽기 어려운 문항이 있으면 handwritingOk=false, handwritingNote 에 "글씨를 알아보기 어려운 문항이 있습니다." 처럼 적어라. 아니면 true 와 "" .\n'
+    + '7) 사진이 흐리거나 잘려 대부분 문항을 판독할 수 없으면 results 를 비워 두고 readable=false 로 하라.\n'
+    + '\n반드시 아래 JSON 형식으로만 답하라(다른 말 금지):\n'
+    + '{"readable": true, "photoPages": [{"photo": 1, "page": 111}], "results": [{"photo": 1, "page": 111, "no": 877, "mark": "O", "studentAnswer": "⑤", "reason": ""}], "solutionOk": true, "solutionNote": "", "handwritingOk": true, "handwritingNote": ""}';
 }
 
 function hwuNoKeyPrompt_(row, key, photoCount) {
@@ -9131,9 +9280,9 @@ function hwuNoKeyPrompt_(row, key, photoCount) {
   }
   return '너는 한국 수학 학원의 숙제 사진 1차 확인 도우미다.\n'
     + '학생: ' + ewNorm_(row.studentName) + ' (' + ewNorm_(row.grade) + ') · 과목: ' + ewNorm_(row.subject) + '\n'
-    + '첨부된 사진은 학생이 낸 숙제 사진 ' + photoCount + '장이다.\n'
+    + '첨부된 사진은 학생이 낸 숙제 사진 ' + photoCount + '장이다(보낸 순서대로 사진 1 … 사진 ' + photoCount + ').\n'
     + matched
-    + '문항 정오 채점은 하지 말고, 아래 두 가지만 확인하라.\n'
+    + '문항 정오 채점은 하지 말고, 아래 두 가지만 확인하라. 사진이 여러 장이면 사진마다 따로 확인하라.\n'
     + '1) 풀이과정(식): 문제 옆·아래에 계산 식이나 풀이 과정이 쓰여 있는지. 답만 적고 식이 없거나 일부 문항(1개 이상)에 식이 없으면 solOk=false 로 하고 solNote 에 구체적으로 적어라. 예: "3번, 7번에 풀이 식이 없습니다. 식을 써서 다시 올려 주세요."\n'
     + '2) 글씨체: 글씨가 흐리거나 날려 읽기 어려운 문항이 있으면 handwritingOk=false, handwritingNote 에 "글씨를 알아보기 어려운 문항이 있습니다." 처럼 적어라. 아니면 true 와 "" .\n'
     + '3) 사진이 흐리거나 잘려서 확인할 수 없으면 solOk=null, solNote 에 다시 찍을 이유를 적어라.\n'
@@ -9196,13 +9345,15 @@ function hwuGeminiGrade_(parts) {
 
 /* ── 판정 로직 ───────────────────────────────────────────────────── */
 
-function hwuGradeCore_(row, photos) {
+function hwuGradeCore_(row, photos, gm) {
   var res = { aiStatus: '', aiWrongNumbers: '', aiWrongCount: '', aiTotalCount: '', aiWrongRate: '',
               aiSolOk: '', aiSolNote: '', aiDetailJson: '' };
+  var ph = [];
+  for (var g = 0; g < (gm || []).length; g++) ph.push(String(gm[g]));
   if (!photos.length) {
     res.aiStatus = 'error';
     res.aiSolNote = HWU.AI_ERR_NOTE;
-    res.aiDetailJson = hwuDetailJson_({ v: 28, err: 'no_photo' });
+    res.aiDetailJson = hwuDetailJson_({ v: 30, err: 'no_photo', ph: ph });
     return res;
   }
   var key = null;
@@ -9216,15 +9367,15 @@ function hwuGradeCore_(row, photos) {
   if (!r || !r.ok) {
     res.aiStatus = 'error';
     res.aiSolNote = HWU.AI_ERR_NOTE;
-    res.aiDetailJson = hwuDetailJson_({ v: 28, mode: keyOk ? 'key' : 'no_key', err: String((r && r.error) || 'ai_fail'),
-      status: (r && r.status) || 0, skipped: !!(r && r.skipped) });
+    res.aiDetailJson = hwuDetailJson_({ v: 30, mode: keyOk ? 'key' : 'no_key', err: String((r && r.error) || 'ai_fail'),
+      status: (r && r.status) || 0, skipped: !!(r && r.skipped), ph: ph });
     return res;
   }
   var jj = r.json;
   if (!jj || typeof jj !== 'object' || Object.prototype.toString.call(jj) === '[object Array]') {
     res.aiStatus = 'error';
     res.aiSolNote = HWU.AI_ERR_NOTE;
-    res.aiDetailJson = hwuDetailJson_({ v: 28, mode: keyOk ? 'key' : 'no_key', err: 'bad_json' });
+    res.aiDetailJson = hwuDetailJson_({ v: 30, mode: keyOk ? 'key' : 'no_key', err: 'bad_json', ph: ph });
     return res;
   }
 
@@ -9244,9 +9395,9 @@ function hwuGradeCore_(row, photos) {
 
   if (!keyOk) {
     res.aiStatus = 'no_key';
-    res.aiDetailJson = hwuDetailJson_({ v: 28, mode: 'no_key', model: r.model || EW.GEMINI_MODEL,
+    res.aiDetailJson = hwuDetailJson_({ v: 30, mode: 'no_key', model: r.model || EW.GEMINI_MODEL,
       bookId: key && key.book ? key.book.bookId : '', pages: key && key.pages ? key.pages.join(',') : '',
-      solOk: solBool, solNote: solNote, handOk: handBool, handNote: handNote });
+      solOk: solBool, solNote: solNote, handOk: handBool, handNote: handNote, ph: ph });
     return res;
   }
 
@@ -9258,6 +9409,21 @@ function hwuGradeCore_(row, photos) {
     if (!byNo[qs[q].no]) byNo[qs[q].no] = [];
     byNo[qs[q].no].push(qs[q]);
   }
+  /* v30 — 사진별 담당 쪽 고정: 사진 수 = 쪽 수 이면 사진 순서대로 한 쪽씩. 그 밖에는 모델이 알려준 photoPages. */
+  var pgs = key.pages || [];
+  var photoMap = {};
+  if (pgs.length && photos.length === pgs.length) {
+    for (var pm = 0; pm < pgs.length; pm++) photoMap[pm + 1] = pgs[pm];
+  } else if (pgs.length === 1) {
+    for (var pm1 = 0; pm1 < photos.length; pm1++) photoMap[pm1 + 1] = pgs[0];
+  } else if (Object.prototype.toString.call(jj.photoPages) === '[object Array]') {
+    for (var pp = 0; pp < jj.photoPages.length; pp++) {
+      var ppo = jj.photoPages[pp] || {};
+      var pi0 = parseInt(String(ppo.photo == null ? '' : ppo.photo).replace(/[^0-9]/g, ''), 10);
+      var ppg = parseInt(String(ppo.page == null ? '' : ppo.page).replace(/[^0-9]/g, ''), 10);
+      if (pi0 > 0 && ppg > 0 && !photoMap[pi0]) photoMap[pi0] = ppg;
+    }
+  }
   var rawRes = Object.prototype.toString.call(jj.results) === '[object Array]' ? jj.results : [];
   var status = {}, detailRes = [], judged = 0, wrongList = [], unclearList = [];
   for (var ri = 0; ri < rawRes.length; ri++) {
@@ -9265,11 +9431,18 @@ function hwuGradeCore_(row, photos) {
     var no = parseInt(String(x.no == null ? '' : x.no).replace(/[^0-9]/g, ''), 10);
     if (!no) continue;
     var pg = parseInt(String(x.page == null ? '' : x.page).replace(/[^0-9]/g, ''), 10) || 0;
+    var pi = parseInt(String(x.photo == null ? '' : x.photo).replace(/[^0-9]/g, ''), 10) || 0;
+    var mapped = (pi && photoMap[pi]) ? photoMap[pi] : 0;
     var qq = null;
-    if (pg && byKey[pg + '|' + no]) qq = byKey[pg + '|' + no];
-    else if (byNo[no] && byNo[no].length === 1) {
-      /* 쪽을 안 적었거나 달라도, 이 번호가 범위 안에서 유일하면 그 문항으로 본다 */
-      qq = byNo[no][0];
+    if (mapped) {
+      /* 담당 쪽이 고정된 사진은 그 쪽 문항만 인정한다 */
+      if (byKey[mapped + '|' + no]) qq = byKey[mapped + '|' + no];
+    } else {
+      if (pg && byKey[pg + '|' + no]) qq = byKey[pg + '|' + no];
+      else if (byNo[no] && byNo[no].length === 1) {
+        /* 쪽을 안 적었거나 달라도, 이 번호가 범위 안에서 유일하면 그 문항으로 본다 */
+        qq = byNo[no][0];
+      }
     }
     if (!qq) continue;
     var kk = qq.page + '|' + qq.no;
@@ -9282,27 +9455,30 @@ function hwuGradeCore_(row, photos) {
     if (m === 'O' || m === 'X') judged++;
     if (m === 'X') wrongList.push(qq.no);
     if (m === '?') unclearList.push(qq.no);
-    detailRes.push({ p: qq.page, n: qq.no, m: m,
+    detailRes.push({ p: qq.page, n: qq.no, m: m, ph: pi || 0,
       a: String(x.studentAnswer == null ? '' : x.studentAnswer).slice(0, 24),
       r: String(x.reason == null ? '' : x.reason).slice(0, 40) });
   }
   if (!judged) {
     res.aiStatus = 'error';
-    res.aiSolNote = (ewTriBool_(jj.readable) === false ? '사진을 읽기 어려워요. ' : 'AI가 문항을 채점하지 못했어요. ') + HWU.AI_ERR_NOTE;
-    res.aiDetailJson = hwuDetailJson_({ v: 28, mode: 'key', err: 'no_marks', bookId: key.book.bookId,
-      pages: key.pages.join(','), total: qs.length, solOk: solBool, solNote: solNote });
+    var why = (ewTriBool_(jj.readable) === false) ? '사진을 읽기 어려워요. '
+      : (unclearList.length ? '판독이 애매한 문항이 있어요. ' : 'AI가 문항을 채점하지 못했어요. ');
+    res.aiSolNote = why + HWU.AI_ERR_NOTE;
+    res.aiDetailJson = hwuDetailJson_({ v: 30, mode: 'key', err: 'no_marks', bookId: key.book.bookId,
+      pages: key.pages.join(','), total: qs.length, solOk: solBool, solNote: solNote,
+      unclear: ewNums_(unclearList.join(',')), ph: ph });
     return res;
   }
   var wNums = ewNums_(wrongList.join(','));
   res.aiStatus = 'done';
-  res.aiWrongNumbers = wNums.join(',');
+  res.aiWrongNumbers = wNums.join(', ');   /* v30 — 시트가 숫자로 바꾸지 않게 ', ' 로 쓴다 */
   res.aiWrongCount = wNums.length;
   res.aiTotalCount = judged;
   res.aiWrongRate = hwuAiRate_(wNums.length, judged);
-  res.aiDetailJson = hwuDetailJson_({ v: 28, mode: 'key', model: r.model || EW.GEMINI_MODEL,
+  res.aiDetailJson = hwuDetailJson_({ v: 30, mode: 'key', model: r.model || EW.GEMINI_MODEL,
     bookId: key.book.bookId, bookName: key.book.name || '', pages: key.pages.join(','),
     total: qs.length, judged: judged, wrong: wNums, unclear: ewNums_(unclearList.join(',')),
-    res: detailRes, solOk: solBool, solNote: solNote, handOk: handBool, handNote: handNote });
+    res: detailRes, solOk: solBool, solNote: solNote, handOk: handBool, handNote: handNote, ph: ph });
   return res;
 }
 
@@ -9322,6 +9498,44 @@ function hwuSaveAi_(submitId, f) {
     for (var k2 in f) if (Object.prototype.hasOwnProperty.call(f, k2)) one[k2] = f[k2];
     ewUpdate_(rd, hitRow, one);
   });
+}
+
+/** v30 — 같은 사진(md5 목록) + 같은 교재 + 같은 쪽수 + 같은 정답 모드(v30 이후)로 이미 채점된 행을 찾아 결과를 재사용한다. */
+function hwuFindGradeCache_(mySubmitId, curOut, md5s) {
+  try {
+    if (!md5s || !md5s.length) return null;
+    var key = hwuKeyFor_(curOut);
+    if (!key || !key.questions || !key.questions.length) return null;
+    var bookId = key.book.bookId, pagesKey = key.pages.join(',');
+    var sig = md5s.join('|');
+    var rd = ewRead_(HWU.SHEET, HWU_HDR);
+    var seen = 0;
+    for (var i = rd.rows.length - 1; i >= 0 && seen < 40; i--) {
+      var o = ewRow_(rd, rd.rows[i]);
+      var sid = String(ewNorm_(o.submitId)).toUpperCase();
+      if (!sid) continue;
+      if (sid === String(mySubmitId).toUpperCase()) continue;
+      if (hwuAiStatus_(o.aiStatus) !== 'done') continue;
+      seen++;
+      var raw = ewNorm_(o.aiDetailJson);
+      if (!raw) continue;
+      var d = null;
+      try { d = JSON.parse(raw); } catch (e) { continue; }
+      if (!d || d.mode !== 'key' || Number(d.v) < 30) continue;
+      if (ewNorm_(d.bookId) !== bookId || ewNorm_(d.pages) !== pagesKey) continue;
+      if (Object.prototype.toString.call(d.ph) !== '[object Array]') continue;
+      if (d.ph.join('|') !== sig) continue;
+      var src = hwuRowOut_(o);
+      var d2 = {};
+      for (var k in d) if (Object.prototype.hasOwnProperty.call(d, k)) d2[k] = d[k];
+      d2.cached = true;
+      d2.cachedFrom = src.submitId;
+      return { aiStatus: 'done', aiWrongNumbers: ewNums_(src.aiWrongNumbers).join(', '),
+               aiWrongCount: src.aiWrongCount, aiTotalCount: src.aiTotalCount, aiWrongRate: src.aiWrongRate,
+               aiSolOk: src.aiSolOk, aiSolNote: src.aiSolNote, aiDetailJson: hwuDetailJson_(d2) };
+    }
+  } catch (eC) { }
+  return null;
 }
 
 /* ── 공개 엔드포인트: hwuAutoGrade ────────────────────────────────── */
@@ -9358,8 +9572,8 @@ function hwuAutoGrade(a) {
     return hwuOk_({ submitId: submitId, cached: true, row: curOut });
   }
 
-  /* 사진(최대 5장) */
-  var photos = [], ids = curOut.photoIds || [];
+  /* 사진(최대 10장) + 사진 md5 목록(캐시 키) */
+  var photos = [], md5s = [], ids = curOut.photoIds || [];
   for (var p = 0; p < ids.length && photos.length < HWU.AI_MAX_PHOTOS; p++) {
     try {
       var f = DriveApp.getFileById(ids[p]);
@@ -9368,10 +9582,15 @@ function hwuAutoGrade(a) {
       var mime = blob.getContentType() || 'image/jpeg';
       if (!/^image\//.test(mime)) mime = 'image/jpeg';
       photos.push({ mime: mime, b64: Utilities.base64Encode(bytes) });
+      var md5 = '';
+      try { md5 = f.getMd5(); } catch (eM) { md5 = ''; }
+      md5s.push(md5 || ('b' + bytes.length + ':' + photos.length));
     } catch (eP) { }
   }
 
-  var out = hwuGradeCore_(curOut, photos);
+  /* v30 — 같은 사진+교재+쪽수의 이전 채점 결과가 있으면 Gemini 를 다시 부르지 않고 재사용 */
+  var cacheHit = force ? null : hwuFindGradeCache_(submitId, curOut, md5s);
+  var out = cacheHit || hwuGradeCore_(curOut, photos, md5s);
   hwuSaveAi_(submitId, out);
 
   var rd2 = ewRead_(HWU.SHEET, HWU_HDR);
@@ -9380,8 +9599,9 @@ function hwuAutoGrade(a) {
     var o2 = ewRow_(rd2, rd2.rows[q]);
     if (String(ewNorm_(o2.submitId)).toUpperCase() === submitId) { fresh = hwuRowOut_(o2); break; }
   }
-  return hwuOk_({ submitId: submitId, cached: false, row: fresh || curOut });
+  return hwuOk_({ submitId: submitId, cached: cacheHit ? 'photo' : false, row: fresh || curOut });
 }
+
 
 
 /* ══════════════════════════════════════════════════════════════════
@@ -9728,15 +9948,17 @@ function hwuWeeklyMap_(rd, date, t) {
   return out;
 }
 
-/** 푼 쪽수 — 학생이 보낸 값이 있으면 그 값, 없으면 pageInfo 에서 자동 추출(모호하면 '' → 선생님 확인) */
+/** 푼 쪽수 — 학생이 보낸 값이 있으면 그 값, 없으면 pageInfo 에서 자동 추출(모호하면 '' → 선생님 확인).
+    v30 — 0·상한 초과는 저장하지 않는다(1 ~ MAX_DONE_PAGES). */
 function hwuDonePages_(v, pageInfo) {
   if (v != null && String(v).replace(/\s+/g, '') !== '') {
     var n = hwuAiInt_(v);
-    if (n !== '' && n <= 1000) return n;
+    if (n !== '' && n >= 1 && n <= HWU.MAX_DONE_PAGES) return n;
+    return '';
   }
   if (pageInfo == null || pageInfo === '') return '';
-  var pg = hwuPages_(pageInfo);
-  return pg.length ? pg.length : '';
+  var r = hwuParsePages_(pageInfo);
+  return (r.ok && r.pages.length) ? r.pages.length : '';
 }
 
 /* ── v29 공개 엔드포인트 ─────────────────────────────────────────── */

@@ -3,7 +3,7 @@
    · math-wrong.html 의 [숙제 검사] 탭(원장 등)과 math-hw-check.html(황인태 전용)이 같이 쓴다.
    · 서버: english_wrong_gas.gs 의 hwu* 엔드포인트(같은 영어 GAS 배포 URL).
        hwuList  { pin, date, filter }      → 날짜별 제출 목록 · 미제출 · 집계
-       hwuReview{ pin, submitId, result, reviewNote, solutionReason, wrongNumbers?, wrongCount?, totalCount?, wrongRate? }
+       hwuReview{ pin, submitId, result, reviewNote, solutionReason, donePages?, wrongNumbers?, wrongCount?, totalCount?, wrongRate? }
                                             → 검수 상태 저장 + AI 1차 채점 오답률 확정/수정(보낸 필드만 바뀜)
        hwuPhoto { pin, submitId, idx }     → 사진 원본(확대 보기, base64)
        hwuBoard { pin, date }              → 학생별 진행 책·기준 쪽수·오늘 숙제 없음·주간 누적 + 등록 교재 49권 (v29)
@@ -51,6 +51,33 @@
     /* m[1] 은 문자열('08') — pad2('08') 이 '008' 이 되지 않도록 숫자로 바꿔 0을 채운다 */
     return m ? (pad2(parseInt(m[1], 10)) + ':' + m[2]) : String(at || '');
   }
+  /* v30 — AI 결과 행의 틀린 번호 목록: 시트가 "879, 880" 을 숫자로 바꿔 버린 손상값(879880884)은
+     같은 행의 aiDetail.wrong 으로 복구한다. */
+  function wrongNumsOf(r) {
+    var raw = String((r && r.aiWrongNumbers) || '').trim();
+    if (!raw) return [];
+    var toks = raw.split(/[,;/\s]+/).filter(function (s) { return s !== ''; });
+    var corrupted = toks.length === 1 && toks[0].replace(/[^0-9]/g, '').length >= 5;
+    if (corrupted) {
+      var d = r && r.aiDetail;
+      if (d && Object.prototype.toString.call(d.wrong) === '[object Array]' && d.wrong.length) {
+        return parseWrongNums(d.wrong.join(','));
+      }
+      return [];
+    }
+    return parseWrongNums(raw);
+  }
+  /* v30 — 판독이 애매해 선생님 확인으로 넘긴 문항 번호 목록 ('?' 표시) */
+  function unclearNumsOf(r) {
+    var s = (r && r.aiUnclearNumbers != null) ? String(r.aiUnclearNumbers) : '';
+    if (s) return parseWrongNums(s);
+    var d = r && r.aiDetail;
+    if (d && d.unclear != null) {
+      return parseWrongNums(Object.prototype.toString.call(d.unclear) === '[object Array]' ? d.unclear.join(',') : d.unclear);
+    }
+    return [];
+  }
+
   /* 틀린 번호 입력("3, 7, 12" · "3번, 7번" · "3-5") → 정렬된 숫자 배열 */
   function parseWrongNums(v) {
     var out = [], seen = {};
@@ -116,6 +143,8 @@
       '.hwc-pill.high{background:#e9f0ff;border-color:#b5c9f2;color:#1a3f8f}',
       '.hwc-pill.tgt{background:#f3ecff;border-color:#cdb8f0;color:#5b2ea6}',
       '.hwc-pill.solnone{background:#fff1e6;border-color:#f0a488;color:#a5300a}',
+      /* v30 — 틀린 번호가 많을 때 390px 에서 줄바꿈되도록 */
+      '.hwc-pill.wn{white-space:normal;line-height:1.55;word-break:break-word;max-width:100%;border-radius:10px;align-items:flex-start}',
       '.hwc-pill.ai{background:#eef6ff;border-color:#b9d3f2;color:#1a4f8f}',
       '.hwc-pill.aiwait{background:#fff7e6;border-color:#f3d08a;color:#a05a00}',
       '.hwc-aibox{margin-top:8px;border:1px solid #cfe0f0;background:#f7fbff;border-radius:12px;padding:9px 10px}',
@@ -686,14 +715,27 @@
         var wc0 = (r.aiWrongCount === '' || r.aiWrongCount == null) ? 0 : Number(r.aiWrongCount);
         var tc0 = (r.aiTotalCount === '' || r.aiTotalCount == null) ? 0 : Number(r.aiTotalCount);
         aiHead.appendChild(el('span', 'hwc-aipill rate' + (wc0 === 0 ? ' zero' : ''), '오답률 ' + r.aiWrongRate + '%'));
-        var wnTxt = String(r.aiWrongNumbers || '').split(',').filter(function (s) { return s !== ''; }).join(', ');
-        aiHead.appendChild(el('span', 'hwc-pill', wc0 + '/' + tc0 + '문항 · ' + (wc0 > 0 ? ('틀린 번호 ' + wnTxt) : '틀린 번호 없음')));
+        /* v30 — 틀린 번호는 쉼표로 구분해 표시: "틀린 번호 879, 880, 881번" */
+        var wnums = wrongNumsOf(r);
+        var wnTxt = wnums.join(', ');
+        var wnPill = el('span', 'hwc-pill wn', wc0 + '/' + tc0 + '문항 · ' + (wc0 > 0 ? ('틀린 번호 ' + (wnTxt ? (wnTxt + '번') : (wc0 + '문항'))) : '틀린 번호 없음'));
+        wnPill.setAttribute('data-k', 'hwc-ai-wrongpill');
+        aiHead.appendChild(wnPill);
       } else if (r.aiStatus === 'no_key') {
         aiHead.appendChild(el('span', 'hwc-aipill nokey', '답지 미등록 · 문항 채점은 선생님이 확인'));
       } else if (r.aiStatus === 'error') {
         aiHead.appendChild(el('span', 'hwc-aipill err', 'AI 확인 실패 · 선생님이 직접 확인'));
       } else {
         aiHead.appendChild(el('span', 'hwc-aipill', 'AI 1차 채점 전'));
+      }
+      /* v30 — 판독이 애매해 '?' 로 넘긴 문항(선생님 확인 필요) */
+      var unums = unclearNumsOf(r);
+      var uncN = (r.aiUnclearCount === '' || r.aiUnclearCount == null) ? 0 : Number(r.aiUnclearCount);
+      if (!uncN) uncN = unums.length;
+      if (uncN > 0) {
+        var uncPill = el('span', 'hwc-aipill nokey', '검토 필요 ' + uncN + '문항' + (unums.length ? (' (' + unums.join(', ') + '번)') : ''));
+        uncPill.setAttribute('data-k', 'hwc-ai-unclear');
+        aiHead.appendChild(uncPill);
       }
       aiBox.appendChild(aiHead);
       if (r.aiSolOk === 'Y' || r.aiSolOk === 'N' || r.aiSolNote) {
@@ -710,7 +752,7 @@
       var wnIn = document.createElement('input');
       wnIn.type = 'text'; wnIn.className = 'hwc-aiin wn'; wnIn.placeholder = '예: 3, 7, 12';
       wnIn.setAttribute('data-k', 'hwc-ai-wrongnums');
-      wnIn.value = (aed.wn != null) ? aed.wn : (r.aiWrongNumbers || '');
+      wnIn.value = (aed.wn != null) ? aed.wn : wrongNumsOf(r).join(', ');
       var lb2 = el('label', 'hwc-aifield', '전체 문항 ');
       var tcIn = document.createElement('input');
       tcIn.type = 'text'; tcIn.inputMode = 'numeric'; tcIn.className = 'hwc-aiin num'; tcIn.placeholder = '예: 15';
