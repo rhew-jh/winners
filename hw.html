@@ -123,6 +123,30 @@
   .hw-today .it .ai-rate-badge.good{background:var(--mint);border-color:#a9d6bb;color:var(--green)}
   .hw-today .it .ai-line{font-size:12.5px;font-weight:800;color:#2d4a66;margin-top:5px;line-height:1.5}
   .hw-today .it .ai-sol{font-size:12.5px;font-weight:800;color:#8a1c12;background:#fff1e6;border:1px dashed #f0a488;border-radius:8px;padding:5px 8px;margin-top:5px;line-height:1.5;word-break:break-word}
+  /* v29 — 진행 중인 책 칩 · 푼 쪽수 · 이번 주 누적 */
+  .hw-chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:2px}
+  .hw-chip{min-height:44px;padding:0 13px;border-radius:12px;border:1.5px solid #cdd9e6;background:#f7fafd;color:var(--navy);
+    font-weight:900;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;font-family:inherit}
+  .hw-chip.on{background:#174777;border-color:#174777;color:#fff}
+  .hw-done-row{display:flex;align-items:center;gap:6px}
+  .hw-done-row .hw-in{width:110px;font-weight:900;font-size:17px;text-align:center}
+  .hw-done-unit{font-weight:900;color:#47607a;font-size:14px}
+  .hw-week{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:4px 0 10px}
+  .hw-week .wt{font-size:13px;font-weight:900;color:var(--navy);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .hw-week .wt .wk{margin-left:auto;font-size:11.5px;font-weight:800;color:#5b6f85;background:#f1f4f9;border-radius:999px;padding:2px 8px}
+  .hw-week .wbig{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;margin-top:6px}
+  .hw-week .wbig .d{font-size:20px;font-weight:900;color:#12447e}
+  .hw-week .wbig .d.short{color:#b42318}
+  .hw-week .wbig .d.done{color:#1f6f4a}
+  .hw-week .wbig .w{font-size:13px;font-weight:800;color:#2d4a66}
+  .hw-week .wbig .w b{color:#12447e}
+  .hw-week .wdays{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+  .hw-week .wd{font-size:11.5px;font-weight:800;border-radius:999px;padding:2px 8px;border:1px solid #d5dfeb;background:#f7fafd;color:#3c5872}
+  .hw-week .wd.done{background:var(--mint);border-color:#a9d6bb;color:var(--green)}
+  .hw-week .wd.short{background:var(--red2);border-color:#f2b8b8;color:var(--red)}
+  .hw-week .wd.no_hw{background:#eef2f8;border-color:#cdd9e6;color:#47607a}
+  .hw-week .wd.today{box-shadow:0 0 0 2px rgba(23,71,119,.25)}
+  .hw-week .wnote{font-size:12px;color:var(--mut);font-weight:700;margin-top:5px;line-height:1.5}
 </style>
 </head>
 <body>
@@ -174,6 +198,7 @@
     <div class="hw-card">
       <div class="hw-h" id="hwHello">오늘 숙제를 낼 과목을 골라 주세요</div>
       <div class="hw-sub" id="hwGradeLine"></div>
+      <div class="hw-week hide" id="hwWeek" data-k="hw-week"></div>
       <div class="hw-subjs">
         <button type="button" class="hw-subj" data-k="hw-subj-수학" id="hwSubjMath"><span class="ico">📐</span>수학<small>사진 제출</small></button>
         <button type="button" class="hw-subj eng" data-k="hw-subj-영어" id="hwSubjEng"><span class="ico">🔤</span>영어<small>단어숙제</small></button>
@@ -209,13 +234,28 @@
         </label>
       </div>
 
-      <div class="hw-field">
+      <!-- v29 — 선생님이 지정한 '진행 중인 책' 이 있으면 그 책들 중에서만 고른다 -->
+      <div class="hw-field hide" id="hwBookChipsField" data-k="hw-book-chips-field">
+        <span class="hw-lab">진행 중인 책 <small style="font-weight:700;color:#6f8093">(하나만 골라 주세요)</small></span>
+        <div class="hw-chips" id="hwBookChips" data-k="hw-book-chips"></div>
+        <div class="hw-note" id="hwBookChipMsg" data-k="hw-book-chip-msg" style="font-size:12px;min-height:16px"></div>
+      </div>
+      <div class="hw-field" id="hwBookField" data-k="hw-book-field">
         <label class="hw-lab" for="hwBook" id="hwBookLab">교재명 (선택)</label>
-        <input class="hw-in" id="hwBook" data-k="hw-book" type="text" maxlength="120" placeholder="예: 쎈 중3-1" autocomplete="off">
+        <input class="hw-in" id="hwBook" data-k="hw-book" type="text" maxlength="120" placeholder="예: 쎈 중3-1" autocomplete="off" list="hwBookList">
+        <datalist id="hwBookList" data-k="hw-book-list"></datalist>
       </div>
       <div class="hw-field">
         <label class="hw-lab" for="hwPage">쪽수 (선택)</label>
         <input class="hw-in" id="hwPage" data-k="hw-page" type="text" maxlength="60" placeholder="예: 32~35쪽" autocomplete="off">
+      </div>
+      <div class="hw-field" id="hwDoneField" data-k="hw-done-field">
+        <label class="hw-lab" for="hwDonePages">푼 쪽수 (한 쪽수 · 자동 계산)</label>
+        <div class="hw-done-row">
+          <input class="hw-in" id="hwDonePages" data-k="hw-done-pages" type="number" inputmode="numeric" min="0" max="200" placeholder="선생님 확인">
+          <span class="hw-done-unit">쪽</span>
+        </div>
+        <div class="hw-note" id="hwDoneHint" data-k="hw-done-hint" style="font-size:12px;min-height:16px"></div>
       </div>
 
       <!-- 중·고등 수학: 문제지에 풀이과정이 없으면 노트 풀이 사진도 함께 -->
@@ -311,6 +351,9 @@
     subject: '', photos: [], busy: false,
     pending: null,   /* {submitId, uploaded:{}} */
     ai: null,        /* hwuAutoGrade 결과 row (AI 1차 채점) */
+    activeBooks: [], /* v29 — 선생님이 지정한 진행 중인 책 [{name, bookId}] */
+    catalog: [],     /* v29 — 등록 교재 전체 목록(자유 입력 datalist) */
+    bookName: '',    /* v29 — 고른 진행 책 이름 */
     step: 'login'
   };
 
@@ -415,11 +458,56 @@
   }
 
   /* ───────────── ③ 홈 ───────────── */
+  /* v29 — 이번 주 숙제 누적(A안: 오늘 한 쪽수/(오늘 목표+전날까지 누락) · 주간 전체/주간 총 목표) */
+  function paintWeek() {
+    var box = $('hwWeek');
+    var p = (S.home && S.home.progress) || null;
+    box.innerHTML = '';
+    if (!p) { box.classList.add('hide'); return; }
+    box.classList.remove('hide');
+    if (!p.active) {
+      box.appendChild(el('div', 'wt', '📊 이번 주 숙제'));
+      box.appendChild(el('div', 'wnote', (p.startDate || S.home.startDate || '2026-12-28').replace(/-/g, '/').slice(5) + '(월)부터 주간 누적이 시작돼요.'));
+      return;
+    }
+    var t = el('div', 'wt');
+    t.appendChild(document.createTextNode('📊 이번 주 숙제'));
+    t.appendChild(el('span', 'wk', p.weekNo + '주차 · ' + String(p.weekStart || '').slice(5).replace('-', '/') + '~' + String(p.weekEnd || '').slice(5).replace('-', '/')));
+    box.appendChild(t);
+    var big = el('div', 'wbig');
+    var td = (p.today && p.today.display) || '—';
+    var cls = (p.today && p.today.status === 'short') ? ' short' : ((p.today && (p.today.status === 'done' || p.today.status === 'self')) ? ' done' : '');
+    var tdEl = el('span', 'd' + cls, '오늘 ' + td);
+    tdEl.setAttribute('data-k', 'hw-week-today');
+    big.appendChild(tdEl);
+    var w = el('span', 'w');
+    w.setAttribute('data-k', 'hw-week-total');
+    w.appendChild(document.createTextNode('주간 '));
+    w.appendChild(el('b', '', p.weekDisplay || '—'));
+    if (p.percent !== '' && p.percent != null) w.appendChild(document.createTextNode(' (' + p.percent + '%)'));
+    big.appendChild(w);
+    box.appendChild(big);
+    var days = (p.days || []).filter(function (d) { return d.counted; });
+    if (days.length) {
+      var dl = el('div', 'wdays');
+      days.forEach(function (d) {
+        var dc = 'wd' + (d.status === 'short' ? ' short' : ((d.status === 'done' || d.status === 'self') ? ' done' : (d.status === 'no_hw' ? ' no_hw' : '')))
+          + ((p.today && d.date === p.today.date) ? ' today' : '');
+        var sEl = el('span', dc, d.label + ' ' + d.display);
+        sEl.setAttribute('data-k', 'hw-week-day');
+        dl.appendChild(sEl);
+      });
+      box.appendChild(dl);
+    }
+    if (p.hasUnknownPages) box.appendChild(el('div', 'wnote', '쪽수가 확인 안 된 제출이 있어요 — 선생님이 확인하면 반영돼요.'));
+  }
+
   function renderHome() {
     var st = S.student || {};
     $('hwWho').textContent = (st.name || '') + (st.grade ? ' · ' + st.grade : '');
     $('hwHello').textContent = (st.name || '') + ' 학생, 오늘 숙제를 낼 과목을 골라 주세요';
     $('hwGradeLine').textContent = '학년: ' + (st.grade || '미등록') + (st.high ? ' · 고등부' : '') + (st.english ? ' · 영어 수강' : '');
+    paintWeek();
 
     /* 영어 카드 */
     var body = $('hwEngBody');
@@ -450,7 +538,8 @@
         it.setAttribute('data-k', 'hw-today-item');
         var top = el('div', 'it-top');
         top.appendChild(document.createTextNode((x.subject || '') + (x.isHighSchool === 'Y' && x.subject === '수학' ? ' (고등)' : '')));
-        top.appendChild(document.createTextNode(' · ' + hhmm(x.submittedAt) + ' · 사진 ' + (x.photoCount || 0) + '장'));
+        top.appendChild(document.createTextNode(' · ' + hhmm(x.submittedAt) + ' · 사진 ' + (x.photoCount || 0) + '장'
+          + ((x.donePages !== '' && x.donePages != null) ? (' · ' + x.donePages + '쪽') : '')));
         if (x.hasSolution === 'N') {
           var sn = el('span', 'sol-none', '풀이과정 없음');
           sn.setAttribute('data-k', 'hw-today-sol-none');
@@ -529,6 +618,76 @@
 
   /* ───────────── ④ 폼 ───────────── */
   var chkHigh = $('hwHighChk'), highWrap = $('hwHighWrap');
+
+  /* ── v29 — 진행 중인 책(선생님이 지정): 지정돼 있으면 그 책들 중에서만 고른다 ── */
+  function prepareBooks(subject) {
+    var bs = S.home && S.home.bookSettings;
+    S.catalog = (S.home && S.home.books) || [];
+    S.activeBooks = (subject === '수학' && bs && bs.activeBooks) ? bs.activeBooks : [];
+    S.bookName = '';
+    var chips = $('hwBookChips'), fieldChips = $('hwBookChipsField'), fieldBook = $('hwBookField');
+    $('hwBookChipMsg').textContent = '';
+    chips.innerHTML = '';
+    var dl = $('hwBookList');
+    dl.innerHTML = '';
+    S.catalog.forEach(function (b) { var o = document.createElement('option'); o.value = b.name || ''; dl.appendChild(o); });
+    if (S.activeBooks.length) {
+      fieldChips.classList.remove('hide');
+      fieldBook.classList.add('hide');
+      S.activeBooks.forEach(function (b) {
+        var c = el('button', 'hw-chip', b.name);
+        c.type = 'button';
+        c.setAttribute('data-k', 'hw-book-chip');
+        c.setAttribute('data-book', b.name || '');
+        c.onclick = function () { S.bookName = b.name; paintBookChips(); };
+        chips.appendChild(c);
+      });
+      if (S.activeBooks.length === 1) S.bookName = S.activeBooks[0].name;
+      paintBookChips();
+    } else {
+      fieldChips.classList.add('hide');
+      fieldBook.classList.remove('hide');
+    }
+  }
+  function paintBookChips() {
+    var chips = $('hwBookChips');
+    Array.prototype.slice.call(chips.children).forEach(function (c) {
+      c.classList.toggle('on', c.getAttribute('data-book') === S.bookName);
+    });
+    $('hwBookChipMsg').textContent = S.bookName ? ('고른 책: ' + S.bookName) : '위에서 오늘 한 책을 하나 골라 주세요.';
+  }
+
+  /* ── v29 — pageInfo 에서 푼 쪽수 자동 계산 (GAS hwuPages_ 와 같은 규칙) ── */
+  function pageCountFromInfo(v) {
+    var t = String(v == null ? '' : v).replace(/페이지|쪽|page|p\./gi, ' ');
+    var seen = {}, n = 0;
+    var re = /(\d+)\s*(?:[-~～–—]\s*(\d+))?/g, m;
+    while ((m = re.exec(t))) {
+      var a = parseInt(m[1], 10);
+      var b = m[2] != null ? parseInt(m[2], 10) : a;
+      if (isNaN(a) || a <= 0 || a > 1000) continue;
+      if (isNaN(b) || b < a) b = a;
+      if (b - a > 30) b = a;
+      for (var i = a; i <= b; i++) if (!seen[i]) { seen[i] = 1; n++; }
+    }
+    return Math.min(40, n);
+  }
+  function onPageInput() {
+    var v = $('hwPage').value;
+    var n = pageCountFromInfo(v);
+    if (n > 0) {
+      $('hwDonePages').value = n;
+      $('hwDoneHint').textContent = '쪽수 칸에서 ' + n + '쪽으로 계산했어요. 다르면 고쳐 주세요.';
+    } else {
+      $('hwDonePages').value = '';
+      $('hwDoneHint').textContent = v ? '쪽수를 읽지 못했어요 — 푼 쪽수를 직접 넣거나 선생님이 확인해요.' : '쪽수 칸에 범위를 쓰면 푼 쪽수를 자동으로 계산해요.';
+    }
+  }
+  $('hwPage').addEventListener('input', onPageInput);
+  $('hwDonePages').addEventListener('input', function () {
+    var v = String(this.value || '').replace(/[^0-9]/g, '');
+    $('hwDoneHint').textContent = v === '' ? '비워 두면 선생님이 확인해요.' : ('푼 쪽수 ' + v + '쪽으로 저장돼요.');
+  });
   function openForm(subject) {
     S.subject = subject;
     S.photos = [];
@@ -545,6 +704,10 @@
     $('hwPage').placeholder = '예: 32~35쪽';
     $('hwBook').value = '';
     $('hwPage').value = '';
+    $('hwDonePages').value = '';
+    $('hwDoneHint').textContent = '';
+    $('hwDoneField').classList.toggle('hide', subject !== '수학');
+    prepareBooks(subject);
     $('hwFormMsg').textContent = '';
     $('hwFormMsg').className = 'hw-note';
     chkNoSol.checked = false;
@@ -775,15 +938,18 @@
     var subject = S.subject;
     var isHigh = (subject === '수학' && (st.high || chkHigh.checked)) ? 'Y' : 'N';
     var hasSolution = solApplies() ? (chkNoSol.checked ? 'N' : 'Y') : '';
-    var book = ($('hwBook').value || '').trim();
+    var book = (subject === '수학' && S.activeBooks.length) ? S.bookName : (($('hwBook').value || '').trim());
+    if (subject === '수학' && S.activeBooks.length && !book) { sayForm('진행 중인 책을 하나 골라 주세요.', true); return; }
     var page = ($('hwPage').value || '').trim();
+    var doneRaw = (subject === '수학') ? String($('hwDonePages').value || '').replace(/[^0-9]/g, '') : '';
+    var donePages = (doneRaw !== '') ? parseInt(doneRaw, 10) : ((subject === '수학') ? pageCountFromInfo(page) : '');
     S.busy = true; setSubmitLabel();
     sayForm('올리는 중…');
     if (!S.pending) S.pending = { submitId: '', uploaded: {} };
     var P = S.pending;
 
     var pStart = P.submitId ? Promise.resolve({ submitId: P.submitId }) :
-      api('hwuUploadStart', { pin: S.pin, studentId: st.id, subject: subject, isHighSchool: isHigh, bookOrNote: book, pageInfo: page, hasSolution: hasSolution })
+      api('hwuUploadStart', { pin: S.pin, studentId: st.id, subject: subject, isHighSchool: isHigh, bookOrNote: book, pageInfo: page, hasSolution: hasSolution, donePages: donePages })
         .then(function (r) { P.submitId = r.submitId; return r; });
 
     pStart.then(function () {
@@ -800,7 +966,7 @@
     }).then(function () {
       sayForm('제출 확인 중…');
       return api('hwuFinish', { pin: S.pin, studentId: st.id, submitId: P.submitId, subject: subject,
-        isHighSchool: isHigh, bookOrNote: book, pageInfo: page, hasSolution: hasSolution });
+        isHighSchool: isHigh, bookOrNote: book, pageInfo: page, hasSolution: hasSolution, donePages: donePages });
     }).then(function (r) {
       S.busy = false; setSubmitLabel();
       var submitIdNow = P.submitId;
@@ -811,6 +977,7 @@
       var rt = (r.row && r.row.reportTarget) || reportTargetNow();
       S.photos = [];
       $('hwDoneSub').textContent = (st.name || '') + ' 학생 · ' + subj + ' 숙제 사진 ' + nphotos + '장을 냈어요. (' + hhmm(r.row && r.row.submittedAt) + ')'
+        + ((r.row && r.row.donePages !== '' && r.row.donePages != null) ? (' · ' + r.row.donePages + '쪽') : '')
         + (hasSolution === 'N' ? ' · 풀이과정 없음으로 표시' : '');
       $('hwDoneTarget').textContent = targetText(rt);
       S.ai = null;

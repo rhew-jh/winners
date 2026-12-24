@@ -6,6 +6,9 @@
        hwuReview{ pin, submitId, result, reviewNote, solutionReason, wrongNumbers?, wrongCount?, totalCount?, wrongRate? }
                                             → 검수 상태 저장 + AI 1차 채점 오답률 확정/수정(보낸 필드만 바뀜)
        hwuPhoto { pin, submitId, idx }     → 사진 원본(확대 보기, base64)
+       hwuBoard { pin, date }              → 학생별 진행 책·기준 쪽수·오늘 숙제 없음·주간 누적 + 등록 교재 49권 (v29)
+       hwuSettingSave { pin, studentId, activeBooks?, dailyTargetPages?, includeWeekend? }  → 원장 전용 설정 저장 (v29)
+       hwuNoHw { pin, date, studentId, noHw }  → 원장 전용 '오늘 숙제 없음' 체크/해제 (v29)
    · 인증: 원장 PIN 0524(전체) · 황인태 PIN 5437(황인태+원장 대상만) — 서버에서도 막는다.
    사용법:
      var ctl = WINNERS_HWCHECK.mount(containerEl, {
@@ -172,7 +175,55 @@
       '.hwc-modal img{max-width:96vw;max-height:76vh;border-radius:8px;background:#fff;object-fit:contain}',
       '.hwc-mbar{display:flex;align-items:center;gap:8px;margin-top:10px;color:#fff;font-weight:800;font-size:14px}',
       '.hwc-mbtn{min-height:42px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.12);color:#fff;font-weight:800;font-size:14px;cursor:pointer}',
-      '.hwc-mcap{color:#dbe6f2;font-size:13px;margin-top:4px}'
+      '.hwc-mcap{color:#dbe6f2;font-size:13px;margin-top:4px}',
+      /* v29 — 학생별 진행 책·기준 쪽수·주간 누적 보드 · 푼 쪽수 편집 */
+      '.hwc-board{margin:6px 0 10px;border:1px solid #dce5ef;background:#fff;border-radius:14px;padding:10px 11px}',
+      '.hwc-bhead{display:flex;flex-wrap:wrap;align-items:center;gap:6px}',
+      '.hwc-btitle{font-size:14px;font-weight:900;color:#12447e}',
+      '.hwc-bweek{display:inline-flex;align-items:center;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:800;border:1px solid #d5dfeb;background:#f1f4f9;color:#47607a;white-space:nowrap}',
+      '.hwc-bweek.on{background:#eef6ff;border-color:#b9d3f2;color:#1a4f8f}',
+      '.hwc-bnote{font-size:11.5px;font-weight:800;color:#6f8093}',
+      '.hwc-btoggle{margin-left:auto;min-height:32px;padding:0 10px;border-radius:8px;border:1px solid #cdd9e6;background:#f2f8ff;color:#1769bd;font-weight:800;font-size:12px;cursor:pointer}',
+      '.hwc-bstart{margin-top:7px;font-size:12.5px;font-weight:800;color:#8a4b00;background:#fffaf0;border:1px dashed #f0c987;border-radius:10px;padding:6px 9px;line-height:1.5}',
+      '.hwc-bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:8px;margin-top:8px;max-height:470px;overflow-y:auto;padding:1px}',
+      '.hwc-stu{border:1px solid #e1e9f2;border-radius:12px;padding:8px 9px;background:#fbfdff}',
+      '.hwc-stu.nohw{background:#f6f7f9;border-style:dashed}',
+      '.hwc-shead{display:flex;flex-wrap:wrap;align-items:center;gap:5px}',
+      '.hwc-sname{font-size:14.5px;font-weight:900;color:#12447e}',
+      '.hwc-sgrade{font-size:11.5px;font-weight:800;color:#6f8093}',
+      '.hwc-sweek{margin-left:auto;display:inline-flex;align-items:center;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:900;border:1px solid #d5dfeb;background:#f1f4f9;color:#47607a;white-space:nowrap}',
+      '.hwc-sweek.on{background:#e8f5ee;border-color:#a9d6bb;color:#1f6f4a}',
+      '.hwc-sweek.short{background:#fdecec;border-color:#f2b8b8;color:#b42318}',
+      '.hwc-sbooks{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;align-items:center}',
+      '.hwc-bookchip{display:inline-flex;align-items:center;gap:3px;background:#eef6ff;border:1px solid #b9d3f2;border-radius:999px;padding:2px 4px 2px 9px;font-size:12px;font-weight:800;color:#1a4f8f}',
+      '.hwc-bookx{width:24px;height:24px;border-radius:50%;border:0;background:#dbe8f8;color:#12447e;font-weight:900;font-size:13px;line-height:1;cursor:pointer;padding:0}',
+      '.hwc-booknone{font-size:11.5px;font-weight:700;color:#8194a8}',
+      '.hwc-bookadd{min-height:28px;padding:0 9px;border-radius:999px;border:1px dashed #9dc2ea;background:#fff;color:#1769bd;font-weight:800;font-size:11.5px;cursor:pointer}',
+      '.hwc-pick{margin-top:6px;border:1px solid #c5daf3;background:#f8fbff;border-radius:10px;padding:7px 8px}',
+      '.hwc-pickrow{display:flex;gap:5px;align-items:center}',
+      '.hwc-picksearch{flex:1;min-width:0;min-height:34px;border:1px solid #cdd9e6;border-radius:8px;padding:0 8px;font-size:13px;font-weight:700;font-family:inherit;background:#fff;color:inherit}',
+      '.hwc-pickcnt{font-size:11px;font-weight:800;color:#6f8093;white-space:nowrap}',
+      '.hwc-picklist{display:flex;flex-direction:column;gap:3px;max-height:170px;overflow-y:auto;margin:5px 0}',
+      '.hwc-pickitem{text-align:left;min-height:32px;padding:2px 8px;border-radius:7px;border:1px solid #dce5ef;background:#fff;color:#1d3a5a;font-weight:800;font-size:12.5px;cursor:pointer}',
+      '.hwc-pickitem:active{background:#eef6ff}',
+      '.hwc-pickempty{font-size:12px;font-weight:700;color:#6f8093;padding:4px 2px;line-height:1.5}',
+      '.hwc-pickadd{min-height:34px;padding:0 11px;border-radius:8px;border:1px solid #174777;background:#174777;color:#fff;font-weight:800;font-size:12.5px;cursor:pointer;white-space:nowrap}',
+      '.hwc-srow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:6px}',
+      '.hwc-bfield{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:800;color:#47607a}',
+      '.hwc-bnum{width:46px;height:32px;border:1px solid #cdd9e6;border-radius:8px;text-align:center;font-size:13.5px;font-weight:900;color:#12447e;background:#fff;font-family:inherit}',
+      '.hwc-bchk{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:800;color:#47607a;cursor:pointer}',
+      '.hwc-bchk input{width:18px;height:18px;accent-color:#174777;margin:0}',
+      '.hwc-bchk.nohw{color:#8a4b00}',
+      '.hwc-bchk.nohw input{accent-color:#d98a00}',
+      '.hwc-sdays{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}',
+      '.hwc-sday{font-size:11px;font-weight:800;border-radius:999px;padding:1px 7px;border:1px solid #d5dfeb;background:#f7fafd;color:#3c5872}',
+      '.hwc-sday.done{background:#e8f5ee;border-color:#a9d6bb;color:#1f6f4a}',
+      '.hwc-sday.short{background:#fdecec;border-color:#f2b8b8;color:#b42318}',
+      '.hwc-sday.nohw{background:#eef2f8;border-color:#cdd9e6;color:#47607a}',
+      '.hwc-sday.unk{background:#fff7e6;border-color:#f3d08a;color:#a05a00}',
+      '.hwc-sday.today{box-shadow:0 0 0 2px rgba(23,71,119,.22)}',
+      '.hwc-dpedit{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;border:1px solid #dce5ef;background:#fbfdff;border-radius:10px;padding:7px 9px}',
+      '.hwc-dpedit .hwc-aiin.num{width:58px}'
     ].join('\n');
     (document.head || document.documentElement).appendChild(s);
   }
@@ -187,7 +238,9 @@
       date: todayStr(),
       filter: opt.defaultFilter === '고등' ? '고등' : (opt.defaultFilter === '수학' || opt.defaultFilter === '클리닉' ? opt.defaultFilter : '전체'),
       data: null, loading: false, err: '', viewer: null, allowFilter: !!opt.allowFilter,
-      notes: {}, solReasons: {}, aiEdits: {}, modal: null, seq: 0, missOpen: false
+      notes: {}, solReasons: {}, aiEdits: {}, modal: null, seq: 0, missOpen: false,
+      /* v29 — 학생별 진행 책·기준·숙제없음·주간 누적 보드 */
+      board: null, boardErr: '', boardSeq: 0, boardOpen: true, picker: null, saving: {}, doneEdits: {}
     };
 
     var root = el('div', 'hwc');
@@ -225,6 +278,11 @@
     var sum = el('div', 'hwc-sum');
     sum.setAttribute('data-k', 'hwc-sum');
     root.appendChild(sum);
+
+    /* ── v29 — 학생별 진행 책·기준 쪽수·오늘 숙제 없음·주간 누적 ── */
+    var board = el('div', 'hwc-board');
+    board.setAttribute('data-k', 'hwc-board');
+    root.appendChild(board);
 
     /* ── 미제출 ── */
     var miss = el('div', 'hwc-miss');
@@ -280,6 +338,260 @@
       if (nAiNeed > 0) pill('aiwait', 'AI 확인 필요 ' + nAiNeed);
       pill('miss', '제출 ' + (d.count || 0) + '건');
       pill('miss', '미제출 ' + (d.unsubmittedCount || 0) + '명');
+    }
+
+    /* ══════════ v29 — 학생별 진행 책 · 기준 쪽수 · 오늘 숙제 없음 · 주간 누적 ══════════ */
+    function boardPin() {
+      try { return String(opt.getPin ? (opt.getPin() || '') : ''); } catch (e) { return ''; }
+    }
+
+    function loadBoard() {
+      var seq = ++st.boardSeq;
+      st.boardErr = '';
+      api('hwuBoard', { pin: boardPin(), date: st.date }).then(function (res) {
+        if (seq !== st.boardSeq) return;
+        st.board = res;
+        if (st.picker && res && res.canEdit === false) st.picker = null;
+        paintBoard();
+      }).catch(function (e) {
+        if (seq !== st.boardSeq) return;
+        st.board = null;
+        st.boardErr = (e && e.message) || '학생별 설정을 불러오지 못했습니다.';
+        paintBoard();
+      });
+    }
+
+    function mmdd(s) { return String(s || '').slice(5).replace('-', '/'); }
+
+    function saveSetting(s, patch) {
+      if (st.saving[s.id]) return;
+      st.saving[s.id] = true;
+      var arg = { pin: boardPin(), studentId: s.id };
+      for (var k in patch) if (Object.prototype.hasOwnProperty.call(patch, k)) arg[k] = patch[k];
+      api('hwuSettingSave', arg).then(function () {
+        delete st.saving[s.id];
+        loadBoard();
+      }).catch(function (e) {
+        delete st.saving[s.id];
+        alert('설정을 저장하지 못했습니다: ' + ((e && e.message) || e));
+        loadBoard();
+      });
+    }
+    function addBook(s, bobj) {
+      var cur = (s.activeBooks || []).slice();
+      var dup = cur.some(function (x) { return (x.name === bobj.name) || (bobj.bookId && x.bookId === bobj.bookId); });
+      if (!dup) cur.push(bobj);
+      if (st.picker) st.picker = null;
+      saveSetting(s, { activeBooks: cur });
+    }
+    function toggleNoHw(s, on) {
+      api('hwuNoHw', { pin: boardPin(), date: st.date, studentId: s.id, noHw: !!on }).then(function () {
+        loadBoard();
+      }).catch(function (e) {
+        alert('저장하지 못했습니다: ' + ((e && e.message) || e));
+        loadBoard();
+      });
+    }
+
+    function bookPicker(s, b) {
+      var pk = el('div', 'hwc-pick');
+      pk.setAttribute('data-k', 'hwc-bookpicker');
+      var qRow = el('div', 'hwc-pickrow');
+      var qIn = document.createElement('input');
+      qIn.type = 'text'; qIn.className = 'hwc-picksearch'; qIn.placeholder = '교재 검색 (예: 라이트쎈)';
+      qIn.setAttribute('data-k', 'hwc-booksearch');
+      qIn.value = (st.picker && st.picker.q) || '';
+      qRow.appendChild(qIn);
+      var cnt = el('span', 'hwc-pickcnt', '');
+      cnt.setAttribute('data-k', 'hwc-pickcnt');
+      qRow.appendChild(cnt);
+      pk.appendChild(qRow);
+
+      var listEl = el('div', 'hwc-picklist');
+      listEl.setAttribute('data-k', 'hwc-booklist');
+      pk.appendChild(listEl);
+
+      var customRow = el('div', 'hwc-pickrow');
+      var cIn = document.createElement('input');
+      cIn.type = 'text'; cIn.className = 'hwc-picksearch'; cIn.maxLength = 60;
+      cIn.placeholder = '목록에 없으면 직접 입력 (예: 라이트쎈 3-1)';
+      cIn.setAttribute('data-k', 'hwc-bookcustom');
+      customRow.appendChild(cIn);
+      var cAdd = btn('hwc-pickadd', '추가');
+      cAdd.setAttribute('data-k', 'hwc-bookcustom-add');
+      cAdd.onclick = function () {
+        var name = String(cIn.value || '').replace(/\s+/g, ' ').trim();
+        if (!name) return;
+        addBook(s, { name: name, bookId: '' });
+      };
+      customRow.appendChild(cAdd);
+      pk.appendChild(customRow);
+
+      var have = {};
+      (s.activeBooks || []).forEach(function (x) { have['n|' + x.name] = 1; have[(x.bookId || '') + '|' + x.name] = 1; });
+
+      function paintList() {
+        var q = String(qIn.value || '').replace(/\s+/g, '').toLowerCase();
+        if (st.picker) st.picker.q = qIn.value;
+        listEl.innerHTML = '';
+        var shown = 0;
+        (b.books || []).forEach(function (bk) {
+          if (have['n|' + bk.name] || have[(bk.bookId || '') + '|' + bk.name]) return;
+          var hay = (String(bk.name || '') + ' ' + String(bk.bookId || '')).replace(/\s+/g, '').toLowerCase();
+          if (q && hay.indexOf(q) < 0) return;
+          if (shown >= 60) return;
+          shown++;
+          var it = btn('hwc-pickitem', bk.name);
+          it.setAttribute('data-k', 'hwc-bookitem');
+          it.title = bk.bookId || bk.name;
+          it.onclick = function () { addBook(s, { name: bk.name, bookId: bk.bookId || '' }); };
+          listEl.appendChild(it);
+        });
+        if (!shown) listEl.appendChild(el('div', 'hwc-pickempty', q ? '검색 결과가 없어요 — 아래에 직접 입력해 추가하세요.' : '추가할 수 있는 등록 교재가 없어요 — 아래에 직접 입력해 추가하세요.'));
+        cnt.textContent = (b.booksCount || 0) + '권 중 ' + shown + '권';
+      }
+      qIn.oninput = paintList;
+      paintList();
+      return pk;
+    }
+
+    function studentCard(s, b) {
+      var canEdit = !!b.canEdit;
+      var c = el('div', 'hwc-stu' + (s.noHomework ? ' nohw' : ''));
+      c.setAttribute('data-k', 'hwc-stu');
+      c.setAttribute('data-student', s.id);
+
+      var hd = el('div', 'hwc-shead');
+      hd.appendChild(el('span', 'hwc-sname', s.name));
+      hd.appendChild(el('span', 'hwc-sgrade', (s.grade || '') + (s.gradeGroup ? ' · ' + s.gradeGroup : '')));
+      if (s.special) hd.appendChild(el('span', 'hwc-pill', '예외'));
+      var p = s.progress || {};
+      var wTxt = p.active ? ('주간 ' + (p.weekDisplay || '—') + ((p.percent !== '' && p.percent != null) ? (' · ' + p.percent + '%') : '')) : '—';
+      var wEl = el('span', 'hwc-sweek' + (p.active ? (p.today && p.today.status === 'short' ? ' short' : ' on') : ''), wTxt);
+      wEl.setAttribute('data-k', 'hwc-stu-week');
+      hd.appendChild(wEl);
+      c.appendChild(hd);
+
+      /* 진행 중인 책 — 복수 선택 · 삭제 · 변경 */
+      var bk = el('div', 'hwc-sbooks');
+      bk.setAttribute('data-k', 'hwc-stu-books');
+      (s.activeBooks || []).forEach(function (bobj, bi) {
+        var chip = el('span', 'hwc-bookchip');
+        chip.setAttribute('data-k', 'hwc-bookchip');
+        chip.appendChild(document.createTextNode(bobj.name));
+        if (canEdit) {
+          var x = btn('hwc-bookx', '×');
+          x.setAttribute('data-k', 'hwc-bookdel');
+          x.title = '책 빼기';
+          x.onclick = function () {
+            var next = (s.activeBooks || []).filter(function (_, i) { return i !== bi; });
+            saveSetting(s, { activeBooks: next });
+          };
+          chip.appendChild(x);
+        }
+        bk.appendChild(chip);
+      });
+      if (!s.activeBooks || !s.activeBooks.length) {
+        bk.appendChild(el('span', 'hwc-booknone', canEdit ? '진행 책 미지정 — 학생이 직접 입력해요' : '진행 책 미지정'));
+      }
+      if (canEdit) {
+        var addB = btn('hwc-bookadd', (s.activeBooks && s.activeBooks.length) ? '＋ 책' : '＋ 책 추가');
+        addB.setAttribute('data-k', 'hwc-bookadd');
+        addB.onclick = function () {
+          st.picker = (st.picker && st.picker.id === s.id) ? null : { id: s.id, q: '' };
+          paintBoard();
+        };
+        bk.appendChild(addB);
+      }
+      c.appendChild(bk);
+
+      if (canEdit && st.picker && st.picker.id === s.id) c.appendChild(bookPicker(s, b));
+
+      /* 기준 쪽수 · 주말 포함 · 오늘 숙제 없음 */
+      var row = el('div', 'hwc-srow');
+      var lbT = el('label', 'hwc-bfield', '기준 ');
+      var tIn = document.createElement('input');
+      tIn.type = 'text'; tIn.inputMode = 'numeric'; tIn.className = 'hwc-bnum';
+      tIn.setAttribute('data-k', 'hwc-stu-target');
+      tIn.value = String(s.dailyTargetPages);
+      tIn.title = '하루 기준 쪽수 (0 = 자율)';
+      tIn.disabled = !canEdit;
+      tIn.onchange = function () {
+        var v = String(tIn.value || '').replace(/[^0-9]/g, '');
+        saveSetting(s, { dailyTargetPages: v === '' ? '' : parseInt(v, 10) });
+      };
+      lbT.appendChild(tIn);
+      lbT.appendChild(document.createTextNode(' 쪽'));
+      row.appendChild(lbT);
+
+      var wLab = el('label', 'hwc-bchk');
+      var wIn = document.createElement('input');
+      wIn.type = 'checkbox'; wIn.checked = !!s.includeWeekend; wIn.setAttribute('data-k', 'hwc-stu-weekend');
+      wIn.disabled = !canEdit;
+      wIn.onchange = function () { saveSetting(s, { includeWeekend: wIn.checked }); };
+      wLab.appendChild(wIn);
+      wLab.appendChild(document.createTextNode(' 주말 포함'));
+      row.appendChild(wLab);
+
+      var nLab = el('label', 'hwc-bchk nohw');
+      var nIn = document.createElement('input');
+      nIn.type = 'checkbox'; nIn.checked = !!s.noHomework; nIn.setAttribute('data-k', 'hwc-stu-nohw');
+      nIn.disabled = !canEdit;
+      nIn.onchange = function () { toggleNoHw(s, nIn.checked); };
+      nLab.appendChild(nIn);
+      nLab.appendChild(document.createTextNode(' 오늘 숙제 없음'));
+      row.appendChild(nLab);
+      c.appendChild(row);
+
+      /* 이번 주 일별 표기 (월 2/4 · 화 2/6 …) */
+      if (p.active && p.days && p.days.length) {
+        var dl = el('div', 'hwc-sdays');
+        dl.setAttribute('data-k', 'hwc-stu-days');
+        p.days.forEach(function (d) {
+          if (!d.counted) return;
+          var cls = 'hwc-sday' + (d.status === 'short' ? ' short' : ((d.status === 'done' || d.status === 'self') ? ' done' : (d.status === 'no_hw' ? ' nohw' : '')))
+            + ((p.today && d.date === p.today.date) ? ' today' : '');
+          var lab = d.label + ' ' + d.display + ((p.today && d.date === p.today.date) ? ' (오늘)' : '');
+          dl.appendChild(el('span', cls, lab));
+        });
+        if (p.hasUnknownPages) dl.appendChild(el('span', 'hwc-sday unk', '쪽수 확인 필요'));
+        c.appendChild(dl);
+      }
+      return c;
+    }
+
+    function paintBoard() {
+      board.innerHTML = '';
+      if (st.boardErr) { board.appendChild(el('div', 'hwc-msg err', st.boardErr)); return; }
+      var b = st.board;
+      if (!b) { board.appendChild(el('div', 'hwc-msg', '학생별 설정 불러오는 중…')); return; }
+
+      var head = el('div', 'hwc-bhead');
+      head.appendChild(el('b', 'hwc-btitle', '📚 학생별 진행 책 · 기준 쪽수 · 주간 누적'));
+      var wk = b.active
+        ? (b.weekNo + '주차 · ' + mmdd(b.weekStart) + '~' + mmdd(b.weekEnd))
+        : (mmdd(b.startDate) + '(월)부터 집계 시작');
+      var wkb = el('span', 'hwc-bweek' + (b.active ? ' on' : ''), wk);
+      wkb.setAttribute('data-k', 'hwc-bweek');
+      head.appendChild(wkb);
+      if (b.active) head.appendChild(el('span', 'hwc-bnote', '금요일 보고: 전체 푼 쪽수 / 주간 총 목표'));
+      var tg = btn('hwc-btoggle', st.boardOpen ? '접기 ▴' : '펼치기 ▾');
+      tg.setAttribute('data-k', 'hwc-btoggle');
+      tg.onclick = function () { st.boardOpen = !st.boardOpen; paintBoard(); };
+      head.appendChild(tg);
+      board.appendChild(head);
+
+      if (!b.active) {
+        var sb = el('div', 'hwc-bstart', mmdd(b.startDate) + '(월)부터 주간 누적이 시작돼요 — 그 전 날짜는 테스트·세팅 기간이라 집계에서 빠져요. (진행 책·기준 쪽수는 지금 미리 정해 둘 수 있어요)');
+        sb.setAttribute('data-k', 'hwc-bstart');
+        board.appendChild(sb);
+      }
+      if (!st.boardOpen) return;
+
+      var grid = el('div', 'hwc-bgrid');
+      grid.setAttribute('data-k', 'hwc-bgrid');
+      (b.students || []).forEach(function (s) { grid.appendChild(studentCard(s, b)); });
+      board.appendChild(grid);
     }
 
     function paintMiss() {
@@ -349,6 +661,9 @@
       meta.appendChild(document.createTextNode(' ' + hhmm(r.submittedAt) + ' · 사진 ' + (r.photoCount || 0) + '장'));
       if (r.bookOrNote) { meta.appendChild(document.createTextNode(' · ')); meta.appendChild(el('span', 'k', '교재')); meta.appendChild(document.createTextNode(' ' + r.bookOrNote)); }
       if (r.pageInfo) { meta.appendChild(document.createTextNode(' · ')); meta.appendChild(el('span', 'k', '쪽')); meta.appendChild(document.createTextNode(' ' + r.pageInfo)); }
+      meta.appendChild(document.createTextNode(' · '));
+      meta.appendChild(el('span', 'k', '푼 쪽수'));
+      meta.appendChild(document.createTextNode(' ' + ((r.donePages === '' || r.donePages == null) ? '미확인' : (r.donePages + '쪽'))));
       c.appendChild(meta);
 
       /* 사진 — 누르면 원본(모달 확대) */
@@ -475,6 +790,23 @@
       solBox.appendChild(solIn);
       c.appendChild(solBox);
 
+      /* v29 — 푼 쪽수 직접 수정 · 저장 (검수 상태는 그대로) */
+      var dpRow = el('div', 'hwc-dpedit');
+      dpRow.setAttribute('data-k', 'hwc-done-row');
+      dpRow.appendChild(el('span', 'hwc-sollab', '📄 푼 쪽수'));
+      var dpIn = document.createElement('input');
+      dpIn.type = 'text'; dpIn.inputMode = 'numeric'; dpIn.className = 'hwc-aiin num'; dpIn.placeholder = '예: 4';
+      dpIn.setAttribute('data-k', 'hwc-done-pages');
+      dpIn.value = (st.doneEdits[r.submitId] != null) ? st.doneEdits[r.submitId] : ((r.donePages === '' || r.donePages == null) ? '' : String(r.donePages));
+      dpIn.oninput = function () { st.doneEdits[r.submitId] = dpIn.value; };
+      dpRow.appendChild(dpIn);
+      dpRow.appendChild(document.createTextNode(' 쪽'));
+      var dpBtn = btn('hwc-act', '쪽수 저장');
+      dpBtn.setAttribute('data-k', 'hwc-done-save');
+      dpBtn.onclick = function () { saveReview(r, null, noteIn.value, solIn.value, dpBtn, calcAi(true), dpIn.value); };
+      dpRow.appendChild(dpBtn);
+      c.appendChild(dpRow);
+
       /* 검수 버튼 */
       var acts = el('div', 'hwc-acts');
       [['검수완료', 'ok', '검수완료'], ['부족분', 'need', '부족분'], ['재제출필요', 'redo', '재제출필요']].forEach(function (x) {
@@ -494,11 +826,13 @@
       return c;
     }
 
-    function saveReview(r, result, note, solReason, b, aiCalc) {
+    function saveReview(r, result, note, solReason, b, aiCalc, donePages) {
       if (b) b.disabled = true;
       var pin = '';
       try { pin = String(opt.getPin ? (opt.getPin() || '') : ''); } catch (e) { pin = ''; }
-      var payload = { pin: pin, submitId: r.submitId, result: result, reviewNote: note || '', solutionReason: solReason || '' };
+      var payload = { pin: pin, submitId: r.submitId, reviewNote: note || '', solutionReason: solReason || '' };
+      if (result) payload.result = result;
+      if (donePages !== undefined && donePages !== null) payload.donePages = String(donePages).replace(/[^0-9]/g, '');
       if (aiCalc) {
         payload.wrongNumbers = aiCalc.wn || '';
         payload.wrongCount = aiCalc.wc;
@@ -523,8 +857,10 @@
           delete st.notes[row.submitId];
           delete st.solReasons[row.submitId];
           delete st.aiEdits[row.submitId];
+          delete st.doneEdits[row.submitId];
           paintSum();
           paintList();
+          loadBoard();
         }
       }).catch(function (e) {
         if (b) b.disabled = false;
@@ -594,6 +930,7 @@
       msg.textContent = '불러오는 중…';
       msg.style.display = '';
       list.innerHTML = '';
+      loadBoard();
       var pin = '';
       try { pin = String(opt.getPin ? (opt.getPin() || '') : ''); } catch (e) { pin = ''; }
       api('hwuList', { pin: pin, date: st.date, filter: st.filter }).then(function (res) {
@@ -631,6 +968,7 @@
 
     var ctl = {
       reload: load,
+      reloadBoard: loadBoard,
       getState: function () { return st; },
       setDate: function (d) { if (d) { st.date = d; dateIn.value = d; } },
       setFilter: function (f) { st.filter = f; paintFilters(); load(); },

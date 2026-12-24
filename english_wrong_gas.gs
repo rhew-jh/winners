@@ -208,6 +208,19 @@
  *                      ③ hwuReview: wrongNumbers·wrongCount·totalCount·wrongRate 를 보낸 경우에만 수정 저장(안 보내면 기존 값 보존) · 자동 오답률 계산
  *                      ④ hwuRowOut_·hwuList·hwuStudentHome: AI 1차 채점 필드 포함 · /exec?fn=hwuHealth 의 hwu:'hwu-3'
  *
+ * 2026-12-24 · 배포 v29 — 통합 숙제 제출(hwu*) 진행 중인 책 · 일일 기준 쪽수 주간 누적 · 오늘 숙제 없음 (ew* 코드·EW.VERSION 변경 없음)
+ *                      ① 시트 「통합_숙제제출」 AE열 donePages 추가(A~AD 30열 그대로 · pageInfo 에서 자동 추출, 학생/선생님 수정 가능)
+ *                      ② 새 탭 「통합_숙제설정」(studentId·studentName·activeBooksJson·dailyTargetPages·includeWeekend·updatedAt·updatedBy)
+ *                        · 학생별 진행 중인 책(복수) · 일일 기준 쪽수 · 주말 포함. 행이 없으면 학년 기본값
+ *                        · 기본: 초등 2쪽(1장) · 중등 4쪽(2장·주말 포함) · 고등 자율(0쪽) · 예외 김아린 4쪽(2장·주말 포함)
+ *                      ③ 새 탭 「통합_숙제없음」(date·studentId·studentName·note·updatedAt·updatedBy) — 선생님 화면 전용 체크
+ *                      ④ 주간 누적(A안 · 2026-12-28(월) 1주차 시작 · 매주 월요일 리셋)
+ *                        · 일일: 오늘 한 쪽수 / (오늘 목표 + 전날까지 누락) — 예 월 2/4 → 화 2/6 · 초등 초과분은 '완료'로만 표시하고 다음 날 계산에 반영
+ *                        · 주간: 전체 푼 쪽수 / 주간 총 목표 수 · 고등(0쪽)은 자율
+ *                      ⑤ 신규 엔드포인트: hwuBoard · hwuSettingSave · hwuNoHw
+ *                      ⑥ hwuStudentHome(hw.html: 지정된 진행 책만 선택 · 오늘/주간 현황) · hwuList(weekly) · hwuAutoGrade(진행 책 범위에서만 매칭)
+ *                        · hwuFinish·hwuReview: donePages 저장/수정 · /exec?fn=hwuHealth 의 hwu:'hwu-4'
+ *
  * 수학 오답함(WINNERS_수학오답함.gs 계열)과 같은 방식으로 맞춘다.
  *  · 화면은 google.script.run(정적 호스팅에서는 bridge.js)으로 아래 함수를 부른다.
  *  · bridge 는 {bridge:1, key, fn, args:[{...}]} 를 POST 하고, doPost 가
@@ -8069,7 +8082,11 @@ var EW_API = (function () {
     hwuReview: hwuReview,
     hwuPhoto: hwuPhoto,
     /* 배포 v28 (2026-12-24) — 사진 제출 즉시 AI 1차 채점·오답률 */
-    hwuAutoGrade: hwuAutoGrade
+    hwuAutoGrade: hwuAutoGrade,
+    /* 배포 v29 (2026-12-24) — 진행 중인 책·기준 쪽수 주간 누적·오늘 숙제 없음 */
+    hwuBoard: hwuBoard,
+    hwuSettingSave: hwuSettingSave,
+    hwuNoHw: hwuNoHw
   };
 })();
 
@@ -8214,7 +8231,7 @@ function ewHealthLog(prefix) {
    ══════════════════════════════════════════════════════════════════ */
 
 var HWU = {
-  VERSION: 'hwu-3',
+  VERSION: 'hwu-4',
   SHEET: '통합_숙제제출',
   FOLDER_NAME: 'WINNERS_통합숙제',
   FOLDER_PROP: 'HWU_ROOT_FOLDER_ID',
@@ -8232,7 +8249,18 @@ var HWU = {
   AI_MAX_QUESTIONS: 60,
   AI_MAX_DETAIL: 3000,
   AI_RETRY_WAITS: [1500, 3500],     /* 429·네트워크 실패 시 지수 백오프(최대 2회 재시도) */
-  AI_ERR_NOTE: '선생님이 직접 확인해 드릴게요.'
+  AI_ERR_NOTE: '선생님이 직접 확인해 드릴게요.',
+  /* v29 — 진행 중인 책 · 일일 기준 쪽수 주간 누적 · 오늘 숙제 없음 */
+  SETTINGS_SHEET: '통합_숙제설정',
+  NOHW_SHEET: '통합_숙제없음',
+  START_DATE: '2026-12-28',                                  /* 주간 누적 1주차 시작(월) — 이전 날짜는 세팅 기간으로 집계 제외 */
+  DEFAULT_TARGET: { '초등': 2, '중등': 4, '고등': 0 },       /* 고등 0 = 자율(목표 미계산) */
+  DEFAULT_WEEKEND: { '초등': false, '중등': true, '고등': false },
+  SPECIAL_TARGET: { '김아린': { pages: 4, weekend: true } }, /* 예외 — 김아린만 주말 포함 하루 4쪽(2장) */
+  SEED_STUDENT: { studentId: 'ST040', studentName: '김아린', pages: 4, weekend: true },
+  MAX_BOOKS: 20,
+  MAX_BOOK_NAME: 60,
+  MAX_TARGET: 100
 };
 
 /* 「통합_숙제제출」 머리글 — 순서를 바꾸지 말고 뒤에만 덧붙인다.
@@ -8243,7 +8271,13 @@ var HWU_HDR = ['submitId', 'submittedAt', 'date', 'studentId', 'studentName', 'g
   'isHighSchool', 'bookOrNote', 'pageInfo', 'photoCount', 'photoIds', 'folderId', 'reportTarget',
   'reviewStatus', 'reviewNote', 'reviewedBy', 'reviewedAt', 'sentAljaAt', 'reviewResult',
   'hasSolution', 'solutionReason',
-  'aiStatus', 'aiWrongNumbers', 'aiWrongCount', 'aiTotalCount', 'aiWrongRate', 'aiSolOk', 'aiSolNote', 'aiDetailJson'];
+  'aiStatus', 'aiWrongNumbers', 'aiWrongCount', 'aiTotalCount', 'aiWrongRate', 'aiSolOk', 'aiSolNote', 'aiDetailJson',
+  'donePages'];
+
+/* v29 — 「통합_숙제설정」(학생별 진행 책·기준 쪽수·주말 포함) · 「통합_숙제없음」(선생님 화면 전용 체크) 머리글 */
+var HWU_SETTINGS_HDR = ['studentId', 'studentName', 'activeBooksJson', 'dailyTargetPages', 'includeWeekend',
+  'updatedAt', 'updatedBy'];
+var HWU_NOHW_HDR = ['date', 'studentId', 'studentName', 'note', 'updatedAt', 'updatedBy'];
 
 /* ── 작은 도우미 ─────────────────────────────────────────────── */
 
@@ -8351,7 +8385,8 @@ function hwuRowOut_(o) {
     reviewStatus: ewNorm_(o.reviewStatus) || HWU.REVIEW_PENDING,
     reviewResult: ewNorm_(o.reviewResult), reviewNote: ewNorm_(o.reviewNote),
     reviewedBy: ewNorm_(o.reviewedBy), reviewedAt: ewAtStr_(o.reviewedAt), sentAljaAt: ewAtStr_(o.sentAljaAt),
-    hasSolution: hwuSol_(o.hasSolution), solutionReason: ewNorm_(o.solutionReason)
+    hasSolution: hwuSol_(o.hasSolution), solutionReason: ewNorm_(o.solutionReason),
+    donePages: hwuAiInt_(o.donePages)   /* v29 — 푼 쪽수(한 쪽수) · '' = 미확인 */
   };
   /* v28 — AI 1차 채점 필드(W~AD) */
   var ai = hwuAiOut_(o);
@@ -8390,16 +8425,23 @@ function hwuTeacher_(pin) {
 
 function hwuHealth(a) {
   a = a || {};
-  var cnt = 0, sc = 0;
+  var cnt = 0, sc = 0, nSet = 0, nNo = 0;
+  hwuEnsureTabs_();
+  try { hwuSeedSettings_(); } catch (eS) { }
+  try { hwuEnsureAiCols_(); } catch (eC) { }
   try {
     var rd = ewRead_(HWU.SHEET, HWU_HDR);
     for (var i = 0; i < rd.rows.length; i++) {
       if (ewNorm_(ewRow_(rd, rd.rows[i]).submitId)) cnt++;
     }
   } catch (e) { }
+  try { nSet = Number(Object.keys(hwuReadSettings_()).length) || 0; } catch (e3) { }
+  try { nNo = Number(Object.keys(hwuReadNoHw_()).length) || 0; } catch (e4) { }
   try { sc = ewStudents_().length; } catch (e2) { }
   return hwuOk_({ app: 'WINNERS 통합 숙제', today: ewToday_(), sheet: HWU.SHEET,
-                  folder: HWU.FOLDER_NAME, students: sc, rows: cnt });
+                  folder: HWU.FOLDER_NAME, students: sc, rows: cnt,
+                  settingsSheet: HWU.SETTINGS_SHEET, settings: nSet, noHwSheet: HWU.NOHW_SHEET, noHw: nNo,
+                  startDate: HWU.START_DATE });
 }
 
 /* ── ② 학생 PIN 조회 (공용 PIN 4자리 — 형제·이름 구분) ───────────── */
@@ -8451,33 +8493,57 @@ function hwuStudentHome(a) {
     }
   } catch (e) { wordRows = []; }
 
-  /* 오늘 낸 통합 숙제(수학·클리닉) */
+  /* 오늘 낸 통합 숙제(수학·클리닉) + v29 주간 누적용 일별 쪽수 */
   var subs = [];
+  var rdHwu = null;
+  try { rdHwu = ewRead_(HWU.SHEET, HWU_HDR); } catch (eRd) { rdHwu = null; }
   try {
-    var rd = ewRead_(HWU.SHEET, HWU_HDR);
-    for (var k = rd.rows.length - 1; k >= 0 && subs.length < 10; k--) {
-      var o = ewRow_(rd, rd.rows[k]);
-      if (!ewNorm_(o.submitId)) continue;
-      if (String(ewNorm_(o.studentId)).toUpperCase() !== String(s.id).toUpperCase()) continue;
-      if (ewDateStr_(o.date) !== today) continue;
-      var ro = hwuRowOut_(o);
-      subs.push({ submitId: ro.submitId, submittedAt: ro.submittedAt, subject: ro.subject,
-                  isHighSchool: ro.isHighSchool, photoCount: ro.photoCount,
-                  hasSolution: ro.hasSolution, solutionReason: ro.solutionReason,
-                  reviewStatus: ro.reviewStatus, reviewResult: ro.reviewResult,
-                  reviewNote: ro.reviewNote, reportTarget: ro.reportTarget,
-                  aiStatus: ro.aiStatus, aiWrongNumbers: ro.aiWrongNumbers, aiWrongCount: ro.aiWrongCount,
-                  aiTotalCount: ro.aiTotalCount, aiWrongRate: ro.aiWrongRate,
-                  aiSolOk: ro.aiSolOk, aiSolNote: ro.aiSolNote });
+    if (rdHwu) {
+      for (var k = rdHwu.rows.length - 1; k >= 0 && subs.length < 10; k--) {
+        var o = ewRow_(rdHwu, rdHwu.rows[k]);
+        if (!ewNorm_(o.submitId)) continue;
+        if (String(ewNorm_(o.studentId)).toUpperCase() !== String(s.id).toUpperCase()) continue;
+        if (ewDateStr_(o.date) !== today) continue;
+        var ro = hwuRowOut_(o);
+        subs.push({ submitId: ro.submitId, submittedAt: ro.submittedAt, subject: ro.subject,
+                    isHighSchool: ro.isHighSchool, photoCount: ro.photoCount, bookOrNote: ro.bookOrNote,
+                    pageInfo: ro.pageInfo, donePages: ro.donePages,
+                    hasSolution: ro.hasSolution, solutionReason: ro.solutionReason,
+                    reviewStatus: ro.reviewStatus, reviewResult: ro.reviewResult,
+                    reviewNote: ro.reviewNote, reportTarget: ro.reportTarget,
+                    aiStatus: ro.aiStatus, aiWrongNumbers: ro.aiWrongNumbers, aiWrongCount: ro.aiWrongCount,
+                    aiTotalCount: ro.aiTotalCount, aiWrongRate: ro.aiWrongRate,
+                    aiSolOk: ro.aiSolOk, aiSolNote: ro.aiSolNote });
+      }
     }
   } catch (e2) { subs = []; }
+
+  /* v29 — 진행 중인 책(책 설정) · 일일 기준 쪽수 · 오늘/이번 주 누적 */
+  var bookSettings = { activeBooks: [], dailyTargetPages: 0, includeWeekend: false, gradeGroup: '' };
+  var progress = { active: false, startDate: HWU.START_DATE };
+  var catalog = [];
+  try {
+    var smap = hwuReadSettings_();
+    var eff = hwuEffective_(s, smap);
+    bookSettings = { activeBooks: eff.activeBooks, dailyTargetPages: eff.dailyTargetPages,
+                     includeWeekend: eff.includeWeekend, gradeGroup: eff.group, custom: eff.custom,
+                     defaultPages: eff.defaultPages, defaultWeekend: eff.defaultWeekend };
+    var nset = hwuReadNoHw_();
+    var dm = {};
+    try { dm = hwuDayMapFromRd_(rdHwu); } catch (eDm) { dm = {}; }
+    progress = hwuProgressFor_(s, eff, dm, nset, today);
+    var cands = hwuBookCands_();
+    for (var cb = 0; cb < cands.length; cb++) catalog.push({ bookId: cands[cb].bookId, name: cands[cb].name });
+  } catch (e3) { }
 
   return hwuOk_({
     today: today,
     student: { id: s.id, name: s.name, grade: s.grade, cls: s.cls, course: s.course,
                english: ewEnglishCourse_(s), high: hwuIsHighGrade_(s.grade) },
     wordHw: wordRows, wordHwCount: wordRows.length,
-    todaySubs: subs
+    todaySubs: subs,
+    bookSettings: bookSettings, progress: progress, books: catalog, booksCount: catalog.length,
+    startDate: HWU.START_DATE
   });
 }
 
@@ -8583,7 +8649,8 @@ function hwuFinish(a) {
     photoCount: ids.length, photoIds: ids.join(','), folderId: folder.getId(),
     reportTarget: hwuReportTarget_(subject, s.grade, high),
     reviewStatus: HWU.REVIEW_PENDING, reviewNote: '', reviewedBy: '', reviewedAt: '', sentAljaAt: '',
-    reviewResult: '', hasSolution: hwuSolForSubmit_(subject, a.hasSolution), solutionReason: ''
+    reviewResult: '', hasSolution: hwuSolForSubmit_(subject, a.hasSolution), solutionReason: '',
+    donePages: hwuDonePages_(a.donePages, (a.pageInfo == null ? '' : a.pageInfo))   /* v29 — 푼 쪽수 */
   };
   ewLock_(function () { ewAppend_(rd, one); });
   var row = hwuRowOut_(one);
@@ -8601,6 +8668,7 @@ function hwuList(a) {
   var filter = ewNorm_(a.filter) || '전체';
   if (filter !== '전체' && filter !== '수학' && filter !== '클리닉' && filter !== '고등') filter = '전체';
   if (t.restrict) filter = '고등';   /* 황인태 = 자기 보고 대상(고등)만 */
+  hwuEnsureTabs_();
 
   var rd = ewRead_(HWU.SHEET, HWU_HDR);
   var dayRows = [];
@@ -8647,12 +8715,16 @@ function hwuList(a) {
     else cPending++;
   }
 
+  /* v29 — 주간 누적 요약(선택한 날짜 기준 · 12/28 이전이면 active:false) */
+  var weekly = hwuWeeklyMap_(rd, date, t);
+
   return hwuOk_({
     date: date, filter: filter,
     viewer: { name: t.name, role: t.role, admin: t.admin }, restrict: t.restrict,
     rows: out, count: out.length,
     unsubmitted: missing, unsubmittedCount: missing.length,
-    counts: { total: out.length, pending: cPending, ok: cOk, need: cNeed }
+    counts: { total: out.length, pending: cPending, ok: cOk, need: cNeed },
+    weekly: weekly, startDate: HWU.START_DATE
   });
 }
 
@@ -8664,11 +8736,15 @@ function hwuReview(a) {
   var id = String(ewNorm_(a.submitId)).toUpperCase();
   if (!id) throw ewErr_('어떤 제출인지 알 수 없습니다.', 'NO_SUBMIT');
   var result = ewNorm_(a.result);
+  var hasResult = !!result;
   var status = '';
   if (result === '검수완료') status = HWU.REVIEW_OK;
   else if (result === '부족분' || result === '재제출필요') status = HWU.REVIEW_NEED;
   else if (result === '검수대기') status = HWU.REVIEW_PENDING;
-  else throw ewErr_('검수 결과를 [검수완료]·[부족분]·[재제출필요] 중에서 골라 주세요.', 'BAD_RESULT');
+  else if (hasResult) throw ewErr_('검수 결과를 [검수완료]·[부족분]·[재제출필요] 중에서 골라 주세요.', 'BAD_RESULT');
+  /* v29 — result 없이 donePages 만 보내면 검수 상태는 그대로 두고 쪽수만 고친다 */
+  var hasDone = Object.prototype.hasOwnProperty.call(a, 'donePages');
+  if (!hasResult && !hasDone) throw ewErr_('검수 결과를 [검수완료]·[부족분]·[재제출필요] 중에서 골라 주세요.', 'BAD_RESULT');
 
   hwuEnsureAiCols_();
   var rd = ewRead_(HWU.SHEET, HWU_HDR);
@@ -8683,9 +8759,23 @@ function hwuReview(a) {
   }
   var one = {};
   for (var k2 in rd.idx) if (Object.prototype.hasOwnProperty.call(rd.idx, k2)) one[k2] = cur[k2];
-  one.reviewStatus = status;
-  one.reviewResult = (result === '검수대기') ? '' : result;
-  one.reviewNote = String(a.reviewNote == null ? '' : a.reviewNote).replace(/\s+/g, ' ').trim().slice(0, 300);
+  if (hasResult) {
+    one.reviewStatus = status;
+    one.reviewResult = (result === '검수대기') ? '' : result;
+  }
+  /* reviewNote 는 보낸 경우에만 바꾼다(쪽수만 저장할 때 기존 메모를 지우지 않도록) */
+  if (Object.prototype.hasOwnProperty.call(a, 'reviewNote')) {
+    one.reviewNote = String(a.reviewNote == null ? '' : a.reviewNote).replace(/\s+/g, ' ').trim().slice(0, 300);
+  }
+  /* v29 — 푼 쪽수(한 쪽수) 직접 수정 · 보낸 경우에만 */
+  if (hasDone) {
+    var dpStr = String(a.donePages == null ? '' : a.donePages).replace(/\s+/g, '');
+    if (dpStr === '') one.donePages = '';
+    else {
+      var dpN = hwuAiInt_(dpStr);
+      one.donePages = (dpN === '') ? '' : Math.min(1000, dpN);
+    }
+  }
   /* solutionReason 은 보낸 경우에만 바꾼다 — 옛 화면(칸 없음)이 기존 사유를 지우지 않도록 */
   if (Object.prototype.hasOwnProperty.call(a, 'solutionReason')) {
     one.solutionReason = String(a.solutionReason == null ? '' : a.solutionReason).replace(/\s+/g, ' ').trim().slice(0, 200);
@@ -8714,8 +8804,10 @@ function hwuReview(a) {
     one.aiTotalCount = nTC;
     one.aiWrongRate = nWR;
   }
-  one.reviewedBy = (status === HWU.REVIEW_PENDING) ? '' : t.name;
-  one.reviewedAt = (status === HWU.REVIEW_PENDING) ? '' : ewNow_();
+  if (hasResult) {
+    one.reviewedBy = (status === HWU.REVIEW_PENDING) ? '' : t.name;
+    one.reviewedAt = (status === HWU.REVIEW_PENDING) ? '' : ewNow_();
+  }
   ewLock_(function () { ewUpdate_(rd, hitRow, one); });
   return hwuOk_({ submitId: id, row: hwuRowOut_(one), message: '검수 상태를 저장했습니다.' });
 }
@@ -8860,8 +8952,9 @@ function hwuBookCands_() {
   return out;
 }
 
-/** 학생이 적은 교재명 → 등록 교재 1개. 애매하면 null(→ no_key 로 안전 처리). */
-function hwuMatchBook_(query, books) {
+/** 학생이 적은 교재명 → 등록 교재 1개. 애매하면 null(→ no_key 로 안전 처리).
+    minScore 를 주면 그 점수 미만(부분 문자열 매칭 등)은 매칭하지 않는다 — 진행 책 범위 제한용(v29). */
+function hwuMatchBook_(query, books, minScore) {
   var q = ewNorm_(query);
   if (!q || !books || !books.length) return null;
   var qRaw = hwuNormKeyRaw_(q), qLoose = hwuNormKeyLoose_(q);
@@ -8896,6 +8989,7 @@ function hwuMatchBook_(query, books) {
   scored.sort(function (a, c) { return c.score - a.score; });
   if (!scored.length) return null;
   if (scored.length > 1 && scored[1].score === scored[0].score) return null;
+  if (minScore && scored[0].score < minScore) return null;
   return scored[0].book;
 }
 
@@ -8957,10 +9051,30 @@ function hwuAnswerRows_(bookId, pages) {
   return out;
 }
 
-/** 제출 행 → { book, pages, questions:[{page,no,answer}] } 또는 null */
+/** 제출 행 → { book, pages, questions:[{page,no,answer}] } 또는 null.
+    v29 — 학생에게 '진행 중인 책'이 지정돼 있으면 그 책 범위 안에서만 매칭한다. */
 function hwuKeyFor_(row) {
-  var book = hwuMatchBook_(row.bookOrNote, hwuBookCands_());
-  if (!book) return null;
+  var all = hwuBookCands_();
+  var pool = all;
+  var act = [];
+  try { act = hwuActiveBooksFor_(row.studentId); } catch (eA) { act = []; }
+  if (act && act.length) {
+    pool = [];
+    var seenB = {};
+    for (var ai = 0; ai < act.length; ai++) {
+      var ab = act[ai], hit = null;
+      if (ab.bookId) {
+        for (var aj = 0; aj < all.length; aj++) if (all[aj].bookId === ab.bookId) { hit = all[aj]; break; }
+        if (!hit) hit = { bookId: ab.bookId, name: ab.name || ab.bookId };
+      } else {
+        hit = hwuMatchBook_(ab.name, all);
+        if (!hit) hit = { bookId: '', name: ab.name };
+      }
+      if (hit && hit.bookId && !seenB[hit.bookId]) { seenB[hit.bookId] = 1; pool.push(hit); }
+    }
+  }
+  var book = hwuMatchBook_(row.bookOrNote, pool, (act && act.length) ? 85 : 0);
+  if (!book || !book.bookId) return null;
   var pages = hwuPages_(row.pageInfo);
   if (pages.length > HWU.AI_MAX_PAGES) pages = pages.slice(0, HWU.AI_MAX_PAGES);
   var qs = [];
@@ -9267,4 +9381,493 @@ function hwuAutoGrade(a) {
     if (String(ewNorm_(o2.submitId)).toUpperCase() === submitId) { fresh = hwuRowOut_(o2); break; }
   }
   return hwuOk_({ submitId: submitId, cached: false, row: fresh || curOut });
+}
+
+
+/* ══════════════════════════════════════════════════════════════════
+   v29 (2026-12-24 · hwu-4) — 진행 중인 책 · 일일 기준 쪽수 주간 누적 · 오늘 숙제 없음
+   ──────────────────────────────────────────────────────────────────
+   · 「통합_숙제설정」 — 학생별 진행 중인 책(복수) · 일일 기준 쪽수 · 주말 포함
+       행이 없으면 학년 기본값(초등 2 · 중등 4 · 고등 자율 0 · 김아린 예외 4/주말 포함)
+   · 「통합_숙제없음」 — 선생님 화면 전용. 체크한 날은 그날 목표(분모)에서 빠지고 누락으로도 안 쌓인다
+   · 「통합_숙제제출」 AE열 donePages — pageInfo 자동 추출, 학생/선생님이 직접 고칠 수 있다
+   · 주간 누적(A안) — 2026-12-28(월) 1주차 시작, 매주 월요일 리셋
+       일일 표기: 오늘 한 쪽수 / (오늘 목표 + 전날까지 누락)  예) 월 2/4 → 화 2/6
+       초등: 기준보다 더 하면 초과 강조 없이 '완료' · 초과분은 다음 날 계산에 반영
+       주간 표기: 전체 푼 쪽수 / 주간 총 목표 수 (금요일 보고) · 고등(0쪽)은 자율
+   ══════════════════════════════════════════════════════════════════ */
+
+/** 학년 표기 → 초등 | 중등 | 고등 | '' */
+function hwuGradeGroup_(g) {
+  var s = String(g == null ? '' : g).replace(/\s+/g, '');
+  if (!s) return '';
+  if (/^(고|고등)/.test(s)) return '고등';
+  if (/^(중|중등)/.test(s)) return '중등';
+  if (/^(초|초등)|^[1-6]학년/.test(s)) return '초등';
+  return ewGradeGroup_(s);
+}
+
+function hwuBool_(v) {
+  if (v === true) return true;
+  var s = String(v == null ? '' : v).replace(/\s+/g, '').toUpperCase();
+  return (s === 'Y' || s === 'TRUE' || s === '1' || s === 'ON' || s === 'YES');
+}
+
+/** 「통합_숙제설정」·「통합_숙제없음」 탭 보장 + 머리글. 필요하면 김아린 예외 기본값을 심는다. */
+function hwuEnsureTabs_() {
+  try { ewSheet_(HWU.SETTINGS_SHEET, HWU_SETTINGS_HDR); } catch (e) { }
+  try { ewSheet_(HWU.NOHW_SHEET, HWU_NOHW_HDR); } catch (e2) { }
+  try { ewEnsureCols_(HWU.SETTINGS_SHEET, HWU_SETTINGS_HDR); ewEnsureCols_(HWU.NOHW_SHEET, HWU_NOHW_HDR); } catch (e3) { }
+}
+
+/** 김아린(ST040 · 고1) 예외 기본값 — 설정 시트에 행이 없을 때만 한 번 심는다. */
+function hwuSeedSettings_() {
+  try {
+    var sh = ewSs_().getSheetByName(HWU.SETTINGS_SHEET);
+    if (!sh) return false;
+    var vals = sh.getDataRange().getValues() || [];
+    for (var i = 1; i < vals.length; i++) {
+      var r = vals[i] || [];
+      if (String(ewNorm_(r[0])).toUpperCase() === HWU.SEED_STUDENT.studentId || ewNorm_(r[1]) === HWU.SEED_STUDENT.studentName) return false;
+    }
+    var rd = ewRead_(HWU.SETTINGS_SHEET, HWU_SETTINGS_HDR);
+    var seed = { studentId: HWU.SEED_STUDENT.studentId, studentName: HWU.SEED_STUDENT.studentName,
+                 activeBooksJson: '', dailyTargetPages: HWU.SEED_STUDENT.pages,
+                 includeWeekend: HWU.SEED_STUDENT.weekend ? 'Y' : 'N', updatedAt: ewNow_(), updatedBy: '기본값 시드' };
+    ewLock_(function () { ewAppend_(rd, seed); });
+    return true;
+  } catch (e) { return false; }
+}
+
+/** activeBooksJson → [{name, bookId}] (안전 파싱 · 최대 HWU.MAX_BOOKS) */
+function hwuBooksParse_(v) {
+  var s = String(v == null ? '' : v).trim();
+  if (!s) return [];
+  var arr = null;
+  try { arr = JSON.parse(s); } catch (e) { arr = null; }
+  if (Object.prototype.toString.call(arr) !== '[object Array]') return [];
+  var out = [], seen = {};
+  for (var i = 0; i < arr.length && out.length < HWU.MAX_BOOKS; i++) {
+    var x = arr[i], nm = '', bid = '';
+    if (typeof x === 'string') nm = ewNorm_(x);
+    else if (x && typeof x === 'object') { nm = ewNorm_(x.name); bid = ewNorm_(x.bookId); }
+    nm = nm.replace(/\s+/g, ' ').slice(0, HWU.MAX_BOOK_NAME);
+    if (!nm) continue;
+    var key = nm + '|' + bid;
+    if (seen[key]) continue;
+    seen[key] = 1;
+    out.push({ name: nm, bookId: bid });
+  }
+  return out;
+}
+
+/** [{name, bookId}] · 문자열 배열 → activeBooksJson 문자열 (없으면 '') */
+function hwuBooksStr_(arr) {
+  var list = Object.prototype.toString.call(arr) === '[object Array]' ? arr : [];
+  var out = [], seen = {};
+  for (var i = 0; i < list.length && out.length < HWU.MAX_BOOKS; i++) {
+    var x = list[i], nm = '', bid = '';
+    if (typeof x === 'string') nm = ewNorm_(x);
+    else if (x && typeof x === 'object') { nm = ewNorm_(x.name); bid = ewNorm_(x.bookId); }
+    nm = nm.replace(/\s+/g, ' ').slice(0, HWU.MAX_BOOK_NAME);
+    if (!nm) continue;
+    var key = nm + '|' + bid;
+    if (seen[key]) continue;
+    seen[key] = 1;
+    out.push({ name: nm, bookId: bid });
+  }
+  if (!out.length) return '';
+  try { return JSON.stringify(out); } catch (e) { return ''; }
+}
+
+/** 「통합_숙제설정」 전체 읽기 → map[studentId] */
+function hwuReadSettings_() {
+  var map = {};
+  try {
+    var rd = ewRead_(HWU.SETTINGS_SHEET, HWU_SETTINGS_HDR);
+    for (var i = 0; i < rd.rows.length; i++) {
+      var o = ewRow_(rd, rd.rows[i]);
+      var id = String(ewNorm_(o.studentId)).toUpperCase();
+      if (!id) continue;
+      var we = String(ewNorm_(o.includeWeekend)).toUpperCase();
+      var dp = ewNorm_(o.dailyTargetPages);
+      map[id] = {
+        studentId: id, studentName: ewNorm_(o.studentName),
+        activeBooks: hwuBooksParse_(o.activeBooksJson),
+        dailyTargetPages: (dp === '' ? '' : hwuAiInt_(dp)),
+        includeWeekend: (we === 'Y' ? 'Y' : (we === 'N' ? 'N' : '')),
+        updatedAt: ewAtStr_(o.updatedAt), updatedBy: ewNorm_(o.updatedBy)
+      };
+    }
+  } catch (e) { }
+  return map;
+}
+
+/** 「통합_숙제없음」 전체 읽기 → set['date|studentId'] */
+function hwuReadNoHw_() {
+  var set = {};
+  try {
+    var rd = ewRead_(HWU.NOHW_SHEET, HWU_NOHW_HDR);
+    for (var i = 0; i < rd.rows.length; i++) {
+      var o = ewRow_(rd, rd.rows[i]);
+      var d = ewDateStr_(o.date), id = String(ewNorm_(o.studentId)).toUpperCase();
+      if (!d || !id) continue;
+      set[d + '|' + id] = { note: ewNorm_(o.note), updatedAt: ewAtStr_(o.updatedAt), updatedBy: ewNorm_(o.updatedBy) };
+    }
+  } catch (e) { }
+  return set;
+}
+
+/** 학생 기본값 — 학년 + 김아린 예외 */
+function hwuDefaultFor_(student) {
+  var g = hwuGradeGroup_(student && student.grade);
+  var pages = Object.prototype.hasOwnProperty.call(HWU.DEFAULT_TARGET, g) ? HWU.DEFAULT_TARGET[g] : 0;
+  var weekend = Object.prototype.hasOwnProperty.call(HWU.DEFAULT_WEEKEND, g) ? HWU.DEFAULT_WEEKEND[g] : false;
+  var nm = ewNorm_(student && student.name);
+  var special = false;
+  if (Object.prototype.hasOwnProperty.call(HWU.SPECIAL_TARGET, nm)) {
+    pages = HWU.SPECIAL_TARGET[nm].pages;
+    weekend = HWU.SPECIAL_TARGET[nm].weekend;
+    special = true;
+  }
+  return { pages: pages, weekend: weekend, special: special };
+}
+
+/** 학생 1명의 유효 설정 — 시트 값이 있으면 그 값, 없으면 기본값 */
+function hwuEffective_(student, map) {
+  var id = String((student && student.id) || '').toUpperCase();
+  var row = (map && map[id]) || null;
+  var def = hwuDefaultFor_(student);
+  var pages = def.pages, weekend = def.weekend, books = [];
+  if (row) {
+    if (row.dailyTargetPages !== '' && row.dailyTargetPages != null) pages = row.dailyTargetPages;
+    if (row.includeWeekend === 'Y') weekend = true;
+    else if (row.includeWeekend === 'N') weekend = false;
+    books = row.activeBooks || [];
+  }
+  return { studentId: id, studentName: ewNorm_(student && student.name), grade: ewNorm_(student && student.grade),
+           group: hwuGradeGroup_(student && student.grade), activeBooks: books,
+           dailyTargetPages: pages, includeWeekend: weekend, custom: !!row,
+           defaultPages: def.pages, defaultWeekend: def.weekend, special: def.special };
+}
+
+/** 학생에게 지정된 '진행 중인 책' — 없으면 [] */
+function hwuActiveBooksFor_(studentId) {
+  var id = String(ewNorm_(studentId)).toUpperCase();
+  if (!id) return [];
+  try {
+    var m = hwuReadSettings_();
+    if (m[id]) return m[id].activeBooks || [];
+  } catch (e) { }
+  return [];
+}
+
+/* ── 날짜 도우미 (UTC 자정 기준 · 시간대 영향 없음) ─────────────── */
+
+function hwuDateUtc_(s) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ''));
+  if (!m) return null;
+  var y = parseInt(m[1], 10), mo = parseInt(m[2], 10), da = parseInt(m[3], 10);
+  if (mo < 1 || mo > 12 || da < 1 || da > 31) return null;
+  var d = new Date(Date.UTC(y, mo - 1, da));
+  if (d.getUTCFullYear() !== y || d.getUTCMonth() !== mo - 1 || d.getUTCDate() !== da) return null;
+  return d;
+}
+function hwuDateAdd_(s, n) {
+  var d = hwuDateUtc_(s);
+  if (!d) return '';
+  d = new Date(d.getTime() + n * 86400000);
+  return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2);
+}
+/** 0=일 … 6=토 */
+function hwuDow_(s) { var d = hwuDateUtc_(s); return d ? d.getUTCDay() : -1; }
+/** 그 날이 속한 주의 월요일 */
+function hwuMondayOf_(s) {
+  var dow = hwuDow_(s);
+  if (dow < 0) return '';
+  return hwuDateAdd_(s, -((dow + 6) % 7));
+}
+function hwuDayName_(dow) { return ['일', '월', '화', '수', '목', '금', '토'][dow] || ''; }
+function hwuWeekNoOf_(date) {
+  var ws = hwuMondayOf_(date);
+  if (!ws || date < HWU.START_DATE) return '';
+  return Math.floor((hwuDateUtc_(ws).getTime() - hwuDateUtc_(HWU.START_DATE).getTime()) / (7 * 86400000)) + 1;
+}
+
+/** 제출 행(통합_숙제제출 rd) → dayMap[studentId][date] = {done, unknown, count} · 수학만 */
+function hwuDayMapFromRd_(rd) {
+  var map = {};
+  if (!rd) return map;
+  for (var i = 0; i < rd.rows.length; i++) {
+    var o = hwuRowOut_(ewRow_(rd, rd.rows[i]));
+    if (!o.submitId || o.subject !== '수학') continue;
+    var d = o.date;
+    if (!d) continue;
+    var id = String(o.studentId).toUpperCase();
+    if (!map[id]) map[id] = {};
+    var cell = map[id][d] || { done: 0, unknown: 0, count: 0 };
+    cell.count++;
+    if (o.donePages === '' || o.donePages == null) cell.unknown++;
+    else cell.done += Number(o.donePages) || 0;
+    map[id][d] = cell;
+  }
+  return map;
+}
+
+/**
+ * 주간 누적 계산(A안) — 2026-12-28(월) 1주차, 매주 월요일 리셋.
+ *  일일: 오늘 한 쪽수 / (오늘 목표 + 전날까지 누락) — 월 2/4 → 화 2/6
+ *  초등: 기준보다 더 하면 초과 강조 없이 '완료' · 초과분은 다음 날 계산에 반영(누적 차감)
+ *  기준 0(고등 자율): 목표 미계산 — 자율
+ *  오늘 숙제 없음: 그날 목표(분모)에서 제외 · 누락으로도 쌓지 않음
+ */
+function hwuProgressFor_(student, eff, daysMap, noHwSet, date) {
+  var start = HWU.START_DATE;
+  var isSelf = (Number(eff.dailyTargetPages) === 0);
+  var out = { active: false, startDate: start, date: date, self: isSelf,
+              dailyTarget: eff.dailyTargetPages, includeWeekend: !!eff.includeWeekend, group: eff.group,
+              weekStart: '', weekEnd: '', weekNo: '', weekDone: 0, weekTarget: 0, weekDisplay: '', percent: '',
+              today: null, days: [], hasUnknownPages: false };
+  if (!hwuDateUtc_(date) || date < start) return out;
+  var weekStart = hwuMondayOf_(date);
+  if (weekStart < start) weekStart = start;
+  out.weekStart = weekStart;
+  out.weekEnd = hwuDateAdd_(weekStart, 6);
+  out.weekNo = hwuWeekNoOf_(date);
+  out.active = true;
+
+  var id = String(eff.studentId || '').toUpperCase();
+  var cumDone = 0, cumTarget = 0, unknownAny = false;
+  for (var d = weekStart; d <= date; d = hwuDateAdd_(d, 1)) {
+    var dow = hwuDow_(d), weekend = (dow === 0 || dow === 6);
+    var counted = !!eff.includeWeekend || !weekend;
+    var noHw = !!(noHwSet && noHwSet[d + '|' + id]);
+    var cell = (daysMap && daysMap[id] && daysMap[id][d]) || null;
+    var done = cell ? cell.done : 0;
+    var unknown = cell ? cell.unknown : 0;
+    if (unknown) unknownAny = true;
+    var row = { date: d, dow: dow, label: hwuDayName_(dow), counted: counted, noHw: noHw, done: done,
+                unknown: unknown, denom: 0, display: '—', status: 'weekend' };
+    if (!counted) {
+      row.display = '—'; row.status = 'weekend';
+    } else if (noHw) {
+      row.display = '숙제없음'; row.status = 'no_hw';
+    } else if (isSelf) {
+      row.status = 'self'; row.denom = 0;
+      row.display = (done > 0 ? done + '쪽' : '자율');
+      cumDone += done;
+    } else {
+      var t = Number(eff.dailyTargetPages) || 0;
+      var debt = cumTarget - cumDone;              /* >0 누락 · <0 초과분 */
+      var missed = debt > 0 ? debt : 0;
+      var excess = debt < 0 ? -debt : 0;
+      var borrow = excess < t ? excess : t;        /* 전날 초과분을 오늘 목표에서 차감 */
+      var denom = (t - borrow) + missed;
+      if (denom < 0) denom = 0;
+      row.denom = denom;
+      var ok = done >= denom;
+      row.status = ok ? 'done' : 'short';
+      if (denom === 0) row.display = '완료';
+      else if (eff.group === '초등' && ok) row.display = '완료';   /* 초등 초과분은 강조하지 않는다 */
+      else row.display = done + '/' + denom;
+      cumTarget += t;
+      cumDone += done;
+    }
+    out.days.push(row);
+  }
+  out.today = out.days.length ? out.days[out.days.length - 1] : null;
+  out.weekDone = cumDone;
+  out.weekTarget = cumTarget;
+  if (isSelf) {
+    out.weekDisplay = '자율' + (cumDone > 0 ? ' · ' + cumDone + '쪽' : '');
+    out.percent = '';
+  } else {
+    out.weekDisplay = cumDone + '/' + cumTarget;
+    out.percent = cumTarget > 0 ? Math.max(0, Math.round(cumDone * 100 / cumTarget)) : '';
+  }
+  out.hasUnknownPages = unknownAny;
+  return out;
+}
+
+/** hwuList 응답용 주간 요약 — 학생별 오늘 표기·주간 표기 */
+function hwuWeeklyMap_(rd, date, t) {
+  var out = { active: false, startDate: HWU.START_DATE, date: date, weekStart: '', weekEnd: '', weekNo: '', byStudent: {} };
+  if (!hwuDateUtc_(date) || date < HWU.START_DATE) return out;
+  var ws = hwuMondayOf_(date);
+  out.active = true; out.weekStart = ws; out.weekEnd = hwuDateAdd_(ws, 6); out.weekNo = hwuWeekNoOf_(date);
+  var settings = hwuReadSettings_();
+  var noHw = hwuReadNoHw_();
+  var dayMapAll = hwuDayMapFromRd_(rd);
+  var dayMap = {};
+  for (var idk in dayMapAll) {
+    if (!Object.prototype.hasOwnProperty.call(dayMapAll, idk)) continue;
+    var src = dayMapAll[idk], keep = {};
+    for (var dk in src) {
+      if (!Object.prototype.hasOwnProperty.call(src, dk)) continue;
+      if (dk >= ws && dk <= date) keep[dk] = src[dk];
+    }
+    dayMap[idk] = keep;
+  }
+  var all = ewStudents_();
+  for (var q = 0; q < all.length; q++) {
+    var s = all[q];
+    if (ewIsTestAccount_(s)) continue;
+    var c = ewNorm_(s.course).replace(/\s+/g, '');
+    if (c && c.indexOf('수학') < 0 && c.indexOf('영수') < 0) continue;   /* 영어만 수강은 제외 · 빈 칸은 포함 */
+    if (t && t.restrict && !hwuIsHighGrade_(s.grade)) continue;
+    var eff = hwuEffective_(s, settings);
+    var p = hwuProgressFor_(s, eff, dayMap, noHw, date);
+    out.byStudent[String(s.id).toUpperCase()] = {
+      active: p.active, self: p.self,
+      todayDisplay: p.today ? p.today.display : '', todayDone: p.today ? p.today.done : 0,
+      todayDenom: p.today ? p.today.denom : 0, todayStatus: p.today ? p.today.status : '',
+      weekDone: p.weekDone, weekTarget: p.weekTarget, weekDisplay: p.weekDisplay,
+      percent: p.percent, noHomework: !!(p.today && p.today.noHw), hasUnknownPages: p.hasUnknownPages
+    };
+  }
+  return out;
+}
+
+/** 푼 쪽수 — 학생이 보낸 값이 있으면 그 값, 없으면 pageInfo 에서 자동 추출(모호하면 '' → 선생님 확인) */
+function hwuDonePages_(v, pageInfo) {
+  if (v != null && String(v).replace(/\s+/g, '') !== '') {
+    var n = hwuAiInt_(v);
+    if (n !== '' && n <= 1000) return n;
+  }
+  if (pageInfo == null || pageInfo === '') return '';
+  var pg = hwuPages_(pageInfo);
+  return pg.length ? pg.length : '';
+}
+
+/* ── v29 공개 엔드포인트 ─────────────────────────────────────────── */
+
+/** hwuBoard { pin, date? } — 학생별 진행 책·기준 쪽수·오늘 숙제 없음·주간 누적 + 등록 교재 목록 */
+function hwuBoard(a) {
+  a = a || {};
+  var t = hwuTeacher_(a.pin);
+  hwuEnsureTabs_();
+  try { hwuSeedSettings_(); } catch (eS) { }
+  try { hwuEnsureAiCols_(); } catch (eC) { }
+  var date = ewDateStr_(a.date) || ewToday_();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !hwuDateUtc_(date)) date = ewToday_();
+  return hwuOk_(hwuBoardStore_(t, date));
+}
+
+function hwuBoardStore_(t, date) {
+  var settings = hwuReadSettings_();
+  var noHw = hwuReadNoHw_();
+  var dayMap = {};
+  try { dayMap = hwuDayMapFromRd_(ewRead_(HWU.SHEET, HWU_HDR)); } catch (e) { dayMap = {}; }
+  var all = ewStudents_();
+  var students = [];
+  for (var q = 0; q < all.length; q++) {
+    var s = all[q];
+    if (ewIsTestAccount_(s)) continue;
+    var c = ewNorm_(s.course).replace(/\s+/g, '');
+    if (c && c.indexOf('수학') < 0 && c.indexOf('영수') < 0) continue;   /* 영어만 수강은 제외 · 빈 칸은 포함 */
+    if (t && t.restrict && !hwuIsHighGrade_(s.grade)) continue;
+    var eff = hwuEffective_(s, settings);
+    var prog = hwuProgressFor_(s, eff, dayMap, noHw, date);
+    var nh = noHw[date + '|' + String(s.id).toUpperCase()];
+    students.push({
+      id: s.id, name: s.name, grade: s.grade, gradeGroup: eff.group,
+      activeBooks: eff.activeBooks, dailyTargetPages: eff.dailyTargetPages, includeWeekend: eff.includeWeekend,
+      custom: eff.custom, defaultPages: eff.defaultPages, defaultWeekend: eff.defaultWeekend, special: eff.special,
+      noHomework: !!nh, noHomeworkNote: nh ? nh.note : '', progress: prog
+    });
+  }
+  var books = hwuBookCands_();
+  var bOut = [];
+  for (var b = 0; b < books.length; b++) bOut.push({ bookId: books[b].bookId, name: books[b].name });
+  var active = date >= HWU.START_DATE;
+  var ws = active ? hwuMondayOf_(date) : '';
+  var noHwCount = 0;
+  for (var z = 0; z < students.length; z++) if (students[z].noHomework) noHwCount++;
+  return { today: ewToday_(), date: date, startDate: HWU.START_DATE, active: active,
+           weekStart: ws, weekEnd: ws ? hwuDateAdd_(ws, 6) : '', weekNo: active ? hwuWeekNoOf_(date) : '',
+           viewer: { name: t.name, role: t.role, admin: t.admin }, canEdit: t.admin,
+           students: students, count: students.length,
+           books: bOut, booksCount: bOut.length, noHwCount: noHwCount };
+}
+
+/** hwuSettingSave { pin, studentId, activeBooks?, dailyTargetPages?, includeWeekend? } — 원장 전용 */
+function hwuSettingSave(a) {
+  a = a || {};
+  var t = hwuTeacher_(a.pin);
+  if (!t.admin) throw ewErr_('진행 책·기준 쪽수 설정은 원장 PIN(0524)만 바꿀 수 있습니다.', 'AUTH_SCOPE');
+  hwuEnsureTabs_();
+  var sid = String(ewNorm_(a.studentId)).toUpperCase();
+  if (!sid) throw ewErr_('학생을 알 수 없습니다.', 'NO_STUDENT');
+  var all = ewStudents_(), stu = null;
+  for (var i = 0; i < all.length; i++) if (String(all[i].id).toUpperCase() === sid) { stu = all[i]; break; }
+  if (!stu) throw ewErr_('학생 명단에서 찾지 못했습니다.', 'NO_STUDENT');
+
+  var rd = ewRead_(HWU.SETTINGS_SHEET, HWU_SETTINGS_HDR);
+  var hitRow = -1, cur = null;
+  for (var r = 0; r < rd.rows.length; r++) {
+    var o = ewRow_(rd, rd.rows[r]);
+    if (String(ewNorm_(o.studentId)).toUpperCase() === sid) { hitRow = r + 2; cur = o; break; }
+  }
+  var one = {};
+  for (var k in rd.idx) if (Object.prototype.hasOwnProperty.call(rd.idx, k)) one[k] = cur ? cur[k] : '';
+  one.studentId = sid;
+  one.studentName = stu.name;
+  if (Object.prototype.hasOwnProperty.call(a, 'activeBooks')) one.activeBooksJson = hwuBooksStr_(a.activeBooks);
+  if (Object.prototype.hasOwnProperty.call(a, 'dailyTargetPages')) {
+    if (a.dailyTargetPages === '' || a.dailyTargetPages == null) one.dailyTargetPages = '';
+    else {
+      var tp = hwuAiInt_(a.dailyTargetPages);
+      if (tp === '') throw ewErr_('일일 기준 쪽수는 0 이상 숫자로 넣어 주세요.', 'BAD_TARGET');
+      one.dailyTargetPages = Math.min(HWU.MAX_TARGET, tp);
+    }
+  }
+  if (Object.prototype.hasOwnProperty.call(a, 'includeWeekend')) {
+    one.includeWeekend = hwuBool_(a.includeWeekend) ? 'Y' : 'N';
+  }
+  one.updatedAt = ewNow_();
+  one.updatedBy = t.name;
+  ewLock_(function () { if (hitRow > 0) ewUpdate_(rd, hitRow, one); else ewAppend_(rd, one); });
+
+  var rowMap = {};
+  rowMap[sid] = { activeBooks: hwuBooksParse_(one.activeBooksJson),
+                  dailyTargetPages: (ewNorm_(one.dailyTargetPages) === '' ? '' : hwuAiInt_(one.dailyTargetPages)),
+                  includeWeekend: (ewNorm_(one.includeWeekend) === 'Y' ? 'Y' : (ewNorm_(one.includeWeekend) === 'N' ? 'N' : '')) };
+  var eff = hwuEffective_(stu, rowMap);
+  return hwuOk_({ studentId: sid, studentName: stu.name, activeBooks: eff.activeBooks,
+                  dailyTargetPages: eff.dailyTargetPages, includeWeekend: eff.includeWeekend,
+                  custom: true, message: '저장했습니다.' });
+}
+
+/** hwuNoHw { pin, date, studentId, noHw } — 원장 전용 '오늘 숙제 없음' 체크/해제 */
+function hwuNoHw(a) {
+  a = a || {};
+  var t = hwuTeacher_(a.pin);
+  if (!t.admin) throw ewErr_('오늘 숙제 없음 체크는 원장 PIN(0524)만 할 수 있습니다.', 'AUTH_SCOPE');
+  hwuEnsureTabs_();
+  var date = ewDateStr_(a.date);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !hwuDateUtc_(date)) throw ewErr_('날짜가 올바르지 않습니다.', 'BAD_DATE');
+  var sid = String(ewNorm_(a.studentId)).toUpperCase();
+  if (!sid) throw ewErr_('학생을 알 수 없습니다.', 'NO_STUDENT');
+  var all = ewStudents_(), stu = null;
+  for (var i = 0; i < all.length; i++) if (String(all[i].id).toUpperCase() === sid) { stu = all[i]; break; }
+  if (!stu) throw ewErr_('학생 명단에서 찾지 못했습니다.', 'NO_STUDENT');
+  var want = hwuBool_(a.noHw);
+  if (Object.prototype.hasOwnProperty.call(a, 'on') && !Object.prototype.hasOwnProperty.call(a, 'noHw')) want = hwuBool_(a.on);
+  var note = String(a.note == null ? '' : a.note).replace(/\s+/g, ' ').trim().slice(0, 100);
+
+  var rd = ewRead_(HWU.NOHW_SHEET, HWU_NOHW_HDR);
+  var hits = [];
+  for (var r = 0; r < rd.rows.length; r++) {
+    var o = ewRow_(rd, rd.rows[r]);
+    if (ewDateStr_(o.date) === date && String(ewNorm_(o.studentId)).toUpperCase() === sid) hits.push(r + 2);
+  }
+  ewLock_(function () {
+    for (var h = hits.length - 1; h >= 0; h--) { try { rd.sh.deleteRow(hits[h]); } catch (eD) { } }
+    if (want) {
+      ewAppend_(rd, { date: date, studentId: sid, studentName: stu.name, note: note,
+                      updatedAt: ewNow_(), updatedBy: t.name });
+    }
+  });
+  return hwuOk_({ date: date, studentId: sid, studentName: stu.name, noHomework: want,
+                  message: want ? '오늘 숙제 없음으로 표시했습니다.' : '오늘 숙제 없음 체크를 풀었습니다.' });
 }
