@@ -8264,6 +8264,7 @@ var HWU = {
   AI_MODEL_ESC: ['gemini-flash-latest', 'gemini-2.5-flash'], /* 2차 에스컬레이션 후보 — 앞에서부터 쓸 수 있는 모델 */
   AI_MODEL_ESC_PROP: 'HWU_ESC_MODEL',                        /* 스크립트 속성으로 2차 모델을 바꿀 수 있다 */
   AI_MAX_OUT_TOKENS: 4096,                                   /* 판독 응답 최대 토큰 */
+  AI_ESC_RETRIES: 1,                                         /* 2차 에스컬레이션 재시도 횟수 — 실패해도 1차 판독 유지(지연 묶음) */
   /* v29 — 진행 중인 책 · 일일 기준 쪽수 주간 누적 · 오늘 숙제 없음 */
   SETTINGS_SHEET: '통합_숙제설정',
   NOHW_SHEET: '통합_숙제없음',
@@ -9474,7 +9475,8 @@ function hwuGeminiBatch_(items) {
   for (var i = 0; i < items.length; i++) {
     var it = items[i] || {};
     var models = (Object.prototype.toString.call(it.models) === '[object Array]' && it.models.length) ? it.models.slice() : [it.model || HWU.AI_MODEL_FAST];
-    st.push({ item: it, models: models, mi: 0, noThink: false, done: false });
+    var maxRet = (typeof it.retries === 'number' && it.retries >= 0) ? it.retries : waits.length;
+    st.push({ item: it, models: models, mi: 0, noThink: false, done: false, maxRet: maxRet });
   }
   function payloadFor(s2) {
     return JSON.stringify({ contents: [{ role: 'user', parts: s2.item.parts }], generationConfig: hwuGenFor_(s2.models[s2.mi], s2.noThink) });
@@ -9526,13 +9528,13 @@ function hwuGeminiBatch_(items) {
         one.ok = false; one.status = code; one.model = mdl2; one.skipped = false;
         one.error = code === 429 ? 'AI 요청이 잠시 많아요. 조금 뒤 다시 해 주세요.'
           : (code === -1 ? 'AI 연결에 실패했습니다.' : ('AI 응답 오류(' + code + ')'));
-        if (retryable && round < waits.length) { again = true; sleepNeeded = true; }
+        if (retryable && round < s2.maxRet) { again = true; sleepNeeded = true; }
         else s2.done = true;
       }
     }
     if (!again) break;
-    if (sleepNeeded && round < waits.length) {
-      try { Utilities.sleep(waits[round] + Math.floor(Math.random() * 500)); } catch (eS) { }
+    if (sleepNeeded) {
+      try { Utilities.sleep(waits[Math.min(round, waits.length - 1)] + Math.floor(Math.random() * 500)); } catch (eS) { }
     }
   }
   for (var z = 0; z < st.length; z++) if (!st[z].done && !out[z].error) out[z].error = 'AI 연결에 실패했습니다.';
@@ -9760,6 +9762,7 @@ function hwuGradeCore_(row, photos, gm) {
   }
 
   /* 1차 — 사진 1장씩 병렬, flash-lite, 정답 없이 판독만 */
+  var tStart = Date.now();
   var items1 = [];
   for (var i1 = 0; i1 < photos.length; i1++) {
     items1.push({ models: [fastModel], parts: [
@@ -9767,6 +9770,7 @@ function hwuGradeCore_(row, photos, gm) {
       { inline_data: { mime_type: photos[i1].mime, data: photos[i1].b64 } } ] });
   }
   var rr1 = hwuGeminiBatch_(items1);
+  var tPass1 = Date.now();
   var reads = [];
   for (var i2 = 0; i2 < photos.length; i2++) reads.push(hwuReadPhoto_(rr1[i2], plan[i2], key, byKey, byNo));
 
@@ -9798,6 +9802,7 @@ function hwuGradeCore_(row, photos, gm) {
   var escIdx = [];
   for (var e1 = 0; e1 < escReasons.length; e1++) if (escReasons[e1].length) escIdx.push(e1);
 
+  var tPass2End = 0;
   var readsFinal = reads.slice();
   var modelUsed = {}, modelNames = {}, escalatedPages = [], escDetail = {};
   for (var m0 = 0; m0 < photos.length; m0++) {
@@ -9809,11 +9814,12 @@ function hwuGradeCore_(row, photos, gm) {
     var items2 = [];
     for (var e2 = 0; e2 < escIdx.length; e2++) {
       var ix = escIdx[e2];
-      items2.push({ models: escModels, parts: [
+      items2.push({ models: escModels, retries: HWU.AI_ESC_RETRIES, parts: [
         { text: hwuBlindPrompt_(row, key, ix + 1, photos.length, plan[ix].qs, plan[ix].page, pgs) },
         { inline_data: { mime_type: photos[ix].mime, data: photos[ix].b64 } } ] });
     }
     var rr2 = hwuGeminiBatch_(items2);
+    tPass2End = Date.now();
     for (var e3 = 0; e3 < escIdx.length; e3++) {
       var ix2 = escIdx[e3], rp2 = rr2[e3] || {};
       var rd2 = hwuReadPhoto_(rp2, plan[ix2], key, byKey, byNo);
@@ -9842,6 +9848,7 @@ function hwuGradeCore_(row, photos, gm) {
     escalatedPages.sort(function (a, b) { return a - b; });
   }
 
+  var tMs = { p1: tPass1 - tStart, p2: tPass2End ? (tPass2End - tPass1) : 0, judge: Date.now() - (tPass2End || tPass1) };
   /* 최종 판정 — 합쳐진 판독값을 코드가 다시 대조 */
   var listF = collect(readsFinal);
   var judgedCount = 0, wrongList = [], unclearList = [], detailRes = [];
@@ -9881,7 +9888,7 @@ function hwuGradeCore_(row, photos, gm) {
     res.aiDetailJson = hwuDetailJson_({ v: HWU.AI_DETAIL_V, mode: 'key', err: 'no_marks', bookId: key.book.bookId,
       bookName: key.book.name || '', pages: key.pages.join(','), total: qs.length,
       model: fastModel, modelUsed: modelUsed, modelNames: modelNames, escalatedPages: escalatedPages,
-      esc: escDetail, solOk: solB2, solNote: solNoteJoined,
+      esc: escDetail, tMs: tMs, solOk: solB2, solNote: solNoteJoined,
       unclear: ewNums_(unclearList.join(',')), res: detailRes, ph: ph });
     return res;
   }
@@ -9892,7 +9899,7 @@ function hwuGradeCore_(row, photos, gm) {
   res.aiTotalCount = judgedCount;
   res.aiWrongRate = hwuAiRate_(wNums.length, judgedCount);
   res.aiDetailJson = hwuDetailJson_({ v: HWU.AI_DETAIL_V, mode: 'key', model: fastModel,
-    modelUsed: modelUsed, modelNames: modelNames, escalatedPages: escalatedPages, esc: escDetail,
+    modelUsed: modelUsed, modelNames: modelNames, escalatedPages: escalatedPages, esc: escDetail, tMs: tMs,
     bookId: key.book.bookId, bookName: key.book.name || '', pages: key.pages.join(','),
     total: qs.length, judged: judgedCount, wrong: wNums, unclear: ewNums_(unclearList.join(',')),
     res: detailRes, solOk: solB2, solNote: solNoteJoined, handOk: handB2, handNote: notes.join(' ').slice(0, 100), ph: ph });
