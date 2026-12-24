@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T04:04:22+09:00",
+  "updatedAt": "2026-12-24T21:41:19+09:00",
   "reports": [
     {
       "date": "2026-12-22",
@@ -208,6 +208,72 @@
         "12/22 지적된 elementary·graduate·exam·college는 바르게 수정",
         "pay attention(to 누락), play a role(in 누락)"
       ]
+    },
+    {
+      "date": "2026-12-24",
+      "student": "김연우",
+      "day": "Day 21~24",
+      "book": "Word Master 중등실력",
+      "submittedAt": "21:28",
+      "homeworkId": "HW-20261224-N47N",
+      "parentSms": {
+        "sent": false,
+        "note": "발송 대기"
+      },
+      "pronunciation": {
+        "status": "partial",
+        "passedCount": 30,
+        "total": 120,
+        "average": 74.5,
+        "lowest": [
+          {
+            "word": "whistle",
+            "score": 0
+          },
+          {
+            "word": "rapids",
+            "score": 10
+          },
+          {
+            "word": "raft",
+            "score": 11
+          },
+          {
+            "word": "lantern",
+            "score": 12
+          },
+          {
+            "word": "visit",
+            "score": 31
+          }
+        ]
+      },
+      "missing": [],
+      "lowCount": [],
+      "typos": [
+        {
+          "word": "flipper",
+          "written": "flippe",
+          "count": 1,
+          "note": "5회 중 4번째 1회"
+        },
+        {
+          "word": "amusement",
+          "written": "amuse ment",
+          "note": "일부 띄어 씀"
+        }
+      ],
+      "notes": [
+        "원본 사진 8장 육안 검수: 120단어 모두 작성, 누락 없음",
+        "거의 모든 단어 5회씩 작성. Valentine·zoo만 3회 — 단어당 3회 기준(12/22 리포트와 동일) 충족, 5회 기준이면 2개 부족",
+        "발음: 120개 중 30개 통과, 불통과 90개(평균 74.5). whistle은 녹음 미인식(heard 없음)으로 0점",
+        "12/22 지적된 beverage 오타는 이번에 바르게 수정, 누락됐던 단어 전부 재작성 완료",
+        "누락·오타 기준 오답률 2%(2/120단어: 오타 2)"
+      ],
+      "wrongRate": 2,
+      "wrongCount": 2,
+      "totalCount": 120,
+      "wrongRateNote": "누락·오타 기준"
     }
   ]
 }
