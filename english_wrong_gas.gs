@@ -8265,7 +8265,7 @@ var HWU = {
   AI_MODEL_ESC_PROP: 'HWU_ESC_MODEL',                        /* 스크립트 속성으로 2차 모델을 바꿀 수 있다 */
   AI_MAX_OUT_TOKENS: 4096,                                   /* 판독 응답 최대 토큰 */
   AI_ESC_RETRIES: 1,                                         /* 2차 에스컬레이션 재시도 횟수 — 실패해도 1차 판독 유지(지연 묶음) */
-  AI_ESC_DOWN_PROP: 'HWU_ESC_DOWN',                          /* 잠시 쉬는(429·5xx·404) 에스컬레이션 모델 기억 */
+  AI_ESC_DOWN_PROP: 'HWU_ESC_DOWN_V2',                       /* 잠시 쉬는(429·5xx·404) 에스컬레이션 모델 기억 */
   /* v29 — 진행 중인 책 · 일일 기준 쪽수 주간 누적 · 오늘 숙제 없음 */
   SETTINGS_SHEET: '통합_숙제설정',
   NOHW_SHEET: '통합_숙제없음',
@@ -9565,7 +9565,7 @@ function hwuGeminiBatch_(items) {
           : (code === -1 ? 'AI 연결에 실패했습니다.' : ('AI 응답 오류(' + code + ')'));
         if (retryable && s2.item.advanceOnError && s2.mi + 1 < s2.models.length) {
           /* v34.1 — 2차 에스컬레이션: 상위 모델이 429·5xx·네트워크로 실패하면 기다리지 않고 다음 후보로 넘어간다 */
-          if (s2.item.markDown) s2.item.markDown(mdl2, code === 429 ? 20 * 60 * 1000 : 5 * 60 * 1000);
+          if (s2.item.markDown) s2.item.markDown(mdl2, (code === 429 || code === 408) ? 60 * 1000 : 45 * 1000);   /* v34.3 — 분당 제한이면 금방 풀리므로 짧게 쉰다 */
           s2.mi++; s2.noThink = false; again = true;
         } else if (retryable && round < s2.maxRet) {
           again = true; sleepNeeded = true;
@@ -9857,17 +9857,19 @@ function hwuGradeCore_(row, photos, gm) {
     modelNames[String(m0 + 1)] = (reads[m0] && reads[m0].model) || fastModel;
   }
   if (escIdx.length) {
-    var escModels = hwuEscModels_().concat([fastModel]);
-    var items2 = [];
+    /* v34.3 — 상위 flash 모델은 무료 한도 분당 요청 제한이 있어 한 장씩 순서대로 보낸다(429 로 다른 장까지 죽지 않게).
+       앞 장에서 429·5xx 로 쉬는 모델이 되면 다음 장은 자동으로 flash-lite 포커스 재판독으로 간다. */
+    var rr2 = [];
     for (var e2 = 0; e2 < escIdx.length; e2++) {
       var ix = escIdx[e2];
       var fq = escPlan[ix].focus;
       var qs2 = fq.length ? fq : plan[ix].qs;
-      items2.push({ models: escModels, retries: HWU.AI_ESC_RETRIES, advanceOnError: true, markDown: hwuEscMarkDown_, parts: [
+      var escModels = hwuEscModels_().concat([fastModel]);
+      var r2 = hwuGeminiBatch_([{ models: escModels, retries: HWU.AI_ESC_RETRIES, advanceOnError: true, markDown: hwuEscMarkDown_, parts: [
         { text: hwuBlindPrompt_(row, key, ix + 1, photos.length, qs2, plan[ix].page, pgs, true) },
-        { inline_data: { mime_type: photos[ix].mime, data: photos[ix].b64 } } ] });
+        { inline_data: { mime_type: photos[ix].mime, data: photos[ix].b64 } } ] }]);
+      rr2.push((r2 && r2[0]) || {});
     }
-    var rr2 = hwuGeminiBatch_(items2);
     tPass2End = Date.now();
     for (var e3 = 0; e3 < escIdx.length; e3++) {
       var ix2 = escIdx[e3], rp2 = rr2[e3] || {};
@@ -9884,7 +9886,7 @@ function hwuGradeCore_(row, photos, gm) {
         var usedEsc = (rp2.model && rp2.model !== fastModel);
         modelUsed[String(ix2 + 1)] = usedEsc ? 'flash-escalated' : 'flash-lite-fallback';
         modelNames[String(ix2 + 1)] = rp2.model || fastModel;
-        if (!usedEsc) noteEsc += ';fallback';
+        if (!usedEsc) noteEsc += ';fallback' + (rp2.status ? (':' + rp2.status) : '');
       } else {
         /* 2차 실패 → 1차 판독 유지 */
         modelUsed[String(ix2 + 1)] = 'flash-lite';
