@@ -8265,6 +8265,7 @@ var HWU = {
   AI_MODEL_ESC_PROP: 'HWU_ESC_MODEL',                        /* 스크립트 속성으로 2차 모델을 바꿀 수 있다 */
   AI_MAX_OUT_TOKENS: 4096,                                   /* 판독 응답 최대 토큰 */
   AI_ESC_RETRIES: 1,                                         /* 2차 에스컬레이션 재시도 횟수 — 실패해도 1차 판독 유지(지연 묶음) */
+  AI_ESC_DOWN_PROP: 'HWU_ESC_DOWN',                          /* 잠시 쉬는(429·5xx·404) 에스컬레이션 모델 기억 */
   /* v29 — 진행 중인 책 · 일일 기준 쪽수 주간 누적 · 오늘 숙제 없음 */
   SETTINGS_SHEET: '통합_숙제설정',
   NOHW_SHEET: '통합_숙제없음',
@@ -9083,6 +9084,11 @@ function hwuTokensEqual_(a, b) {
 function hwuSameAns_(a, b) {
   function base(s) {
     s = String(s == null ? '' : s).trim().replace(/\s+/g, '');
+    /* v34.1 — 모델이 LaTeX 로 적은 수식(\\sqrt{7}, \\pm, \\frac{1}{2})을 보통 기호로 되돌린다 */
+    s = s.replace(/\\sqrt\s*\{([^{}]*)\}/g, '√$1').replace(/\\sqrt\s*(\d+)/g, '√$1');
+    s = s.replace(/\\pm/g, '±').replace(/\\cdot/g, '·');
+    s = s.replace(/\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '$1/$2');
+    s = s.replace(/\\(?:left|right|mathrm|text)\b/g, '').replace(/\\[,;!:\s]/g, '');
     s = s.replace(/[\u2212\u2010-\u2015\uFF0D]/g, '-');
     s = s.replace(/[①-⑤]/g, function (c) { return String(c.charCodeAt(0) - 0x2460 + 1); });
     s = s.replace(/[０-９]/g, function (c) { return String(c.charCodeAt(0) - 0xFF10); });
@@ -9366,7 +9372,7 @@ function hwuKeyFor_(row) {
 
 /* ── v34 블라인드 판독 프롬프트 — 정답 값은 절대 넣지 않는다(객관식/주관식 유형만 알려 준다) ── */
 
-function hwuBlindPrompt_(row, key, photoNo, photoCount, qs, fixedPage, pgs) {
+function hwuBlindPrompt_(row, key, photoNo, photoCount, qs, fixedPage, pgs, recheck) {
   var byPg = {}, order = [];
   for (var i = 0; i < qs.length; i++) {
     var q = qs[i];
@@ -9389,13 +9395,14 @@ function hwuBlindPrompt_(row, key, photoNo, photoCount, qs, fixedPage, pgs) {
     + '교재: ' + (key.book.name || key.book.bookId) + ' · 범위: ' + ewNorm_(row.pageInfo) + '\n'
     + '첨부된 사진은 학생이 낸 숙제 사진 ' + photoCount + '장 중 ' + photoNo + '번째 사진이다.\n'
     + mapLine + '\n'
+    + (recheck ? '\n[2차 정밀 재판독] 1차 판독에서 확인이 필요했던 문항만 다시 판독한다. 박스·동그라미 안에 적힌 글자를 있는 그대로 베껴 적어라 — 계산하거나 문제를 다시 풀지 마라. 박스 밖 풀이 줄의 식(예: x+3=±√2, -3±√2)은 답이 아니다.\n' : '')
     + '\n[이 사진에서 판독할 문항 — 문항번호(유형)]\n' + listLines.join('\n') + '\n'
     + '\n[판독 규칙]\n'
     + '1) 너는 O/X 를 정하지 않는다. 정답·오답·mark 같은 필드는 만들지 마라. 학생이 실제로 표시한 값만 그대로 읽어 적는다.\n'
     + '2) 객관식(유형 객관식): ①~⑤ 보기 번호에 동그라미(○)를 하거나 체크(✓)를 한 보기를 circledOption 에 적는다(예: "③"). 보기 옆이나 풀이에 함께 적은 숫자·값(예: "12", "a=12", "-4", "3")은 writtenValue 에 적는다. 동그라미·체크가 여러 개면 "②, ③" 처럼 적는다.\n'
     + '   - 보기 번호 옆에 크게 적은 숫자(예: 보기 ④ 옆에 큰 4)나 네모·동그라미 박스 안의 숫자(예: [-1], [2])도 학생 표시다. 다만 보기 번호에 동그라미·체크가 없고 숫자만 있으면 circledOption 은 비우고 writtenValue 에 적는다.\n'
     + '   - 보기 번호 ③에 동그라미·체크가 있으면 옆에 12·a=12 같은 값을 적었더라도 circledOption 은 "③" 이다.\n'
-    + '3) 주관식(유형 주관식): 동그라미·박스 안의 최종 답만 writtenValue 에 적는다(예: "a=12", "x=-6", "5±2√7", "②, ③"). circledOption 은 빈 문자열 "" 로 둔다.\n'
+    + '3) 주관식(유형 주관식): 동그라미·박스 안에 적힌 최종 답을 있는 그대로 베껴 writtenValue 에 적는다(예: "a=12", "x=-6", "5±2√7", "②, ③"). 계산하거나 새로 풀지 말고, 풀이 줄의 식은 적지 마라. 근호·±·분수는 LaTeX 없이 √, ±, / 기호 그대로 적어라(\\sqrt·\\pm 금지). circledOption 은 빈 문자열 "" 로 둔다.\n'
     + '4) 풀이과정 중간의 계산 숫자·식(예: 6x-3x², a=3, -1+0+1+2, 4a=-28)은 답이 아니므로 절대 writtenValue 에 적지 마라.\n'
     + '5) 문제 위에 선생님이 그려 둔 빨간 채점 동그라미·X표시, 다른 보기에 그어진 X표시는 무시하고, 학생이 연필·검정 펜으로 표시한 답만 읽는다.\n'
     + '6) 별표(★)·빈 답란처럼 최종 답 표시가 없는 문항은 answered=false, circledOption="", writtenValue="" 로 하라.\n'
@@ -9447,15 +9454,43 @@ function hwuGenFor_(model, noThink) {
   return g;
 }
 
-/** 2차 에스컬레이션 모델 후보 — 스크립트 속성 HWU_ESC_MODEL 이 있으면 그것을 맨 앞에 둔다. */
+/** v34.1 — 잠시 쉬는(429·5xx·404) 에스컬레이션 모델 기억 { 모델: 만료 ms } */
+function hwuEscDownMap_() {
+  try {
+    var raw = ewPropGet_(HWU.AI_ESC_DOWN_PROP);
+    var j = raw ? JSON.parse(raw) : {};
+    return (j && typeof j === 'object') ? j : {};
+  } catch (e) { return {}; }
+}
+
+/** 에스컬레이션 모델을 ttlMs 동안 '쉬는 모델'로 기억한다(만료 지난 항목은 정리). */
+function hwuEscMarkDown_(model, ttlMs) {
+  try {
+    if (!model) return;
+    var m = hwuEscDownMap_(), now = Date.now();
+    m[model] = now + (ttlMs || 5 * 60 * 1000);
+    for (var k in m) if (!(m[k] > now)) delete m[k];
+    PropertiesService.getScriptProperties().setProperty(HWU.AI_ESC_DOWN_PROP, JSON.stringify(m));
+  } catch (e) { }
+}
+
+/** 2차 에스컬레이션 모델 후보 — 스크립트 속성 HWU_ESC_MODEL 이 있으면 맨 앞에, 잠시 쉬는 모델은 뺀다. */
 function hwuEscModels_() {
   var out = [];
+  var down = hwuEscDownMap_(), now = Date.now();
+  var cands = [];
   try {
     var p = String(ewPropGet_(HWU.AI_MODEL_ESC_PROP) || '').trim();
-    if (p) out.push(p);
+    if (p) cands.push(p);
   } catch (e) { }
   var defs = HWU.AI_MODEL_ESC || [];
-  for (var i = 0; i < defs.length; i++) if (out.indexOf(defs[i]) < 0) out.push(defs[i]);
+  for (var d = 0; d < defs.length; d++) cands.push(defs[d]);
+  for (var i = 0; i < cands.length; i++) {
+    var md = cands[i];
+    if (!md || out.indexOf(md) >= 0) continue;
+    if (down[md] && down[md] > now) continue;   /* 잠시 쉬는 모델은 건너뛴다 */
+    out.push(md);
+  }
   return out;
 }
 
@@ -9522,14 +9557,20 @@ function hwuGeminiBatch_(items) {
       } else if (code === 400 && !s2.noThink) {
         s2.noThink = true; again = true;   /* 다음 라운드에 thinking 없이 이 모델 재시도 */
       } else if ((code === 404 || code === 403) && s2.mi + 1 < s2.models.length) {
+        if (s2.item.markDown) s2.item.markDown(mdl2, 60 * 60 * 1000);   /* 이 키로 못 쓰는 모델 — 1시간 기억 */
         s2.mi++; s2.noThink = false; again = true;   /* 다음 후보 모델로 전환 */
       } else {
         var retryable = (code === 429 || code === 408 || code >= 500 || code === -1);
         one.ok = false; one.status = code; one.model = mdl2; one.skipped = false;
         one.error = code === 429 ? 'AI 요청이 잠시 많아요. 조금 뒤 다시 해 주세요.'
           : (code === -1 ? 'AI 연결에 실패했습니다.' : ('AI 응답 오류(' + code + ')'));
-        if (retryable && round < s2.maxRet) { again = true; sleepNeeded = true; }
-        else s2.done = true;
+        if (retryable && s2.item.advanceOnError && s2.mi + 1 < s2.models.length) {
+          /* v34.1 — 2차 에스컬레이션: 상위 모델이 429·5xx·네트워크로 실패하면 기다리지 않고 다음 후보로 넘어간다 */
+          if (s2.item.markDown) s2.item.markDown(mdl2, code === 429 ? 20 * 60 * 1000 : 5 * 60 * 1000);
+          s2.mi++; s2.noThink = false; again = true;
+        } else if (retryable && round < s2.maxRet) {
+          again = true; sleepNeeded = true;
+        } else s2.done = true;
       }
     }
     if (!again) break;
@@ -9642,36 +9683,43 @@ function hwuJudgeEntry_(qq, e) {
 }
 
 /** v34 — 1차 판독으로 에스컬레이션할 사진(쪽)을 고른다.
-    조건: 오답(X)·unclear(?)·객관식 숫자만(numOnly)·담당 쪽 문항 누락(missing)·판독 실패/불가 */
-function hwuEscReasonsFor_(reads, plan, qs, allowMissing) {
+    조건: 오답(X)·unclear(?)·객관식 숫자만(numOnly)·담당 쪽 문항 누락(missing)·판독 실패/불가
+    각 사진마다 { reasons:[...], focus:[문항...] } 를 돌려준다 — focus 는 2차 정밀 재판독에서 다시 볼 문항. */
+function hwuEscPlan_(reads, plan, qs, allowMissing) {
   var out = [];
   for (var a = 0; a < reads.length; a++) {
-    var rd = reads[a], pl = plan[a], reasons = [];
+    var rd = reads[a], pl = plan[a], reasons = [], focus = [], seenF = {};
+    var addF = function (q) { var k = q.page + '|' + q.no; if (!seenF[k]) { seenF[k] = 1; focus.push(q); } };
     if (!rd.ok || !rd.readable) {
       reasons.push(!rd.ok ? 'fail' : 'unreadable');
+      var exp0 = pl.qs || [];
+      for (var z0 = 0; z0 < exp0.length; z0++) addF(exp0[z0]);
     } else {
       var wrongs = 0, unc = 0, numOnly = 0, missing = 0, got = 0;
       var expected = pl.qs || [];
       for (var x = 0; x < expected.length; x++) {
-        var kk = expected[x].page + '|' + expected[x].no;
+        var qq = expected[x], kk = qq.page + '|' + qq.no;
         var e = rd.entries[kk];
         if (!e) {
-          if (pl.page && allowMissing) missing++;   /* 담당 쪽이 고정된 1:1 사진만 누락을 센다(일부만 담긴 사진·매핑 불분명 사진 제외) */
+          if (pl.page && allowMissing) { missing++; addF(qq); }   /* 담당 쪽이 고정된 1:1 사진만 누락을 센다(일부만 담긴 사진·매핑 불분명 사진 제외) */
           continue;
         }
         got++;
-        var j = hwuJudgeEntry_(expected[x], e);
-        if (j.m === 'X') wrongs++;
-        else if (j.m === '?') unc++;
-        if (j.flags && j.flags.numOnly) numOnly++;
+        var j = hwuJudgeEntry_(qq, e);
+        if (j.m === 'X') { wrongs++; addF(qq); }
+        else if (j.m === '?') { unc++; addF(qq); }
+        if (j.flags && j.flags.numOnly) { numOnly++; addF(qq); }
       }
       if (wrongs) reasons.push('wrong');
       if (unc) reasons.push('unclear');
       if (numOnly) reasons.push('choice-num-only');
       if (missing) reasons.push('missing');
-      if (!got && expected.length && pl.page) reasons.push('no-result');
+      if (!got && expected.length && pl.page) {
+        reasons.push('no-result');
+        for (var z1 = 0; z1 < expected.length; z1++) addF(expected[z1]);
+      }
     }
-    out.push(reasons);
+    out.push({ reasons: reasons, focus: focus });
   }
   return out;
 }
@@ -9798,9 +9846,9 @@ function hwuGradeCore_(row, photos, gm) {
 
   /* 2차 — 1차 판정에서 걸린 사진(쪽)만 상위 flash 모델로 1회 재판독 */
   var allowMissing = fixedMap || photos.length === 1;
-  var escReasons = hwuEscReasonsFor_(reads, plan, qs, allowMissing);
+  var escPlan = hwuEscPlan_(reads, plan, qs, allowMissing);
   var escIdx = [];
-  for (var e1 = 0; e1 < escReasons.length; e1++) if (escReasons[e1].length) escIdx.push(e1);
+  for (var e1 = 0; e1 < escPlan.length; e1++) if (escPlan[e1].reasons.length) escIdx.push(e1);
 
   var tPass2End = 0;
   var readsFinal = reads.slice();
@@ -9814,8 +9862,10 @@ function hwuGradeCore_(row, photos, gm) {
     var items2 = [];
     for (var e2 = 0; e2 < escIdx.length; e2++) {
       var ix = escIdx[e2];
-      items2.push({ models: escModels, retries: HWU.AI_ESC_RETRIES, parts: [
-        { text: hwuBlindPrompt_(row, key, ix + 1, photos.length, plan[ix].qs, plan[ix].page, pgs) },
+      var fq = escPlan[ix].focus;
+      var qs2 = fq.length ? fq : plan[ix].qs;
+      items2.push({ models: escModels, retries: HWU.AI_ESC_RETRIES, advanceOnError: true, markDown: hwuEscMarkDown_, parts: [
+        { text: hwuBlindPrompt_(row, key, ix + 1, photos.length, qs2, plan[ix].page, pgs, true) },
         { inline_data: { mime_type: photos[ix].mime, data: photos[ix].b64 } } ] });
     }
     var rr2 = hwuGeminiBatch_(items2);
@@ -9823,7 +9873,7 @@ function hwuGradeCore_(row, photos, gm) {
     for (var e3 = 0; e3 < escIdx.length; e3++) {
       var ix2 = escIdx[e3], rp2 = rr2[e3] || {};
       var rd2 = hwuReadPhoto_(rp2, plan[ix2], key, byKey, byNo);
-      var noteEsc = escReasons[ix2].join('+');
+      var noteEsc = escPlan[ix2].reasons.join('+');
       if (rd2.ok && rd2.readable) {
         var base = reads[ix2];
         /* 2차 판독으로 이 사진의 판독값을 교체하되, 2차가 빠뜨린 문항은 1차 판독값을 남긴다 */
