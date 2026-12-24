@@ -9015,6 +9015,20 @@ function hwuAiOut_(o) {
 }
 
 /** JSON 문자열로 만들되 AI_MAX_DETAIL 을 넘으면 문항별 상세(res)를 빼고 줄인다. */
+/** v33 — 학생 답(studentAnswer)과 정답이 같은 값인지. 공백·부호 표기(−,－,-)·동그라미 숫자(①~⑤)·전각 숫자 차이만 무시하고 엄격 비교 */
+function hwuSameAns_(a, b) {
+  function n(s) {
+    s = String(s == null ? '' : s).replace(/\s+/g, '');
+    s = s.replace(/[\u2212\u2010-\u2015\uFF0D]/g, '-');
+    s = s.replace(/[①-⑤]/g, function (c) { return String(c.charCodeAt(0) - 0x2460 + 1); });
+    s = s.replace(/[０-９]/g, function (c) { return String(c.charCodeAt(0) - 0xFF10); });
+    s = s.replace(/^보기/, '');
+    return s;
+  }
+  var x = n(a), y = n(b);
+  return !!x && x === y;
+}
+
 function hwuDetailJson_(obj) {
   var s = '';
   try { s = JSON.stringify(obj); } catch (e) { return ''; }
@@ -9264,7 +9278,7 @@ function hwuKeyPrompt_(row, key, photoCount) {
     + '   - 풀이과정 중간의 계산 숫자(예: 6x-3x², a=3, -1+0+1+2, 4a=-28 같은 식과 중간값)는 답이 아니므로 절대 답으로 읽지 마라.\n'
     + '   - 문제 위에 선생님이 이미 그려 둔 빨간 채점 동그라미(큰 원)·X표시, 다른 보기에 그어진 X표시가 있어도 무시하고, 학생이 표시한 답(보기 동그라미·체크, 박스 안 숫자, 크게 적은 최종 답)을 우선 읽는다.\n'
     + '   - 별표(★)·빈 답란처럼 최종 답이 없는 문항은 답이 없는 것 → mark="X", reason="최종 답이 없음(미완료)".\n'
-    + '3) 정답과 대조: 맞으면 mark="O", 틀리면 mark="X". 읽을 수 없거나 어느 것이 최종 답인지 애매하면(여러 표시가 겹치거나 일부가 잘린 경우 등) 절대 "X"로 확정하지 말고 mark="?"로 하라. "?"는 선생님이 확인한다. 객관식 정답이 ④이고 학생이 보기 ④에 동그라미·체크를 했거나 4라고 적었으면 맞은 답이다. 보기 ③에 동그라미·체크를 하고 그 보기의 값(12, a=12)을 풀이에 함께 적었으면 정답(O)이다.\n'
+    + '3) 정답과 대조: 맞으면 mark="O", 틀리면 mark="X". 읽을 수 없거나 어느 것이 최종 답인지 애매하면(여러 표시가 겹치거나 일부가 잘린 경우 등) 절대 "X"로 확정하지 말고 mark="?"로 하라. "?"는 선생님이 확인한다. 객관식 정답이 ④이고 학생이 보기 ④에 동그라미·체크를 했거나 4라고 적었으면 맞은 답이다. 보기 ③에 동그라미·체크를 하고 그 보기의 값(12, a=12)을 풀이에 함께 적었으면 정답(O)이다. 정답 목록의 −1과 학생이 쓴 -1처럼 부호 표기만 다르면 같은 값으로 본다.\n'
     + '4) 사진에 아예 없는 문항은 results 에 넣지 마라.\n'
     + '5) 풀이과정(식): 문제 옆·아래에 계산 식이나 풀이 과정이 쓰여 있으면 solutionOk=true. 답만 적고 식이 없거나 일부 문항(1개 이상)에 식이 없으면 solutionOk=false 로 하고 solutionNote 에 구체적으로 적어라. 예: "3번, 7번에 풀이 식이 없습니다. 식을 써서 다시 올려 주세요."\n'
     + '6) 글씨체: 글씨가 흐리거나 날려 읽기 어려운 문항이 있으면 handwritingOk=false, handwritingNote 에 "글씨를 알아보기 어려운 문항이 있습니다." 처럼 적어라. 아니면 true 와 "" .\n'
@@ -9458,6 +9472,8 @@ function hwuGradeCore_(row, photos, gm) {
     var m = '?';
     if (mk === 'O' || mk === '○' || mk === '맞음' || mk === '정답' || mk === 'TRUE' || mk === 'CORRECT') m = 'O';
     else if (mk === 'X' || mk === '✕' || mk === '×' || mk === '틀림' || mk === '오답' || mk === 'FALSE' || mk === 'WRONG') m = 'X';
+    /* v33 — 모델이 학생 답을 정답과 똑같이 읽어 놓고 X 로 적은 모순은 O 로 바로잡는다(예: '③' vs '③', '-1' vs '−1') */
+    if (m === 'X' && hwuSameAns_(x.studentAnswer, qq.answer)) m = 'O';
     status[kk] = m;
     if (m === 'O' || m === 'X') judged++;
     if (m === 'X') wrongList.push(qq.no);
