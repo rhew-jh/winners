@@ -9877,13 +9877,26 @@ function hwuGradeCore_(row, photos, gm) {
       var noteEsc = escPlan[ix2].reasons.join('+');
       if (rd2.ok && rd2.readable) {
         var base = reads[ix2];
-        /* 2차 판독으로 이 사진의 판독값을 교체하되, 2차가 빠뜨린 문항은 1차 판독값을 남긴다 */
+        var usedEsc = !!(rp2.model && rp2.model !== fastModel);
+        /* 2차 판독으로 이 사진의 판독값을 교체하되, 2차가 빠뜨린 문항은 1차 판독값을 남긴다.
+           v34.4 — · 상위 모델(flash-escalated): 1차 O 를 X 로 뒤집으면(충돌) X 확정 대신 확인 필요(?)
+                    · flash-lite 폴백 재판독: 1차 O 는 건드리지 않는다(같은 모델 재판독으로 맞던 답을 뒤집지 않게) */
         var mergedEntries = {}, kk2;
         for (kk2 in (base.entries || {})) if (Object.prototype.hasOwnProperty.call(base.entries, kk2)) mergedEntries[kk2] = base.entries[kk2];
-        for (kk2 in rd2.entries) if (Object.prototype.hasOwnProperty.call(rd2.entries, kk2)) mergedEntries[kk2] = rd2.entries[kk2];
+        for (kk2 in rd2.entries) if (Object.prototype.hasOwnProperty.call(rd2.entries, kk2)) {
+          var qqC = byKey[kk2], e1C = (base.entries || {})[kk2], e2C = rd2.entries[kk2];
+          if (qqC && e1C) {
+            var j1C = hwuJudgeEntry_(qqC, e1C), j2C = hwuJudgeEntry_(qqC, e2C);
+            if (j1C.m === 'O' && !usedEsc) continue;   /* 폴백 재판독은 1차 O 유지 */
+            if (j1C.m === 'O' && j2C.m === 'X') {
+              e2C = { page: e2C.page, no: e2C.no, circledOption: e2C.circledOption, writtenValue: e2C.writtenValue, answered: e2C.answered,
+                      unclear: true, reason: '1·2차 판독 충돌(확인 필요)' };
+            }
+          }
+          mergedEntries[kk2] = e2C;
+        }
         rd2.entries = mergedEntries;
         readsFinal[ix2] = rd2;
-        var usedEsc = (rp2.model && rp2.model !== fastModel);
         modelUsed[String(ix2 + 1)] = usedEsc ? 'flash-escalated' : 'flash-lite-fallback';
         modelNames[String(ix2 + 1)] = rp2.model || fastModel;
         if (!usedEsc) noteEsc += ';fallback' + (rp2.status ? (':' + rp2.status) : '');
