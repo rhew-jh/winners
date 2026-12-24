@@ -8338,12 +8338,18 @@ function hwuEnsureAiCols_() {
       if (mc < need && typeof sh.insertColumnsAfter === 'function') sh.insertColumnsAfter(mc, need - mc);
     }
     ewEnsureCols_(HWU.SHEET, HWU_HDR);
-    /* v30 — aiWrongNumbers 열은 텍스트 서식('@'): "879, 880" 을 Sheets 가 숫자로 바꿔 쉼표를 없애지 못하게 한다 */
+    /* v30 — aiWrongNumbers 열은 텍스트 서식('@'): "879, 880" 을 Sheets 가 숫자로 바꿔 쉼표를 없애지 못하게 한다.
+       (한 번만 적용 — 스크립트 속성 HWU_XFMT_V30 로 기억해 매 호출 비용을 줄인다) */
     try {
-      var wCol = HWU_HDR.indexOf('aiWrongNumbers') + 1;
-      if (wCol > 0 && sh && typeof sh.getMaxRows === 'function' && typeof sh.getRange === 'function') {
-        var wRng = sh.getRange(2, wCol, Math.max(1, sh.getMaxRows() - 1), 1);
-        if (wRng && typeof wRng.setNumberFormat === 'function') wRng.setNumberFormat('@');
+      if (!ewPropGet_('HWU_XFMT_V30')) {
+        var wCol = HWU_HDR.indexOf('aiWrongNumbers') + 1;
+        if (wCol > 0 && sh && typeof sh.getMaxRows === 'function' && typeof sh.getRange === 'function') {
+          var wRng = sh.getRange(2, wCol, Math.max(1, sh.getMaxRows() - 1), 1);
+          if (wRng && typeof wRng.setNumberFormat === 'function') {
+            wRng.setNumberFormat('@');
+            try { PropertiesService.getScriptProperties().setProperty('HWU_XFMT_V30', '1'); } catch (ePr) { }
+          }
+        }
       }
     } catch (eFmt) { }
   } catch (e) { }
