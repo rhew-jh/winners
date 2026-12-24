@@ -8261,7 +8261,7 @@ var HWU = {
      오답/unclear/객관식 숫자만/누락/판독실패가 있는 쪽만 상위 flash 로 1회 재판독(적응형 에스컬레이션) */
   AI_DETAIL_V: 34,
   AI_MODEL_FAST: 'gemini-flash-lite-latest',                 /* 1차 판독(쪽별 병렬) */
-  AI_MODEL_ESC: ['gemini-flash-latest', 'gemini-2.5-flash'], /* 2차 에스컬레이션 후보 — 앞에서부터 쓸 수 있는 모델 */
+  AI_MODEL_ESC: ['gemini-3.5-flash'],                       /* 2차 에스컬레이션 후보 — 2026-12-25 실측: gemini-3.5-flash 200·5.6초 / 2.5-flash 404 / gemini-flash-latest(3.8)는 50~150초로 느려 제외(HWU_ESC_MODEL 로 변경 가능) */
   AI_MODEL_ESC_PROP: 'HWU_ESC_MODEL',                        /* 스크립트 속성으로 2차 모델을 바꿀 수 있다 */
   AI_MAX_OUT_TOKENS: 4096,                                   /* 판독 응답 최대 토큰 */
   AI_ESC_RETRIES: 1,                                         /* 2차 에스컬레이션 재시도 횟수 — 실패해도 1차 판독 유지(지연 묶음) */
@@ -9449,8 +9449,7 @@ function hwuGenFor_(model, noThink) {
   if (noThink) return g;
   var m = String(model || '');
   if (/gemini-2\.5/.test(m)) g.thinkingConfig = { thinkingBudget: 512 };
-  else if (/lite/.test(m)) g.thinkingConfig = { thinkingLevel: 'minimal' };
-  else g.thinkingConfig = { thinkingLevel: 'low' };
+  else g.thinkingConfig = { thinkingLevel: 'minimal' };   /* v34.2 — 상위 flash 도 minimal: 호출 50~100초 지연을 줄인다(400 이면 thinking 없이 재시도) */
   return g;
 }
 
