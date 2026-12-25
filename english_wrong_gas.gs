@@ -226,12 +226,13 @@
  *
  *
  * 2026-12-25 · 배포 v35 — 통합 숙제 제출(hwu-5) 899류 판독 보완 + 업로드 가속 (ew* 코드·EW.VERSION 변경 없음)
- *                      ① hwuBlindPrompt_(1차·2차 focus 공통): 보기 번호·보기 텍스트를 감싼 동그라미는 circledOption 확정 ·
- *                        여백 계산 메모(예: -4 or -3)는 답안 동그라미와 구분 · writtenValue 가 보기 값과 유일 일치하면 보기 번호를 circledOption 으로
- *                      ② 객관식 문항마다 보기 값 전사(options) → hwuReadPhoto_ 가 entries.options 에 보관
- *                      ③ hwuJudgeEntry_: circledOption 없이 writtenValue 만 있을 때 options 와 유일 일치하면 그 보기로 O/X (애매·불일치는 ? 유지) · detail v35
+ *                      ① hwuBlindPrompt_: 보기 번호·보기 텍스트에 걸친 동그라미는 circledOption 확정 · 여백 계산 메모(예: -4 or -3)와 답안 동그라미 구분 ·
+ *                        객관식 문항은 options 에 보기 ①~⑤ 값 전사(반드시) · 2차 focus 프롬프트에도 같은 안내
+ *                      ② hwuReadPhoto_ 가 entries.options 에 보관 → hwuJudgeEntry_: circledOption 없이 writtenValue 만 있을 때
+ *                        options 와 유일 일치하면 그 보기로 O/X 판정(애매·불일치는 ? 유지 · flags.valueMatch) · detail v35
+ *                      ③ hwuEscPlan_: choice-num-only 재판독은 판정이 ? 인 문항만(1차에서 O/X 로 판정된 문항은 재판독 제외 → 흔들림 방지)
  *                      ④ hwuUploadPhoto: autoCreate=1 이면 화면이 만든 submitId 로 빈 제출 폴더를 잠금 안에서 생성(hwuEnsureSubmitFolder_)
- *                        → hw.html 이 hwuUploadStart 왕복 없이 사진부터 병렬 업로드(왕복 3단계 → 2단계)
+ *                        → hw.html 이 hwuUploadStart 왕복 없이 사진부터 병렬 업로드(왕복 3단계 → 2단계 · 동시 4장 · 압축 상한 720KB)
  *
  * 수학 오답함(WINNERS_수학오답함.gs 계열)과 같은 방식으로 맞춘다.
  *  · 화면은 google.script.run(정적 호스팅에서는 bridge.js)으로 아래 함수를 부른다.
@@ -8270,7 +8271,7 @@ var HWU = {
      오답/unclear/객관식 숫자만/누락/판독실패가 있는 쪽만 상위 flash 로 1회 재판독(적응형 에스컬레이션) */
   /* v35 — 899류 판독 보완: 보기 번호·텍스트를 감싼 동그라미는 circledOption 으로 확정 · 여백 계산 메모와 답안 동그라미 구분 ·
      객관식 보기 값 전사(options)와 writtenValue 유일 일치 → 그 보기 번호로 O/X 판정(애매·불일치는 ? 유지) ·
-     업로드 가속: 화면이 만든 submitId 로 hwuUploadPhoto 가 빈 제출 폴더를 대신 만든다(autoCreate) */
+     choice-num-only 재판독은 ? 판정 문항만 · 업로드 가속: 화면이 만든 submitId 로 hwuUploadPhoto 가 빈 제출 폴더를 대신 만든다(autoCreate) */
   AI_DETAIL_V: 35,
   AI_MODEL_FAST: 'gemini-flash-lite-latest',                 /* 1차 판독(쪽별 병렬) */
   AI_MODEL_ESC: ['gemini-3.5-flash'],                       /* 2차 에스컬레이션 후보 — 2026-12-25 실측: gemini-3.5-flash 200·5.6초 / 2.5-flash 404 / gemini-flash-latest(3.8)는 50~150초로 느려 제외(HWU_ESC_MODEL 로 변경 가능) */
@@ -9430,20 +9431,16 @@ function hwuBlindPrompt_(row, key, photoNo, photoCount, qs, fixedPage, pgs, rech
     + '교재: ' + (key.book.name || key.book.bookId) + ' · 범위: ' + ewNorm_(row.pageInfo) + '\n'
     + '첨부된 사진은 학생이 낸 숙제 사진 ' + photoCount + '장 중 ' + photoNo + '번째 사진이다.\n'
     + mapLine + '\n'
-    + (recheck ? '\n[2차 정밀 재판독] 1차 판독에서 확인이 필요했던 문항만 다시 판독한다. 박스·동그라미 안에 적힌 글자를 있는 그대로 베껴 적어라 — 계산하거나 문제를 다시 풀지 마라. 박스 밖 풀이 줄의 식(예: x+3=±√2, -3±√2)은 답이 아니다.\n'
-                 + '   · 오른쪽 여백·풀이 줄에 적은 손글씨 계산 메모(예: -4 or -3)는 답안 동그라미가 아니다 — 답안 동그라미와 구분하라.\n'
-                 + '   · 동그라미·체크가 보기 번호(①~⑤)에 걸쳐 있거나 보기 번호와 보기 텍스트(예: ① x=1)를 함께 감싸고 있으면 반드시 circledOption 에 그 보기 번호를 적어라(예: "①").\n'
-                 + '   · writtenValue(예: "12", "x=12")가 보기 값과 유일하게 일치하면 그 보기 번호를 circledOption 에 적어라.\n' : '')
+    + (recheck ? '\n[2차 정밀 재판독] 1차 판독에서 확인이 필요했던 문항만 다시 판독한다. 박스·동그라미 안에 적힌 글자를 있는 그대로 베껴 적어라 — 계산하거나 문제를 다시 풀지 마라. 박스 밖 풀이 줄의 식(예: x+3=±√2, -3±√2)은 답이 아니다. 오른쪽 여백·풀이 줄의 손글씨 계산 메모(예: -4 or -3)는 답안 동그라미가 아니므로 답안 동그라미와 구분하라.\n' : '')
     + '\n[이 사진에서 판독할 문항 — 문항번호(유형)]\n' + listLines.join('\n') + '\n'
     + '\n[판독 규칙]\n'
     + '1) 너는 O/X 를 정하지 않는다. 정답·오답·mark 같은 필드는 만들지 마라. 학생이 실제로 표시한 값만 그대로 읽어 적는다.\n'
     + '2) 객관식(유형 객관식): ①~⑤ 보기 번호에 동그라미(○)를 하거나 체크(✓)를 한 보기를 circledOption 에 적는다(예: "③"). 보기 옆이나 풀이에 함께 적은 숫자·값(예: "12", "a=12", "-4", "3")은 writtenValue 에 적는다. 동그라미·체크가 여러 개면 "②, ③" 처럼 적는다.\n'
     + '   - 보기 번호 옆에 크게 적은 숫자(예: 보기 ④ 옆에 큰 4)나 네모·동그라미 박스 안의 숫자(예: [-1], [2])도 학생 표시다. 다만 보기 번호에 동그라미·체크가 없고 숫자만 있으면 circledOption 은 비우고 writtenValue 에 적는다.\n'
     + '   - 보기 번호 ③에 동그라미·체크가 있으면 옆에 12·a=12 같은 값을 적었더라도 circledOption 은 "③" 이다.\n'
-    + '   - 동그라미·체크가 보기 번호(①~⑤)에 걸쳐 있거나, 보기 번호와 보기 텍스트(예: "① x=1")를 함께 감싸고 있으면 그 보기가 답이다 — 반드시 circledOption 에 그 번호를 적어라(예: "①"). 동그라미 안에 보기 번호가 함께 보이면 circledOption 이다.\n'
-    + '   - 문제 옆·오른쪽 여백에 적은 손글씨(예: "-4 or -3", "2 또는 3")는 계산·풀이 메모다. 답안 동그라미가 아니므로 그것 때문에 circledOption 을 비우거나 writtenValue 로 적지 마라.\n'
-    + '   - circledOption 이 비어 있고 writtenValue(예: "12", "x=12")가 보기 값과 유일하게 일치하면(예: ① x=12 하나뿐) 그 보기 번호를 circledOption 에 적어라. 일치하는 보기가 없거나 둘 이상이면 circledOption 은 비우고 writtenValue 만 적는다.\n'
-    + '   - 객관식 문항은 options 에 보기 ①~⑤의 값을 "① 1 | ② 3 | ③ 5 | ④ 7 | ⑤ 9" 처럼 간단히 전사해라(번호와 값을 함께 · 주관식은 "").\n'
+    + '   - 동그라미·체크가 보기 번호(①~⑤)나 보기 텍스트에 걸쳐 있으면(보기 번호와 보기 글자를 함께 감싼 손글씨 타원) 그 보기 번호를 circledOption 으로 적는다.\n'
+    + '   - 문제 옆·여백의 손글씨 계산 메모(예: "-4 or -3")는 답안 동그라미가 아니다 — 답안 동그라미와 구분하라.\n'
+    + '   - 객관식 문항은 반드시 options 에 보기 ①~⑤의 값을 "① 1 | ② 3 | ③ 5 | ④ 7 | ⑤ 9" 처럼 전사해라(번호와 값을 함께 · 주관식은 "").\n'
     + '3) 주관식(유형 주관식): 동그라미·박스 안에 적힌 최종 답을 있는 그대로 베껴 writtenValue 에 적는다(예: "a=12", "x=-6", "5±2√7", "②, ③"). 계산하거나 새로 풀지 말고, 풀이 줄의 식은 적지 마라. 근호·±·분수는 LaTeX 없이 √, ±, / 기호 그대로 적어라(\\sqrt·\\pm 금지). circledOption 은 빈 문자열 "" 로 둔다.\n'
     + '4) 풀이과정 중간의 계산 숫자·식(예: 6x-3x², a=3, -1+0+1+2, 4a=-28)은 답이 아니므로 절대 writtenValue 에 적지 마라.\n'
     + '5) 문제 위에 선생님이 그려 둔 빨간 채점 동그라미·X표시, 다른 보기에 그어진 X표시는 무시하고, 학생이 연필·검정 펜으로 표시한 답만 읽는다.\n'
@@ -9806,7 +9803,7 @@ function hwuEscPlan_(reads, plan, qs, allowMissing) {
         var j = hwuJudgeEntry_(qq, e);
         if (j.m === 'X') { wrongs++; addF(qq); }
         else if (j.m === '?') { unc++; addF(qq); }
-        if (j.flags && j.flags.numOnly) { numOnly++; addF(qq); }
+        if (j.flags && j.flags.numOnly && j.m === '?') { numOnly++; addF(qq); }   /* v35 — 숫자만 읽혀 판정이 안 된(? ) 문항만 재판독 · 이미 O/X 로 판정된 문항은 재판독서 빼서 흔들림 방지 */
       }
       if (wrongs) reasons.push('wrong');
       if (unc) reasons.push('unclear');
