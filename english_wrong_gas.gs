@@ -224,6 +224,15 @@
  *                      ⑥ hwuStudentHome(hw.html: 지정된 진행 책만 선택 · 오늘/주간 현황) · hwuList(weekly) · hwuAutoGrade(진행 책 범위에서만 매칭)
  *                        · hwuFinish·hwuReview: donePages 저장/수정 · /exec?fn=hwuHealth 의 hwu:'hwu-4'
  *
+ *
+ * 2026-12-25 · 배포 v35 — 통합 숙제 제출(hwu-5) 899류 판독 보완 + 업로드 가속 (ew* 코드·EW.VERSION 변경 없음)
+ *                      ① hwuBlindPrompt_(1차·2차 focus 공통): 보기 번호·보기 텍스트를 감싼 동그라미는 circledOption 확정 ·
+ *                        여백 계산 메모(예: -4 or -3)는 답안 동그라미와 구분 · writtenValue 가 보기 값과 유일 일치하면 보기 번호를 circledOption 으로
+ *                      ② 객관식 문항마다 보기 값 전사(options) → hwuReadPhoto_ 가 entries.options 에 보관
+ *                      ③ hwuJudgeEntry_: circledOption 없이 writtenValue 만 있을 때 options 와 유일 일치하면 그 보기로 O/X (애매·불일치는 ? 유지) · detail v35
+ *                      ④ hwuUploadPhoto: autoCreate=1 이면 화면이 만든 submitId 로 빈 제출 폴더를 잠금 안에서 생성(hwuEnsureSubmitFolder_)
+ *                        → hw.html 이 hwuUploadStart 왕복 없이 사진부터 병렬 업로드(왕복 3단계 → 2단계)
+ *
  * 수학 오답함(WINNERS_수학오답함.gs 계열)과 같은 방식으로 맞춘다.
  *  · 화면은 google.script.run(정적 호스팅에서는 bridge.js)으로 아래 함수를 부른다.
  *  · bridge 는 {bridge:1, key, fn, args:[{...}]} 를 POST 하고, doPost 가
@@ -8259,7 +8268,10 @@ var HWU = {
   AI_ERR_NOTE: '선생님이 직접 확인해 드릴게요.',
   /* v34 — AI 판독(블라인드)과 코드 O/X 판정 분리 · 사진 1장씩 병렬(1차 flash-lite) ·
      오답/unclear/객관식 숫자만/누락/판독실패가 있는 쪽만 상위 flash 로 1회 재판독(적응형 에스컬레이션) */
-  AI_DETAIL_V: 34,
+  /* v35 — 899류 판독 보완: 보기 번호·텍스트를 감싼 동그라미는 circledOption 으로 확정 · 여백 계산 메모와 답안 동그라미 구분 ·
+     객관식 보기 값 전사(options)와 writtenValue 유일 일치 → 그 보기 번호로 O/X 판정(애매·불일치는 ? 유지) ·
+     업로드 가속: 화면이 만든 submitId 로 hwuUploadPhoto 가 빈 제출 폴더를 대신 만든다(autoCreate) */
+  AI_DETAIL_V: 35,
   AI_MODEL_FAST: 'gemini-flash-lite-latest',                 /* 1차 판독(쪽별 병렬) */
   AI_MODEL_ESC: ['gemini-3.5-flash'],                       /* 2차 에스컬레이션 후보 — 2026-12-25 실측: gemini-3.5-flash 200·5.6초 / 2.5-flash 404 / gemini-flash-latest(3.8)는 50~150초로 느려 제외(HWU_ESC_MODEL 로 변경 가능) */
   AI_MODEL_ESC_PROP: 'HWU_ESC_MODEL',                        /* 스크립트 속성으로 2차 모델을 바꿀 수 있다 */
@@ -8646,10 +8658,30 @@ function hwuUploadStart(a) {
                   student: { id: s.id, name: s.name, grade: s.grade } });
 }
 
-/** 사진 한 장 — submitId 폴더에 P01.jpg … (두 번째부터 P02…) */
+/** v35 — 화면이 미리 만든 submitId 로 사진을 올릴 때 빈 제출 폴더(YYYY-MM-DD/{submitId}_{이름}_{과목})를 잠금 안에서 만든다.
+    hwuUploadStart 왕복을 건너뛰고 사진부터 병렬 업로드하기 위한 것 — 이미 있으면 그대로 돌려준다. */
+function hwuEnsureSubmitFolder_(s, submitId, subject) {
+  var found = null;
+  var sid = String(submitId || '').toUpperCase();
+  ewLock_(function () {
+    var f = hwuFindFolder_(sid);
+    if (f) { found = f; return; }
+    var nm = String((s && s.name) || '').replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 20) || String((s && s.id) || '');
+    var subj = (ewNorm_(subject) === '클리닉') ? '클리닉' : '수학';
+    var ds = sid.split('-');
+    var ymd = ds.length >= 2 ? ds[1] : '';
+    var dateName = ymd.length === 8 ? (ymd.slice(0, 4) + '-' + ymd.slice(4, 6) + '-' + ymd.slice(6, 8)) : ewToday_();
+    var root = hwuRoot_();
+    var day = hwuSub_(root, dateName);
+    found = day.createFolder(sid + '_' + nm + '_' + subj);
+  });
+  return found;
+}
+
+/** 사진 한 장 — submitId 폴더에 P01.jpg … (두 번째부터 P02…) · v35 autoCreate=1 이면 빈 제출 폴더를 대신 만든다 */
 function hwuUploadPhoto(a) {
   a = a || {};
-  ewHwStudent_({ studentId: a.studentId, code: a.pin });
+  var s = ewHwStudent_({ studentId: a.studentId, code: a.pin });
   var submitId = String(ewNorm_(a.submitId)).toUpperCase();
   if (!/^HWU-\d{8}-[A-Z0-9]{4}$/.test(submitId)) throw ewErr_('제출 번호가 올바르지 않습니다.', 'BAD_SUBMIT');
   var b64 = String(a.b64 || '').replace(/^data:[^,]*,/, '').replace(/\s+/g, '');
@@ -8662,6 +8694,9 @@ function hwuUploadPhoto(a) {
     throw ewErr_('사진은 최대 ' + HWU.MAX_PHOTOS + '장까지 올릴 수 있어요.', 'TOO_MANY_PHOTOS');
   }
   var folder = hwuFindFolder_(submitId);
+  if (!folder && (String(a.autoCreate == null ? '' : a.autoCreate) === '1' || a.autoCreate === true)) {
+    folder = hwuEnsureSubmitFolder_(s, submitId, a.subject);
+  }
   if (!folder) throw ewErr_('제출 폴더를 찾지 못했습니다 — 처음부터 다시 해 주세요.', 'NO_FOLDER');
   var mime = ewNorm_(a.mime) || 'image/jpeg';
   var ext = mime.indexOf('png') >= 0 ? 'png' : 'jpg';
@@ -9395,13 +9430,20 @@ function hwuBlindPrompt_(row, key, photoNo, photoCount, qs, fixedPage, pgs, rech
     + '교재: ' + (key.book.name || key.book.bookId) + ' · 범위: ' + ewNorm_(row.pageInfo) + '\n'
     + '첨부된 사진은 학생이 낸 숙제 사진 ' + photoCount + '장 중 ' + photoNo + '번째 사진이다.\n'
     + mapLine + '\n'
-    + (recheck ? '\n[2차 정밀 재판독] 1차 판독에서 확인이 필요했던 문항만 다시 판독한다. 박스·동그라미 안에 적힌 글자를 있는 그대로 베껴 적어라 — 계산하거나 문제를 다시 풀지 마라. 박스 밖 풀이 줄의 식(예: x+3=±√2, -3±√2)은 답이 아니다.\n' : '')
+    + (recheck ? '\n[2차 정밀 재판독] 1차 판독에서 확인이 필요했던 문항만 다시 판독한다. 박스·동그라미 안에 적힌 글자를 있는 그대로 베껴 적어라 — 계산하거나 문제를 다시 풀지 마라. 박스 밖 풀이 줄의 식(예: x+3=±√2, -3±√2)은 답이 아니다.\n'
+                 + '   · 오른쪽 여백·풀이 줄에 적은 손글씨 계산 메모(예: -4 or -3)는 답안 동그라미가 아니다 — 답안 동그라미와 구분하라.\n'
+                 + '   · 동그라미·체크가 보기 번호(①~⑤)에 걸쳐 있거나 보기 번호와 보기 텍스트(예: ① x=1)를 함께 감싸고 있으면 반드시 circledOption 에 그 보기 번호를 적어라(예: "①").\n'
+                 + '   · writtenValue(예: "12", "x=12")가 보기 값과 유일하게 일치하면 그 보기 번호를 circledOption 에 적어라.\n' : '')
     + '\n[이 사진에서 판독할 문항 — 문항번호(유형)]\n' + listLines.join('\n') + '\n'
     + '\n[판독 규칙]\n'
     + '1) 너는 O/X 를 정하지 않는다. 정답·오답·mark 같은 필드는 만들지 마라. 학생이 실제로 표시한 값만 그대로 읽어 적는다.\n'
     + '2) 객관식(유형 객관식): ①~⑤ 보기 번호에 동그라미(○)를 하거나 체크(✓)를 한 보기를 circledOption 에 적는다(예: "③"). 보기 옆이나 풀이에 함께 적은 숫자·값(예: "12", "a=12", "-4", "3")은 writtenValue 에 적는다. 동그라미·체크가 여러 개면 "②, ③" 처럼 적는다.\n'
     + '   - 보기 번호 옆에 크게 적은 숫자(예: 보기 ④ 옆에 큰 4)나 네모·동그라미 박스 안의 숫자(예: [-1], [2])도 학생 표시다. 다만 보기 번호에 동그라미·체크가 없고 숫자만 있으면 circledOption 은 비우고 writtenValue 에 적는다.\n'
     + '   - 보기 번호 ③에 동그라미·체크가 있으면 옆에 12·a=12 같은 값을 적었더라도 circledOption 은 "③" 이다.\n'
+    + '   - 동그라미·체크가 보기 번호(①~⑤)에 걸쳐 있거나, 보기 번호와 보기 텍스트(예: "① x=1")를 함께 감싸고 있으면 그 보기가 답이다 — 반드시 circledOption 에 그 번호를 적어라(예: "①"). 동그라미 안에 보기 번호가 함께 보이면 circledOption 이다.\n'
+    + '   - 문제 옆·오른쪽 여백에 적은 손글씨(예: "-4 or -3", "2 또는 3")는 계산·풀이 메모다. 답안 동그라미가 아니므로 그것 때문에 circledOption 을 비우거나 writtenValue 로 적지 마라.\n'
+    + '   - circledOption 이 비어 있고 writtenValue(예: "12", "x=12")가 보기 값과 유일하게 일치하면(예: ① x=12 하나뿐) 그 보기 번호를 circledOption 에 적어라. 일치하는 보기가 없거나 둘 이상이면 circledOption 은 비우고 writtenValue 만 적는다.\n'
+    + '   - 객관식 문항은 options 에 보기 ①~⑤의 값을 "① 1 | ② 3 | ③ 5 | ④ 7 | ⑤ 9" 처럼 간단히 전사해라(번호와 값을 함께 · 주관식은 "").\n'
     + '3) 주관식(유형 주관식): 동그라미·박스 안에 적힌 최종 답을 있는 그대로 베껴 writtenValue 에 적는다(예: "a=12", "x=-6", "5±2√7", "②, ③"). 계산하거나 새로 풀지 말고, 풀이 줄의 식은 적지 마라. 근호·±·분수는 LaTeX 없이 √, ±, / 기호 그대로 적어라(\\sqrt·\\pm 금지). circledOption 은 빈 문자열 "" 로 둔다.\n'
     + '4) 풀이과정 중간의 계산 숫자·식(예: 6x-3x², a=3, -1+0+1+2, 4a=-28)은 답이 아니므로 절대 writtenValue 에 적지 마라.\n'
     + '5) 문제 위에 선생님이 그려 둔 빨간 채점 동그라미·X표시, 다른 보기에 그어진 X표시는 무시하고, 학생이 연필·검정 펜으로 표시한 답만 읽는다.\n'
@@ -9412,7 +9454,7 @@ function hwuBlindPrompt_(row, key, photoNo, photoCount, qs, fixedPage, pgs, rech
     + '10) 글씨체: 글씨가 흐리거나 날려 읽기 어려운 문항이 있으면 handwritingOk=false, handwritingNote 에 "글씨를 알아보기 어려운 문항이 있습니다." 처럼 적어라. 아니면 true 와 "" .\n'
     + '11) 사진이 흐리거나 잘려 대부분 문항을 판독할 수 없으면 results 를 비워 두고 readable=false 로 하라.\n'
     + '\n반드시 아래 JSON 형식으로만 답하라(다른 말 금지 — 아래 예시의 번호·보기는 형식 예시일 뿐이다):\n'
-    + '{"readable": true, "photoPages": [{"photo": ' + photoNo + ', "page": ' + exPg + '}], "results": [{"no": 999, "page": ' + exPg + ', "circledOption": "②", "writtenValue": "3", "answered": true, "unclear": false, "reason": ""}], "solutionOk": true, "solutionNote": "", "handwritingOk": true, "handwritingNote": ""}';
+    + '{"readable": true, "photoPages": [{"photo": ' + photoNo + ', "page": ' + exPg + '}], "results": [{"no": 999, "page": ' + exPg + ', "circledOption": "②", "writtenValue": "3", "options": "", "answered": true, "unclear": false, "reason": ""}], "solutionOk": true, "solutionNote": "", "handwritingOk": true, "handwritingNote": ""}';
 }
 
 /** 답지 미등록(no_key) — 사진 1장씩 풀이과정(식)·글씨체만 확인 */
@@ -9632,6 +9674,9 @@ function hwuReadPhoto_(resp, plan, key, byKey, byNo) {
     if (out.entries[kk]) continue;
     var circ = (x.circledOption != null) ? x.circledOption : (x.option != null ? x.option : '');
     var wv = (x.writtenValue != null) ? x.writtenValue : (x.finalAnswer != null ? x.finalAnswer : (x.studentAnswer != null ? x.studentAnswer : ''));
+    /* v35 — 객관식 보기 값 전사(예: "① x=-4 | ② x=-3 | …") — circledOption 이 비었을 때 값으로 보기를 찾는 안전장치 */
+    var optRaw = (x.options != null) ? x.options : (x.choices != null ? x.choices : '');
+    if (Object.prototype.toString.call(optRaw) === '[object Array]') optRaw = optRaw.join(' | ');
     var ansd = ewTriBool_(x.answered);
     if (ansd === null) ansd = !!(String(circ == null ? '' : circ).trim() || String(wv == null ? '' : wv).trim());
     var unc = (ewTriBool_(x.unclear) === true) || (String(x.mark == null ? '' : x.mark).trim() === '?');
@@ -9640,14 +9685,61 @@ function hwuReadPhoto_(resp, plan, key, byKey, byNo) {
       circledOption: String(circ == null ? '' : circ).replace(/\s+/g, ' ').trim().slice(0, 24),
       writtenValue: String(wv == null ? '' : wv).replace(/\s+/g, ' ').trim().slice(0, 40),
       answered: ansd === true, unclear: unc,
+      options: String(optRaw == null ? '' : optRaw).replace(/\s+/g, ' ').trim().slice(0, 160),
       reason: String(x.reason == null ? '' : x.reason).slice(0, 60)
     };
   }
   return out;
 }
 
+/** v35 — 객관식 보기 값 전사(options) 파싱 → [{no, text}] (보기 번호 ①~⑤ 또는 "1)" "2." "(3)" 표기).
+    예: "① x=-4 | ② x=-3 | ③ 3/2 | ④ 3 | ⑤ 9" · "①x=-4 ②x=-3 …" · "1) x=-4 2) x=-3 …" — 해석 불가/빈 값이면 [] */
+function hwuOptionList_(options) {
+  var s = String(options == null ? '' : options).replace(/\s+/g, ' ').trim();
+  if (!s) return [];
+  s = s.replace(/\s*[|;]\s*/g, ' ');
+  var circ = '①②③④⑤';
+  var out = [], cur = null, expect = 1;
+  for (var i = 0; i < s.length; i++) {
+    var ch = s.charAt(i), no = 0, step = 0;
+    var k = circ.indexOf(ch);
+    if (k >= 0) { no = k + 1; step = 1; }
+    else if (i === 0 || s.charAt(i - 1) === ' ') {
+      /* "1)" "2." "3:" "(4)" 같은 숫자 번호 — 앞이 시작·공백이고 차례로 오는 번호일 때만(값 2.5·1.5 같은 소수와 구분) */
+      var m = /^\(?([1-5])[).:．](?!\d)/.exec(s.slice(i));
+      if (m && parseInt(m[1], 10) === expect) { no = parseInt(m[1], 10); step = m[0].length; }
+    }
+    if (no) {
+      if (cur) out.push(cur);
+      cur = { no: no, text: '' };
+      expect = no + 1;
+      i += step - 1;
+      continue;
+    }
+    if (cur) cur.text += ch;
+  }
+  if (cur) out.push(cur);
+  for (var j = 0; j < out.length; j++) out[j].text = out[j].text.replace(/\s+/g, ' ').trim();
+  return out;
+}
+
+/** v35 — writtenValue 가 보기 값과 '유일하게' 일치하면 그 보기 번호(1~5), 아니면 0(확인 필요 유지).
+    hwuSameAns_ 로 표기 정규화 비교(부호·공백·x= 라벨·분수/소수·근호). 예: "-4" ↔ "x=-4" → 일치. */
+function hwuValueMatch_(wv, options) {
+  var list = hwuOptionList_(options);
+  if (!list.length) return 0;
+  var hits = [];
+  for (var i = 0; i < list.length; i++) {
+    if (!list[i].text) continue;
+    if (hwuSameAns_(wv, list[i].text) && hits.indexOf(list[i].no) < 0) hits.push(list[i].no);
+  }
+  return hits.length === 1 ? hits[0] : 0;
+}
+
 /** v34 — 판독값 1개를 코드가 정답과 대조해 O/X/? 로 판정한다(모델의 mark 는 쓰지 않는다).
-    flags.numOnly = 객관식인데 circledOption 없이 숫자(writtenValue)만 읽힘 → 에스컬레이션 대상 */
+    flags.numOnly = 객관식인데 circledOption 없이 숫자(writtenValue)만 읽힘 → 에스컬레이션 대상
+    v35 — circledOption 없이 writtenValue 만 있을 때, 보기 값(options 전사)과 유일 일치하는 보기가 있으면
+          그 보기 번호로 O/X 판정(flags.valueMatch). 애매(2개 이상·불일치)하면 기존처럼 ? */
 function hwuJudgeEntry_(qq, e) {
   e = e || {};
   var ans = String(qq.answer == null ? '' : qq.answer);
@@ -9670,6 +9762,13 @@ function hwuJudgeEntry_(qq, e) {
       flags.numOnly = true;
       var wt = hwuChoiceTokens_(wv);
       if (wt && kt && hwuTokensEqual_(wt, kt)) return { m: 'O', a: wv, r: '', flags: flags };
+      /* v35 — 보기 값 전사와 유일 일치 → 그 보기로 판정 (예: writtenValue "-4" ↔ "① x=-4" → ①) */
+      var vm = hwuValueMatch_(wv, e.options);
+      if (vm >= 1) {
+        flags.valueMatch = vm;
+        var hitOk = (kt && kt.length === 1 && kt[0] === vm);
+        return { m: hitOk ? 'O' : 'X', a: wv, r: hitOk ? '' : ('보기 값 일치(보기 ' + vm + ')'), flags: flags };
+      }
       return { m: '?', a: wv, r: '보기 동그라미 대신 숫자만 읽힘(확인 필요)', flags: flags };
     }
     if (e.answered === false) return { m: 'X', a: '', r: '최종 답이 없음(미완료)', flags: flags };

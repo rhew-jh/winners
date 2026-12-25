@@ -398,6 +398,17 @@
     }
     return ('0000000' + h.toString(16)).slice(-8) + '-' + s.length;
   }
+  /* v35 — 화면이 만드는 제출 번호 HWU-YYYYMMDD-XXXX (날짜는 한국 시간 기준).
+     서버(HWU-* 검증)와 같은 형식 · hwuUploadStart 왕복 없이 사진부터 병렬 업로드한다. */
+  function newSubmitId() {
+    var d = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10).replace(/-/g, '');
+    var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    var rnd = null;
+    try { rnd = new Uint8Array(4); window.crypto.getRandomValues(rnd); } catch (e) { rnd = null; }
+    var s = '';
+    for (var i = 0; i < 4; i++) s += chars.charAt(rnd ? (rnd[i] % chars.length) : Math.floor(Math.random() * chars.length));
+    return 'HWU-' + d + '-' + s;
+  }
   /* v30 — 오답 번호 문자열 → 숫자 배열 (쉼표·공백 구분, 시트가 숫자로 바꾼 손상값은 빈 배열) */
   function parseWrongNums(v) {
     var raw = String(v == null ? '' : v).trim();
@@ -892,7 +903,8 @@
     $('hwTarget').textContent = targetText(reportTargetNow());
   }
 
-  /* 사진 추가 — v30: 최대 10장 강제(압축 중 사진 포함) · 같은 사진(해시) 중복 차단 · 1600px/0.84 자동 압축 */
+  /* 사진 추가 — v30: 최대 10장 강제(압축 중 사진 포함) · 같은 사진(해시) 중복 차단 · 1600px/0.84 자동 압축
+     v35: 해상도 1600px 유지(손글씨·동그라미 판독력), 품질 0.84 에서 시작해 base64 720KB 를 넘을 때만 품질을 내린다(900KB→720KB) */
   function addFiles(files) {
     var arr = Array.prototype.slice.call(files || []);
     if (!arr.length) return;
@@ -941,8 +953,8 @@
     try { ctx.imageSmoothingQuality = 'high'; } catch (e) { }
     ctx.drawImage(im, 0, 0, cw, ch);
     var q = 0.84, out = cv.toDataURL('image/jpeg', q);
-    while (out.length > 900 * 1024 && q > 0.5) {
-      q -= 0.07;
+    while (out.length > 720 * 1024 && q > 0.52) {
+      q -= 0.08;
       out = cv.toDataURL('image/jpeg', q);
     }
     cb(out.split(',')[1] || '', 'image/jpeg');
@@ -1155,6 +1167,10 @@
     showProg('제출 준비 중…', 2);
     if (!S.pending) S.pending = { submitId: '', uploaded: {} };
     var P = S.pending;
+    /* v35 — 제출 번호를 화면에서 먼저 만들어 hwuUploadStart 왕복을 건너뛴다.
+       사진 업로드(autoCreate:1)가 빈 제출 폴더를 서버 잠금 안에서 만들고, hwuFinish 로 마무리한다.
+       취소·이어 올리기에서도 같은 submitId 를 그대로 쓴다. */
+    if (!P.submitId) P.submitId = newSubmitId();
     var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
     S.uploadAbort = ctl;
     var signal = ctl ? ctl.signal : undefined;
@@ -1165,7 +1181,8 @@
       showProg(text, Math.round(5 + frac * 85));
     }
     function uploadOne(i) {
-      return api('hwuUploadPhoto', { pin: S.pin, studentId: st.id, submitId: P.submitId, idx: i, b64: S.photos[i].b64, mime: S.photos[i].mime }, signal)
+      return api('hwuUploadPhoto', { pin: S.pin, studentId: st.id, submitId: P.submitId, idx: i, b64: S.photos[i].b64, mime: S.photos[i].mime,
+        autoCreate: 1, subject: subject }, signal)
         .then(function () {
           P.uploaded[i] = 1;
           doneCnt++; doneBytes += (S.photos[i].b64 ? S.photos[i].b64.length : 1);
@@ -1173,14 +1190,12 @@
         });
     }
 
-    var pStart = P.submitId ? Promise.resolve({ submitId: P.submitId }) :
-      api('hwuUploadStart', { pin: S.pin, studentId: st.id, subject: subject, isHighSchool: isHigh, bookOrNote: book, pageInfo: page, hasSolution: hasSolution, donePages: donePages }, signal)
-        .then(function (r) { P.submitId = r.submitId; return r; });
+    var pStart = Promise.resolve({ submitId: P.submitId });
 
     pStart.then(function () {
       updProg('사진 0/' + total + ' 올리는 중… 0%');
-      /* v30 — 최대 3장씩 동시에(병렬, 제한된 concurrency) */
-      var CONC = 3, nextIdx = 0, aborted = false;
+      /* v30 — 제한된 concurrency 로 동시 업로드 · v35 — 3 → 4장씩(10장이면 3물결) */
+      var CONC = 4, nextIdx = 0, aborted = false;
       function worker() {
         if (aborted || nextIdx >= total) return Promise.resolve();
         var i = nextIdx++;
