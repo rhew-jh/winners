@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-24T21:41:19+09:00",
+  "updatedAt": "2026-12-26T09:24:10+09:00",
   "reports": [
     {
       "date": "2026-12-22",
@@ -217,8 +217,8 @@
       "submittedAt": "21:28",
       "homeworkId": "HW-20261224-N47N",
       "parentSms": {
-        "sent": false,
-        "note": "발송 대기"
+        "sent": true,
+        "at": "12/24 21:49"
       },
       "pronunciation": {
         "status": "partial",
@@ -274,6 +274,61 @@
       "wrongCount": 2,
       "totalCount": 120,
       "wrongRateNote": "누락·오타 기준"
+    },
+    {
+      "date": "2026-12-26",
+      "student": "강아향",
+      "day": "Day 5",
+      "book": "Word Master 중등실력",
+      "submittedAt": "00:46",
+      "homeworkId": "HW-20261226-ESJK",
+      "parentSms": {
+        "sent": false,
+        "note": "12/26부터 알자 발송은 최민정 님 비서 전담 — 발송 대기"
+      },
+      "pronunciation": {
+        "status": "partial",
+        "passedCount": 9,
+        "total": 14,
+        "average": 60.2,
+        "lowest": [
+          {
+            "word": "belt",
+            "score": 0
+          },
+          {
+            "word": "dress",
+            "score": 0
+          },
+          {
+            "word": "scarf",
+            "score": 0
+          },
+          {
+            "word": "jacket",
+            "score": 0
+          },
+          {
+            "word": "suit",
+            "score": 0
+          }
+        ]
+      },
+      "missing": [],
+      "lowCount": [],
+      "typos": [],
+      "notes": [
+        "원본 사진 2장(P01·P02) 육안 검수: Day 5 30단어 전부 5회씩 작성(총 150회), 누락·오타 없음",
+        "발음: 30단어 중 14단어만 녹음됨. 정상 녹음 9개(A01~A04·A06~A10)는 Azure 평균 93.7점으로 통과",
+        "빈 녹음 5개(A05 belt · A11 dress · A12 scarf · A13 jacket · A14 suit)는 5바이트 빈 파일(소리 데이터 0, 앱 마이크 캡처 실패) — 서버에서 WAV 디코딩 실패 → Gemini 폴백의 허구 전사·0점 처리된 값으로 실제 발음 평가 결과가 아님. 재녹음 필요",
+        "14개 전체 평균 60.2점은 빈 녹음 5개를 0점으로 포함한 값 — 정상 녹음 9개 기준 평균은 93.7점",
+        "녹음하지 않은 16단어: shorts·button·jeans, pocket·bow tie·heels·stockings·sandals·wallet·purse·vest·overalls·athletic shoes·put on·try on·take off",
+        "누락·오타 기준 오답률 0%(0/30단어)"
+      ],
+      "wrongRate": 0,
+      "wrongCount": 0,
+      "totalCount": 30,
+      "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
     }
   ]
 }
