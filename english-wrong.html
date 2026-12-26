@@ -40,7 +40,7 @@
 <title>WINNERS 영어 채점</title>
 <!-- 배포: 아래 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣고, 같은 폴더에 bridge.js 를 두면 된다.
      GAS 화면으로 직접 열면 google.script.run 이 있어 이 설정은 쓰이지 않는다. -->
-<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-23.v5.17",imgBase:""};
+<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-26.v5.18",imgBase:""};
 /* 배포할 때 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣는다. bridge.js 가 이 값을 읽는다.
    imgBase 는 답지 그림 경로의 앞부분(예: Drive 폴더를 웹에 공개한 주소). 비우면 교재데이터에 적힌 경로를 그대로 쓴다.
    v5.14 — timeout 150초: 공책 사진 판독(gemini-flash-latest → 실패 시 flash-lite 폴백)은 한 번에 60초 넘게 걸릴 수 있다.
@@ -700,6 +700,12 @@ body.ew-hwbody{background:#eef4fb}
      ② 사진 확인 실패는 지수 백오프(2초 → 4초)로 두 번까지 다시 보내고, 끝내 실패해도 슬롯을 버리지 않고 ok:null + 사유 기록.
      ③ AI 검수가 한 장도 안 됐거나(photosWithAi 0 · handwritingOk null) 일부만 됐을 때 "글씨 통과"로 단정하지 않는다 —
         요약에 「사진 검수 실패 (재확인 필요)」·「글씨 미판정」·「글씨 통과 (일부 사진 미검수 N장)」으로 정직하게 표시.
+   · 2026-12-26 v5.18 — 빈 녹음(5바이트 stub) 차단(12-26 강아향 HW-20261226-ESJK belt·dress·scarf·jacket·suit):
+     ① 녹음이 끝나면 크기(1,000바이트 미만)와 형식 표식(EBML Tracks/Cluster · ftyp · OggS · RIFF)을 확인해
+        빈 파일이면 저장·업로드하지 않고 「녹음이 제대로 저장되지 않았어요. 다시 녹음해 주세요.」 로 다시 녹음하게 한다.
+     ② MediaRecorder onerror · 시작 실패 · 빈 chunk 도 빈 녹음으로 처리한다.
+     ③ WAV 변환(decodeAudioData)에 실패한 녹음이 빈 파일이면 Gemini 폴백으로 보내지 않는다(허구 전사 차단).
+     ④ 제출 전 최종 검증에서도 빈 녹음이 끼어 있으면 업로드를 막고 문제 단어를 알려 준다.
    ══════════════════════════════════════════════════════════════════════ */
 (function (global) {
   'use strict';
@@ -6244,7 +6250,9 @@ body.ew-hwbody{background:#eef4fb}
              /* v5.10 — 배정된 단어 숙제 · 글씨 불량 거절 안내 · 배정 숙제 배지 */
              assign: null, rejectMsg: '', hwRows: [], hwPending: 0, hwLoaded: false,
              /* v5.15 — 단어 목록 메타(DB 등록·Day 일치) · 부족 단어가 있어도 또 누르면 내는 확인값 */
-             wordsMeta: null, confirmAgg: false };
+             wordsMeta: null, confirmAgg: false,
+             /* v5.18 — 빈 녹음(5바이트 stub)이라 저장을 거부한 단어의 안내문(단어 키 → 문구) */
+             recFail: {} };
   var HWE = {};
   var HWR = { stream: null, mr: null, sess: null, cur: '', srOK: true, asking: false, timer: null, seq: 0 };
 
@@ -6514,7 +6522,7 @@ body.ew-hwbody{background:#eef4fb}
           (HW.assign.days || []).forEach(function (d) { HW.daySel[d] = true; });
         }
       }
-      HW.photos = []; HW.recs = {}; HW.words = []; HW.wmap = {};
+      HW.photos = []; HW.recs = {}; HW.recFail = {}; HW.words = []; HW.wmap = {};
       HW.wordsMeta = null; HW.confirmAgg = false;
       hwPronReset(); HWPH.q = [];
       HW.rejectMsg = '';
@@ -6677,7 +6685,7 @@ body.ew-hwbody{background:#eef4fb}
     var bOut = btn('hw-btn ghost', HW.inStudent ? '← 활동 선택' : '학생 바꾸기');
     bOut.setAttribute('data-k', 'hw-out');
     bOut.onclick = function () {
-      HW.student = null; HW.code = ''; HW.photos = []; HW.recs = {}; HW.words = []; HW.daySel = {};
+      HW.student = null; HW.code = ''; HW.photos = []; HW.recs = {}; HW.recFail = {}; HW.words = []; HW.daySel = {};
       hwPronReset(); HWPH.q = [];
       HW.assign = null; HW.rejectMsg = ''; HW.hwRows = []; HW.hwPending = 0; HW.hwLoaded = false;
       hwRecStopAll();
@@ -7403,11 +7411,12 @@ body.ew-hwbody{background:#eef4fb}
     HW.words.forEach(function (w) {
       var k = hwKey(w);
       var rec = HW.recs[k];
-      var row = el('div', 'hw-wd' + (rec ? (rec.ok === false ? ' no' : ' ok') : ''));
+      var failMsg = (HW.recFail && HW.recFail[k]) || '';   /* v5.18 — 빈 녹음이라 저장을 거부한 단어 */
+      var row = el('div', 'hw-wd' + (failMsg ? ' no' : (rec ? (rec.ok === false ? ' no' : ' ok') : '')));
       var top = el('div', 'top');
       top.appendChild(el('span', 'w', w.word));
       top.appendChild(el('span', 'm', w.mean || ''));
-      var st = el('span', 'st', rec ? (rec.aiPending ? 'AI 확인 중' : (rec.ok === false ? '다시' : (rec.ok === true ? '통과' : '녹음됨'))) : '');
+      var st = el('span', 'st', rec ? (rec.aiPending ? 'AI 확인 중' : (rec.ok === false ? '다시' : (rec.ok === true ? '통과' : '녹음됨'))) : (failMsg ? '다시' : ''));
       top.appendChild(st);
       row.appendChild(top);
       var bar = el('div', 'bar');
@@ -7454,6 +7463,9 @@ body.ew-hwbody{background:#eef4fb}
                   + (rec.aiNote ? ' (' + rec.aiNote + ')' : ' (발음 판정은 하지 못했습니다)')));
           row.appendChild(v);
         }
+      }
+      if (failMsg) {
+        row.appendChild(el('div', 'hw-verdict bad', '⚠ ' + failMsg));
       }
       HWE.words.appendChild(row);
     });
@@ -7621,6 +7633,7 @@ body.ew-hwbody{background:#eef4fb}
       HWR.sess = sess;
       HWR.cur = key;
       var mime = hwAudioMime();
+      if (HW.recFail) delete HW.recFail[key];   /* v5.18 — 다시 녹음 시작하면 지난 빈 녹음 안내를 거둔다 */
       var mr;
       try { mr = new MediaRecorder(st, mime ? { mimeType: mime } : undefined); }
       catch (e) { mr = new MediaRecorder(st); }
@@ -7631,7 +7644,19 @@ body.ew-hwbody{background:#eef4fb}
         sess.done = true;
         hwRecDone(sess);
       };
-      try { mr.start(); } catch (e) { }
+      /* v5.18 — MediaRecorder 오류(마이크 캡처 실패 등)는 빈 녹음(5바이트 stub)으로 이어진다 — 멈추고 다시 녹음 안내 */
+      mr.onerror = function (ev) {
+        sess.mrErr = true;
+        try { if (mr.state !== 'inactive') mr.stop(); } catch (eE) { }
+        setTimeout(function () { if (!sess.done) { sess.done = true; hwRecDone(sess); } }, 300);
+      };
+      try { mr.start(); } catch (eS) {
+        /* v5.18 — 녹음 시작 실패도 빈 녹음 — 바로 안내한다 */
+        HWR.mr = null; HWR.cur = '';
+        setTimeout(function () { if (!sess.done) { sess.done = true; hwRecDone(sess); } }, 0);
+        hwPaintWords();
+        return;
+      }
       hwSrStart(sess);
       hwPaintWords();
       hwSay('듣고 있어요 — 단어를 또박또박 읽어 주세요.');
@@ -7651,6 +7676,92 @@ body.ew-hwbody{background:#eef4fb}
       try { if (global.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(list[i])) return list[i]; } catch (e) { }
     }
     return '';
+  }
+
+  /* ── v5.18 — 빈 녹음(5바이트 stub 등) 차단 ────────────────────────────
+     2026-12-26 강아향 제출: belt·dress·scarf·jacket·suit 5개가 정확히 5바이트짜리
+     빈 WebM(EBML 헤더만 있고 Tracks·Cluster 없음)으로 올라가, 서버 WAV 디코딩 실패 →
+     Gemini 폴백의 허구 전사·0점이 됐다. 정상 녹음은 보통 수십 KB(2초 ≈ 30~60KB)이고
+     형식 표식과 실제 오디오 블록이 들어 있다.
+     · 크기 1,000바이트 미만 → 빈 파일
+     · 앞 16KB 에 형식 표식·오디오 블록이 없으면 빈 파일
+     보수적으로 '명백히 빈 파일'만 거른다 — 헤더를 읽지 못하거나 모르는 형식이면 통과. */
+  var HW_AUDIO_MIN_BYTES = 1000;
+  var HW_AUDIO_EMPTY_MSG = '녹음이 제대로 저장되지 않았어요. 다시 녹음해 주세요.';
+
+  function hwAudioKind(blob) {
+    var t = String((blob && blob.type) || '').toLowerCase();
+    if (/webm|matroska/.test(t)) return 'webm';
+    if (/mp4|m4a|aac/.test(t)) return 'mp4';
+    if (/ogg/.test(t)) return 'ogg';
+    if (/wav|wave/.test(t)) return 'wav';
+    return '';
+  }
+
+  /* 크기 검사 — 1,000바이트 미만이면 빈 파일(blob 없음 포함). 크기를 모르면 판단하지 않는다 */
+  function hwAudioSizeBad(blob) {
+    if (!blob) return true;
+    var sz = Number(blob.size);
+    if (!(sz >= 0)) return false;
+    return sz < HW_AUDIO_MIN_BYTES;
+  }
+
+  /* 앞부분 바이트로 실제 오디오인지 본다(순수 함수 — 시험하기 쉽게 분리).
+     WebM(EBML) : 1A 45 DF A3 로 시작 + Tracks(16 54 AE 6B) 또는 Cluster(1F 43 B6 75) 요소
+                  — 5바이트 stub 은 EBML 매직만 있고 Tracks·Cluster 가 없다.
+     MP4/M4A    : 4번째 바이트부터 'ftyp' · Ogg : 'OggS' 로 시작 · WAV : 'RIFF'+'WAVE' */
+  function hwAudioBytesOk(kind, bytes) {
+    try {
+      var n = bytes ? bytes.length : 0;
+      if (!n) return false;
+      function at(i, s) {
+        if (i < 0 || i + s.length > n) return false;
+        for (var k = 0; k < s.length; k++) if ((bytes[i + k] & 255) !== (s.charCodeAt(k) & 255)) return false;
+        return true;
+      }
+      function has(list) {
+        for (var j = 0; j < list.length; j++) {
+          var s = list[j];
+          for (var i = 0; i + s.length <= n; i++) if (at(i, s)) return true;
+        }
+        return false;
+      }
+      if (kind === 'webm') {
+        if (!at(0, '\x1A\x45\xDF\xA3')) return false;
+        return has(['\x16\x54\xAE\x6B', '\x1F\x43\xB6\x75']);   /* Tracks · Cluster */
+      }
+      if (kind === 'mp4') return at(4, 'ftyp');
+      if (kind === 'ogg') return at(0, 'OggS');
+      if (kind === 'wav') return at(0, 'RIFF') && at(8, 'WAVE') && n >= 45;
+      return true;             /* 모르는 형식 — 건드리지 않는다 */
+    } catch (e) { return true; }
+  }
+
+  /* 비동기 검사 — { ok, why, size }. FileReader 로 앞 16KB 만 읽는다.
+     읽기에 실패하면 통과(보수적) — 정상 녹음을 막지 않는다. */
+  function hwAudioCheck(blob) {
+    return new Promise(function (resolve) {
+      if (!blob) { resolve({ ok: false, why: 'none', size: 0 }); return; }
+      var sz = Number(blob.size);
+      if (hwAudioSizeBad(blob)) { resolve({ ok: false, why: 'size', size: sz || 0 }); return; }
+      var kind = hwAudioKind(blob);
+      if (!kind) { resolve({ ok: true, why: 'unknown', size: sz }); return; }
+      try {
+        var head = (blob.slice ? blob.slice(0, Math.min(sz, 16384)) : blob);
+        var fr = new FileReader();
+        fr.onload = function () {
+          var u8 = null;
+          try { u8 = new Uint8Array(fr.result); } catch (e0) { u8 = null; }
+          if (!u8 || !u8.length) { resolve({ ok: true, why: 'noread', size: sz }); return; }
+          var ok = hwAudioBytesOk(kind, u8);
+          resolve({ ok: ok, why: ok ? '' : 'head', size: sz });
+        };
+        fr.onerror = function () { resolve({ ok: true, why: 'noread', size: sz }); };
+        fr.readAsArrayBuffer(head);
+      } catch (e) {
+        resolve({ ok: true, why: 'noread', size: sz });
+      }
+    });
   }
 
   /* 안드로이드에서는 브라우저 음성인식을 함께 돌리지 않는다.
@@ -7725,25 +7836,34 @@ body.ew-hwbody{background:#eef4fb}
       var heardAny = heard.filter(function (x) { return hwNorm(x); }).length > 0;
       var j = hwJudge(w ? w.word : '', heard);
       var blob = chunks.length ? new Blob(chunks, { type: mime }) : null;
-      var url = blob ? URL.createObjectURL(blob) : '';
       /* HWR.cur 는 건드리지 않는다 — 그사이 다음 단어 녹음이 시작됐을 수 있다 */
-      if (!blob) {
-        hwSay('녹음이 저장되지 않았습니다 — 다시 눌러 주세요.', 'err');
+      /* v5.18 — 빈 녹음(5바이트 stub · 소리 데이터 0)은 저장·업로드하지 않는다.
+         앱 마이크 캡처가 실패하면 MediaRecorder 가 몇 바이트짜리 빈 WebM 을 만든다 →
+         저장하면 서버 WAV 디코딩 실패 → Gemini 폴백의 허구 전사·0점이 된다. */
+      function hwRecRejectEmpty() {
+        if (HW.recFail) HW.recFail[key] = HW_AUDIO_EMPTY_MSG;
+        hwSay(HW_AUDIO_EMPTY_MSG, 'err');
         hwPaintWords();
-        return;
+        hwPaintSum();
       }
-      var srUsed = !!(hwSrOK() && HWR.srOK && heardAny);
-      var rec = { blob: blob, url: url, mime: mime.replace(/;.*/, ''), heard: j.heard || (heard[0] || ''),
-                  ok: srUsed ? j.ok : null, score: j.score, dur: dur,
-                  src: srUsed ? 'sr' : '', note: '', aiPending: false, aiNote: '' };
-      HW.recs[key] = rec;
-      hwPaintWords();
-      hwPaintSum();
-      if (rec.ok === false) hwSay('발음이 불명확해요 — 「' + (rec.heard || '?') + '」 로 들렸습니다. 다시 녹음해 주세요.', 'err');
-      else if (rec.ok === true) hwSay('좋아요! 「' + w.word + '」 로 잘 들렸습니다.', 'ok');
-      else hwSay('녹음했습니다 — ▶ 로 들어 보세요.');
-      /* v5.1 — Gemini(서버 경유)로 발음을 다시 판정한다. 키 없음·오류면 위 음성 인식 결과를 그대로 둔다. */
-      hwPronAi(key, w, rec);
+      if (!blob || hwAudioSizeBad(blob)) { hwRecRejectEmpty(); return; }
+      hwAudioCheck(blob).then(function (ck) {
+        if (!ck || !ck.ok) { hwRecRejectEmpty(); return; }
+        if (HW.recFail) delete HW.recFail[key];
+        var url = URL.createObjectURL(blob);
+        var srUsed = !!(hwSrOK() && HWR.srOK && heardAny);
+        var rec = { blob: blob, url: url, mime: mime.replace(/;.*/, ''), heard: j.heard || (heard[0] || ''),
+                    ok: srUsed ? j.ok : null, score: j.score, dur: dur,
+                    src: srUsed ? 'sr' : '', note: '', aiPending: false, aiNote: '' };
+        HW.recs[key] = rec;
+        hwPaintWords();
+        hwPaintSum();
+        if (rec.ok === false) hwSay('발음이 불명확해요 — 「' + (rec.heard || '?') + '」 로 들렸습니다. 다시 녹음해 주세요.', 'err');
+        else if (rec.ok === true) hwSay('좋아요! 「' + w.word + '」 로 잘 들렸습니다.', 'ok');
+        else hwSay('녹음했습니다 — ▶ 로 들어 보세요.');
+        /* v5.1 — Gemini(서버 경유)로 발음을 다시 판정한다. 키 없음·오류면 위 음성 인식 결과를 그대로 둔다. */
+        hwPronAi(key, w, rec);
+      });
     }, 700);
   }
 
@@ -7895,12 +8015,22 @@ body.ew-hwbody{background:#eef4fb}
       if (stale()) return null;
       if (!b64) {
         /* v5.16 — 16kHz WAV 인코딩에 실패하면(구형 브라우저·디코딩 오류) 원본 녹음을 그대로 보낸다.
-           서버는 16kHz WAV 가 아니면 Azure 평가를 건너뛰고 Gemini 판정으로 폴백한다. */
-        return hwBlobB64(rec.blob).then(function (raw) {
-          if (stale() || !raw) { rec.aiPending = false; rec.aiNote = ''; hwPaintWords(); hwPaintSum(); return null; }
-          return srv('ewWbHwPronCheck', {
-            studentId: HW.student.id, code: HW.code, word: job.word, mean: job.mean,
-            mime: rec.mime || 'audio/webm', b64: raw
+           서버는 16kHz WAV 가 아니면 Azure 평가를 건너뛰고 Gemini 판정으로 폴백한다.
+           v5.18 — 빈 녹음(5바이트 stub 등)이면 보내지 않는다(허구 전사 차단). 정상 녹음만 폴백한다. */
+        return hwAudioCheck(rec.blob).then(function (ck) {
+          if (stale()) return null;
+          if (!ck || !ck.ok) {
+            rec.aiPending = false;
+            rec.aiNote = HW_AUDIO_EMPTY_MSG;
+            hwPaintWords(); hwPaintSum();
+            return null;
+          }
+          return hwBlobB64(rec.blob).then(function (raw) {
+            if (stale() || !raw) { rec.aiPending = false; rec.aiNote = ''; hwPaintWords(); hwPaintSum(); return null; }
+            return srv('ewWbHwPronCheck', {
+              studentId: HW.student.id, code: HW.code, word: job.word, mean: job.mean,
+              mime: rec.mime || 'audio/webm', b64: raw
+            });
           });
         });
       }
@@ -8097,6 +8227,31 @@ body.ew-hwbody{background:#eef4fb}
     HW.confirmAgg = false;
     HW.busy = true;
     btnEl.disabled = true;
+    /* v5.18 — 제출 전 최종 검증: 빈 녹음(stub)이 끼어 있으면 업로드하지 않고 문제 단어를 알려 준다.
+       녹음이 저장되는 순간 이미 검사하지만, 한 번 더 확인해 빈 파일이 올라가 Gemini 폴백의 허구 전사가 되는 것을 막는다. */
+    Promise.all(recs.map(function (rc) {
+      return hwAudioCheck(rc.rec && rc.rec.blob).then(function (ck) { return (ck && ck.ok) ? '' : rc.word; });
+    })).then(function (badArr) {
+      var badWords = badArr.filter(function (x) { return !!x; });
+      if (badWords.length) {
+        recs.forEach(function (rc) {
+          if (badWords.indexOf(rc.word) < 0) return;
+          try { delete HW.recs[rc.key]; } catch (eB) { }
+          if (HW.recFail) HW.recFail[rc.key] = HW_AUDIO_EMPTY_MSG;
+        });
+        HW.busy = false;
+        btnEl.disabled = false;
+        hwPaintWords();
+        hwPaintSum();
+        hwSay('녹음이 제대로 저장되지 않은 단어가 있어요 — ' + badWords.join(', ') + ' — 다시 녹음해 주세요.', 'err');
+        return;
+      }
+      hwSubmitUpload(btnEl, recs);
+    });
+  }
+
+  /* v5.18 — 빈 녹음 최종 검증을 통과한 뒤 실제로 올리고 마무리한다(원래 hwSubmit 본문) */
+  function hwSubmitUpload(btnEl, recs) {
     var days = hwSelDays();
     var book = hwBook();
     /* v5.17 — 제출을 시작하는 순간의 사진 목록을 스냅샷으로 고정한다.
@@ -8260,7 +8415,7 @@ body.ew-hwbody{background:#eef4fb}
     bTest.onclick = function () { wtOpen(); };
     c.appendChild(bTest);
     var bMore = btn('hw-btn ghost', '오늘 숙제 더 올리기');
-    bMore.onclick = function () { HW.photos = []; HW.recs = {}; HW.rejectMsg = ''; HW.confirmAgg = false; hwPronReset(); HWPH.q = []; hwPaintForm(); };
+    bMore.onclick = function () { HW.photos = []; HW.recs = {}; HW.recFail = {}; HW.rejectMsg = ''; HW.confirmAgg = false; hwPronReset(); HWPH.q = []; hwPaintForm(); };
     c.appendChild(bMore);
     var bHwList = btn('hw-btn ghost', '📋 배정된 숙제 보기');
     bHwList.setAttribute('data-k', 'hw-done-hwlist');
