@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T22:14:26+09:00",
+  "updatedAt": "2026-12-27T08:08:18+09:00",
   "reports": [
     {
       "date": "2026-12-22",
@@ -535,6 +535,63 @@
       "wrongCount": 2,
       "totalCount": 30,
       "wrongRateNote": "누락·오타 기준"
+    },
+    {
+      "date": "2026-12-27",
+      "student": "강아향",
+      "day": "Day 5",
+      "book": "Word Master 중등실력",
+      "submittedAt": "00:47",
+      "homeworkId": "HW-20261227-X42Y",
+      "parentSms": {
+        "sent": false,
+        "note": "12/26부터 알자 발송은 최민정 님 비서 전담 — 발송 대기"
+      },
+      "pronunciation": {
+        "status": "passed",
+        "passedCount": 12,
+        "total": 12,
+        "average": 90.6,
+        "lowest": [
+          {
+            "word": "scarf",
+            "score": 83
+          },
+          {
+            "word": "jacket",
+            "score": 85
+          },
+          {
+            "word": "boots",
+            "score": 85
+          },
+          {
+            "word": "pants",
+            "score": 88
+          },
+          {
+            "word": "take off",
+            "score": 88
+          }
+        ]
+      },
+      "missing": [],
+      "lowCount": [],
+      "typos": [],
+      "notes": [
+        "원본 사진 2장(P01·P02) 육안 검수: Day 5 30단어 전부 5회씩 작성(총 150회), 누락·횟수 부족·오타 없음",
+        "12/27 00:05 HW-20261227-4H89, 00:47 HW-20261227-X42Y 2건 제출 — 사진 2장은 두 건이 완전히 동일(같은 사진 재사용, MD5 동일), 녹음만 각각 다름. 같은 학생·같은 날짜 1건 기준으로 최신 X42Y를 대표로 기록",
+        "사진은 12/26 제출본(ESJK, P01 266,899B·P02 297,897B)과 다른 새 파일(P01 310,429B·P02 290,112B) — 같은 Day 5를 새 공책 면에 다시 씀(오늘은 P01 pants~suit 17단어, P02 pocket~take off 13단어 순서). 시트 영어_숙제배정 12-26 due 행은 doneAt 2026-12-27 0:05:39·doneRef Day 5:HW-20261227-4H89로 완료 처리됨",
+        "발음(X42Y): 녹음 12단어 전부 통과(12/12), 평균 90.6점, 최저 scarf 83·jacket 85·boots 85점. Day 5 30단어 중 12단어만 녹음(18단어 미녹음)",
+        "발음(4H89): 녹음 13단어 중 12개 통과, gloves 1개 불통과(0점, '단어를 끝까지 읽지 않았어요' — 파일은 1.31초 정상, 소리 있음) · 평균 82.5점(통과 12개 평균 89.4). 4H89에만 녹음된 단어: belt·material·gloves·shorts",
+        "빈 녹음 stub 없음: 두 건 녹음 파일 25개(4H89 13개·X42Y 12개) 모두 20,427~57,492B 정상 Opus(평균 -16~-30dB, 1.0~2.4초, 시트 dur와 일치) — 12/26 5바이트 빈 stub(1c 53 bb 6b 80) 재발 없음",
+        "두 건을 합쳐도 실제 녹음된 단어는 Day 5 30단어 중 16단어 — 미녹음 14단어: button·jeans·suit·pocket·bow tie·heels·stockings·sandals·wallet·purse·overalls·athletic shoes·put on·try on (재녹음 필요)",
+        "누락·오타 기준 오답률 0%(0/30단어)"
+      ],
+      "wrongRate": 0,
+      "wrongCount": 0,
+      "totalCount": 30,
+      "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
     }
   ]
 }
