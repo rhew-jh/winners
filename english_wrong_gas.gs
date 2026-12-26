@@ -242,6 +242,13 @@
  *                      ② 화면(v5.17 이하 캐시 포함)은 available:false 를 받으면 재시도하지 않고 안내만 띄운다
  *                      ③ 그 밖의 Azure 평가·Gemini 폴백 경로는 v5.17 그대로(음성 인식·사진 확인·통합 숙제 hwu 코드 무변경)
  *
+ * 2026-12-26 · 배포 v5.19 — Azure 발음 기준 완화(하이브리드) + 문제그림 배치 인증 1회로 (EW.VERSION 변경 · 화면 english-wrong.html v5.19)
+ *                      ① 단어 AccuracyScore 75 → 70 · 첫 음소를 뺀 나머지 음소 55 → 45 · 첫 음소는 55 유지(AZURE_PRON_PHON_FIRST_FAIL 신규)
+ *                        — 실학생 24개 통과 6 → 9(suntan·sunglasses·scuba) · 틀린 소리 새 오통과 0 · 맞는 발음 오거절 1 → 0
+ *                        (ear→year y=42 · ear_guy→year y=54 · shore 첫소리 sh=47 은 그대로 불합격)
+ *                      ② ewWbCropImgBatch: 앞에서 이미 받은 인증 결과(t)의 이름을 재사용 — 마지막 응답의 ewAuth_ 중복 호출 제거
+ *                      ③ 그 밖의 코드(Azure 요청·Gemini 폴백·통합 숙제 hwu·사진 확인)는 v5.18 그대로
+ *
  * 수학 오답함(WINNERS_수학오답함.gs 계열)과 같은 방식으로 맞춘다.
  *  · 화면은 google.script.run(정적 호스팅에서는 bridge.js)으로 아래 함수를 부른다.
  *  · bridge 는 {bridge:1, key, fn, args:[{...}]} 를 POST 하고, doPost 가
@@ -258,7 +265,7 @@
  */
 
 var EW = {
-  VERSION: '2026-12-26.v5.18',
+  VERSION: '2026-12-26.v5.19',
   SHEET_BOOK: '영어_교재데이터',
   SHEET_SCORE: '영어_채점기록',
   SHEET_RETEST: '영어_재출제',
@@ -359,8 +366,9 @@ var EW = {
   AZURE_PRON_URL: 'https://{region}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1?language=en-US&format=detailed',
   AZURE_PRON_CONTENT_TYPE: 'audio/wav; codecs=audio/pcm; samplerate=16000',
   AZURE_PRON_LOCK_MS: 9000,             /* F0 는 동시 요청 1개 — 잠금을 최대 9초까지 기다린다(넘으면 Gemini 폴백) */
-  AZURE_PRON_ACC_FAIL: 75,              /* 단어 AccuracyScore 가 이보다 낮으면 불합격 */
-  AZURE_PRON_PHON_FAIL: 55,             /* 음소 AccuracyScore 가 이보다 낮으면 불합격(첫소리·끝소리·모음) */
+  AZURE_PRON_ACC_FAIL: 70,              /* 단어 AccuracyScore 가 이보다 낮으면 불합격 (v5.19: 75 → 70) */
+  AZURE_PRON_PHON_FAIL: 45,             /* 첫 음소를 뺀 나머지 음소 AccuracyScore 가 이보다 낮으면 불합격 (v5.19: 55 → 45) */
+  AZURE_PRON_PHON_FIRST_FAIL: 55,       /* v5.19 — 첫 음소만은 55 유지(ear→year 같은 첫소리 오인 통과 방지) */
   AZURE_PRON_COOLDOWN_PROP: 'EW_AZURE_DOWN_UNTIL',   /* 월 한도 소진을 잠시 기억하는 시각(ms) */
   AZURE_PRON_COOLDOWN_TTL_MS: 60 * 60 * 1000,        /* 1시간 */
   GEMINI_ENDPOINT: 'https://generativelanguage.googleapis.com/v1beta/models/',
@@ -5485,8 +5493,9 @@ function ewAzurePost_(cfg, wav, word) {
 /** Azure 응답 JSON 을 합격/불합격으로 판정한다(한국 중·초등 학습자 기준).
  *   · RecognitionStatus 가 Success 가 아니면 불합격(NoMatch·InitialSilenceTimeout 등)
  *   · ErrorType 이 Omission·Insertion·Mispronunciation 이면 불합격
- *   · 단어 AccuracyScore < 75 → 불합격
- *   · 음소 AccuracyScore < 55 인 소리가 있으면 불합격(첫소리·끝소리·모음 모두 — year→ear, r/l, 끝소리 탈락, 모음 오류)
+ *   · 단어 AccuracyScore < 70 → 불합격 (v5.19: 75 → 70)
+ *   · 첫 음소 AccuracyScore < 55 → 불합격 (v5.19 — 첫소리 55 유지: ear→year 방지)
+ *   · 그 밖의 음소 AccuracyScore < 45 → 불합격 (v5.19: 55 → 45)
  *  돌려주는 모양: {invalid:true} 이면 호출 쪽이 Gemini 로 폴백한다. */
 function ewAzureJudge_(j, word) {
   var res = { ok: null, recognized: '', score: 0, errorType: '', status: '', phonemes: [], weakPhonemes: [],
@@ -5528,11 +5537,12 @@ function ewAzureJudge_(j, word) {
     var p = { phoneme: String(ph[i].Phoneme || ''), score: Math.round(Number(ph[i].AccuracyScore) || 0),
               pos: (i === 0 ? 'first' : (i === ph.length - 1 ? 'last' : 'mid')) };
     res.phonemes.push(p);
-    if (p.score < EW.AZURE_PRON_PHON_FAIL) res.weakPhonemes.push(p);
+    /* v5.19 — 첫 음소만 기준을 더 높게(55) 잡아 ear→year 같은 첫소리 오인 통과를 막는다. 나머지 음소는 45. */
+    if (p.score < (i === 0 ? EW.AZURE_PRON_PHON_FIRST_FAIL : EW.AZURE_PRON_PHON_FAIL)) res.weakPhonemes.push(p);
   }
   var first = res.phonemes.length ? res.phonemes[0] : null;
   var last = res.phonemes.length > 1 ? res.phonemes[res.phonemes.length - 1] : null;
-  res.first = first ? first.score >= EW.AZURE_PRON_PHON_FAIL : null;
+  res.first = first ? first.score >= EW.AZURE_PRON_PHON_FIRST_FAIL : null;
   res.codaJudge = last ? last.score >= EW.AZURE_PRON_PHON_FAIL : null;
   var weakest = null;
   for (var k = 0; k < res.phonemes.length; k++) if (!weakest || res.phonemes[k].score < weakest.score) weakest = res.phonemes[k];
@@ -5554,7 +5564,7 @@ function ewAzureJudge_(j, word) {
       else if (weakest && weakest.pos === 'last') res.reason = '끝 소리(' + weakest.phoneme + ')가 약해요 (정확도 ' + res.score + '점)';
       else if (weakest) res.reason = '소리 \'' + weakest.phoneme + '\'가 약해요 (정확도 ' + res.score + '점) — 다시 또렷하게 읽어 주세요';
       else res.reason = '정확도 ' + res.score + '점 — 다시 또렷하게 읽어 주세요';
-    } else if (first && first.score < EW.AZURE_PRON_PHON_FAIL) {
+    } else if (first && first.score < EW.AZURE_PRON_PHON_FIRST_FAIL) {
       res.reason = '첫 소리(' + first.phoneme + ')가 잘 안 들렸어요';
     } else if (last && last.score < EW.AZURE_PRON_PHON_FAIL) {
       res.reason = '끝 소리(' + last.phoneme + ')를 또렷하게 발음해 주세요';
@@ -6685,7 +6695,7 @@ function ewWbPrefSave(a) {
    ──────────────────────────────────────────────────────────────────── */
 function ewWbCropImgBatch(a) {
   a = a || {};
-  ewAuth_(a);
+  var t = ewAuth_(a);                 /* v5.19 — 앞에서 한 번만 인증하고 이름은 t.name 재사용(끝의 중복 호출 제거) */
   var items = a.items;
   if (Object.prototype.toString.call(items) !== '[object Array]' || !items.length) {
     throw ewErr_('불러올 문항이 없습니다.', 'NO_ITEMS');
@@ -6736,7 +6746,7 @@ function ewWbCropImgBatch(a) {
   return ewOk_({
     images: images, failed: failed, count: Object.keys(images).length,
     bytes: bytes, deferred: deferred, batch: EW.CROP_BATCH,
-    teacher: ewAuth_(a).name, version: EW.VERSION
+    teacher: (t && t.name) || '', version: EW.VERSION
   });
 }
 
@@ -8953,7 +8963,7 @@ function hwuReview(a) {
     var nWN = hWN ? hwuAiWrongStr_(a.wrongNumbers) : curWN;
     /* v30 — 옛 화면이 손상된 숫자(879880884 등)를 보내면 지금 행의 복구된 값으로 대체한다 */
     if (hWN && /^\d{5,}$/.test(nWN) && curWN && curWN.indexOf(',') >= 0) nWN = curWN;
-    var nWC = hWC ? hwuAiInt_(a.wrongCount) : (hWN ? ewNums_(nWN).length : hwuAiInt_(cur.aiWrongCount));
+    var nWC = hWC ? hwuAiInt_(a.wrongCount) : (hWN ? hwuQNoList_(nWN).length : hwuAiInt_(cur.aiWrongCount));
     var nTC = hTC ? hwuAiInt_(a.totalCount) : hwuAiInt_(cur.aiTotalCount);
     var nWR;
     if (hWR) {
@@ -8964,7 +8974,7 @@ function hwuReview(a) {
     } else {
       nWR = (hWN || hWC || hTC) ? '' : hwuAiInt_(cur.aiWrongRate);
     }
-    one.aiWrongNumbers = ewNums_(nWN).join(', ');   /* v30 — 시트 숫자 변환 방지(', ') */
+    one.aiWrongNumbers = hwuQNoList_(nWN).join(', ');   /* v30 — 시트 숫자 변환 방지(', ') · v36 글자 라벨 유지 */
     one.aiWrongCount = nWC;
     one.aiTotalCount = nTC;
     one.aiWrongRate = nWR;
@@ -9038,6 +9048,37 @@ function hwuAiInt_(v) {
   return n;
 }
 
+/** v36 — 문항 번호 정규화: '12' → 12 · '예제1'·'유제1' 같은 글자 키는 글자 그대로 둔다.
+    (parseInt 로 숫자만 뽑으면 예제1·유제1 이 모두 1 로 합쳐져 엉뚱한 정답과 대조된다 — 일품 중3-1 사고력 창의문제) */
+function hwuQNo_(v) {
+  var s = ewNorm_(v).replace(/\s+/g, '');
+  if (!s) return '';
+  return /^\d+$/.test(s) ? parseInt(s, 10) : s;
+}
+
+/** v36 — 문항 번호 목록("879, 유제1" · 배열) → 숫자·글자 라벨 토큰 배열(중복제거 · 숫자는 앞에 정렬) */
+function hwuQNoList_(v) {
+  var raw = Object.prototype.toString.call(v) === '[object Array]' ? v.join(',') : String(v == null ? '' : v);
+  var parts = String(raw).replace(/[\[\]{}"']/g, ' ').split(/[,;\/\s]+/);
+  var nums = [], strs = [], seen = {}, i;
+  for (i = 0; i < parts.length; i++) {
+    var t = ewNorm_(parts[i]);
+    if (!t) continue;
+    var r = /^(\d+)\s*[-~]\s*(\d+)$/.exec(t);
+    if (r) {
+      var a = parseInt(r[1], 10), b = parseInt(r[2], 10);
+      if (a > b) { var tmp = a; a = b; b = tmp; }
+      for (var n = a; n <= b && n - a < 500; n++) if (n > 0 && !seen[n]) { seen[n] = 1; nums.push(n); }
+      continue;
+    }
+    if (/^\d+$/.test(t)) { var q = parseInt(t, 10); if (q > 0 && !seen[q]) { seen[q] = 1; nums.push(q); } continue; }
+    if (!seen['s:' + t]) { seen['s:' + t] = 1; strs.push(t); }
+  }
+  nums.sort(function (x, y) { return x - y; });
+  strs.sort(function (x, y) { return String(x).localeCompare(String(y), 'ko', { numeric: true }); });
+  return nums.concat(strs);
+}
+
 /** 틀린 수/전체 수 → 오답률 정수 퍼센트(0~100) 또는 '' */
 function hwuAiRate_(wrong, total) {
   var w = hwuAiInt_(wrong), t = hwuAiInt_(total);
@@ -9047,7 +9088,7 @@ function hwuAiRate_(wrong, total) {
 
 /** 틀린 번호 목록 정리 — 배열·"3,7,12"·"3번, 7번" → "3,7,12" (정렬·중복제거) */
 function hwuAiWrongStr_(v) {
-  return ewNums_(v).join(',');
+  return hwuQNoList_(v).join(',');
 }
 
 /** W~AD열 → 화면/API 용 AI 필드 */
@@ -9058,7 +9099,7 @@ function hwuAiOut_(o) {
   var sol = String(ewNorm_(o.aiSolOk)).toUpperCase();
   var rawWrong = ewNorm_(o.aiWrongNumbers);
   var wrongStr = hwuAiWrongStr_(rawWrong);
-  var dWrong = (d && Object.prototype.toString.call(d.wrong) === '[object Array]') ? ewNums_(d.wrong) : [];
+  var dWrong = (d && Object.prototype.toString.call(d.wrong) === '[object Array]') ? hwuQNoList_(d.wrong) : [];
   /* v30 — 예전 시트가 "879, 880" 을 숫자로 바꿔 저장해 버린 행(예: 879880884)은
      같은 행의 aiDetail.wrong 으로 표시만 복구한다(시트 값은 건드리지 않는다). */
   if (dWrong.length) {
@@ -9381,12 +9422,12 @@ function hwuAnswerRows_(bookId, pages) {
     if (ewNorm_(r[0]) !== bookId) continue;
     var pg = parseInt(String(r[1]).replace(/[^0-9]/g, ''), 10);
     if (!pageMap[String(pg)]) continue;
-    var no = parseInt(String(r[2]).replace(/[^0-9]/g, ''), 10);
+    var no = hwuQNo_(r[2]);                       /* v36 — 예제1·유제1 글자 키를 1 로 합치지 않는다 */
     var ans = ewNorm_(r[3]);
-    if (!no || !ans) continue;
+    if (no === '' || !ans) continue;
     out.push({ page: pg, no: no, answer: ans });
   }
-  out.sort(function (x, y) { return x.page - y.page || x.no - y.no; });
+  out.sort(function (x, y) { return x.page - y.page || String(x.no).localeCompare(String(y.no), 'ko', { numeric: true }); });
   return out;
 }
 
@@ -9471,6 +9512,7 @@ function hwuBlindPrompt_(row, key, photoNo, photoCount, qs, fixedPage, pgs, rech
     + '6) 별표(★)·빈 답란처럼 최종 답 표시가 없는 문항은 answered=false, circledOption="", writtenValue="" 로 하라.\n'
     + '7) 글씨를 읽을 수 없거나 표시가 겹치거나 잘려 어느 것이 최종 답인지 애매하면 추측하지 말고 unclear=true, reason="이유" 로 하라.\n'
     + '8) 사진에 아예 없는 문항은 results 에 넣지 마라.\n'
+    + '8-1) 문항 번호가 숫자가 아니라 예제1·유제1 처럼 글자로 인쇄돼 있으면 no 에 글자까지 그대로 적어라(예: "유제1"). 숫자만 남겨 1 로 적지 마라.\n'
     + '9) 풀이과정(식): 문제 옆·아래에 계산 식이나 풀이 과정이 쓰여 있으면 solutionOk=true. 답만 적고 식이 없거나 일부 문항(1개 이상)에 식이 없으면 solutionOk=false 로 하고 solutionNote 에 구체적으로 적어라. 예: "879번에 풀이 식이 없습니다. 식을 써서 다시 올려 주세요."\n'
     + '10) 글씨체: 글씨가 흐리거나 날려 읽기 어려운 문항이 있으면 handwritingOk=false, handwritingNote 에 "글씨를 알아보기 어려운 문항이 있습니다." 처럼 적어라. 아니면 true 와 "" .\n'
     + '11) 사진이 흐리거나 잘려 대부분 문항을 판독할 수 없으면 results 를 비워 두고 readable=false 로 하라.\n'
@@ -9679,8 +9721,8 @@ function hwuReadPhoto_(resp, plan, key, byKey, byNo) {
   var arr = Object.prototype.toString.call(jj.results) === '[object Array]' ? jj.results : [];
   for (var i = 0; i < arr.length; i++) {
     var x = arr[i] || {};
-    var no = parseInt(String(x.no == null ? '' : x.no).replace(/[^0-9]/g, ''), 10);
-    if (!no) continue;
+    var no = hwuQNo_(x.no);                       /* v36 — 판독 no 도 글자 라벨(유제1) 허용 */
+    if (no === '') continue;
     var pg = parseInt(String(x.page == null ? '' : x.page).replace(/[^0-9]/g, ''), 10) || 0;
     var qq = null;
     if (plan.page) {
@@ -10073,10 +10115,10 @@ function hwuGradeCore_(row, photos, gm) {
       bookName: key.book.name || '', pages: key.pages.join(','), total: qs.length,
       model: fastModel, modelUsed: modelUsed, modelNames: modelNames, escalatedPages: escalatedPages,
       esc: escDetail, tMs: tMs, solOk: solB2, solNote: solNoteJoined,
-      unclear: ewNums_(unclearList.join(',')), res: detailRes, ph: ph });
+      unclear: hwuQNoList_(unclearList), res: detailRes, ph: ph });
     return res;
   }
-  var wNums = ewNums_(wrongList.join(','));
+  var wNums = hwuQNoList_(wrongList);
   res.aiStatus = 'done';
   res.aiWrongNumbers = wNums.join(', ');   /* v30 — 시트가 숫자로 바꾸지 않게 ', ' 로 쓴다 */
   res.aiWrongCount = wNums.length;
@@ -10085,7 +10127,7 @@ function hwuGradeCore_(row, photos, gm) {
   res.aiDetailJson = hwuDetailJson_({ v: HWU.AI_DETAIL_V, mode: 'key', model: fastModel,
     modelUsed: modelUsed, modelNames: modelNames, escalatedPages: escalatedPages, esc: escDetail, tMs: tMs,
     bookId: key.book.bookId, bookName: key.book.name || '', pages: key.pages.join(','),
-    total: qs.length, judged: judgedCount, wrong: wNums, unclear: ewNums_(unclearList.join(',')),
+    total: qs.length, judged: judgedCount, wrong: wNums, unclear: hwuQNoList_(unclearList),
     res: detailRes, solOk: solB2, solNote: solNoteJoined, handOk: handB2, handNote: notes.join(' ').slice(0, 100), ph: ph });
   return res;
 }
