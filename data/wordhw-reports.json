@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T09:57:30+09:00",
+  "updatedAt": "2026-12-26T21:42:11+09:00",
   "reports": [
     {
       "date": "2026-12-22",
@@ -329,6 +329,212 @@
       "wrongCount": 0,
       "totalCount": 30,
       "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
+    },
+    {
+      "date": "2026-12-26",
+      "student": "김연우",
+      "day": "Day 25",
+      "book": "Word Master 중등실력",
+      "submittedAt": "17:55",
+      "homeworkId": "HW-20261226-E4AS",
+      "parentSms": {
+        "sent": false,
+        "note": "12/26부터 알자 발송은 최민정 님 비서 전담 — 발송 대기"
+      },
+      "pronunciation": {
+        "status": "partial",
+        "passedCount": 10,
+        "total": 30,
+        "average": 76.7,
+        "lowest": [
+          {
+            "word": "disaster",
+            "score": 9
+          },
+          {
+            "word": "polar",
+            "score": 30
+          },
+          {
+            "word": "source",
+            "score": 36
+          },
+          {
+            "word": "tide",
+            "score": 49
+          },
+          {
+            "word": "flood",
+            "score": 53
+          }
+        ]
+      },
+      "missing": [],
+      "lowCount": [
+        {
+          "word": "food chain",
+          "count": 4,
+          "note": "chain 4회·food 5회(한 쌍 기준 4회, food만 5회)"
+        }
+      ],
+      "typos": [
+        {
+          "word": "disaster",
+          "written": "disaste",
+          "count": 1,
+          "note": "1번째 1회(r 누락)"
+        }
+      ],
+      "notes": [
+        "원본 사진 3장(P01~P03) 육안 검수: Day 25 30단어 전부 작성, 누락 없음 (단어당 5회, valley만 6회)",
+        "발음: 30단어 중 10개 통과(Azure, 30개 평균 76.7점 · 통과 10개 평균 94.7점), 불통과 20개 — 주로 끝소리(d·t·f·z·l)가 약함, source·disaster 2개는 단어 반복 발화로 '단어에 없는 소리' 판정",
+        "food chain은 5회 중 chain을 4회만 씀(한 쌍 기준 4회 — 5회 기준 1회 부족, 3회 기준 충족)",
+        "누락·오타 기준 오답률 3%(1/30단어: 오타 1)"
+      ],
+      "wrongRate": 3,
+      "wrongCount": 1,
+      "totalCount": 30,
+      "wrongRateNote": "누락·오타 기준"
+    },
+    {
+      "date": "2026-12-26",
+      "student": "최현우",
+      "day": "Day 36",
+      "book": "Word Master 중등실력",
+      "submittedAt": "20:37",
+      "homeworkId": "HW-20261226-VJ6A",
+      "parentSms": {
+        "sent": false,
+        "note": "12/26부터 알자 발송은 최민정 님 비서 전담 — 발송 대기"
+      },
+      "pronunciation": {
+        "status": "partial",
+        "passedCount": 29,
+        "total": 30,
+        "average": 91.8,
+        "lowest": [
+          {
+            "word": "hall",
+            "score": 76
+          },
+          {
+            "word": "classroom",
+            "score": 84
+          },
+          {
+            "word": "get along with",
+            "score": 85
+          },
+          {
+            "word": "cafeteria",
+            "score": 86
+          },
+          {
+            "word": "math",
+            "score": 86
+          }
+        ]
+      },
+      "missing": [],
+      "lowCount": [],
+      "typos": [
+        {
+          "word": "bulletin board",
+          "written": "bullentin board",
+          "count": 5,
+          "note": "5회 모두"
+        },
+        {
+          "word": "club",
+          "written": "dub",
+          "count": 1,
+          "note": "5회 중 마지막 1회"
+        },
+        {
+          "word": "ask ~ a favor",
+          "written": "ask favor",
+          "count": 1,
+          "note": "3번째 1회(a 누락)"
+        }
+      ],
+      "notes": [
+        "원본 사진 3장(P01~P03) 육안 검수: Day 36 30단어 전부 5회씩 작성, 누락 없음",
+        "AI photoAi 1차 판정은 P01·P02를 다시 찍기 요청(철자 오류로 conversation·club·subject·bulletin board·assignment 지적) — 육안 확인 결과 conversation·subject·assignment는 바르게 씀(오판), 실제 오타는 club→dub 1회·bulletin board→bullentin 5회",
+        "발음: 30개 중 29개 통과, 1개 불통과(cafeteria 86점, t 약함) — 평균 91.8점, 최저 hall 76점",
+        "schoolmate 4회째는 'school mate'로 띄어 씀",
+        "누락·오타 기준 오답률 10%(3/30단어: 오타 3)"
+      ],
+      "wrongRate": 10,
+      "wrongCount": 3,
+      "totalCount": 30,
+      "wrongRateNote": "누락·오타 기준"
+    },
+    {
+      "date": "2026-12-26",
+      "student": "최현준",
+      "day": "Day 33",
+      "book": "Word Master 중등실력",
+      "submittedAt": "20:47",
+      "homeworkId": "HW-20261226-35QW",
+      "parentSms": {
+        "sent": false,
+        "note": "12/26부터 알자 발송은 최민정 님 비서 전담 — 발송 대기"
+      },
+      "pronunciation": {
+        "status": "passed",
+        "passedCount": 30,
+        "total": 30,
+        "average": 92.2,
+        "lowest": [
+          {
+            "word": "comet",
+            "score": 79
+          },
+          {
+            "word": "astronomer",
+            "score": 80
+          },
+          {
+            "word": "Saturn",
+            "score": 85
+          },
+          {
+            "word": "far from",
+            "score": 85
+          },
+          {
+            "word": "universe",
+            "score": 85
+          }
+        ]
+      },
+      "missing": [],
+      "lowCount": [],
+      "typos": [
+        {
+          "word": "Milky Way",
+          "written": "Millky Way",
+          "count": 2,
+          "note": "1·2번째 2회"
+        },
+        {
+          "word": "by chance",
+          "written": "by chanke",
+          "count": 1,
+          "note": "3번째 1회"
+        }
+      ],
+      "notes": [
+        "원본 사진 3장(P01~P03) 육안 검수: Day 33 30단어 전부 5회씩 작성, 누락 없음 (far from 6회)",
+        "시트 words의 'for from'은 앱 단어 표기(오탈자)로 보이며, 사진에는 'far from'으로 바르게 씀",
+        "발음: 30/30 통과, 평균 92.2점, 최저 comet 79점·astronomer 80점",
+        "띄어쓰기 변형: satellite 4번째 'satel lite', astronomy 3번째 'astro nomy', astronomer 4번째 'as tronomer', light year 일부 'lightyear'",
+        "누락·오타 기준 오답률 7%(2/30단어: 오타 2)"
+      ],
+      "wrongRate": 7,
+      "wrongCount": 2,
+      "totalCount": 30,
+      "wrongRateNote": "누락·오타 기준"
     }
   ]
 }
