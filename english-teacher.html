@@ -852,6 +852,7 @@ $('kRefresh').onclick = loadKidBoard;
   </div>
 </div>
 
+<script src="alja_guard.js"></script>
 <script>
 (function () {
   var MAP = {};       
@@ -955,8 +956,13 @@ $('kRefresh').onclick = loadKidBoard;
 
   function showOverlay(sid, text, note) {
     CUR = sid;
-    $('wa13TOvTitle').textContent = ((MAP[sid] && MAP[sid].이름) || sid) + ' · ' + (note || '');
-    $('wa13TOvText').value = text || '';
+    /* 2026-12-26 — 알자(alja.kr) 가드(alja_guard.js): % → 퍼센트 · 줄바꿈 → 한 줄 · 150byte 초과 → 분할 통 */
+    var g = (window.AljaGuard && text) ? window.AljaGuard.guard(text) : null;
+    var shown = g ? g.texts.join('\n────────────\n') : (text || '');
+    $('wa13TOvTitle').textContent = ((MAP[sid] && MAP[sid].이름) || sid) + ' · ' + (note || '')
+      + (g && g.split ? (' · 알자 분할 ' + g.parts.length + '통') : '')
+      + (g && g.warnings.length ? (' · ⚠ ' + g.warnings.join(' · ')) : '');
+    $('wa13TOvText').value = shown;
     $('wa13TOv').className = 'on';
   }
 

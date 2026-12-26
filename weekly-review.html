@@ -144,6 +144,7 @@ textarea{width:100%;min-height:150px;line-height:1.6;resize:vertical;white-space
     <b>주의</b> · 알자 저장 시 <code>&gt;</code> 기호는 자동 제거됩니다(아래에서 <code>·</code>로 바꿔 둡니다). · 90바이트를 넘으면 장문(LMS)으로 발송됩니다. · 김태하·유서율은 12월 휴원이라 초안에서 빠집니다.
   </div>
 </div>
+<script src="alja_guard.js"></script>
 <script>
 (function(){
   'use strict';
@@ -157,6 +158,15 @@ textarea{width:100%;min-height:150px;line-height:1.6;resize:vertical;white-space
   function bytes(s){ var n=0; var t=String(s||''); for(var i=0;i<t.length;i++){ n += t.charCodeAt(i) < 128 ? 1 : 2; } return n; }
   /* 2026-12-04: 알자 발송 전 점검 — '>'는 알자에 저장할 때 지워져 '·'로 바꾼 글자를 미리 본다 */
   function fixGt(s){ return String(s==null?'':s).replace(/\s*>\s*/g, ' · '); }
+  /* 2026-12-26 — 알자(alja.kr) 가드(alja_guard.js): '%' → '퍼센트' · 줄바꿈 → 한 줄 · 150byte 초과 → 분할.
+     '>' 는 기존 fixGt 로 '·' 로 먼저 바꾼 뒤 가드에 넘긴다. 가드를 못 불러온 경우엔 기존과 같이 fixGt 결과만 쓴다. */
+  function agT(t){
+    var f=fixGt(t);
+    if(window.AljaGuard) return window.AljaGuard.guard(f);
+    return { ok:!!String(f).trim(), sanitized:f, texts:[f], bytes:bytes(f), split:false, parts:[], changed:{percent:0,newlines:0,urlPercent:0}, warnings:[] };
+  }
+  function agOf(s){ return agT(tOf(s)); }
+  function aljaTextOf(s){ var g=agOf(s); return g.ok ? g.texts.join('\n') : ''; }
   function gradeOf(s){
     var g=String(s&&s.grade||'');
     if(/^(초|중|고)\s*[1-6]/.test(g)) return g.replace(/\s+/g,'');
@@ -255,7 +265,7 @@ textarea{width:100%;min-height:150px;line-height:1.6;resize:vertical;white-space
   function card(s){
     var st=stOf(s), inc=includeOf(s);
     var box=el('div','stu' + (st==='승인'?' ok':(st==='수정됨'?' edit':'')) + (inc?'':' off'));
-    var b=bytes(tOf(s));
+    var b=agOf(s).bytes;
     var hd=el('div','hd');
     var cb=document.createElement('input'); cb.type='checkbox'; cb.checked=inc; cb.title='발송 포함';
     cb.onchange=function(){ s.include=cb.checked; ST.include[keyOf(s)]=cb.checked; persist(); box.className='stu'+(stOf(s)==='승인'?' ok':(stOf(s)==='수정됨'?' edit':''))+(cb.checked?'':' off'); updateStat(); };
@@ -309,7 +319,7 @@ textarea{width:100%;min-height:150px;line-height:1.6;resize:vertical;white-space
     ta.setAttribute('aria-label', s.name+' 문자 문구');
     ta.oninput=function(){
       s.text=ta.value; ST.edits[keyOf(s)]=ta.value; persist();
-      var b2=bytes(ta.value);
+      var b2=agT(ta.value).bytes;
       hd.querySelector('.pill:last-child').textContent=(b2>90?'장문(LMS) ':'단문 ')+b2+'B';
       hd.querySelector('.pill:last-child').className='pill '+(b2>90?'p-lms':'p-sms');
       if(stOf(s)!=='승인'){ s._st='수정됨'; ST.status[keyOf(s)]='수정됨'; }
@@ -371,9 +381,9 @@ textarea{width:100%;min-height:150px;line-height:1.6;resize:vertical;white-space
     var inc=d.students.filter(includeOf);
     var ok=inc.filter(function(s){return stOf(s)==='승인';});
     var ed=inc.filter(function(s){return stOf(s)==='수정됨';});
-    var lms=inc.filter(function(s){return bytes(tOf(s))>90;});
+    var lms=inc.filter(function(s){return agOf(s).bytes>90;});
     var smsN=inc.length-lms.length;
-    var tb=inc.reduce(function(n,s){return n+bytes(tOf(s));},0);
+    var tb=inc.reduce(function(n,s){return n+agOf(s).bytes;},0);
     var won=smsN*40+lms.length*60;
     $('stat').innerHTML='대상 <b>'+inc.length+'</b>명(선택) · 승인 <b>'+ok.length+'</b> · 수정됨 <b>'+ed.length+'</b>'
       +' · 단문 <b>'+smsN+'</b> · 장문(LMS) <b>'+lms.length+'</b>건'
@@ -385,9 +395,12 @@ textarea{width:100%;min-height:150px;line-height:1.6;resize:vertical;white-space
   function precheck(){
     var d=ST.data; if(!d) return;
     var inc=d.students.filter(includeOf);
-    var sms=0,lms=0,gt=0,nophone=0,emptyA=0,tb=0;
+    var sms=0,lms=0,gt=0,nophone=0,emptyA=0,tb=0,pct=0,nl=0,over=0,splitParts=0;
     inc.forEach(function(s){
-      var t=String(tOf(s)||''); var b=bytes(t); tb+=b;
+      var t=String(tOf(s)||''); var g=agT(t), b=g.bytes; tb+=b;
+      if(g.changed.percent) pct++;
+      if(g.changed.newlines) nl++;
+      if(g.split){ over++; splitParts+=g.parts.length; }
       if(b>90) lms++; else sms++;
       if(t.indexOf('>')>=0) gt++;
       if(!String(s.phone||'').trim()) nophone++;
@@ -406,6 +419,9 @@ textarea{width:100%;min-height:150px;line-height:1.6;resize:vertical;white-space
       +'<span>학년별 '+gtxt+'</span>';
     var warns=[];
     if(gt) warns.push('&gt; 포함 <b>'+gt+'</b>건 — [모두 &gt; → · 로 치환]으로 알자 저장 시 지워지지 않게');
+    if(pct) warns.push('% 포함 <b>'+pct+'</b>건 — 알자 서버가 지움(가드가 퍼센트로 바꿔 발송)');
+    if(nl) warns.push('줄바꿈 있는 문구 <b>'+nl+'</b>건 — 알자가 _n 으로 바꿈(가드가 한 줄로 펼침)');
+    if(over) warns.push('150byte 초과 <b>'+over+'</b>건 — <b>'+splitParts+'통</b>으로 분할 발송');
     if(nophone) warns.push('수신번호 없음 <b>'+nophone+'</b>건 — 알자 발송 불가');
     if(emptyA) warns.push('빈 문구 <b>'+emptyA+'</b>건');
     var old=$('preWarn'); if(old) old.remove();
@@ -424,9 +440,11 @@ textarea{width:100%;min-height:150px;line-height:1.6;resize:vertical;white-space
   function findStu(k){ return (ST.data&&ST.data.students||[]).filter(function(s){return keyOf(s)===k;})[0]; }
   function showPreview(){
     var s=findStu($('pvWho').value); if(!s){ $('pv').textContent='학생을 고르면 알자로 나갈 문구를 보여 줍니다.'; return; }
-    var t=tOf(s), f=fixGt(t), b=bytes(f);
-    $('pv').textContent=(String(s.name||'')+' · '+b+'B · '+(b>90?'장문(LMS)':'단문')+' · '+String(s.phone||'번호 없음'))
-      +'\n────────────────\n'+f;
+    var g=agOf(s), b=g.bytes;
+    var tag=g.split?('알자 분할 '+g.parts.length+'통'):(b>90?'장문(LMS)':'단문');
+    $('pv').textContent=(String(s.name||'')+' · '+b+'B · '+tag+' · '+String(s.phone||'번호 없음'))
+      +(g.warnings.length?('\n⚠ '+g.warnings.join(' · ')):'')
+      +'\n────────────────\n'+(g.ok?g.texts.join('\n────────────────\n'):'');
   }
 
   /* ── GAS ── */
@@ -468,7 +486,7 @@ textarea{width:100%;min-height:150px;line-height:1.6;resize:vertical;white-space
     var d=ST.data; if(!d) return [];
     var date=fridayOf(d.week);
     return d.students.filter(includeOf).filter(function(s){return stOf(s)==='승인';}).map(function(s){
-      return { studentId:s.studentId||'', name:s.name||'', date:date, text:tOf(s), autoText:s.autoText||'' };
+      return { studentId:s.studentId||'', name:s.name||'', date:date, text:aljaTextOf(s), autoText:s.autoText||'' };
     });
   }
 
@@ -541,7 +559,7 @@ textarea{width:100%;min-height:150px;line-height:1.6;resize:vertical;white-space
     $('bJson').onclick=function(){
       if(!ST.data){ say('초안이 없습니다.','err'); return; }
       var out={week:ST.data.week,approvedAt:new Date().toISOString(),students:ST.data.students.filter(includeOf).map(function(s){
-        return {studentId:s.studentId,name:s.name,cls:s.cls,phone:s.phone,status:stOf(s),text:tOf(s),autoText:s.autoText};
+        return {studentId:s.studentId,name:s.name,cls:s.cls,phone:s.phone,status:stOf(s),text:aljaTextOf(s),autoText:s.autoText};
       })};
       dl('weekly_approved_'+(ST.data.week.from||today())+'.json', JSON.stringify(out,null,2),'application/json');
       say('승인본 JSON을 내려받았습니다.','ok');
@@ -550,8 +568,8 @@ textarea{width:100%;min-height:150px;line-height:1.6;resize:vertical;white-space
       if(!ST.data){ say('초안이 없습니다.','err'); return; }
       var lines=['학생ID,학생명,반,수신번호,상태,바이트,구분,문구'];
       ST.data.students.filter(includeOf).forEach(function(s){
-        var b=bytes(tOf(s));
-        lines.push([s.studentId,s.name,s.cls,s.phone,stOf(s),b,(b>90?'LMS':'SMS'),tOf(s)].map(csvEsc).join(','));
+        var g=agOf(s), b=g.bytes;
+        lines.push([s.studentId,s.name,s.cls,s.phone,stOf(s),b,(b>90?'LMS':'SMS'),aljaTextOf(s)].map(csvEsc).join(','));
       });
       dl('weekly_send_'+(ST.data.week.from||today())+'.csv', lines.join('\r\n'),'text/csv');
       say('발송 목록 CSV를 내려받았습니다.','ok');

@@ -78,23 +78,32 @@
     return [];
   }
 
-  /* 틀린 번호 입력("3, 7, 12" · "3번, 7번" · "3-5") → 정렬된 숫자 배열 */
+  /* 틀린 번호 입력("3, 7, 12" · "3번, 7번" · "3-5" · "유제1") → 정렬된 번호 배열.
+     v36 — 일품 중3-1 사고력 창의문제처럼 문항 번호가 '예제1'·'유제1' 글자 라벨이면
+     숫자만 남겨 1 로 합치지 않고 라벨 그대로 둔다(숫자는 앞에, 라벨은 뒤에 정렬). */
   function parseWrongNums(v) {
-    var out = [], seen = {};
+    var nums = [], strs = [], seen = {};
     String(v == null ? '' : v).replace(/[\[\]{}"']/g, ' ').split(/[,;\s]+/).forEach(function (t) {
       if (!t) return;
-      var m = /^(\d+)\s*[-~]\s*(\d+)$/.exec(t);
+      var tok = String(t).replace(/번$/, '');      /* "12번" → "12", "유제1번" → "유제1" */
+      if (!tok) return;
+      var m = /^(\d+)[-~](\d+)$/.exec(tok);
       if (m) {
         var a = parseInt(m[1], 10), b = parseInt(m[2], 10);
         if (a > b) { var tmp = a; a = b; b = tmp; }
-        for (var n = a; n <= b && n - a < 200; n++) if (n > 0 && !seen[n]) { seen[n] = 1; out.push(n); }
+        for (var n = a; n <= b && n - a < 200; n++) if (n > 0 && !seen[n]) { seen[n] = 1; nums.push(n); }
         return;
       }
-      var q = parseInt(String(t).replace(/[^0-9]/g, ''), 10);
-      if (!isNaN(q) && q > 0 && !seen[q]) { seen[q] = 1; out.push(q); }
+      if (/^\d+$/.test(tok)) {
+        var q = parseInt(tok, 10);
+        if (q > 0 && !seen[q]) { seen[q] = 1; nums.push(q); }
+        return;
+      }
+      if (/\d/.test(tok) && /^[가-힣A-Za-z]+\d+$/.test(tok) && !seen['s:' + tok]) { seen['s:' + tok] = 1; strs.push(tok); }
     });
-    out.sort(function (x, y) { return x - y; });
-    return out;
+    nums.sort(function (x, y) { return x - y; });
+    strs.sort(function (x, y) { return String(x).localeCompare(String(y), 'ko', { numeric: true }); });
+    return nums.concat(strs);
   }
 
   /* 서버 호출 — text/plain POST (CORS preflight 없음) → GAS 302 Location GET 결과(JSON) */

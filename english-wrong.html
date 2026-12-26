@@ -40,7 +40,7 @@
 <title>WINNERS 영어 채점</title>
 <!-- 배포: 아래 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣고, 같은 폴더에 bridge.js 를 두면 된다.
      GAS 화면으로 직접 열면 google.script.run 이 있어 이 설정은 쓰이지 않는다. -->
-<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-26.v5.18",imgBase:""};
+<script>window.ENGLISH_WRONG_CONFIG={exec:"https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec",version:"2026-12-26.v5.19",imgBase:""};
 /* 배포할 때 exec 에 새 영어 GAS 웹앱(/exec) 주소를 넣는다. bridge.js 가 이 값을 읽는다.
    imgBase 는 답지 그림 경로의 앞부분(예: Drive 폴더를 웹에 공개한 주소). 비우면 교재데이터에 적힌 경로를 그대로 쓴다.
    v5.14 — timeout 150초: 공책 사진 판독(gemini-flash-latest → 실패 시 flash-lite 폴백)은 한 번에 60초 넘게 걸릴 수 있다.
@@ -48,6 +48,7 @@
 window.WINNERS_BRIDGE={mode:"gas",exec:(window.ENGLISH_WRONG_CONFIG.exec||""),timeout:150000};</script>
 <script src="bridge.js?v=10"></script>
 <script src="qrcode.min.js?v=1"></script>
+<script src="alja_guard.js"></script>
 <style>
 :root{
   --teal:#f2711c; --teal2:#fff1e6; --ink:#1d2b3a; --mut:#6f8093; --line:#dce5ef;
@@ -706,6 +707,11 @@ body.ew-hwbody{background:#eef4fb}
      ② MediaRecorder onerror · 시작 실패 · 빈 chunk 도 빈 녹음으로 처리한다.
      ③ WAV 변환(decodeAudioData)에 실패한 녹음이 빈 파일이면 Gemini 폴백으로 보내지 않는다(허구 전사 차단).
      ④ 제출 전 최종 검증에서도 빈 녹음이 끼어 있으면 업로드를 막고 문제 단어를 알려 준다.
+   · 2026-12-26 v5.19 — ① 페이지 채점 「완전한 페이지」 문제 그림 로딩 가속(프런트만 · GAS v5.19와 함께 배포):
+     ① QIMG.conc = 6 · 묶음(12장) 전부를 한 물결에 요청 — 43장이 4묶음 동시(두 물결 → 한 물결).
+     ② 동시에 여러 묶음이 NOROUTE 로 실패해도 각 묶음이 옛 함수(ewWbQuestionImages)로 폴백(usedBatch).
+     ③ ⑥ 단어시험 학부모 안내문 미리보기에 알자(alja.kr) 가드(alja_guard.js) 적용 —
+        '%' 는 '퍼센트' 로 · 줄바꿈은 한 줄로 · 150byte 초과는 분할 통으로 보여 준다(알자 서버가 % 를 지우고 줄바꿈을 _n 으로 바꾸는 문제).
    ══════════════════════════════════════════════════════════════════════ */
 (function (global) {
   'use strict';
@@ -2484,7 +2490,10 @@ body.ew-hwbody{background:#eef4fb}
      · 미리보기·인쇄는 그림이 다 채워진 뒤에 카드된다
      · 일부 실패는 그 자리에 안내 문구로 남기고 나머지는 그대로 인쇄한다
      · 같은 문항은 두 번 받지 않는다(QIMG.cache) — 미리보기 → 인쇄가 빨라진다 */
-  var QIMG = { cache: {}, reason: {}, seq: 0, chunk: 12, maxTry: 1 };
+  /* v5.19-perf — conc: 한 번에 보내는 묶음(12장) 수 상한. 12×6 = 72장까지 한 물결.
+     GAS 호출 1회의 고정 비용(인증·교재 구조·왕복)이 그림 1장 읽기보다 훨씬 커서
+     3묶음씩 나눠 보내면 43장이 두 물결이 된다(profile_qimg_load.py 참고). */
+  var QIMG = { cache: {}, reason: {}, seq: 0, chunk: 12, conc: 6, maxTry: 1 };
 
   function qimgParse(key) {
     var parts = String(key == null ? '' : key).split('|');
@@ -5226,7 +5235,12 @@ body.ew-hwbody{background:#eef4fb}
     vbEls.badges.appendChild(el('span', 'ew-badge wait', '알자 ' + al));
     vbEls.badges.appendChild(el('span', 'ew-badge mut', r['경로'] === 'WAE3T' ? '안내경로: 영어 QR 앱' : '안내경로: 이 앱 직접 기록'));
     if (r['간이']) vbEls.badges.appendChild(el('span', 'ew-badge wait', '간이 안내문(단어시험 줄만)'));
-    vbEls.pre.textContent = r['안내문'] || '(안내문 미리보기가 없습니다)';
+    /* 2026-12-26 v5.19 — 알자(alja.kr) 가드(alja_guard.js): % → 퍼센트 · 줄바꿈 → 한 줄 · 150byte 초과 → 분할 통 */
+    var og = r['안내문'] || '';
+    var ogd = (og && global.AljaGuard) ? global.AljaGuard.guard(og) : null;
+    vbEls.pre.textContent = og ? (ogd ? ogd.texts.join('\n────────────\n') : og) : '(안내문 미리보기가 없습니다)';
+    if (ogd && ogd.split) vbEls.badges.appendChild(el('span', 'ew-badge wait', '알자 분할 ' + ogd.parts.length + '통'));
+    if (ogd && ogd.warnings.length) vbEls.badges.appendChild(el('span', 'ew-badge wait', '알자 주의 ' + ogd.warnings.join(' · ')));
   }
 
   function vbLoadList(justSaved) {
@@ -10843,7 +10857,11 @@ body.ew-hwbody{background:#eef4fb}
 
       function oneGroup(g, allowRetry) {
         var items = g.map(function (k) { var x = qimgParse(k); return { bookId: x.bookId, page: x.page, no: x.no }; });
-        var call = useBatch
+        /* v5.19-perf — 이 호출이 어느 함수로 나갔는지 기억한다(usedBatch).
+           동시에 여러 묶음이 배치 함수에서 NOROUTE 로 실패하면, 먼저 끝난 하나가 useBatch=false 로 바꾼 탓에
+           나머지 묶음이 옛 함수로 폴백하지 못하고 실패하던 문제를 고친다. */
+        var usedBatch = useBatch;
+        var call = usedBatch
           ? srv('ewWbCropImgBatch', { pin: pin(), items: items })
           : srv('ewWbQuestionImages', { pin: pin(), items: items });
         return call.then(function (r) {
@@ -10869,7 +10887,7 @@ body.ew-hwbody{background:#eef4fb}
           addFailed(hard);
         }).catch(function (e) {
           var msg = String((e && e.message) || e);
-          if (useBatch && /지원하지 않는|NOROUTE|is not a function/.test(msg)) {
+          if (usedBatch && /지원하지 않는|NOROUTE|is not a function/.test(msg)) {
             useBatch = false;
             return oneGroup(g, allowRetry);
           }
@@ -10882,23 +10900,22 @@ body.ew-hwbody{background:#eef4fb}
         });
       }
 
-      /* 3개 묶음을 동시에 — 서버가 한 번에 24장을 돌려주므로 43장이 두 번에 끝난다 */
-      var cursor = 0, running = [], conc = 3;
-      function pump() {
+      /* v5.19-perf — 묶음(12장)을 한꺼번에 보낸다(최대 QIMG.conc=6묶음).
+         GAS 호출 1회의 고정 비용이 그림 1장 읽기보다 훨씬 커서 3묶음씩 나누면 43장이 두 물결(3묶음 → 1묶음)로 늦어진다.
+         12장 묶음 4개를 동시에 보내면 한 물결에 끝난다. (24장 2묶음보다 12장 4묶음이 빠르다 — profile_qimg_load.py 참고)
+         일꾼(worker) conc개가 큐(groups)에서 한 묶음씩 꺼내 처리하고, 모든 일꾼이 끝나야 finish() 를 부른다.
+         (예전 pump 체인은 conc 가 묶음 수와 같아지면 마지막 묶음만 기다리고 finish() 를 부르는 결함이 있었다) */
+      var cursor = 0, conc = Math.min(groups.length, QIMG.conc || 6);
+      if (conc < 1) conc = 1;
+      function runGroup() {
         if (my !== QIMG.seq) return Promise.resolve();
         if (cursor >= groups.length) return Promise.resolve();
         var g = groups[cursor++];
-        var p = oneGroup(g, true).then(function () {
-          running.splice(running.indexOf(p), 1);
-          return pump();
-        });
-        running.push(p);
-        if (running.length >= conc) return Promise.resolve(p);
-        return pump();
+        return oneGroup(g, true).then(function () { return runGroup(); });
       }
-      var chain = Promise.resolve();
-      for (var c = 0; c < conc; c++) chain = chain.then(pump);
-      return chain.then(function () { return finish(); });
+      var crews = [];
+      for (var c = 0; c < conc; c++) crews.push(runGroup());
+      return Promise.all(crews).then(function () { return finish(); });
     }).catch(function (e) {
       return finish();
     });

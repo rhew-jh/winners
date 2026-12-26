@@ -234,6 +234,14 @@
  *                      ④ hwuUploadPhoto: autoCreate=1 이면 화면이 만든 submitId 로 빈 제출 폴더를 잠금 안에서 생성(hwuEnsureSubmitFolder_)
  *                        → hw.html 이 hwuUploadStart 왕복 없이 사진부터 병렬 업로드(왕복 3단계 → 2단계 · 동시 4장 · 압축 상한 720KB)
  *
+ * 2026-12-26 · 배포 v5.18 — 빈 녹음(5바이트 stub) 차단 (EW.VERSION 변경 · 화면 english-wrong.html v5.18)
+ *                      ① ewWbHwPronCheck: 디코딩한 오디오가 1,000바이트 미만이면(빈 WebM stub 등)
+ *                        Azure·Gemini 어느 쪽에도 보내지 않고 available:false · empty:true · stage:'empty' · fallbackReason:'empty_audio',
+ *                        message '녹음이 제대로 저장되지 않았어요. 다시 녹음해 주세요.' 로 돌려보낸다
+ *                        (12-26 강아향 HW-20261226-ESJK belt·dress·scarf·jacket·suit 5바이트 빈 WebM → WAV 디코딩 실패 → Gemini 폴백 허구 전사·0점 사고)
+ *                      ② 화면(v5.17 이하 캐시 포함)은 available:false 를 받으면 재시도하지 않고 안내만 띄운다
+ *                      ③ 그 밖의 Azure 평가·Gemini 폴백 경로는 v5.17 그대로(음성 인식·사진 확인·통합 숙제 hwu 코드 무변경)
+ *
  * 수학 오답함(WINNERS_수학오답함.gs 계열)과 같은 방식으로 맞춘다.
  *  · 화면은 google.script.run(정적 호스팅에서는 bridge.js)으로 아래 함수를 부른다.
  *  · bridge 는 {bridge:1, key, fn, args:[{...}]} 를 POST 하고, doPost 가
@@ -250,7 +258,7 @@
  */
 
 var EW = {
-  VERSION: '2026-12-23.v5.17',
+  VERSION: '2026-12-26.v5.18',
   SHEET_BOOK: '영어_교재데이터',
   SHEET_SCORE: '영어_채점기록',
   SHEET_RETEST: '영어_재출제',
@@ -340,6 +348,8 @@ var EW = {
   HW_PHOTO_MAX_OUT: 4096,    /* v5.15 — 사진 판독 응답 최대 토큰(단어 120개까지 words[] 를 다 받도록 2048 → 4096) */
   /* v5.3 — 발음 판정 규칙 표시(blind 2단계). 응답의 rule·stage 값으로 배포본을 확인할 수 있다. */
   PRON_RULE: 'blind-v2',
+  /* v5.18 — 이보다 작은 녹음(5바이트 stub 등)은 빈 파일로 보고 판정하지 않는다(12-26 강아향 사고) */
+  PRON_MIN_AUDIO_BYTES: 1000,
   /* v5.16 — Azure AI Speech 발음 평가(무료 F0 · koreacentral)가 발음 판정 1순위.
      키는 스크립트 속성 AZURE_SPEECH_KEY 에서만 읽고, 지역은 AZURE_SPEECH_REGION(기본 koreacentral).
      실패하면 기존 Gemini 판정으로 자동 폴백한다(engine:'gemini-fallback'). */
@@ -5611,6 +5621,20 @@ function ewWbHwPronCheck(a) {
   if (b64.length > EW.GEMINI_AUDIO_MAX_B64) throw ewErr_('녹음이 너무 깁니다 — 짧게 다시 녹음해 주세요.', 'TOO_BIG');
   var mime = ewNorm_(a.mime) || 'audio/wav';
   if (!/^audio\//.test(mime)) mime = 'audio/wav';
+
+  /* v5.18 — 빈 녹음(5바이트 stub 등)은 Azure·Gemini 어느 쪽에도 보내지 않는다.
+     12-26 강아향 제출: belt·dress·scarf·jacket·suit 가 5바이트 빈 WebM 으로 올라와
+     WAV 디코딩 실패 → Gemini 폴백의 허구 전사·0점이 됐다.
+     크기가 비정상적으로 작으면(1,000바이트 미만) '다시 녹음' 안내로 돌려보낸다.
+     available:false 로 보내면 화면(v5.17 이하 포함)이 재시도하지 않고 안내만 띄운다. */
+  try {
+    if (Utilities.base64Decode(b64).length < EW.PRON_MIN_AUDIO_BYTES) {
+      return ewOk_({ available: false, empty: true, rule: EW.PRON_RULE, stage: 'empty', engine: '',
+                     fallbackReason: 'empty_audio',
+                     ai: { ok: null, heard: '', phon: '', guess: '', reason: '', sim: -1, flipped: false },
+                     message: '녹음이 제대로 저장되지 않았어요. 다시 녹음해 주세요.' });
+    }
+  } catch (eLen) { }
 
   /* ── v5.16 · 1순위: Azure AI Speech 발음 평가(무료 F0 — 동시 1개, LockService 로 줄 세운다) ── */
   var fbReason = '';
