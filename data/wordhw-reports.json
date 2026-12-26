@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-26T09:24:10+09:00",
+  "updatedAt": "2026-12-26T09:57:30+09:00",
   "reports": [
     {
       "date": "2026-12-22",
@@ -283,8 +283,8 @@
       "submittedAt": "00:46",
       "homeworkId": "HW-20261226-ESJK",
       "parentSms": {
-        "sent": false,
-        "note": "12/26부터 알자 발송은 최민정 님 비서 전담 — 발송 대기"
+        "sent": true,
+        "at": "12/26 09:47~09:50"
       },
       "pronunciation": {
         "status": "partial",
