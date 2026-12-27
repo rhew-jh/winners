@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-27T22:32:00+09:00",
+  "updatedAt": "2026-12-27T23:08:02+09:00",
   "reports": [
     {
       "date": "2026-12-22",
@@ -643,6 +643,63 @@
         "시트 words의 't r a n s m i s s i o n tower'는 앱 단어 표기(띄어쓰기 오탈자)로 보이며, 사진 P02에는 'transmission tower'로 바르게 씀",
         "발음(Azure): 30/30 통과, 불통과 0, 미판정 0 · 평균 90.8점, 최저 power line 79·tidal 80·natural gas 80·coal 84·efficiency 84",
         "녹음 30개(A01~A30, 10,416~58,744B, Opus 1.08~4.26초, 평균 -14~-23dB) 모두 정상 — 5바이트 빈 stub 없음",
+        "누락·오타 기준 오답률 0%(0/30단어)"
+      ],
+      "wrongRate": 0,
+      "wrongCount": 0,
+      "totalCount": 30,
+      "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
+    },
+    {
+      "date": "2026-12-27",
+      "student": "김연우",
+      "day": "Day 25",
+      "book": "Word Master 중등실력",
+      "submittedAt": "22:50",
+      "homeworkId": "HW-20261227-TA77",
+      "parentSms": {
+        "sent": false,
+        "note": "12/26부터 알자 발송은 최민정 님 비서 전담 — 발송 대기"
+      },
+      "pronunciation": {
+        "status": "partial",
+        "passedCount": 14,
+        "total": 30,
+        "average": 80.1,
+        "lowest": [
+          {
+            "word": "flood",
+            "score": 20
+          },
+          {
+            "word": "disaster",
+            "score": 28
+          },
+          {
+            "word": "breeze",
+            "score": 54
+          },
+          {
+            "word": "polar",
+            "score": 56
+          },
+          {
+            "word": "natural",
+            "score": 61
+          }
+        ]
+      },
+      "missing": [],
+      "lowCount": [],
+      "typos": [],
+      "notes": [
+        "원본 사진 2장(P01·P02) 육안 검수: Day 25 30단어 전부 5회씩 작성(총 150회), 누락·횟수 부족·스펠링 오타 없음",
+        "12/26 HW-20261226-E4AS(Day 25) 재제출 — 12/26 지적된 food chain 횟수 부족(chain 4회)·disaster 오타(disaste 1회)가 이번에 모두 5회·정타로 수정됨. 시트 영어_숙제배정 25행(12-27 due Day 25) doneAt 2026-12-27 22:50:34·doneRef Day 25:HW-20261227-TA77로 완료 처리",
+        "AI 1차(photoAi) 2장 모두 ok(handwriting 82·82, 문제 없음) — 단어별 enCount도 육안 확인(river P01 2회·P02 3회, 그 외 5회)과 일치",
+        "띄어쓰기 변형(오타 미산입): earthquake 1·2번째 'earth quake', lightning 4·5번째 'light ning', disaster 3번째 'disas ter', food chain 4번째 'foodchain', find out 3·4번째 'findout', right away 3번째 'rightaway', river P01 2회 'riverriver'",
+        "발음(Azure): 14/30 통과, 불통과 16, 미판정 0 · 평균 80.1점(합 2,402/30, 통과 14개 평균 91.0) · 최저 flood 20·disaster 28·breeze 54·polar 56·natural 61",
+        "불통과 16개: flood 20·disaster 28·breeze 54·polar 56·natural 61·desert 67·source 73·landslide 76·waterfall 78·valley 80·volcano 85·lightning 86·river 88·hurricane 89·food chain 91·creature 96 — l·r·z·v·w·s·d 등 자음 약함 지적, disaster는 'Disaster disaster' 반복 발화로 '단어에 없는 소리' 판정",
+        "녹음 30개(A01~A30, 8,428~37,067B, Opus 0.78~2.46초, 평균 -15.9~-20.2dB) 모두 정상 — 5바이트 빈 stub 없음",
         "누락·오타 기준 오답률 0%(0/30단어)"
       ],
       "wrongRate": 0,
