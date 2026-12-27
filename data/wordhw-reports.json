@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-27T08:08:18+09:00",
+  "updatedAt": "2026-12-27T10:14:50+09:00",
   "reports": [
     {
       "date": "2026-12-22",
@@ -544,8 +544,9 @@
       "submittedAt": "00:47",
       "homeworkId": "HW-20261227-X42Y",
       "parentSms": {
-        "sent": false,
-        "note": "12/26부터 알자 발송은 최민정 님 비서 전담 — 발송 대기"
+        "sent": true,
+        "at": "12/27 10:07~10:09",
+        "note": "12/27 강아향 학부모 3통(10:07:21/10:08:01/10:09:04) · 권유리 선생님 1통(10:10:10) 실발송 완료"
       },
       "pronunciation": {
         "status": "passed",
