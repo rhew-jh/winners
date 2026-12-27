@@ -1,711 +1,767 @@
 {
-  "schemaVersion": 1,
-  "updatedAt": "2026-12-27T23:08:02+09:00",
-  "reports": [
+ "schemaVersion": 1,
+ "updatedAt": "2026-12-28T08:05:00+09:00",
+ "reports": [
+  {
+   "date": "2026-12-22",
+   "student": "최현우",
+   "day": "Day 35",
+   "book": "Word Master 중등실력",
+   "submittedAt": "22:07",
+   "homeworkId": "HW-20261222-2JGL",
+   "parentSms": {
+    "sent": true,
+    "at": "12/23 08:00"
+   },
+   "pronunciation": {
+    "status": "passed",
+    "passedCount": 30,
+    "total": 30,
+    "average": 91.7,
+    "lowest": [
+     {
+      "word": "knowledge",
+      "score": 80
+     },
+     {
+      "word": "pupil",
+      "score": 81
+     }
+    ]
+   },
+   "missing": [
+    "absent"
+   ],
+   "lowCount": [
     {
-      "date": "2026-12-22",
-      "student": "최현우",
-      "day": "Day 35",
-      "book": "Word Master 중등실력",
-      "submittedAt": "22:07",
-      "homeworkId": "HW-20261222-2JGL",
-      "parentSms": {
-        "sent": true,
-        "at": "12/23 08:00"
-      },
-      "pronunciation": {
-        "status": "passed",
-        "passedCount": 30,
-        "total": 30,
-        "average": 91.7,
-        "lowest": [
-          {
-            "word": "knowledge",
-            "score": 80
-          },
-          {
-            "word": "pupil",
-            "score": 81
-          }
-        ]
-      },
-      "missing": [
-        "absent"
-      ],
-      "lowCount": [
-        {
-          "word": "exam",
-          "count": 3
-        },
-        {
-          "word": "college",
-          "count": 4
-        },
-        {
-          "word": "scholarship",
-          "count": 3
-        },
-        {
-          "word": "pay attention",
-          "count": 4
-        }
-      ],
-      "typos": [
-        {
-          "word": "kindergarten",
-          "written": "kingdergarten",
-          "count": 5,
-          "note": "5회 모두"
-        },
-        {
-          "word": "memorize",
-          "written": "meomorize",
-          "count": 3,
-          "note": "뒤 3회"
-        },
-        {
-          "word": "elementary",
-          "written": "elemetary",
-          "note": "마지막"
-        },
-        {
-          "word": "graduate",
-          "written": "garaduate",
-          "note": "첫 회"
-        }
-      ],
-      "notes": [
-        "pay attention(to 누락)",
-        "play a role(in 누락·잘림)",
-        "instruct 뜻: 교수하다"
-      ]
+     "word": "exam",
+     "count": 3
     },
     {
-      "date": "2026-12-22",
-      "student": "김연우",
-      "day": "Day 21~24",
-      "book": "Word Master 중등실력",
-      "submittedAt": "00:39",
-      "homeworkId": "HW-20261222-GHKD",
-      "parentSms": {
-        "sent": true,
-        "at": "12/23 21:42"
-      },
-      "pronunciation": {
-        "status": "partial",
-        "passedCount": 16,
-        "total": 90
-      },
-      "missing": [
-        "Day 21: recommend, appetite, be ready to, either A or B",
-        "Day 22: flipper, binoculars, snorkel, pebble, expose, all day long, look forward to ~ ing, throw away",
-        "Day 23: anniversary, congratulate, Thanksgiving, Halloween, reindeer, lantern, stuff, crowded, take place, be similar to",
-        "Day 24: merry-go-round, flea market, botanical garden, aquarium, thermos, peak, rapids, get together, because of, be filled with"
-      ],
-      "lowCount": [
-        {
-          "word": "wait for",
-          "count": 1
-        },
-        {
-          "word": "total",
-          "count": 2
-        }
-      ],
-      "typos": [
-        {
-          "word": "beverage",
-          "written": "berage·beverge"
-        },
-        {
-          "word": "amusement",
-          "written": "amus ement",
-          "note": "일부"
-        }
-      ],
-      "notes": [
-        "발음 미판정 44개(시스템 오류·오디오 미인식 등으로 AI 판정 안 됨), 불통과 30개",
-        "사진 직접 확인 정정: Day 21도 P04에 25/30 작성됨(ingredient까지, 시트 words 배열만 누락)",
-        "Day 22(P02) 22/30(float까지), Day 23(P03) 20/30(turkey까지, 뒤에 trick 3회 재작성), Day 24(P01) 20/30(amusement까지)",
-        "wait for는 wait만 1회 작성",
-        "단어당 3회씩 작성 기준"
-      ]
+     "word": "college",
+     "count": 4
     },
     {
-      "date": "2026-12-23",
-      "student": "최현우",
-      "day": "Day 35",
-      "book": "Word Master 중등실력",
-      "submittedAt": "19:31",
-      "homeworkId": "HW-20261223-4M9U",
-      "parentSms": {
-        "sent": true,
-        "at": "12/23 21:42"
-      },
-      "pronunciation": {
-        "status": "passed",
-        "passedCount": 30,
-        "total": 30,
-        "average": 92.1,
-        "lowest": [
-          {
-            "word": "tutor",
-            "score": 84
-          },
-          {
-            "word": "college",
-            "score": 85
-          },
-          {
-            "word": "academic",
-            "score": 85
-          },
-          {
-            "word": "kindergarten",
-            "score": 85
-          }
-        ]
-      },
-      "missing": [],
-      "lowCount": [
-        {
-          "word": "scholarship",
-          "count": 3
-        },
-        {
-          "word": "pay attention",
-          "count": 4
-        }
-      ],
-      "typos": [
-        {
-          "word": "kindergarten",
-          "written": "kingdergarten",
-          "count": 5,
-          "note": "5회 모두"
-        },
-        {
-          "word": "memorize",
-          "written": "meomarize",
-          "count": 4,
-          "note": "4회"
-        },
-        {
-          "word": "memorize",
-          "written": "meomerize",
-          "count": 1,
-          "note": "1회"
-        },
-        {
-          "word": "pupil",
-          "written": "pupill",
-          "count": 4,
-          "note": "4회"
-        }
-      ],
-      "notes": [
-        "12/22 Day 35 재제출(사진 누락 없음, 30단어 모두 작성 — 일부 횟수 부족)",
-        "12/22 지적된 elementary·graduate·exam·college는 바르게 수정",
-        "pay attention(to 누락), play a role(in 누락)"
-      ]
+     "word": "scholarship",
+     "count": 3
     },
     {
-      "date": "2026-12-24",
-      "student": "김연우",
-      "day": "Day 21~24",
-      "book": "Word Master 중등실력",
-      "submittedAt": "21:28",
-      "homeworkId": "HW-20261224-N47N",
-      "parentSms": {
-        "sent": true,
-        "at": "12/24 21:49"
-      },
-      "pronunciation": {
-        "status": "partial",
-        "passedCount": 30,
-        "total": 120,
-        "average": 74.5,
-        "lowest": [
-          {
-            "word": "whistle",
-            "score": 0
-          },
-          {
-            "word": "rapids",
-            "score": 10
-          },
-          {
-            "word": "raft",
-            "score": 11
-          },
-          {
-            "word": "lantern",
-            "score": 12
-          },
-          {
-            "word": "visit",
-            "score": 31
-          }
-        ]
-      },
-      "missing": [],
-      "lowCount": [],
-      "typos": [
-        {
-          "word": "flipper",
-          "written": "flippe",
-          "count": 1,
-          "note": "5회 중 4번째 1회"
-        },
-        {
-          "word": "amusement",
-          "written": "amuse ment",
-          "note": "일부 띄어 씀"
-        }
-      ],
-      "notes": [
-        "원본 사진 8장 육안 검수: 120단어 모두 작성, 누락 없음",
-        "거의 모든 단어 5회씩 작성. Valentine·zoo만 3회 — 단어당 3회 기준(12/22 리포트와 동일) 충족, 5회 기준이면 2개 부족",
-        "발음: 120개 중 30개 통과, 불통과 90개(평균 74.5). whistle은 녹음 미인식(heard 없음)으로 0점",
-        "12/22 지적된 beverage 오타는 이번에 바르게 수정, 누락됐던 단어 전부 재작성 완료",
-        "누락·오타 기준 오답률 2%(2/120단어: 오타 2)"
-      ],
-      "wrongRate": 2,
-      "wrongCount": 2,
-      "totalCount": 120,
-      "wrongRateNote": "누락·오타 기준"
-    },
-    {
-      "date": "2026-12-26",
-      "student": "강아향",
-      "day": "Day 5",
-      "book": "Word Master 중등실력",
-      "submittedAt": "00:46",
-      "homeworkId": "HW-20261226-ESJK",
-      "parentSms": {
-        "sent": true,
-        "at": "12/26 09:47~09:50"
-      },
-      "pronunciation": {
-        "status": "partial",
-        "passedCount": 9,
-        "total": 14,
-        "average": 60.2,
-        "lowest": [
-          {
-            "word": "belt",
-            "score": 0
-          },
-          {
-            "word": "dress",
-            "score": 0
-          },
-          {
-            "word": "scarf",
-            "score": 0
-          },
-          {
-            "word": "jacket",
-            "score": 0
-          },
-          {
-            "word": "suit",
-            "score": 0
-          }
-        ]
-      },
-      "missing": [],
-      "lowCount": [],
-      "typos": [],
-      "notes": [
-        "원본 사진 2장(P01·P02) 육안 검수: Day 5 30단어 전부 5회씩 작성(총 150회), 누락·오타 없음",
-        "발음: 30단어 중 14단어만 녹음됨. 정상 녹음 9개(A01~A04·A06~A10)는 Azure 평균 93.7점으로 통과",
-        "빈 녹음 5개(A05 belt · A11 dress · A12 scarf · A13 jacket · A14 suit)는 5바이트 빈 파일(소리 데이터 0, 앱 마이크 캡처 실패) — 서버에서 WAV 디코딩 실패 → Gemini 폴백의 허구 전사·0점 처리된 값으로 실제 발음 평가 결과가 아님. 재녹음 필요",
-        "14개 전체 평균 60.2점은 빈 녹음 5개를 0점으로 포함한 값 — 정상 녹음 9개 기준 평균은 93.7점",
-        "녹음하지 않은 16단어: shorts·button·jeans, pocket·bow tie·heels·stockings·sandals·wallet·purse·vest·overalls·athletic shoes·put on·try on·take off",
-        "누락·오타 기준 오답률 0%(0/30단어)"
-      ],
-      "wrongRate": 0,
-      "wrongCount": 0,
-      "totalCount": 30,
-      "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
-    },
-    {
-      "date": "2026-12-26",
-      "student": "김연우",
-      "day": "Day 25",
-      "book": "Word Master 중등실력",
-      "submittedAt": "17:55",
-      "homeworkId": "HW-20261226-E4AS",
-      "parentSms": {
-        "sent": true,
-        "at": "12/26 22:06~22:07"
-      },
-      "pronunciation": {
-        "status": "partial",
-        "passedCount": 10,
-        "total": 30,
-        "average": 76.7,
-        "lowest": [
-          {
-            "word": "disaster",
-            "score": 9
-          },
-          {
-            "word": "polar",
-            "score": 30
-          },
-          {
-            "word": "source",
-            "score": 36
-          },
-          {
-            "word": "tide",
-            "score": 49
-          },
-          {
-            "word": "flood",
-            "score": 53
-          }
-        ]
-      },
-      "missing": [],
-      "lowCount": [
-        {
-          "word": "food chain",
-          "count": 4,
-          "note": "chain 4회·food 5회(한 쌍 기준 4회, food만 5회)"
-        }
-      ],
-      "typos": [
-        {
-          "word": "disaster",
-          "written": "disaste",
-          "count": 1,
-          "note": "1번째 1회(r 누락)"
-        }
-      ],
-      "notes": [
-        "원본 사진 3장(P01~P03) 육안 검수: Day 25 30단어 전부 작성, 누락 없음 (단어당 5회, valley만 6회)",
-        "발음: 30단어 중 10개 통과(Azure, 30개 평균 76.7점 · 통과 10개 평균 94.7점), 불통과 20개 — 주로 끝소리(d·t·f·z·l)가 약함, source·disaster 2개는 단어 반복 발화로 '단어에 없는 소리' 판정",
-        "food chain은 5회 중 chain을 4회만 씀(한 쌍 기준 4회 — 5회 기준 1회 부족, 3회 기준 충족)",
-        "누락·오타 기준 오답률 3%(1/30단어: 오타 1)"
-      ],
-      "wrongRate": 3,
-      "wrongCount": 1,
-      "totalCount": 30,
-      "wrongRateNote": "누락·오타 기준"
-    },
-    {
-      "date": "2026-12-26",
-      "student": "최현우",
-      "day": "Day 36",
-      "book": "Word Master 중등실력",
-      "submittedAt": "20:37",
-      "homeworkId": "HW-20261226-VJ6A",
-      "parentSms": {
-        "sent": true,
-        "at": "12/26 22:08~22:09"
-      },
-      "pronunciation": {
-        "status": "partial",
-        "passedCount": 29,
-        "total": 30,
-        "average": 91.8,
-        "lowest": [
-          {
-            "word": "hall",
-            "score": 76
-          },
-          {
-            "word": "classroom",
-            "score": 84
-          },
-          {
-            "word": "get along with",
-            "score": 85
-          },
-          {
-            "word": "cafeteria",
-            "score": 86
-          },
-          {
-            "word": "math",
-            "score": 86
-          }
-        ]
-      },
-      "missing": [],
-      "lowCount": [],
-      "typos": [
-        {
-          "word": "bulletin board",
-          "written": "bullentin board",
-          "count": 5,
-          "note": "5회 모두"
-        },
-        {
-          "word": "club",
-          "written": "dub",
-          "count": 1,
-          "note": "5회 중 마지막 1회"
-        },
-        {
-          "word": "ask ~ a favor",
-          "written": "ask favor",
-          "count": 1,
-          "note": "3번째 1회(a 누락)"
-        }
-      ],
-      "notes": [
-        "원본 사진 3장(P01~P03) 육안 검수: Day 36 30단어 전부 5회씩 작성, 누락 없음",
-        "AI photoAi 1차 판정은 P01·P02를 다시 찍기 요청(철자 오류로 conversation·club·subject·bulletin board·assignment 지적) — 육안 확인 결과 conversation·subject·assignment는 바르게 씀(오판), 실제 오타는 club→dub 1회·bulletin board→bullentin 5회",
-        "발음: 30개 중 29개 통과, 1개 불통과(cafeteria 86점, t 약함) — 평균 91.8점, 최저 hall 76점",
-        "schoolmate 4회째는 'school mate'로 띄어 씀",
-        "누락·오타 기준 오답률 10%(3/30단어: 오타 3)"
-      ],
-      "wrongRate": 10,
-      "wrongCount": 3,
-      "totalCount": 30,
-      "wrongRateNote": "누락·오타 기준"
-    },
-    {
-      "date": "2026-12-26",
-      "student": "최현준",
-      "day": "Day 33",
-      "book": "Word Master 중등실력",
-      "submittedAt": "20:47",
-      "homeworkId": "HW-20261226-35QW",
-      "parentSms": {
-        "sent": true,
-        "at": "12/26 22:08~22:09"
-      },
-      "pronunciation": {
-        "status": "passed",
-        "passedCount": 30,
-        "total": 30,
-        "average": 92.2,
-        "lowest": [
-          {
-            "word": "comet",
-            "score": 79
-          },
-          {
-            "word": "astronomer",
-            "score": 80
-          },
-          {
-            "word": "Saturn",
-            "score": 85
-          },
-          {
-            "word": "far from",
-            "score": 85
-          },
-          {
-            "word": "universe",
-            "score": 85
-          }
-        ]
-      },
-      "missing": [],
-      "lowCount": [],
-      "typos": [
-        {
-          "word": "Milky Way",
-          "written": "Millky Way",
-          "count": 2,
-          "note": "1·2번째 2회"
-        },
-        {
-          "word": "by chance",
-          "written": "by chanke",
-          "count": 1,
-          "note": "3번째 1회"
-        }
-      ],
-      "notes": [
-        "원본 사진 3장(P01~P03) 육안 검수: Day 33 30단어 전부 5회씩 작성, 누락 없음 (far from 6회)",
-        "시트 words의 'for from'은 앱 단어 표기(오탈자)로 보이며, 사진에는 'far from'으로 바르게 씀",
-        "발음: 30/30 통과, 평균 92.2점, 최저 comet 79점·astronomer 80점",
-        "띄어쓰기 변형: satellite 4번째 'satel lite', astronomy 3번째 'astro nomy', astronomer 4번째 'as tronomer', light year 일부 'lightyear'",
-        "누락·오타 기준 오답률 7%(2/30단어: 오타 2)"
-      ],
-      "wrongRate": 7,
-      "wrongCount": 2,
-      "totalCount": 30,
-      "wrongRateNote": "누락·오타 기준"
-    },
-    {
-      "date": "2026-12-27",
-      "student": "강아향",
-      "day": "Day 5",
-      "book": "Word Master 중등실력",
-      "submittedAt": "00:47",
-      "homeworkId": "HW-20261227-X42Y",
-      "parentSms": {
-        "sent": true,
-        "at": "12/27 10:07~10:09",
-        "note": "12/27 강아향 학부모 3통(10:07:21/10:08:01/10:09:04) · 권유리 선생님 1통(10:10:10) 실발송 완료"
-      },
-      "pronunciation": {
-        "status": "passed",
-        "passedCount": 12,
-        "total": 12,
-        "average": 90.6,
-        "lowest": [
-          {
-            "word": "scarf",
-            "score": 83
-          },
-          {
-            "word": "jacket",
-            "score": 85
-          },
-          {
-            "word": "boots",
-            "score": 85
-          },
-          {
-            "word": "pants",
-            "score": 88
-          },
-          {
-            "word": "take off",
-            "score": 88
-          }
-        ]
-      },
-      "missing": [],
-      "lowCount": [],
-      "typos": [],
-      "notes": [
-        "원본 사진 2장(P01·P02) 육안 검수: Day 5 30단어 전부 5회씩 작성(총 150회), 누락·횟수 부족·오타 없음",
-        "12/27 00:05 HW-20261227-4H89, 00:47 HW-20261227-X42Y 2건 제출 — 사진 2장은 두 건이 완전히 동일(같은 사진 재사용, MD5 동일), 녹음만 각각 다름. 같은 학생·같은 날짜 1건 기준으로 최신 X42Y를 대표로 기록",
-        "사진은 12/26 제출본(ESJK, P01 266,899B·P02 297,897B)과 다른 새 파일(P01 310,429B·P02 290,112B) — 같은 Day 5를 새 공책 면에 다시 씀(오늘은 P01 pants~suit 17단어, P02 pocket~take off 13단어 순서). 시트 영어_숙제배정 12-26 due 행은 doneAt 2026-12-27 0:05:39·doneRef Day 5:HW-20261227-4H89로 완료 처리됨",
-        "발음(X42Y): 녹음 12단어 전부 통과(12/12), 평균 90.6점, 최저 scarf 83·jacket 85·boots 85점. Day 5 30단어 중 12단어만 녹음(18단어 미녹음)",
-        "발음(4H89): 녹음 13단어 중 12개 통과, gloves 1개 불통과(0점, '단어를 끝까지 읽지 않았어요' — 파일은 1.31초 정상, 소리 있음) · 평균 82.5점(통과 12개 평균 89.4). 4H89에만 녹음된 단어: belt·material·gloves·shorts",
-        "빈 녹음 stub 없음: 두 건 녹음 파일 25개(4H89 13개·X42Y 12개) 모두 20,427~57,492B 정상 Opus(평균 -16~-30dB, 1.0~2.4초, 시트 dur와 일치) — 12/26 5바이트 빈 stub(1c 53 bb 6b 80) 재발 없음",
-        "두 건을 합쳐도 실제 녹음된 단어는 Day 5 30단어 중 16단어 — 미녹음 14단어: button·jeans·suit·pocket·bow tie·heels·stockings·sandals·wallet·purse·overalls·athletic shoes·put on·try on (재녹음 필요)",
-        "누락·오타 기준 오답률 0%(0/30단어)"
-      ],
-      "wrongRate": 0,
-      "wrongCount": 0,
-      "totalCount": 30,
-      "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
-    },
-    {
-      "date": "2026-12-27",
-      "student": "최현준",
-      "day": "Day 34",
-      "book": "Word Master 중등실력",
-      "submittedAt": "17:38",
-      "homeworkId": "HW-20261227-GBX4",
-      "parentSms": {
-        "sent": true,
-        "at": "12/27 22:26"
-      },
-      "pronunciation": {
-        "status": "passed",
-        "passedCount": 30,
-        "total": 30,
-        "average": 90.8,
-        "lowest": [
-          {
-            "word": "power line",
-            "score": 79
-          },
-          {
-            "word": "natural gas",
-            "score": 80
-          },
-          {
-            "word": "tidal",
-            "score": 80
-          },
-          {
-            "word": "coal",
-            "score": 84
-          },
-          {
-            "word": "efficiency",
-            "score": 84
-          }
-        ]
-      },
-      "missing": [],
-      "lowCount": [],
-      "typos": [],
-      "notes": [
-        "원본 사진 3장(P01~P03) 육안 검수: Day 34 30단어 전부 5회씩 작성, 누락·횟수 부족 없음 (transmission tower는 P02에 정타 5회 + P03에 앱 표기대로 띄어 쓴 5회 = 10회)",
-        "스펠링 오타 없음 — AI 1차(photoAi)가 'produce 4번째 단어 Produre 오타 의심'으로 표시했으나 확대 확인 결과 'Produce'로 바르게 씀(AI 오판)",
-        "띄어쓰기 변형: windmill 4·5번째 'wind mill', radioactive 4번째 'radio active', power line 2·4번째 'powerline', turn into 2~5번째 'turninto', and so on 2~4번째 'and soon', transmission tower P03 5회 't r a n s m i s s i o n tower'",
-        "시트 words의 't r a n s m i s s i o n tower'는 앱 단어 표기(띄어쓰기 오탈자)로 보이며, 사진 P02에는 'transmission tower'로 바르게 씀",
-        "발음(Azure): 30/30 통과, 불통과 0, 미판정 0 · 평균 90.8점, 최저 power line 79·tidal 80·natural gas 80·coal 84·efficiency 84",
-        "녹음 30개(A01~A30, 10,416~58,744B, Opus 1.08~4.26초, 평균 -14~-23dB) 모두 정상 — 5바이트 빈 stub 없음",
-        "누락·오타 기준 오답률 0%(0/30단어)"
-      ],
-      "wrongRate": 0,
-      "wrongCount": 0,
-      "totalCount": 30,
-      "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
-    },
-    {
-      "date": "2026-12-27",
-      "student": "김연우",
-      "day": "Day 25",
-      "book": "Word Master 중등실력",
-      "submittedAt": "22:50",
-      "homeworkId": "HW-20261227-TA77",
-      "parentSms": {
-        "sent": false,
-        "note": "12/26부터 알자 발송은 최민정 님 비서 전담 — 발송 대기"
-      },
-      "pronunciation": {
-        "status": "partial",
-        "passedCount": 14,
-        "total": 30,
-        "average": 80.1,
-        "lowest": [
-          {
-            "word": "flood",
-            "score": 20
-          },
-          {
-            "word": "disaster",
-            "score": 28
-          },
-          {
-            "word": "breeze",
-            "score": 54
-          },
-          {
-            "word": "polar",
-            "score": 56
-          },
-          {
-            "word": "natural",
-            "score": 61
-          }
-        ]
-      },
-      "missing": [],
-      "lowCount": [],
-      "typos": [],
-      "notes": [
-        "원본 사진 2장(P01·P02) 육안 검수: Day 25 30단어 전부 5회씩 작성(총 150회), 누락·횟수 부족·스펠링 오타 없음",
-        "12/26 HW-20261226-E4AS(Day 25) 재제출 — 12/26 지적된 food chain 횟수 부족(chain 4회)·disaster 오타(disaste 1회)가 이번에 모두 5회·정타로 수정됨. 시트 영어_숙제배정 25행(12-27 due Day 25) doneAt 2026-12-27 22:50:34·doneRef Day 25:HW-20261227-TA77로 완료 처리",
-        "AI 1차(photoAi) 2장 모두 ok(handwriting 82·82, 문제 없음) — 단어별 enCount도 육안 확인(river P01 2회·P02 3회, 그 외 5회)과 일치",
-        "띄어쓰기 변형(오타 미산입): earthquake 1·2번째 'earth quake', lightning 4·5번째 'light ning', disaster 3번째 'disas ter', food chain 4번째 'foodchain', find out 3·4번째 'findout', right away 3번째 'rightaway', river P01 2회 'riverriver'",
-        "발음(Azure): 14/30 통과, 불통과 16, 미판정 0 · 평균 80.1점(합 2,402/30, 통과 14개 평균 91.0) · 최저 flood 20·disaster 28·breeze 54·polar 56·natural 61",
-        "불통과 16개: flood 20·disaster 28·breeze 54·polar 56·natural 61·desert 67·source 73·landslide 76·waterfall 78·valley 80·volcano 85·lightning 86·river 88·hurricane 89·food chain 91·creature 96 — l·r·z·v·w·s·d 등 자음 약함 지적, disaster는 'Disaster disaster' 반복 발화로 '단어에 없는 소리' 판정",
-        "녹음 30개(A01~A30, 8,428~37,067B, Opus 0.78~2.46초, 평균 -15.9~-20.2dB) 모두 정상 — 5바이트 빈 stub 없음",
-        "누락·오타 기준 오답률 0%(0/30단어)"
-      ],
-      "wrongRate": 0,
-      "wrongCount": 0,
-      "totalCount": 30,
-      "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
+     "word": "pay attention",
+     "count": 4
     }
-  ]
+   ],
+   "typos": [
+    {
+     "word": "kindergarten",
+     "written": "kingdergarten",
+     "count": 5,
+     "note": "5회 모두"
+    },
+    {
+     "word": "memorize",
+     "written": "meomorize",
+     "count": 3,
+     "note": "뒤 3회"
+    },
+    {
+     "word": "elementary",
+     "written": "elemetary",
+     "note": "마지막"
+    },
+    {
+     "word": "graduate",
+     "written": "garaduate",
+     "note": "첫 회"
+    }
+   ],
+   "notes": [
+    "pay attention(to 누락)",
+    "play a role(in 누락·잘림)",
+    "instruct 뜻: 교수하다"
+   ]
+  },
+  {
+   "date": "2026-12-22",
+   "student": "김연우",
+   "day": "Day 21~24",
+   "book": "Word Master 중등실력",
+   "submittedAt": "00:39",
+   "homeworkId": "HW-20261222-GHKD",
+   "parentSms": {
+    "sent": true,
+    "at": "12/23 21:42"
+   },
+   "pronunciation": {
+    "status": "partial",
+    "passedCount": 16,
+    "total": 90
+   },
+   "missing": [
+    "Day 21: recommend, appetite, be ready to, either A or B",
+    "Day 22: flipper, binoculars, snorkel, pebble, expose, all day long, look forward to ~ ing, throw away",
+    "Day 23: anniversary, congratulate, Thanksgiving, Halloween, reindeer, lantern, stuff, crowded, take place, be similar to",
+    "Day 24: merry-go-round, flea market, botanical garden, aquarium, thermos, peak, rapids, get together, because of, be filled with"
+   ],
+   "lowCount": [
+    {
+     "word": "wait for",
+     "count": 1
+    },
+    {
+     "word": "total",
+     "count": 2
+    }
+   ],
+   "typos": [
+    {
+     "word": "beverage",
+     "written": "berage·beverge"
+    },
+    {
+     "word": "amusement",
+     "written": "amus ement",
+     "note": "일부"
+    }
+   ],
+   "notes": [
+    "발음 미판정 44개(시스템 오류·오디오 미인식 등으로 AI 판정 안 됨), 불통과 30개",
+    "사진 직접 확인 정정: Day 21도 P04에 25/30 작성됨(ingredient까지, 시트 words 배열만 누락)",
+    "Day 22(P02) 22/30(float까지), Day 23(P03) 20/30(turkey까지, 뒤에 trick 3회 재작성), Day 24(P01) 20/30(amusement까지)",
+    "wait for는 wait만 1회 작성",
+    "단어당 3회씩 작성 기준"
+   ]
+  },
+  {
+   "date": "2026-12-23",
+   "student": "최현우",
+   "day": "Day 35",
+   "book": "Word Master 중등실력",
+   "submittedAt": "19:31",
+   "homeworkId": "HW-20261223-4M9U",
+   "parentSms": {
+    "sent": true,
+    "at": "12/23 21:42"
+   },
+   "pronunciation": {
+    "status": "passed",
+    "passedCount": 30,
+    "total": 30,
+    "average": 92.1,
+    "lowest": [
+     {
+      "word": "tutor",
+      "score": 84
+     },
+     {
+      "word": "college",
+      "score": 85
+     },
+     {
+      "word": "academic",
+      "score": 85
+     },
+     {
+      "word": "kindergarten",
+      "score": 85
+     }
+    ]
+   },
+   "missing": [],
+   "lowCount": [
+    {
+     "word": "scholarship",
+     "count": 3
+    },
+    {
+     "word": "pay attention",
+     "count": 4
+    }
+   ],
+   "typos": [
+    {
+     "word": "kindergarten",
+     "written": "kingdergarten",
+     "count": 5,
+     "note": "5회 모두"
+    },
+    {
+     "word": "memorize",
+     "written": "meomarize",
+     "count": 4,
+     "note": "4회"
+    },
+    {
+     "word": "memorize",
+     "written": "meomerize",
+     "count": 1,
+     "note": "1회"
+    },
+    {
+     "word": "pupil",
+     "written": "pupill",
+     "count": 4,
+     "note": "4회"
+    }
+   ],
+   "notes": [
+    "12/22 Day 35 재제출(사진 누락 없음, 30단어 모두 작성 — 일부 횟수 부족)",
+    "12/22 지적된 elementary·graduate·exam·college는 바르게 수정",
+    "pay attention(to 누락), play a role(in 누락)"
+   ]
+  },
+  {
+   "date": "2026-12-24",
+   "student": "김연우",
+   "day": "Day 21~24",
+   "book": "Word Master 중등실력",
+   "submittedAt": "21:28",
+   "homeworkId": "HW-20261224-N47N",
+   "parentSms": {
+    "sent": true,
+    "at": "12/24 21:49"
+   },
+   "pronunciation": {
+    "status": "partial",
+    "passedCount": 30,
+    "total": 120,
+    "average": 74.5,
+    "lowest": [
+     {
+      "word": "whistle",
+      "score": 0
+     },
+     {
+      "word": "rapids",
+      "score": 10
+     },
+     {
+      "word": "raft",
+      "score": 11
+     },
+     {
+      "word": "lantern",
+      "score": 12
+     },
+     {
+      "word": "visit",
+      "score": 31
+     }
+    ]
+   },
+   "missing": [],
+   "lowCount": [],
+   "typos": [
+    {
+     "word": "flipper",
+     "written": "flippe",
+     "count": 1,
+     "note": "5회 중 4번째 1회"
+    },
+    {
+     "word": "amusement",
+     "written": "amuse ment",
+     "note": "일부 띄어 씀"
+    }
+   ],
+   "notes": [
+    "원본 사진 8장 육안 검수: 120단어 모두 작성, 누락 없음",
+    "거의 모든 단어 5회씩 작성. Valentine·zoo만 3회 — 단어당 3회 기준(12/22 리포트와 동일) 충족, 5회 기준이면 2개 부족",
+    "발음: 120개 중 30개 통과, 불통과 90개(평균 74.5). whistle은 녹음 미인식(heard 없음)으로 0점",
+    "12/22 지적된 beverage 오타는 이번에 바르게 수정, 누락됐던 단어 전부 재작성 완료",
+    "누락·오타 기준 오답률 2%(2/120단어: 오타 2)"
+   ],
+   "wrongRate": 2,
+   "wrongCount": 2,
+   "totalCount": 120,
+   "wrongRateNote": "누락·오타 기준"
+  },
+  {
+   "date": "2026-12-26",
+   "student": "강아향",
+   "day": "Day 5",
+   "book": "Word Master 중등실력",
+   "submittedAt": "00:46",
+   "homeworkId": "HW-20261226-ESJK",
+   "parentSms": {
+    "sent": true,
+    "at": "12/26 09:47~09:50"
+   },
+   "pronunciation": {
+    "status": "partial",
+    "passedCount": 9,
+    "total": 14,
+    "average": 60.2,
+    "lowest": [
+     {
+      "word": "belt",
+      "score": 0
+     },
+     {
+      "word": "dress",
+      "score": 0
+     },
+     {
+      "word": "scarf",
+      "score": 0
+     },
+     {
+      "word": "jacket",
+      "score": 0
+     },
+     {
+      "word": "suit",
+      "score": 0
+     }
+    ]
+   },
+   "missing": [],
+   "lowCount": [],
+   "typos": [],
+   "notes": [
+    "원본 사진 2장(P01·P02) 육안 검수: Day 5 30단어 전부 5회씩 작성(총 150회), 누락·오타 없음",
+    "발음: 30단어 중 14단어만 녹음됨. 정상 녹음 9개(A01~A04·A06~A10)는 Azure 평균 93.7점으로 통과",
+    "빈 녹음 5개(A05 belt · A11 dress · A12 scarf · A13 jacket · A14 suit)는 5바이트 빈 파일(소리 데이터 0, 앱 마이크 캡처 실패) — 서버에서 WAV 디코딩 실패 → Gemini 폴백의 허구 전사·0점 처리된 값으로 실제 발음 평가 결과가 아님. 재녹음 필요",
+    "14개 전체 평균 60.2점은 빈 녹음 5개를 0점으로 포함한 값 — 정상 녹음 9개 기준 평균은 93.7점",
+    "녹음하지 않은 16단어: shorts·button·jeans, pocket·bow tie·heels·stockings·sandals·wallet·purse·vest·overalls·athletic shoes·put on·try on·take off",
+    "누락·오타 기준 오답률 0%(0/30단어)"
+   ],
+   "wrongRate": 0,
+   "wrongCount": 0,
+   "totalCount": 30,
+   "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
+  },
+  {
+   "date": "2026-12-26",
+   "student": "김연우",
+   "day": "Day 25",
+   "book": "Word Master 중등실력",
+   "submittedAt": "17:55",
+   "homeworkId": "HW-20261226-E4AS",
+   "parentSms": {
+    "sent": true,
+    "at": "12/26 22:06~22:07"
+   },
+   "pronunciation": {
+    "status": "partial",
+    "passedCount": 10,
+    "total": 30,
+    "average": 76.7,
+    "lowest": [
+     {
+      "word": "disaster",
+      "score": 9
+     },
+     {
+      "word": "polar",
+      "score": 30
+     },
+     {
+      "word": "source",
+      "score": 36
+     },
+     {
+      "word": "tide",
+      "score": 49
+     },
+     {
+      "word": "flood",
+      "score": 53
+     }
+    ]
+   },
+   "missing": [],
+   "lowCount": [
+    {
+     "word": "food chain",
+     "count": 4,
+     "note": "chain 4회·food 5회(한 쌍 기준 4회, food만 5회)"
+    }
+   ],
+   "typos": [
+    {
+     "word": "disaster",
+     "written": "disaste",
+     "count": 1,
+     "note": "1번째 1회(r 누락)"
+    }
+   ],
+   "notes": [
+    "원본 사진 3장(P01~P03) 육안 검수: Day 25 30단어 전부 작성, 누락 없음 (단어당 5회, valley만 6회)",
+    "발음: 30단어 중 10개 통과(Azure, 30개 평균 76.7점 · 통과 10개 평균 94.7점), 불통과 20개 — 주로 끝소리(d·t·f·z·l)가 약함, source·disaster 2개는 단어 반복 발화로 '단어에 없는 소리' 판정",
+    "food chain은 5회 중 chain을 4회만 씀(한 쌍 기준 4회 — 5회 기준 1회 부족, 3회 기준 충족)",
+    "누락·오타 기준 오답률 3%(1/30단어: 오타 1)"
+   ],
+   "wrongRate": 3,
+   "wrongCount": 1,
+   "totalCount": 30,
+   "wrongRateNote": "누락·오타 기준"
+  },
+  {
+   "date": "2026-12-26",
+   "student": "최현우",
+   "day": "Day 36",
+   "book": "Word Master 중등실력",
+   "submittedAt": "20:37",
+   "homeworkId": "HW-20261226-VJ6A",
+   "parentSms": {
+    "sent": true,
+    "at": "12/26 22:08~22:09"
+   },
+   "pronunciation": {
+    "status": "partial",
+    "passedCount": 29,
+    "total": 30,
+    "average": 91.8,
+    "lowest": [
+     {
+      "word": "hall",
+      "score": 76
+     },
+     {
+      "word": "classroom",
+      "score": 84
+     },
+     {
+      "word": "get along with",
+      "score": 85
+     },
+     {
+      "word": "cafeteria",
+      "score": 86
+     },
+     {
+      "word": "math",
+      "score": 86
+     }
+    ]
+   },
+   "missing": [],
+   "lowCount": [],
+   "typos": [
+    {
+     "word": "bulletin board",
+     "written": "bullentin board",
+     "count": 5,
+     "note": "5회 모두"
+    },
+    {
+     "word": "club",
+     "written": "dub",
+     "count": 1,
+     "note": "5회 중 마지막 1회"
+    },
+    {
+     "word": "ask ~ a favor",
+     "written": "ask favor",
+     "count": 1,
+     "note": "3번째 1회(a 누락)"
+    }
+   ],
+   "notes": [
+    "원본 사진 3장(P01~P03) 육안 검수: Day 36 30단어 전부 5회씩 작성, 누락 없음",
+    "AI photoAi 1차 판정은 P01·P02를 다시 찍기 요청(철자 오류로 conversation·club·subject·bulletin board·assignment 지적) — 육안 확인 결과 conversation·subject·assignment는 바르게 씀(오판), 실제 오타는 club→dub 1회·bulletin board→bullentin 5회",
+    "발음: 30개 중 29개 통과, 1개 불통과(cafeteria 86점, t 약함) — 평균 91.8점, 최저 hall 76점",
+    "schoolmate 4회째는 'school mate'로 띄어 씀",
+    "누락·오타 기준 오답률 10%(3/30단어: 오타 3)"
+   ],
+   "wrongRate": 10,
+   "wrongCount": 3,
+   "totalCount": 30,
+   "wrongRateNote": "누락·오타 기준"
+  },
+  {
+   "date": "2026-12-26",
+   "student": "최현준",
+   "day": "Day 33",
+   "book": "Word Master 중등실력",
+   "submittedAt": "20:47",
+   "homeworkId": "HW-20261226-35QW",
+   "parentSms": {
+    "sent": true,
+    "at": "12/26 22:08~22:09"
+   },
+   "pronunciation": {
+    "status": "passed",
+    "passedCount": 30,
+    "total": 30,
+    "average": 92.2,
+    "lowest": [
+     {
+      "word": "comet",
+      "score": 79
+     },
+     {
+      "word": "astronomer",
+      "score": 80
+     },
+     {
+      "word": "Saturn",
+      "score": 85
+     },
+     {
+      "word": "far from",
+      "score": 85
+     },
+     {
+      "word": "universe",
+      "score": 85
+     }
+    ]
+   },
+   "missing": [],
+   "lowCount": [],
+   "typos": [
+    {
+     "word": "Milky Way",
+     "written": "Millky Way",
+     "count": 2,
+     "note": "1·2번째 2회"
+    },
+    {
+     "word": "by chance",
+     "written": "by chanke",
+     "count": 1,
+     "note": "3번째 1회"
+    }
+   ],
+   "notes": [
+    "원본 사진 3장(P01~P03) 육안 검수: Day 33 30단어 전부 5회씩 작성, 누락 없음 (far from 6회)",
+    "시트 words의 'for from'은 앱 단어 표기(오탈자)로 보이며, 사진에는 'far from'으로 바르게 씀",
+    "발음: 30/30 통과, 평균 92.2점, 최저 comet 79점·astronomer 80점",
+    "띄어쓰기 변형: satellite 4번째 'satel lite', astronomy 3번째 'astro nomy', astronomer 4번째 'as tronomer', light year 일부 'lightyear'",
+    "누락·오타 기준 오답률 7%(2/30단어: 오타 2)"
+   ],
+   "wrongRate": 7,
+   "wrongCount": 2,
+   "totalCount": 30,
+   "wrongRateNote": "누락·오타 기준"
+  },
+  {
+   "date": "2026-12-27",
+   "student": "강아향",
+   "day": "Day 5",
+   "book": "Word Master 중등실력",
+   "submittedAt": "00:47",
+   "homeworkId": "HW-20261227-X42Y",
+   "parentSms": {
+    "sent": true,
+    "at": "12/27 10:07~10:09",
+    "note": "12/27 강아향 학부모 3통(10:07:21/10:08:01/10:09:04) · 권유리 선생님 1통(10:10:10) 실발송 완료"
+   },
+   "pronunciation": {
+    "status": "passed",
+    "passedCount": 12,
+    "total": 12,
+    "average": 90.6,
+    "lowest": [
+     {
+      "word": "scarf",
+      "score": 83
+     },
+     {
+      "word": "jacket",
+      "score": 85
+     },
+     {
+      "word": "boots",
+      "score": 85
+     },
+     {
+      "word": "pants",
+      "score": 88
+     },
+     {
+      "word": "take off",
+      "score": 88
+     }
+    ]
+   },
+   "missing": [],
+   "lowCount": [],
+   "typos": [],
+   "notes": [
+    "원본 사진 2장(P01·P02) 육안 검수: Day 5 30단어 전부 5회씩 작성(총 150회), 누락·횟수 부족·오타 없음",
+    "12/27 00:05 HW-20261227-4H89, 00:47 HW-20261227-X42Y 2건 제출 — 사진 2장은 두 건이 완전히 동일(같은 사진 재사용, MD5 동일), 녹음만 각각 다름. 같은 학생·같은 날짜 1건 기준으로 최신 X42Y를 대표로 기록",
+    "사진은 12/26 제출본(ESJK, P01 266,899B·P02 297,897B)과 다른 새 파일(P01 310,429B·P02 290,112B) — 같은 Day 5를 새 공책 면에 다시 씀(오늘은 P01 pants~suit 17단어, P02 pocket~take off 13단어 순서). 시트 영어_숙제배정 12-26 due 행은 doneAt 2026-12-27 0:05:39·doneRef Day 5:HW-20261227-4H89로 완료 처리됨",
+    "발음(X42Y): 녹음 12단어 전부 통과(12/12), 평균 90.6점, 최저 scarf 83·jacket 85·boots 85점. Day 5 30단어 중 12단어만 녹음(18단어 미녹음)",
+    "발음(4H89): 녹음 13단어 중 12개 통과, gloves 1개 불통과(0점, '단어를 끝까지 읽지 않았어요' — 파일은 1.31초 정상, 소리 있음) · 평균 82.5점(통과 12개 평균 89.4). 4H89에만 녹음된 단어: belt·material·gloves·shorts",
+    "빈 녹음 stub 없음: 두 건 녹음 파일 25개(4H89 13개·X42Y 12개) 모두 20,427~57,492B 정상 Opus(평균 -16~-30dB, 1.0~2.4초, 시트 dur와 일치) — 12/26 5바이트 빈 stub(1c 53 bb 6b 80) 재발 없음",
+    "두 건을 합쳐도 실제 녹음된 단어는 Day 5 30단어 중 16단어 — 미녹음 14단어: button·jeans·suit·pocket·bow tie·heels·stockings·sandals·wallet·purse·overalls·athletic shoes·put on·try on (재녹음 필요)",
+    "누락·오타 기준 오답률 0%(0/30단어)"
+   ],
+   "wrongRate": 0,
+   "wrongCount": 0,
+   "totalCount": 30,
+   "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
+  },
+  {
+   "date": "2026-12-27",
+   "student": "최현준",
+   "day": "Day 34",
+   "book": "Word Master 중등실력",
+   "submittedAt": "17:38",
+   "homeworkId": "HW-20261227-GBX4",
+   "parentSms": {
+    "sent": true,
+    "at": "12/27 22:26"
+   },
+   "pronunciation": {
+    "status": "passed",
+    "passedCount": 30,
+    "total": 30,
+    "average": 90.8,
+    "lowest": [
+     {
+      "word": "power line",
+      "score": 79
+     },
+     {
+      "word": "natural gas",
+      "score": 80
+     },
+     {
+      "word": "tidal",
+      "score": 80
+     },
+     {
+      "word": "coal",
+      "score": 84
+     },
+     {
+      "word": "efficiency",
+      "score": 84
+     }
+    ]
+   },
+   "missing": [],
+   "lowCount": [],
+   "typos": [],
+   "notes": [
+    "원본 사진 3장(P01~P03) 육안 검수: Day 34 30단어 전부 5회씩 작성, 누락·횟수 부족 없음 (transmission tower는 P02에 정타 5회 + P03에 앱 표기대로 띄어 쓴 5회 = 10회)",
+    "스펠링 오타 없음 — AI 1차(photoAi)가 'produce 4번째 단어 Produre 오타 의심'으로 표시했으나 확대 확인 결과 'Produce'로 바르게 씀(AI 오판)",
+    "띄어쓰기 변형: windmill 4·5번째 'wind mill', radioactive 4번째 'radio active', power line 2·4번째 'powerline', turn into 2~5번째 'turninto', and so on 2~4번째 'and soon', transmission tower P03 5회 't r a n s m i s s i o n tower'",
+    "시트 words의 't r a n s m i s s i o n tower'는 앱 단어 표기(띄어쓰기 오탈자)로 보이며, 사진 P02에는 'transmission tower'로 바르게 씀",
+    "발음(Azure): 30/30 통과, 불통과 0, 미판정 0 · 평균 90.8점, 최저 power line 79·tidal 80·natural gas 80·coal 84·efficiency 84",
+    "녹음 30개(A01~A30, 10,416~58,744B, Opus 1.08~4.26초, 평균 -14~-23dB) 모두 정상 — 5바이트 빈 stub 없음",
+    "누락·오타 기준 오답률 0%(0/30단어)"
+   ],
+   "wrongRate": 0,
+   "wrongCount": 0,
+   "totalCount": 30,
+   "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
+  },
+  {
+   "date": "2026-12-27",
+   "student": "김연우",
+   "day": "Day 25",
+   "book": "Word Master 중등실력",
+   "submittedAt": "22:50",
+   "homeworkId": "HW-20261227-TA77",
+   "parentSms": {
+    "sent": false,
+    "note": "12/26부터 알자 발송은 최민정 님 비서 전담 — 발송 대기"
+   },
+   "pronunciation": {
+    "status": "partial",
+    "passedCount": 14,
+    "total": 30,
+    "average": 80.1,
+    "lowest": [
+     {
+      "word": "flood",
+      "score": 20
+     },
+     {
+      "word": "disaster",
+      "score": 28
+     },
+     {
+      "word": "breeze",
+      "score": 54
+     },
+     {
+      "word": "polar",
+      "score": 56
+     },
+     {
+      "word": "natural",
+      "score": 61
+     }
+    ]
+   },
+   "missing": [],
+   "lowCount": [],
+   "typos": [],
+   "notes": [
+    "원본 사진 2장(P01·P02) 육안 검수: Day 25 30단어 전부 5회씩 작성(총 150회), 누락·횟수 부족·스펠링 오타 없음",
+    "12/26 HW-20261226-E4AS(Day 25) 재제출 — 12/26 지적된 food chain 횟수 부족(chain 4회)·disaster 오타(disaste 1회)가 이번에 모두 5회·정타로 수정됨. 시트 영어_숙제배정 25행(12-27 due Day 25) doneAt 2026-12-27 22:50:34·doneRef Day 25:HW-20261227-TA77로 완료 처리",
+    "AI 1차(photoAi) 2장 모두 ok(handwriting 82·82, 문제 없음) — 단어별 enCount도 육안 확인(river P01 2회·P02 3회, 그 외 5회)과 일치",
+    "띄어쓰기 변형(오타 미산입): earthquake 1·2번째 'earth quake', lightning 4·5번째 'light ning', disaster 3번째 'disas ter', food chain 4번째 'foodchain', find out 3·4번째 'findout', right away 3번째 'rightaway', river P01 2회 'riverriver'",
+    "발음(Azure): 14/30 통과, 불통과 16, 미판정 0 · 평균 80.1점(합 2,402/30, 통과 14개 평균 91.0) · 최저 flood 20·disaster 28·breeze 54·polar 56·natural 61",
+    "불통과 16개: flood 20·disaster 28·breeze 54·polar 56·natural 61·desert 67·source 73·landslide 76·waterfall 78·valley 80·volcano 85·lightning 86·river 88·hurricane 89·food chain 91·creature 96 — l·r·z·v·w·s·d 등 자음 약함 지적, disaster는 'Disaster disaster' 반복 발화로 '단어에 없는 소리' 판정",
+    "녹음 30개(A01~A30, 8,428~37,067B, Opus 0.78~2.46초, 평균 -15.9~-20.2dB) 모두 정상 — 5바이트 빈 stub 없음",
+    "누락·오타 기준 오답률 0%(0/30단어)"
+   ],
+   "wrongRate": 0,
+   "wrongCount": 0,
+   "totalCount": 30,
+   "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
+  },
+  {
+   "date": "2026-12-28",
+   "student": "강아향",
+   "day": "Day 5",
+   "book": "Word Master 중등실력",
+   "submittedAt": "00:55",
+   "homeworkId": "HW-20261228-X55S",
+   "parentSms": {
+    "sent": false,
+    "note": "12/26부터 알자 발송은 최민정 님 비서 전담 — 발송 대기"
+   },
+   "pronunciation": {
+    "status": "partial",
+    "passedCount": 18,
+    "total": 23,
+    "average": 81.3,
+    "lowest": [
+     {
+      "word": "bow tie",
+      "score": 0
+     },
+     {
+      "word": "wallet",
+      "score": 46
+     },
+     {
+      "word": "put on",
+      "score": 64
+     },
+     {
+      "word": "gloves",
+      "score": 67
+     },
+     {
+      "word": "belt",
+      "score": 74
+     }
+    ]
+   },
+   "missing": [],
+   "lowCount": [],
+   "typos": [],
+   "notes": [
+    "원본 사진 2장(P01·P02) 육안 검수: Day 5 30단어 전부 5회씩 작성(총 150회), 누락·횟수 부족·스펠링 오타 없음",
+    "12/28 00:55 HW-20261228-X55S 제출(재제출) — 사진 2장(P01 310,429B·P02 290,112B)은 12/27 00:05 4H89·00:47 X42Y 제출본과 바이트 단위로 동일(sha256 일치, 같은 사진 재사용). 녹음 23개는 새로 녹음함. 시트 영어_숙제배정 26행(12/27 22:03 재배정, due 12-27 Day 5) doneAt 2026-12-28 0:55:14·doneRef Day 5:HW-20261228-X55S로 완료 처리됨",
+    "발음(Azure): 23단어 녹음 중 18개 통과, 불통과 5, 미판정 0 · 평균 81.3점(통과 18개 평균 89.4) · 최저 bow tie 0·wallet 46·put on 64·gloves 67·belt 74",
+    "불통과 5개: bow tie 0(무음 녹음 — A16 평균 -75.4dB·최대 -52.2dB, '단어를 끝까지 읽지 않았어요')·wallet 46(l 약함)·put on 64(p 약함)·gloves 67(v 약함)·stockings 83(끝 z 약함). gloves는 12/27 4H89에서도 불통과(0점)였고 이번에 재녹음했으나 67점으로 여전히 불통과",
+    "어제(4H89+X42Y) 대비 새로 녹음된 7단어: suit·bow tie·heels·stockings·wallet·put on·try on. 여전히 미녹음 7단어: button·jeans·pocket·sandals·purse·overalls·athletic shoes (재녹음 필요) — Day 5 30단어 중 실제 녹음 23단어",
+    "녹음 23개(A01~A23, 14,274~54,856B, Opus 48kHz, 0.79~2.04초, 평균 -16.5~-22.2dB) 모두 정상 WebM(EBML 1a45dfa3) — 5바이트 빈 stub 없음. 다만 A16(bow tie)은 정상 파일이지만 사실상 무음(평균 -75.4dB)으로 Azure 0점 판정과 일치",
+    "누락·오타 기준 오답률 0%(0/30단어)"
+   ],
+   "wrongRate": 0,
+   "wrongCount": 0,
+   "totalCount": 30,
+   "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
+  }
+ ]
 }
