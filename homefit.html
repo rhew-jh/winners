@@ -239,7 +239,7 @@
       <button class="key fn" data-k="clear">지움</button><button class="key" data-k="0">0</button><button class="key fn" data-k="back">⌫</button>
     </div>
     <div class="lockmsg" id="lockmsg"></div>
-    <div class="lockfoot">처음 비밀번호는 <b>0625</b> 입니다.<br>[설정]에서 바꿀 수 있어요.</div>
+    <div class="lockfoot">비밀번호는 [설정]에서 바꿀 수 있어요.</div>
   </div>
 </section>
 
@@ -302,7 +302,7 @@
  * 4. 홈트 웹앱 → [설정] → 'Apps Script 웹 앱 주소'에 붙여넣고 [저장] → [연결 확인]
  *
  * [비밀번호]
- * 아래 PIN 을 웹앱 비밀번호와 같은 값으로 맞춰 주세요. (처음 값 0625)
+ * 아래 PIN 자리에 웹앱 비밀번호와 같은 4자리를 넣어 주세요.
  * 웹앱에서 비밀번호를 바꾸면 여기도 같이 바꾸고 [배포 관리]에서 새 버전으로 배포하세요.
  ************************************************************/
 
@@ -313,7 +313,7 @@ var SHEET_NAME     = '유지희_홈트_기록';
 var RECORD_SHEET   = '기록';
 var CONFIG_SHEET   = '설정';
 var PROP_KEY       = 'HOMEFIT_SHEET_ID';
-var PIN            = '0625';
+var PIN            = '';   /* 실제 비밀번호 4자리 */
 var TZ             = 'Asia/Seoul';
 
 var HEADERS = ['날짜', '몸무게(kg)', '아침', '점심', '저녁', '간식',
@@ -1376,7 +1376,7 @@ function renderSet(){
     '<div class="chips" style="margin-bottom:8px"><button class="btn ghost sm" id="btnCopyGas">코드 복사</button>'+
       '<button class="btn ghost sm" id="btnShowGas">코드 보기</button></div>'+
     '<pre class="code" id="preGas" hidden>'+esc(gas)+'</pre>'+
-    '<p class="tiny muted" style="margin:6px 0 0">비밀번호를 앱에서 바꾸면, Apps Script의 <b>PIN</b> 값도 같은 번호로 바꿔 주세요.</p>'+
+    '<p class="tiny muted" style="margin:6px 0 0">아래 코드의 <b>PIN</b> 자리에는 지금 쓰는 비밀번호 4자리를 넣어 주세요.</p>'+
   '</div>'+
 
   '<div class="card"><h3>내 정보 · 목표</h3>'+

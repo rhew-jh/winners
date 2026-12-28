@@ -49,13 +49,13 @@
 
   <div class="hck-login" id="hckLogin">
     <div class="hck-ltt">선생님 PIN 4자리</div>
-    <div class="hck-lsub">황인태 선생님(5437) · 원장(0524)만 들어올 수 있습니다.</div>
+    <div class="hck-lsub">황인태 선생님 · 원장님만 들어올 수 있습니다.</div>
     <div class="hck-dots" id="hckDots" data-k="hck-dots"></div>
     <div class="hck-pad" id="hckPad" data-k="hck-pad"></div>
     <button type="button" class="hck-key ok" style="width:100%;min-height:48px;font-size:16px" id="hckGo" data-k="hck-go">확인</button>
     <div class="hck-msg" id="hckMsg" data-k="hck-msg"></div>
     <div class="hck-note">기본으로 황인태 선생님께 보고되는 숙제(고등 수학 · 중학생 [고등] 체크분)만 보입니다.<br>
-      원장 PIN(0524)으로 들어오면 전체 보기와 과목 필터를 쓸 수 있습니다.</div>
+      원장님 PIN으로 들어오면 전체 보기와 과목 필터를 쓸 수 있습니다.</div>
   </div>
 
   <div id="hckApp" class="hide">
@@ -64,7 +64,7 @@
   </div>
 </div>
 
-<script src="hw-check.js?v=5"></script>
+<script src="hw-check.js?v=6"></script>
 <script>
 (function () {
   var H = window.WINNERS_HWCHECK;
@@ -119,7 +119,7 @@
       enterApp();
     }).catch(function (e) {
       code = ''; paintDots();
-      if (e && e.code === 'AUTH') say('이 화면은 황인태 선생님(5437)과 원장(0524) PIN으로만 열 수 있습니다.', true);
+      if (e && e.code === 'AUTH') say('이 화면은 황인태 선생님과 원장님 PIN으로만 열 수 있습니다.', true);
       else if (e && e.code === 'BAD_PIN') say('PIN 4자리를 눌러 주세요.', true);
       else say((e && e.message) || '확인하지 못했습니다. 잠시 뒤 다시 눌러 주세요.', true);
     });

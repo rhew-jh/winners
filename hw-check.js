@@ -9,7 +9,7 @@
        hwuBoard { pin, date }              → 학생별 진행 책·기준 쪽수·오늘 숙제 없음·주간 누적 + 등록 교재 49권 (v29)
        hwuSettingSave { pin, studentId, activeBooks?, dailyTargetPages?, includeWeekend? }  → 원장 전용 설정 저장 (v29)
        hwuNoHw { pin, date, studentId, noHw }  → 원장 전용 '오늘 숙제 없음' 체크/해제 (v29)
-   · 인증: 원장 PIN 0524(전체) · 황인태 PIN 5437(황인태+원장 대상만) — 서버에서도 막는다.
+   · 인증: 원장 PIN(전체) · 황인태 선생님 PIN(황인태+원장 대상만) — 서버에서도 막는다.
    사용법:
      var ctl = WINNERS_HWCHECK.mount(containerEl, {
         getPin: function(){ return pin; },     // 지금 로그인한 PIN
@@ -1009,7 +1009,7 @@
         msg.style.display = '';
         msg.className = 'hwc-msg err';
         var m = (e && e.message) || '불러오지 못했습니다.';
-        if (e && e.code === 'AUTH') m = '이 화면은 황인태 선생님(5437)과 원장(0524) PIN으로만 열 수 있습니다.';
+        if (e && e.code === 'AUTH') m = '이 화면은 황인태 선생님과 원장님 PIN으로만 열 수 있습니다.';
         msg.textContent = m;
       });
     }

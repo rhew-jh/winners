@@ -1061,7 +1061,7 @@ body.ew-hwbody{background:#eef4fb}
     loginWrap.innerHTML = '';
     var card = el('div', 'ew-login-card');
     card.appendChild(el('div', 'ew-login-tt', 'WINNERS 영어 채점'));
-    /* v4.1 — 낡은 「초기 핀 0000」 안내를 걷어 내고 핀 4자리만 말한다(핀은 원장이 「교사 관리」에서 정한다). */
+    /* v4.1 — 낡은 초기 핀 안내를 걷어 내고 핀 4자리만 말한다(핀은 원장이 「교사 관리」에서 정한다). */
     card.appendChild(el('div', 'ew-login-sub', '선생님 핀 4자리를 눌러 주세요.'));
     var inp = document.createElement('input');
     inp.type = 'password';
@@ -5669,7 +5669,7 @@ body.ew-hwbody{background:#eef4fb}
     };
     qrBox.appendChild(bQr);
     card0.appendChild(el('div', 'ew-note',
-      '학생은 선생님께 받은 PIN(출결번호) 4자리만 눌러 들어갑니다. 같은 번호가 겹치면 이름을 한 번 더 고르고, 테스트 계정은 PIN 0000 으로 들어옵니다.'));
+      '학생은 선생님께 받은 PIN(출결번호) 4자리만 눌러 들어갑니다. 같은 번호가 겹치면 이름을 한 번 더 고릅니다.'));
     host.appendChild(card0);
 
     /* ② 거르개 + 새로고침 */

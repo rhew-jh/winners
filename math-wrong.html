@@ -6,7 +6,7 @@
 <script src="bridge.js?v=8"></script>
 <script src="photo-upload.js?v=10"></script>
 <script src="ans-img.js?v=6"></script>
-<script src="hw-check.js?v=5"></script>
+<script src="hw-check.js?v=6"></script>
 <style>
 :root{
   /* 2026-11-28 UI 4번 — 블루 & 오렌지 */
@@ -10392,7 +10392,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     /* ═══════════════ 📥 숙제 검사(통합 숙제 제출) — 2026-12-23 ═══════════════
        hw.html 로 학생이 낸 [수학]·[클리닉] 숙제 사진을 날짜·과목별로 보고 검수한다.
        실제 화면은 hw-check.js(공용 위젯)가 그리고, 서버는 영어 GAS 의 hwu*(hwuList·hwuReview·hwuPhoto)다.
-       원장 PIN(0524)은 전체, 황인태 선생님 PIN(5437)은 자기 보고 대상(황인태+원장)만 서버에서도 제한된다. */
+       원장 계정은 전체, 황인태 선생님 계정은 자기 보고 대상(황인태+원장)만 서버에서도 제한된다. */
     var HWC = { ctl: null };
     function hwcOpen() {
       try {

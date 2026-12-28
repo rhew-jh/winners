@@ -8,7 +8,7 @@
  * 2026-12-12 · answers 파서 보완 — 예문 원문의 ';'·':' 를 살리는 정규식 파서
  *            /(\d+):([\s\S]*?)(?=;\d+:|$)/g  (『천일문 기본』 1,001문항 복원)
  * 2026-12-12 · v4.1 — ①영어 수강생만 명단에(학생관리 「수강과목」, 이름에 '테스트'인 계정은 항상 포함)
- *                    ②로그인 안내에서 초기 핀 0000 문구 제거
+ *                    ②로그인 안내에서 초기 핀 문구 제거
  * 2026-12-12 · v4.1.1 — 「정답 데이터 점검」의 「답지 그림 없음」이 answerImage(본책 쪽 그림)만 보던 것을
  *                      answerKeyImages(정답지 크롭)까지 보도록 고침(천일문 기본 132쪽 → 실제 64쪽)
  * 2026-12-16 · v4.3 — ①테스트 답지(교사용 정답)에 우리말 해석을 함께 싣는다(새 시트 「영어_해석」)
@@ -189,7 +189,7 @@
  *                      ① 학생 통합 입구 hw.html: hwuStudents(공용 PIN 4자리) · hwuStudentHome(학년·오늘 영어 단어숙제·오늘 낸 숙제)
  *                      ② hwuUploadStart · hwuUploadPhoto · hwuFinish — Drive 「WINNERS_통합숙제」/YYYY-MM-DD/{submitId}_{학생명}_{과목}/P01.jpg…
  *                        + 시트 「통합_숙제제출」 한 줄(reportTarget 자동: 클리닉→권유리+원장 · 수학+고등→황인태+원장 · 그 밖 수학→원장)
- *                      ③ 숙제 검사(hwuList·hwuReview·hwuPhoto) — 원장 0524(전체) · 황인태 5437(황인태+원장 대상만)
+ *                      ③ 숙제 검사(hwuList·hwuReview·hwuPhoto) — 원장(전체) · 황인태(황인태+원장 대상만)
  *                      ④ /exec?fn=hwuHealth → { ok, hwu:'hwu-1', version, today, sheet, folder, students, rows }
  *
  * 2026-12-23 · 배포 v27 — 통합 숙제 제출(hwu*) 풀이과정·사유 표시 업그레이드 (ew* 코드·EW.VERSION 변경 없음)
@@ -201,7 +201,7 @@
  *
  * 2026-12-24 · 배포 v28 — 통합 숙제 제출(hwu*) 사진 제출 즉시 AI 1차 채점·오답률 (ew* 코드·EW.VERSION 변경 없음)
  *                      ① 시트 「통합_숙제제출」 W~AD열: aiStatus(done|no_key|error|'') · aiWrongNumbers · aiWrongCount · aiTotalCount · aiWrongRate · aiSolOk · aiSolNote · aiDetailJson (A~V 22열 그대로)
- *                      ② 신규 hwuAutoGrade{ submitId, studentId?, pin, force? } — 학생 PIN(본인) 또는 교사 PIN(0524/5437)
+ *                      ② 신규 hwuAutoGrade{ submitId, studentId?, pin, force? } — 학생 PIN(본인) 또는 교사 PIN
  *                        · 교재명·쪽수로 「WINNERS_수학교재_구조_v1」·「WINNERS_수학빠른정답_v1」 정답 매칭 → Gemini에 사진+정답을 주고 문항별 O/X/? + 풀이과정(식)·글씨체 판정
  *                        · 답지 없는 교재/매칭 실패 → aiStatus 'no_key' + 사진만 보고 풀이과정(식)·글씨체만 1차 확인
  *                        · 429·네트워크 오류는 지수 백오프로 최대 2회 재시도, 그래도 실패하면 aiStatus 'error' + '선생님이 직접 확인해 드릴게요.' (제출은 실패시키지 않음)
@@ -997,7 +997,7 @@ function ewWbTeacherList(a) {
 
 /**
  * 선생님 추가/수정(원장만). slot 이 있으면 그 행을 고치고, 없으면 새로 넣는다.
- *  · 핀은 숫자 4자리, 초기 핀 0000 과 겹치는 핀은 거절(로그인은 핀으로 사람을 찾으므로 중복 금지)
+ *  · 핀은 숫자 4자리, 초기 핀과 겹치는 핀은 거절(로그인은 핀으로 사람을 찾으므로 중복 금지)
  *  · 지금 로그인한 원장 계정은 원장 권한·사용을 끌 수 없다(잠김 방지)
  */
 function ewWbTeacherSave(a) {
@@ -1008,7 +1008,7 @@ function ewWbTeacherSave(a) {
   var pin = ewNorm_(a.teacherPin).replace(/[^0-9]/g, '');
   if (!name) throw ewErr_('선생님 이름을 넣어 주세요.', 'T_NAME');
   if (!/^\d{4}$/.test(pin)) throw ewErr_('핀은 숫자 4자리로 넣어 주세요.', 'T_PIN');
-  if (pin === EW.DEFAULT_PIN) throw ewErr_('초기 핀 0000 은 쓸 수 없습니다. 다른 4자리를 넣어 주세요.', 'T_PIN');
+  if (pin === EW.DEFAULT_PIN) throw ewErr_('초기 핀은 쓸 수 없습니다. 다른 4자리를 넣어 주세요.', 'T_PIN');
   var scope = ewNorm_(a.scope) || '전체';
   if (['전체', '초등', '중등', '고등'].indexOf(scope) < 0) scope = '전체';
   var admin = /^Y$/i.test(ewNorm_(a.admin)) || a.admin === true;
@@ -1096,7 +1096,7 @@ function ewLogin_(a) {
     teacher: { name: t.name, slot: t.slot, scope: t.scope, admin: t.admin },
     today: ewToday_(),
     defaultPin: ewIsDefaultPin_(t),
-    /* v4.1 — 로그인 화면에서 초기 핀 0000 안내를 없앴다. 아직 기본 핀이면 바꾸라고만 알린다. */
+    /* v4.1 — 로그인 화면에서 초기 핀 안내를 없앴다. 아직 기본 핀이면 바꾸라고만 알린다. */
     warn: ewIsDefaultPin_(t) ? '아직 처음 그대로인 핀입니다. 원장은 「교사 관리」에서 핀을 바꿔 주세요.' : '',
     version: EW.VERSION
   });
@@ -3825,7 +3825,7 @@ function ewWbWords(a) {
    9. v5.0 (2026-12-16) — 단어 숙제(공책 사진·발음 녹음) · 누적 단어 테스트 · 폰 자동 인쇄
    · 학생 화면(?mode=wordhw)은 교사 핀이 아니라 「출결번호(PIN) 4자리」로 들어온다(v5.1).
      PIN 에 맞는 학생만 ewWbHwPinLookup 이 돌려준다(전체 명단 비노출).
-     테스트 계정(이름 또는 재원상태에 「테스트」)은 출결번호가 없으면 PIN 0000 으로 들어온다(점검·시연용).
+     테스트 계정(이름 또는 재원상태에 「테스트」)은 출결번호가 없으면 기본 PIN 으로 들어온다(점검·시연용).
    · 올린 사진·녹음은 스크립트 계정(rhew0625)의 비공개 Drive 폴더
      「WINNERS_영어단어숙제/<날짜>/<제출ID>_<이름>」에만 저장한다(공개 저장소에 올리지 않는다).
    · 「자동 인쇄 걸기」는 화면이 만든 PDF(base64)를 Drive 「학원_인쇄대기」 폴더에 넣는다 —
@@ -3961,7 +3961,7 @@ function ewPrintQueueFolder_() {
  * v5.1 학생 화면 PIN 조회 — 4자리 PIN(출결번호)에 맞는 학생만 id·name 만 돌려준다.
  *  · 전체 명단·전화번호·출결번호 원문은 프런트에 내려보내지 않는다.
  *  · 테스트 계정(이름 또는 재원상태에 「테스트」) 중 출결번호가 비어 있는 계정은
- *    PIN 0000 으로만 들어올 수 있다(맞는 실제 학생이 있으면 그 학생이 우선).
+ *    기본 PIN 으로만 들어올 수 있다(맞는 실제 학생이 있으면 그 학생이 우선).
  *    그래야 학생이 PIN 을 잘못 눌렀을 때 0명 안내가 테스트 계정에 가려지지 않는다.
  *  · 호출 이름: ewWbHwPinLookup({pin:'1234'}) → { students:[{id,name}], count }
  */
@@ -8510,7 +8510,7 @@ function hwuRowOut_(o) {
   return out;
 }
 
-/** 검수 화면 권한 — 원장(0524, 전체) · 황인태(5437, 황인태+원장 대상만). 그 밖의 PIN 은 막는다. */
+/** 검수 화면 권한 — 원장(전체) · 황인태(황인태+원장 대상만). 그 밖의 PIN 은 막는다. */
 function hwuTeacher_(pin) {
   var p = String(pin == null ? '' : pin).replace(/[^0-9]/g, '');
   if (!/^[0-9]{4}$/.test(p)) throw ewErr_('선생님 PIN 4자리를 넣어 주세요.', 'BAD_PIN');
@@ -8531,7 +8531,7 @@ function hwuTeacher_(pin) {
   }
   var admin = (name === '원장');
   if (!admin && name !== '황인태') {
-    throw ewErr_('이 화면은 황인태 선생님(5437)과 원장(0524)만 쓸 수 있습니다.', 'AUTH');
+    throw ewErr_('이 화면은 황인태 선생님과 원장님만 쓸 수 있습니다.', 'AUTH');
   }
   return { name: name, role: admin ? 'admin' : 'teacher', admin: admin, pin: p,
            restrict: admin ? '' : '황인태+원장' };
@@ -9020,7 +9020,7 @@ function hwuPhoto(a) {
    v28 (2026-12-24 · hwu-3) — 사진 제출 즉시 AI 1차 채점 · 오답률
    ──────────────────────────────────────────────────────────────────
    · hwuAutoGrade{ submitId, studentId?, pin, force? }
-       학생(본인 PIN) 또는 교사(0524/5437)가 호출한다.
+       학생(본인 PIN) 또는 교사가 호출한다.
        ① 교재명(bookOrNote)·쪽수(pageInfo)로 「WINNERS_수학교재_구조_v1」 의 교재를 찾고
           「WINNERS_수학빠른정답_v1」 (교재ID·쪽·문항·정답) 에서 그 쪽들 정답을 모은다.
        ② 정답이 있으면 사진 + 정답 목록을 Gemini(flash-lite · EW.GEMINI_MODEL)에 주고
@@ -10203,7 +10203,7 @@ function hwuAutoGrade(a) {
   }
   if (hitRow < 0) throw ewErr_('제출 기록을 찾지 못했습니다.', 'NOT_FOUND');
 
-  /* 인증 — 교사(0524/5437) 또는 본인 학생 PIN */
+  /* 인증 — 교사 또는 본인 학생 PIN */
   var t = null;
   try { t = hwuTeacher_(a.pin); } catch (eT) { t = null; }
   if (t) {
@@ -10666,7 +10666,7 @@ function hwuBoardStore_(t, date) {
 function hwuSettingSave(a) {
   a = a || {};
   var t = hwuTeacher_(a.pin);
-  if (!t.admin) throw ewErr_('진행 책·기준 쪽수 설정은 원장 PIN(0524)만 바꿀 수 있습니다.', 'AUTH_SCOPE');
+  if (!t.admin) throw ewErr_('진행 책·기준 쪽수 설정은 원장님만 바꿀 수 있습니다.', 'AUTH_SCOPE');
   hwuEnsureTabs_();
   var sid = String(ewNorm_(a.studentId)).toUpperCase();
   if (!sid) throw ewErr_('학생을 알 수 없습니다.', 'NO_STUDENT');
@@ -10714,7 +10714,7 @@ function hwuSettingSave(a) {
 function hwuNoHw(a) {
   a = a || {};
   var t = hwuTeacher_(a.pin);
-  if (!t.admin) throw ewErr_('오늘 숙제 없음 체크는 원장 PIN(0524)만 할 수 있습니다.', 'AUTH_SCOPE');
+  if (!t.admin) throw ewErr_('오늘 숙제 없음 체크는 원장님만 할 수 있습니다.', 'AUTH_SCOPE');
   hwuEnsureTabs_();
   var date = ewDateStr_(a.date);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !hwuDateUtc_(date)) throw ewErr_('날짜가 올바르지 않습니다.', 'BAD_DATE');
