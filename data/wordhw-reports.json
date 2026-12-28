@@ -1,6 +1,6 @@
 {
  "schemaVersion": 1,
- "updatedAt": "2026-12-28T10:14:00+09:00",
+ "updatedAt": "2026-12-28T21:41:52+09:00",
  "reports": [
   {
    "date": "2026-12-22",
@@ -756,6 +756,185 @@
     "불통과 5개: bow tie 0(무음 녹음 — A16 평균 -75.4dB·최대 -52.2dB, '단어를 끝까지 읽지 않았어요')·wallet 46(l 약함)·put on 64(p 약함)·gloves 67(v 약함)·stockings 83(끝 z 약함). gloves는 12/27 4H89에서도 불통과(0점)였고 이번에 재녹음했으나 67점으로 여전히 불통과",
     "어제(4H89+X42Y) 대비 새로 녹음된 7단어: suit·bow tie·heels·stockings·wallet·put on·try on. 여전히 미녹음 7단어: button·jeans·pocket·sandals·purse·overalls·athletic shoes (재녹음 필요) — Day 5 30단어 중 실제 녹음 23단어",
     "녹음 23개(A01~A23, 14,274~54,856B, Opus 48kHz, 0.79~2.04초, 평균 -16.5~-22.2dB) 모두 정상 WebM(EBML 1a45dfa3) — 5바이트 빈 stub 없음. 다만 A16(bow tie)은 정상 파일이지만 사실상 무음(평균 -75.4dB)으로 Azure 0점 판정과 일치",
+    "누락·오타 기준 오답률 0%(0/30단어)"
+   ],
+   "wrongRate": 0,
+   "wrongCount": 0,
+   "totalCount": 30,
+   "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
+  },
+  {
+   "date": "2026-12-28",
+   "student": "최현우",
+   "day": "Day 36",
+   "book": "Word Master 중등실력",
+   "submittedAt": "20:25",
+   "homeworkId": "HW-20261228-P9F6",
+   "parentSms": {
+    "sent": false,
+    "note": "12/26부터 알자 발송은 최민정 님 비서 전담 — 발송 대기"
+   },
+   "pronunciation": {
+    "status": "passed",
+    "passedCount": 30,
+    "total": 30,
+    "average": 90.3,
+    "lowest": [
+     {
+      "word": "math",
+      "score": 76
+     },
+     {
+      "word": "hall",
+      "score": 77
+     },
+     {
+      "word": "classroom",
+      "score": 78
+     },
+     {
+      "word": "principal",
+      "score": 80
+     },
+     {
+      "word": "chalk board",
+      "score": 81
+     }
+    ]
+   },
+   "missing": [],
+   "lowCount": [],
+   "typos": [
+    {
+     "word": "get along with",
+     "written": "get alons with",
+     "count": 1,
+     "note": "3번째"
+    }
+   ],
+   "notes": [
+    "원본 사진 3장(P01~P03) 육안 검수 — P02·P03은 같은 페이지(1쪽: classroom~marker 12단어)를 다른 각도에서 두 번 촬영한 중복 사진, P01은 마지막 쪽(ask ~ a favor·get along with·take part in 3단어)",
+    "사진에 찍힌 15단어(classroom~marker 12단어 + ask ~ a favor·get along with·take part in 3단어)는 모두 5회씩 작성 확인. 중간 15단어(club·hall·subject·project·library·P.E.·hallway·principal·schoolmate·homeroom teacher·auditorium·cafeteria·assignment·laboratory·bulletin board)는 사진이 제출되지 않아 작성 여부 검수 불가 — 사진 재촬영 필요",
+    "12/26 HW-20261226-VJ6A(Day 36) 재제출 — 새 공책 면에 다시 씀. 12/26 지적된 'ask ~ a favor'의 'a' 누락은 이번 사진(P01)에서 5회 모두 'ask a favor'로 바르게 씀. 'club'·'bulletin board' 등 중간 페이지 단어는 사진이 없어 수정 여부 확인 불가",
+    "스펠링 오타: get along with 3번째를 'get alons with'로 씀(1회)",
+    "띄어쓰기 변형(오타 미산입): text book 2회, con versation 1회",
+    "AI 1차(photoAi)도 P01에서 마지막 3단어, P02·P03에서 앞 12단어만 인식(enCount 5) — 중간 15단어는 AI도 인식하지 못해 육안 판독과 일치",
+    "발음(Azure): 30/30 통과, 불통과 0, 미판정 0 · 평균 90.3점(합 2,710/30) · 최저 math 76·hall 77·classroom 78·principal 80·chalk board 81",
+    "녹음 30개(A01~A30, 10,374~31,687B, Opus 48kHz, 1.08~6.54초, 평균 -13.6~-25.6dB) 모두 정상 — 5바이트 빈 stub 없음",
+    "누락·오타 기준 오답률 3%(1/30단어) — 사진 확인 15단어 중 오타 1건, 중간 15단어는 사진 미제출로 미확인"
+   ],
+   "wrongRate": 3,
+   "wrongCount": 1,
+   "totalCount": 30,
+   "wrongRateNote": "누락·오타 기준(사진 확인 15단어 · 중간 15단어 사진 미제출)"
+  },
+  {
+   "date": "2026-12-28",
+   "student": "최현준",
+   "day": "Day 34",
+   "book": "Word Master 중등실력",
+   "submittedAt": "20:51",
+   "homeworkId": "HW-20261228-2Y44",
+   "parentSms": {
+    "sent": false,
+    "note": "12/26부터 알자 발송은 최민정 님 비서 전담 — 발송 대기"
+   },
+   "pronunciation": {
+    "status": "passed",
+    "passedCount": 30,
+    "total": 30,
+    "average": 87.9,
+    "lowest": [
+     {
+      "word": "battery",
+      "score": 73
+     },
+     {
+      "word": "crisis",
+      "score": 73
+     },
+     {
+      "word": "coal",
+      "score": 77
+     },
+     {
+      "word": "heat",
+      "score": 78
+     },
+     {
+      "word": "power",
+      "score": 78
+     }
+    ]
+   },
+   "missing": [],
+   "lowCount": [],
+   "typos": [],
+   "notes": [
+    "원본 사진 3장(P01~P03) 육안 검수 — P02·P03은 같은 페이지(마지막 쪽: be made up of·turn into·and so on 3단어)를 다른 각도에서 두 번 촬영한 중복 사진, P01은 1쪽(power~transform 16단어)",
+    "사진에 찍힌 19단어(power~transform 16단어 + be made up of·turn into·and so on 3단어)는 모두 5회씩 작성·오타 없음. 중간 11단어(natural gas·abundant·utility pole·solar collector·transmission tower·radioactive·power line·conserve·efficiency·crisis·authorized)는 사진이 제출되지 않아 작성 여부 검수 불가 — 사진 재촬영 필요",
+    "12/27 HW-20261227-GBX4(Day 34) 재제출 — 새 공책 면에 다시 씀. 12/27 지적된 'turn into'·'and so on' 띄어쓰기 변형은 이번엔 대부분 바로 씀(and so on 5회 모두 띄어 씀)",
+    "스펠링 오타 없음. 띄어쓰기 변형(오타 미산입): wind mill 1회(첫 번째), turninto 2회(3·4번째)",
+    "AI 1차(photoAi)는 P03 'AI 확인 시간 초과 — 재확인 필요'였고 P01·P02는 앞 16단어·마지막 3단어만 인식 — 중간 11단어는 AI도 인식하지 못해 육안 판독과 일치",
+    "발음(Azure): 30/30 통과, 불통과 0, 미판정 0 · 평균 87.9점(합 2,637/30) · 최저 battery 73·crisis 73·coal 77·heat 78·power 78",
+    "녹음 30개(A01~A30, 6,870~54,073B, Opus 48kHz, 0.96~4.70초, 평균 -13.2~-22.1dB) 모두 정상 — 5바이트 빈 stub 없음",
+    "누락·오타 기준 오답률 0%(0/30단어) — 사진 확인 19단어 오타 0건, 중간 11단어는 사진 미제출로 미확인"
+   ],
+   "wrongRate": 0,
+   "wrongCount": 0,
+   "totalCount": 30,
+   "wrongRateNote": "누락·오타 기준(사진 확인 19단어 · 중간 11단어 사진 미제출)"
+  },
+  {
+   "date": "2026-12-28",
+   "student": "최고은",
+   "day": "Day 5",
+   "book": "Word Master 중등실력",
+   "submittedAt": "21:38",
+   "homeworkId": "HW-20261228-8B2H",
+   "parentSms": {
+    "sent": false,
+    "note": "12/26부터 알자 발송은 최민정 님 비서 전담 — 발송 대기"
+   },
+   "pronunciation": {
+    "status": "passed",
+    "passedCount": 29,
+    "total": 29,
+    "average": 92.6,
+    "lowest": [
+     {
+      "word": "wallet",
+      "score": 74
+     },
+     {
+      "word": "athletic shoes",
+      "score": 77
+     },
+     {
+      "word": "jeans",
+      "score": 80
+     },
+     {
+      "word": "suit",
+      "score": 80
+     },
+     {
+      "word": "gloves",
+      "score": 84
+     }
+    ]
+   },
+   "missing": [],
+   "lowCount": [],
+   "typos": [],
+   "notes": [
+    "원본 사진 1장(P01) 육안 검수: Day 5 30단어 전부 5회씩 작성(총 150회), 누락·횟수 부족·스펠링 오타 없음 — 한국어 뜻 병기 모두 있음",
+    "12/28 21:20 HW-20261228-6Y6A(녹음 26단어)에 이어 21:38 HW-20261228-8B2H 추가 제출 — 사진 P01은 6Y6A와 바이트 단위로 동일(같은 사진)이고 녹음만 새로 29단어로 다시 함. 같은 학생·같은 날짜 1건 기준으로 최신 8B2H를 대표로 기록",
+    "8B2H에서 새로 녹음된 3단어: purse·overalls·athletic shoes. Day 5 30단어 중 여전히 미녹음 1단어: scarf (재녹음 필요) — 실제 녹음 29/30단어",
+    "발음(Azure): 29/29 통과, 불통과 0, 미판정 0 · 평균 92.6점(합 2,686/29) · 최저 wallet 74·athletic shoes 77·jeans 80·suit 80·gloves 84",
+    "녹음 29개(A01~A29, 22,153~55,750B, EBML 1a45dfa3 Opus, 0.83~2.22초, 평균 -27.2~-20.5dB) 모두 정상 — 5바이트 빈 stub 없음",
+    "6Y6A(21:20)는 녹음 26단어 전부 통과(평균 91.2점, 최저 suit 73) · 미녹음 4단어: scarf·purse·overalls·athletic shoes",
+    "시트 영어_숙제배정 34행(12-28 due Day 5) doneAt 2026-12-28 21:20:21·doneRef Day 5:HW-20261228-6Y6A로 완료 처리됨(8B2H는 같은 Day 5 추가 제출, 별도 배정행 없음)",
     "누락·오타 기준 오답률 0%(0/30단어)"
    ],
    "wrongRate": 0,
