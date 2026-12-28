@@ -6,9 +6,10 @@
        hwuReview{ pin, submitId, result, reviewNote, solutionReason, donePages?, wrongNumbers?, wrongCount?, totalCount?, wrongRate? }
                                             → 검수 상태 저장 + AI 1차 채점 오답률 확정/수정(보낸 필드만 바뀜)
        hwuPhoto { pin, submitId, idx }     → 사진 원본(확대 보기, base64)
-       hwuBoard { pin, date }              → 학생별 진행 책·기준 쪽수·오늘 숙제 없음·주간 누적 + 등록 교재 49권 (v29)
+       hwuBoard { pin, date, filter }      → 학생별 진행 책·기준 쪽수·오늘 숙제 없음·주간 누적 + 등록 교재 49권 (filter별 대상 학생)
        hwuSettingSave { pin, studentId, activeBooks?, dailyTargetPages?, includeWeekend? }  → 원장 전용 설정 저장 (v29)
        hwuNoHw { pin, date, studentId, noHw }  → 원장 전용 '오늘 숙제 없음' 체크/해제 (v29)
+       hwuStudentHide { pin, studentId }   → 학생 삭제(목록 숨김): 원본 행 삭제 없이 학생관리 재원상태=퇴원
    · 인증: 원장 PIN(전체) · 황인태 선생님 PIN(황인태+원장 대상만) — 서버에서도 막는다.
    사용법:
      var ctl = WINNERS_HWCHECK.mount(containerEl, {
@@ -221,6 +222,10 @@
       '.hwc-bweek{display:inline-flex;align-items:center;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:800;border:1px solid #d5dfeb;background:#f1f4f9;color:#47607a;white-space:nowrap}',
       '.hwc-bweek.on{background:#eef6ff;border-color:#b9d3f2;color:#1a4f8f}',
       '.hwc-bnote{font-size:11.5px;font-weight:800;color:#6f8093}',
+      '.hwc-bmsg{margin-top:7px;font-size:12.5px;font-weight:800;color:#1f6f4a;background:#eefaf3;border:1px solid #b7dfc6;border-radius:10px;padding:6px 9px;line-height:1.5}',
+      '.hwc-sdelrow{display:flex;justify-content:flex-end;margin-top:7px}',
+      '.hwc-stu-del{min-height:30px;padding:0 10px;border-radius:8px;border:1px solid #f0b1a8;background:#fff6f5;color:#b42318;font-weight:800;font-size:11.5px;cursor:pointer}',
+      '.hwc-stu-del:disabled{opacity:.55}',
       '.hwc-btoggle{margin-left:auto;min-height:32px;padding:0 10px;border-radius:8px;border:1px solid #cdd9e6;background:#f2f8ff;color:#1769bd;font-weight:800;font-size:12px;cursor:pointer}',
       '.hwc-bstart{margin-top:7px;font-size:12.5px;font-weight:800;color:#8a4b00;background:#fffaf0;border:1px dashed #f0c987;border-radius:10px;padding:6px 9px;line-height:1.5}',
       '.hwc-bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:8px;margin-top:8px;max-height:470px;overflow-y:auto;padding:1px}',
@@ -278,7 +283,7 @@
       data: null, loading: false, err: '', viewer: null, allowFilter: !!opt.allowFilter,
       notes: {}, solReasons: {}, aiEdits: {}, modal: null, seq: 0, missOpen: false,
       /* v29 — 학생별 진행 책·기준·숙제없음·주간 누적 보드 */
-      board: null, boardErr: '', boardSeq: 0, boardOpen: true, picker: null, saving: {}, doneEdits: {}
+      board: null, boardErr: '', boardSeq: 0, boardOpen: true, boardMsg: '', picker: null, saving: {}, doneEdits: {}
     };
 
     var root = el('div', 'hwc');
@@ -293,13 +298,14 @@
     dateIn.value = st.date;
     dateIn.onchange = function () {
       st.date = dateIn.value || todayStr();
+      st.boardMsg = '';
       load();
     };
     top.appendChild(dateIn);
 
     var refBtn = btn('hwc-ref', '🔄 새로고침');
     refBtn.setAttribute('data-k', 'hwc-ref');
-    refBtn.onclick = function () { load(); };
+    refBtn.onclick = function () { st.boardMsg = ''; load(); };
     top.appendChild(refBtn);
 
     var who = el('span', 'hwc-who', '');
@@ -347,6 +353,7 @@
         c.onclick = function () {
           if (st.filter === f) return;
           st.filter = f;
+          st.boardMsg = '';
           paintFilters();
           load();
         };
@@ -386,7 +393,7 @@
     function loadBoard() {
       var seq = ++st.boardSeq;
       st.boardErr = '';
-      api('hwuBoard', { pin: boardPin(), date: st.date }).then(function (res) {
+      api('hwuBoard', { pin: boardPin(), date: st.date, filter: st.filter }).then(function (res) {
         if (seq !== st.boardSeq) return;
         st.board = res;
         if (st.picker && res && res.canEdit === false) st.picker = null;
@@ -595,6 +602,27 @@
         if (p.hasUnknownPages) dl.appendChild(el('span', 'hwc-sday unk', '쪽수 확인 필요'));
         c.appendChild(dl);
       }
+
+      /* 학생 삭제 — 원본 행은 남기고 학생관리 재원상태=퇴원으로 숨김 */
+      if (b.canHide !== false) {
+        var dr = el('div', 'hwc-sdelrow');
+        var delB = btn('hwc-stu-del', '학생 삭제');
+        delB.setAttribute('data-k', 'hwc-stu-delete');
+        delB.title = '목록에서 숨기기 (학생관리 재원상태=퇴원 · 원본 행 유지)';
+        delB.onclick = function () {
+          if (!confirm((s.name || '') + ' 학생을 숙제 검사 목록에서 숨길까요?\n\n· 학생관리 시트의 재원상태를 "퇴원"으로 바꿉니다.\n· 원본 학생 행과 지난 제출·검수 기록은 지우지 않고 그대로 남깁니다.')) return;
+          delB.disabled = true;
+          api('hwuStudentHide', { pin: boardPin(), studentId: s.id }).then(function (r) {
+            st.boardMsg = (r && r.message) || ((s.name || '') + ' 학생을 목록에서 숨겼습니다.');
+            load();
+          }).catch(function (e) {
+            delB.disabled = false;
+            alert('학생을 숨기지 못했습니다: ' + ((e && e.message) || e));
+          });
+        };
+        dr.appendChild(delB);
+        c.appendChild(dr);
+      }
       return c;
     }
 
@@ -618,6 +646,11 @@
       tg.onclick = function () { st.boardOpen = !st.boardOpen; paintBoard(); };
       head.appendChild(tg);
       board.appendChild(head);
+      if (st.boardMsg) {
+        var bm = el('div', 'hwc-bmsg', st.boardMsg);
+        bm.setAttribute('data-k', 'hwc-bmsg');
+        board.appendChild(bm);
+      }
 
       if (!b.active) {
         var sb = el('div', 'hwc-bstart', mmdd(b.startDate) + '(월)부터 주간 누적이 시작돼요 — 그 전 날짜는 테스트·세팅 기간이라 집계에서 빠져요. (진행 책·기준 쪽수는 지금 미리 정해 둘 수 있어요)');

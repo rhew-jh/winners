@@ -242,6 +242,12 @@
  *                      ② 화면(v5.17 이하 캐시 포함)은 available:false 를 받으면 재시도하지 않고 안내만 띄운다
  *                      ③ 그 밖의 Azure 평가·Gemini 폴백 경로는 v5.17 그대로(음성 인식·사진 확인·통합 숙제 hwu 코드 무변경)
  *
+ * 2026-12-29 · 배포 hwu-6 — 통합 숙제(hwu*) 명단 정리·클리닉 필터
+ *                      ① 학생 숨김(hwuStudentHide): 학생관리 행은 삭제하지 않고 재원상태만 '퇴원'으로 바꿔 숙제 검사 목록에서 숨김 (클리닉 학생 탭 active=N도 함께)
+ *                      ② hwuBoard·hwuList·hwuWeeklyMap: 재원상태가 퇴원/휴원인 학생은 제외
+ *                      ③ hwuBoard { filter } — 클리닉 탭은 WINNERS_클리닉 「학생」 탭의 books 배정 학생만, 고등 탭은 고1~3만 표시
+ *                      ④ /exec?fn=hwuHealth 의 hwu:'hwu-6'
+ *
  * 2026-12-26 · 배포 v5.19 — Azure 발음 기준 완화(하이브리드) + 문제그림 배치 인증 1회로 (EW.VERSION 변경 · 화면 english-wrong.html v5.19)
  *                      ① 단어 AccuracyScore 75 → 70 · 첫 음소를 뺀 나머지 음소 55 → 45 · 첫 음소는 55 유지(AZURE_PRON_PHON_FIRST_FAIL 신규)
  *                        — 실학생 24개 통과 6 → 9(suntan·sunglasses·scuba) · 틀린 소리 새 오통과 0 · 맞는 발음 오거절 1 → 0
@@ -8133,7 +8139,8 @@ var EW_API = (function () {
     /* 배포 v29 (2026-12-24) — 진행 중인 책·기준 쪽수 주간 누적·오늘 숙제 없음 */
     hwuBoard: hwuBoard,
     hwuSettingSave: hwuSettingSave,
-    hwuNoHw: hwuNoHw
+    hwuNoHw: hwuNoHw,
+    hwuStudentHide: hwuStudentHide
   };
 })();
 
@@ -8278,7 +8285,7 @@ function ewHealthLog(prefix) {
    ══════════════════════════════════════════════════════════════════ */
 
 var HWU = {
-  VERSION: 'hwu-5',
+  VERSION: 'hwu-6',
   SHEET: '통합_숙제제출',
   FOLDER_NAME: 'WINNERS_통합숙제',
   FOLDER_PROP: 'HWU_ROOT_FOLDER_ID',
@@ -8292,6 +8299,8 @@ var HWU = {
   REVIEW_OK: '통과',
   REVIEW_NEED: '보완필요',
   TEACHER_SHEET: 'WINNERS_수학선생님_v1',
+  CLINIC_SS: '1YaRnL-ZWPUlwlVowDJ1TBIxzYGiHrGH0Xjf88TKOdFM',   /* 클리닉 대상 명단: WINNERS_클리닉「학생」.books */
+  CLINIC_SHEET: '학생',
   /* v28 — AI 1차 채점: 수학 교재 구조·빠른정답 시트(하와이매쓰_학원자동관리) */
   AK_SHEET: 'WINNERS_수학빠른정답_v1',
   BOOK_SHEET: 'WINNERS_수학교재_구조_v1',
@@ -8358,6 +8367,67 @@ function hwuSolForSubmit_(subject, v) {
 function hwuIsHighGrade_(g) {
   var s = ewNorm_(g).replace(/\s+/g, '');
   return /^고[1-3]$/.test(s) || s.indexOf('고등') === 0;
+}
+
+/** 이름 비교용 키(공백 제거) */
+function hwuNameKey_(name) {
+  return String(ewNorm_(name)).replace(/\s+/g, '');
+}
+
+/** 재원상태가 퇴원·휴원 등이면 숙제 검사 명단에서 숨긴다. 빈 칸은 기존 재원생과 같게 활성으로 본다. */
+function hwuInactiveStudent_(s) {
+  var st = String(ewNorm_(s && s.status)).replace(/\s+/g, '');
+  if (!st) return false;
+  return st.indexOf('퇴원') >= 0 || st.indexOf('휴원') >= 0 || st.indexOf('비활성') >= 0
+    || st.indexOf('미재원') >= 0 || String(st).toUpperCase() === 'N';
+}
+
+/** WINNERS_클리닉 「학생」 탭에서 books 가 배정된 active 학생 이름 키 → { 이름키: 1 } */
+function hwuClinicTargetNames_() {
+  var names = {};
+  try {
+    var ss = SpreadsheetApp.openById(HWU.CLINIC_SS);
+    var sh = ss.getSheetByName(HWU.CLINIC_SHEET);
+    if (!sh) return names;
+    var vals = sh.getDataRange().getValues() || [];
+    if (!vals.length) return names;
+    var head = (vals[0] || []).map(function (h) { return String(ewNorm_(h)).toLowerCase(); });
+    var iName = head.indexOf('name'), iBooks = head.indexOf('books'), iActive = head.indexOf('active');
+    if (iName < 0 || iBooks < 0) return names;
+    for (var i = 1; i < vals.length; i++) {
+      var r = vals[i] || [];
+      var key = hwuNameKey_(r[iName]);
+      if (!key) continue;
+      if (iActive >= 0 && String(ewNorm_(r[iActive])).toUpperCase() === 'N') continue;
+      if (ewNorm_(r[iBooks])) names[key] = 1;
+    }
+  } catch (e) { }
+  return names;
+}
+
+/** WINNERS_클리닉 「학생」 탭에서 같은 이름의 active 를 N 으로 바꾼다(행 삭제 없음). */
+function hwuClinicHideByName_(name) {
+  try {
+    var key = hwuNameKey_(name);
+    if (!key) return false;
+    var ss = SpreadsheetApp.openById(HWU.CLINIC_SS);
+    var sh = ss.getSheetByName(HWU.CLINIC_SHEET);
+    if (!sh) return false;
+    var vals = sh.getDataRange().getValues() || [];
+    if (!vals.length) return false;
+    var head = (vals[0] || []).map(function (h) { return String(ewNorm_(h)).toLowerCase(); });
+    var iName = head.indexOf('name'), iActive = head.indexOf('active');
+    if (iName < 0 || iActive < 0) return false;
+    var changed = false;
+    for (var i = 1; i < vals.length; i++) {
+      var r = vals[i] || [];
+      if (hwuNameKey_(r[iName]) !== key) continue;
+      if (String(ewNorm_(r[iActive])).toUpperCase() === 'N') continue;
+      sh.getRange(i + 1, iActive + 1).setValue('N');
+      changed = true;
+    }
+    return changed;
+  } catch (e) { return false; }
 }
 
 /** 보고 대상 자동 계산 — 지희 님 확정 규칙 */
@@ -8866,6 +8936,7 @@ function hwuList(a) {
     for (var q = 0; q < all.length; q++) {
       var s = all[q];
       if (ewIsTestAccount_(s)) continue;
+      if (hwuInactiveStudent_(s)) continue;
       var c = ewNorm_(s.course).replace(/\s+/g, '');
       if (c.indexOf('수학') < 0 && c.indexOf('영수') < 0) continue;
       if (filter === '고등') { if (!hwuIsHighGrade_(s.grade)) continue; }
@@ -10582,6 +10653,7 @@ function hwuWeeklyMap_(rd, date, t) {
   for (var q = 0; q < all.length; q++) {
     var s = all[q];
     if (ewIsTestAccount_(s)) continue;
+    if (hwuInactiveStudent_(s)) continue;
     var c = ewNorm_(s.course).replace(/\s+/g, '');
     if (c && c.indexOf('수학') < 0 && c.indexOf('영수') < 0) continue;   /* 영어만 수강은 제외 · 빈 칸은 포함 */
     if (t && t.restrict && !hwuIsHighGrade_(s.grade)) continue;
@@ -10613,7 +10685,8 @@ function hwuDonePages_(v, pageInfo) {
 
 /* ── v29 공개 엔드포인트 ─────────────────────────────────────────── */
 
-/** hwuBoard { pin, date? } — 학생별 진행 책·기준 쪽수·오늘 숙제 없음·주간 누적 + 등록 교재 목록 */
+/** hwuBoard { pin, date?, filter? } — 학생별 진행 책·기준 쪽수·오늘 숙제 없음·주간 누적 + 등록 교재 목록
+ *  filter: 전체/수학 = 재원 중 수학 수강생 · 클리닉 = WINNERS_클리닉 「학생」.books 배정 학생 · 고등 = 고1~3 */
 function hwuBoard(a) {
   a = a || {};
   var t = hwuTeacher_(a.pin);
@@ -10622,10 +10695,15 @@ function hwuBoard(a) {
   try { hwuEnsureAiCols_(); } catch (eC) { }
   var date = ewDateStr_(a.date) || ewToday_();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !hwuDateUtc_(date)) date = ewToday_();
-  return hwuOk_(hwuBoardStore_(t, date));
+  var filter = ewNorm_(a.filter) || '전체';
+  if (filter !== '전체' && filter !== '수학' && filter !== '클리닉' && filter !== '고등') filter = '전체';
+  if (t.restrict) filter = '고등';   /* 황인태 = 자기 보고 대상(고등)만 */
+  return hwuOk_(hwuBoardStore_(t, date, filter));
 }
 
-function hwuBoardStore_(t, date) {
+function hwuBoardStore_(t, date, filter) {
+  filter = filter || '전체';
+  var clinicNames = (filter === '클리닉') ? hwuClinicTargetNames_() : null;
   var settings = hwuReadSettings_();
   var noHw = hwuReadNoHw_();
   var dayMap = {};
@@ -10635,9 +10713,15 @@ function hwuBoardStore_(t, date) {
   for (var q = 0; q < all.length; q++) {
     var s = all[q];
     if (ewIsTestAccount_(s)) continue;
-    var c = ewNorm_(s.course).replace(/\s+/g, '');
-    if (c && c.indexOf('수학') < 0 && c.indexOf('영수') < 0) continue;   /* 영어만 수강은 제외 · 빈 칸은 포함 */
-    if (t && t.restrict && !hwuIsHighGrade_(s.grade)) continue;
+    if (hwuInactiveStudent_(s)) continue;
+    if (filter === '클리닉') {
+      if (!clinicNames || !clinicNames[hwuNameKey_(s.name)]) continue;
+    } else {
+      var c = ewNorm_(s.course).replace(/\s+/g, '');
+      if (c && c.indexOf('수학') < 0 && c.indexOf('영수') < 0) continue;   /* 영어만 수강은 제외 · 빈 칸은 포함 */
+      if (t && t.restrict && !hwuIsHighGrade_(s.grade)) continue;
+      if (filter === '고등' && !hwuIsHighGrade_(s.grade)) continue;
+    }
     var eff = hwuEffective_(s, settings);
     var prog = hwuProgressFor_(s, eff, dayMap, noHw, date);
     var nh = noHw[date + '|' + String(s.id).toUpperCase()];
@@ -10655,11 +10739,40 @@ function hwuBoardStore_(t, date) {
   var ws = active ? hwuMondayOf_(date) : '';
   var noHwCount = 0;
   for (var z = 0; z < students.length; z++) if (students[z].noHomework) noHwCount++;
-  return { today: ewToday_(), date: date, startDate: HWU.START_DATE, active: active,
+  return { today: ewToday_(), date: date, filter: filter, startDate: HWU.START_DATE, active: active,
            weekStart: ws, weekEnd: ws ? hwuDateAdd_(ws, 6) : '', weekNo: active ? hwuWeekNoOf_(date) : '',
-           viewer: { name: t.name, role: t.role, admin: t.admin }, canEdit: t.admin,
+           viewer: { name: t.name, role: t.role, admin: t.admin }, canEdit: t.admin, canHide: true,
            students: students, count: students.length,
            books: bOut, booksCount: bOut.length, noHwCount: noHwCount };
+}
+
+/** hwuStudentHide { pin, studentId } — 숙제 검사 목록에서 학생 숨김.
+ *  학생관리 시트의 재원상태만 '퇴원'으로 바꾸고(행 삭제 없음) 클리닉 학생 탭의 active 도 N 으로 둔다. */
+function hwuStudentHide(a) {
+  a = a || {};
+  var t = hwuTeacher_(a.pin);
+  var sid = String(ewNorm_(a.studentId)).toUpperCase();
+  if (!sid) throw ewErr_('숨길 학생을 알 수 없습니다.', 'NO_STUDENT');
+  var rd = ewRead_(EW.SHEET_STUDENT, ['학생ID', '학생명', '재원상태']);
+  var col = rd.idx['재원상태'];
+  if (col < 0) throw ewErr_('학생관리 시트에 재원상태 열이 없습니다.', 'BAD_SHEET');
+  var hit = -1, name = '', prev = '';
+  for (var i = 0; i < rd.rows.length; i++) {
+    var o = ewRow_(rd, rd.rows[i]);
+    if (String(ewNorm_(o['학생ID'])).toUpperCase() === sid) {
+      hit = i; name = ewNorm_(o['학생명']); prev = ewNorm_(o['재원상태']); break;
+    }
+  }
+  if (hit < 0) throw ewErr_('학생 명부(학생관리)에서 학생을 찾지 못했습니다: ' + sid, 'NO_STUDENT');
+  var clinicHidden = false;
+  ewLock_(function () {
+    rd.sh.getRange(hit + 2, col + 1, 1, 1).setValue('퇴원');
+    clinicHidden = hwuClinicHideByName_(name);
+  });
+  return hwuOk_({ studentId: sid, studentName: name, status: '퇴원', previousStatus: prev, by: t.name,
+                  clinicHidden: clinicHidden,
+                  message: name + ' 학생을 숙제 검사 목록에서 숨겼습니다. 학생관리 시트의 재원상태만 퇴원으로 바꿨고 원본 행과 기록은 그대로입니다.'
+                    + (clinicHidden ? ' 클리닉 학생 목록에서도 숨김 처리했습니다.' : '') });
 }
 
 /** hwuSettingSave { pin, studentId, activeBooks?, dailyTargetPages?, includeWeekend? } — 원장 전용 */
