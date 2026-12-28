@@ -1,6 +1,6 @@
 {
  "schemaVersion": 1,
- "updatedAt": "2026-12-28T22:47:01+09:00",
+ "updatedAt": "2026-12-29T08:15:00+09:00",
  "reports": [
   {
    "date": "2026-12-22",
@@ -996,6 +996,137 @@
    ],
    "wrongRate": 0,
    "wrongCount": 0,
+   "totalCount": 30,
+   "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
+  },
+  {
+   "date": "2026-12-28",
+   "student": "김연우",
+   "day": "Day 25, Day 26",
+   "book": "Word Master 중등실력",
+   "submittedAt": "23:06",
+   "homeworkId": "HW-20261228-ZT74",
+   "parentSms": {
+    "sent": false,
+    "note": "12/26부터 알자 발송은 최민정 님 비서 전담 — 발송 대기"
+   },
+   "pronunciation": {
+    "status": "partial",
+    "passedCount": 24,
+    "total": 60,
+    "average": 77.2,
+    "lowest": [
+     {
+      "word": "gale",
+      "score": 0
+     },
+     {
+      "word": "condition",
+      "score": 5
+     },
+     {
+      "word": "valley",
+      "score": 45
+     },
+     {
+      "word": "natural",
+      "score": 49
+     },
+     {
+      "word": "mild",
+      "score": 52
+     }
+    ]
+   },
+   "missing": [],
+   "lowCount": [
+    {
+     "word": "earthquake",
+     "count": 4,
+     "note": "5회 기준 1회 부족 (P04 5행 끝 1회 + 6행 3회)"
+    }
+   ],
+   "typos": [],
+   "notes": [
+    "원본 사진 4장(P01~P04, 1200×1600, 185,517~243,924B) 육안 검수 — 책 순서와 사진 순서 다름: P03=Day 25 전반(flood~stream 2회), P04=Day 25 후반(stream 3회~sunny 4회), P02=Day 26 전반(sunny 1회~forecast), P01=Day 26 후반(condition~on the way(to))",
+    "Day 25 30단어(flood~right away)·Day 26 30단어(clear~on the way(to)) 전부 작성, 누락 0단어. 단어당 5회씩(총 300회) 확인 — volcano는 6회, earthquake만 4회(5회 기준 1회 부족)",
+    "12/26 E4AS·12/27 TA77에서 지적된 Day 25 food chain 횟수·disaster 오타는 이번엔 5회·정타로 확인됨",
+    "스펠링 오타 없음. 띄어쓰기 변형(오타 미산입): right away 1번째 'rightaway', up to 일부 'upto', temperature 3번째 'temper ature', waterfall 2~4번째 'water fall', river 1~3번째 'riverriverriver', valley 3번째 'val ey'",
+    "on the way(to)는 5회 모두 'on the way'로 씀((to) 생략 표기)",
+    "AI 1차(photoAi): 4장 모두 ok(handwriting 85, problems 없음) — 다만 AI 횟수는 volcano 5(실제 6)·mild 4(실제 5)·icy 4(실제 5)·earthquake 5(실제 4)로 어긋나 육안 판독을 기준으로 함",
+    "발음(Azure): 24/60 통과, 불통과 36, 미판정 0 · 평균 77.2점(합 4,634/60, 통과 24개 평균 88.7) · 최저 gale 0·condition 5·valley 45·natural 49·mild 52",
+    "gale(A50)은 '단어를 끝까지 읽지 않았어요' 0점(파일은 12,924B·0.96초 정상 발화), condition(A52)은 'Condition Condition' 반복 발화로 '단어에 없는 소리' 5점 — 둘 다 녹음 자체는 정상",
+    "녹음 60개(A01~A60, 7,794~42,236B, EBML 1a45dfa3 Opus 48kHz, 0.66~2.82초, 평균 -21.1~-14.8dB) 모두 정상 — 5바이트 빈 stub 없음·무음 없음, 60단어 전부 녹음(미녹음 0)",
+    "12/28 23:06 HW-20261228-ZT74 제출(사진 4장 sha256 모두 이전 제출과 다름, 새 사진) — 시트 영어_숙제배정 35행(12-28 due Day 25·Day 26) doneAt 2026-12-28 23:06:23·doneRef Day 25:HW-20261228-ZT74;Day 26:HW-20261228-ZT74로 완료 처리됨",
+    "누락·오타 기준 오답률 0%(0/60단어: 누락 0·오타 0, 횟수 부족 earthquake 1건은 lowCount 별도 기록)"
+   ],
+   "wrongRate": 0,
+   "wrongCount": 0,
+   "totalCount": 60,
+   "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
+  },
+  {
+   "date": "2026-12-29",
+   "student": "강아향",
+   "day": "Day 5",
+   "book": "Word Master 중등실력",
+   "submittedAt": "00:28",
+   "homeworkId": "HW-20261229-53F9",
+   "parentSms": {
+    "sent": false,
+    "note": "12/26부터 알자 발송은 최민정 님 비서 전담 — 발송 대기"
+   },
+   "pronunciation": {
+    "status": "partial",
+    "passedCount": 27,
+    "total": 30,
+    "average": 83.8,
+    "lowest": [
+     {
+      "word": "athletic shoes",
+      "score": 49
+     },
+     {
+      "word": "gloves",
+      "score": 67
+     },
+     {
+      "word": "belt",
+      "score": 70
+     },
+     {
+      "word": "wallet",
+      "score": 71
+     },
+     {
+      "word": "purse",
+      "score": 73
+     }
+    ]
+   },
+   "missing": [],
+   "lowCount": [],
+   "typos": [
+    {
+     "word": "suit",
+     "written": "swit",
+     "count": 1,
+     "note": "1번째(u를 w처럼 씀)"
+    }
+   ],
+   "notes": [
+    "원본 사진 2장(P01=Day 5 1~15번 pants~button, P02=16~30번 jeans~take off, 1200×1600, 299,910B·521,924B) 육안 검수 — 12/27·12/28 제출 사진과 sha256 다름(새 사진)",
+    "Day 5 30단어 전부 5회씩 작성(총 150회), 누락 0단어·횟수 부족 0 — 한국어 뜻 병기 모두 있음",
+    "스펠링 오타 1건: suit 1번째를 'swit'로 씀(나머지 4회는 'suit'). 그 외 오타 없음. 띄어쓰기 변형(오타 미산입): put on 4~5번째 'puton', try on 4~5번째 'tryon'",
+    "AI 1차(photoAi): 2장 모두 ok(handwriting 92·90, 30단어 enCount 5·koFound true, problems 없음) — 글씨 판독과 일치",
+    "발음(Azure): 27/30 통과, 불통과 3, 미판정 0 · 평균 83.8점(합 2,514/30, 통과 27개 평균 85.7) · 최저 athletic shoes 49·gloves 67·belt 70·wallet 71·purse 73",
+    "불통과 3개: athletic shoes 49('th' 약함)·gloves 67('v' 약함, 12/27·12/28에도 불통과)·suit 84(첫 소리 s 약함)",
+    "녹음 30개(A01~A30, 20,894~72,649B, EBML 1a45dfa3 Opus 48kHz, 0.98~2.66초, 평균 -30.0~-18.6dB) 모두 정상 — 5바이트 빈 stub 없음·무음 없음. 30단어 전부 녹음(미녹음 0, 12/28 X55S에서 빠졌던 button·jeans·pocket·sandals·purse·overalls·athletic shoes 포함)",
+    "12/29 00:28 HW-20261229-53F9 제출 — 시트 영어_숙제배정 27행(12-28 16:00 배정, due 12-28 Day 5) doneAt 2026-12-29 0:28:54·doneRef Day 5:HW-20261229-53F9로 완료 처리됨",
+    "누락·오타 기준 오답률 3%(1/30단어: 오타 1)"
+   ],
+   "wrongRate": 3,
+   "wrongCount": 1,
    "totalCount": 30,
    "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
   }
