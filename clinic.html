@@ -774,31 +774,51 @@ function sendHomeworkPhoto(){
 }
 
 /* ---------- 🌱 다시 도전! ---------- */
+/* 정답표(국어정답 탭)에서 찾은 유형에 맞춰 입력칸을 고르고, 채점 결과와 함께 해설·모범답안을 보여 준다. */
 function openRedo(id){
   openSheet('<h3>문항 불러오는 중…</h3><div class="muted"><span class="loader"></span></div>');
   api('redo', {name:state.me.name, pin:state.me.pin}).then(function(r){
     if(!r.ok){ openSheet('<h3>오류</h3><div class="verdict bad">'+esc(r.error)+'</div>'); return; }
     var it = (r.items||[]).filter(function(x){ return x.id===id; })[0];
     if(!it){ openSheet('<h3>오류</h3><div class="verdict bad">문항을 찾지 못했습니다.</div>'); return; }
-    var hasKey = it.answer && it.answer.type==='선택';
+    var type = (it.answer && it.answer.type) ? String(it.answer.type) : String(it.type || '');
+    var hasKey = !!(it.has_key || it.answer);
+    var isChoice = (type === '선택');
+    var isEssay = type.indexOf('서술') >= 0;
+    var isShort = (type === '단답') || (!isChoice && !isEssay && hasKey);
     var where = [];
     if(it.page) where.push('p.'+it.page);
     if(it.no) where.push(it.no+'번');
+    var label = isChoice ? '답 (①~⑤ 중 번호)'
+      : (isShort ? '답 (단답형 — 띄어쓰기·구두점이 달라도 맞게 봐 드려요)'
+      : (isEssay ? '답 (서술형 — 써 보면 모범답안과 해설을 보여 드려요)'
+      : '답 (정답표가 없는 문항 — 선생님이 확인합니다)'));
+    var input = isChoice
+      ? '<input type="number" id="redoAns" min="1" max="5" placeholder="예: 3">'
+      : (isEssay
+        ? '<textarea id="redoAns" rows="3" placeholder="답을 적어 주세요" style="width:100%"></textarea>'
+        : '<input type="text" id="redoAns" placeholder="답을 적어 주세요">');
     openSheet(
       '<h3>'+esc(it.label||it.book||'문제')+' 🌱 다시 도전!</h3>'+
-      '<div class="muted" style="margin-bottom:8px">'+esc(it.book)+(where.length?' '+esc(where.join(' · ')):'')+' · '+esc(it.asked_date)+'에 틀린 문항</div>'+
+      '<div class="muted" style="margin-bottom:8px">'+esc(it.book)+(where.length?' '+esc(where.join(' · ')):'')+' · '+esc(it.asked_date)+'에 틀린 문항'+(it.corner?' · '+esc(it.corner):'')+'</div>'+
       (it.self_fixed ? '<div class="muted" style="margin-bottom:6px">파란 표시로 스스로 고친 문항이에요. 한 번 더 풀어 봐도 좋아요.</div>' : '')+
       (it.img ? '<img class="thumb" src="'+it.img+'" alt="문항">'
         : '<div class="verdict wait">문항 사진은 아직 없습니다. 책에서 그 문항을 찾아 다시 풀고 답을 적어 주세요.</div>')+
-      '<label class="f">답 '+(hasKey?'(①~⑤ 중 번호)':'(정답표가 없는 문항 — 선생님이 확인합니다)')+'</label>'+
-      (hasKey
-        ? '<input type="number" id="redoAns" min="1" max="5" placeholder="예: 3">'
-        : '<input type="text" id="redoAns" placeholder="답을 적어 주세요">')+
+      '<label class="f">'+label+'</label>'+
+      input+
       '<div style="height:12px"></div>'+
       '<button class="btn" onclick="submitRedo(\''+esc(it.id)+'\')">채점하기</button>'+
       '<div id="redoRes" style="margin-top:10px"></div>'
     );
   }).catch(function(e){ openSheet('<h3>오류</h3><div class="verdict bad">'+esc(e && e.message || e)+'</div>'); });
+}
+function redoKeyHtml(r){
+  var ansTxt = (r.answer_text !== undefined && r.answer_text !== null) ? String(r.answer_text) : '';
+  var exp = r.explanation || '';
+  var h = '';
+  if(ansTxt) h += '<div style="margin-top:8px"><b>정답</b> <span style="white-space:pre-wrap">'+esc(ansTxt)+'</span></div>';
+  if(exp) h += '<div style="margin-top:6px"><b>해설</b><div style="white-space:pre-wrap">'+esc(exp)+'</div></div>';
+  return h;
 }
 function submitRedo(id){
   var ans = ($('#redoAns')||{}).value;
@@ -806,12 +826,12 @@ function submitRedo(id){
   $('#redoRes').innerHTML = '<div class="verdict wait"><span class="loader"></span> 채점 중…</div>';
   api('redo_answer', {student:state.me.name, pin:state.me.pin, id:id, answer:ans}).then(function(r){
     if(!r.ok){ $('#redoRes').innerHTML = '<div class="verdict bad">'+esc(r.error)+'</div>'; return; }
+    var type = r.type || (r.answer_key && r.answer_key.type) || '';
     var msg;
-    if(r.correct===true) msg = '<div class="verdict ok"><b>정답입니다!</b> 이 문항은 끝났어요.</div>';
-    else if(r.correct===false){
-      var key = r.answer_key && r.answer_key.type==='선택' ? r.answer_key.answer : '?';
-      msg = '<div class="verdict bad"><b>다시 볼까요?</b> 정답은 '+key+'번입니다. 해설을 보고 한 번 더 풀어 보세요.</div>';
-    } else if(String(r.graded).indexOf('서술')>=0) msg = '<div class="verdict wait">서술형 문항입니다. 선생님이 확인합니다.</div>';
+    if(r.correct===true) msg = '<div class="verdict ok"><b>정답입니다!</b> 이 문항은 끝났어요.'+redoKeyHtml(r)+'</div>';
+    else if(r.correct===false) msg = '<div class="verdict bad"><b>다시 볼까요?</b>'+redoKeyHtml(r)+'<div style="margin-top:6px">해설을 보고 한 번 더 풀어 보세요.</div></div>';
+    else if(String(type).indexOf('서술')>=0 || String(r.graded||'').indexOf('서술')>=0) msg = '<div class="verdict wait"><b>서술형 문항입니다.</b> 모범답안과 해설을 보고 스스로 확인해 보세요. 선생님이 확인하면 완료됩니다.'+redoKeyHtml(r)+'</div>';
+    else if(r.has_key && r.answer_text) msg = '<div class="verdict wait">'+redoKeyHtml(r)+'</div>';
     else msg = '<div class="verdict wait">이 문항은 정답표가 없어(진도교재) 선생님이 확인합니다. 답은 기록해 두었어요.</div>';
     $('#redoRes').innerHTML = msg;
     loadToday();

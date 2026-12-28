@@ -317,7 +317,7 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     <div class="card">
       <div class="between"><h2>학생별 오답(🌱 다시 도전)</h2>
         <button class="btn ghost small" onclick="loadStatus()">새로고침</button></div>
-      <div class="muted" style="margin-bottom:10px">오답은 선생님 PC의 클리닉 검증 엔진이 찾아 <b>파란색 정답을 지운 크롭 이미지</b>로 올립니다(<code>clinic_push_gas.py</code>). 학생 앱 '🌱 다시 도전!'에 바로 뜹니다. 정답표가 없는 국어·역사·과학 문항은 학생이 적은 답을 보고 아래에서 <b>[확인 완료]</b>로 정리합니다.</div>
+      <div class="muted" style="margin-bottom:10px">오답은 선생님 PC의 클리닉 검증 엔진이 찾아 <b>파란색 정답을 지운 크롭 이미지</b>로 올립니다(<code>clinic_push_gas.py</code>). 학생 앱 '🌱 다시 도전!'에 바로 뜹니다. 국어 문항은 <code>국어정답</code> 탭으로 자동 채점되고(서술형은 모범답안·해설 표시), 서술형·정답표가 없는 문항은 학생이 적은 답을 보고 아래에서 <b>[확인 완료]</b>로 정리합니다.</div>
       <table id="wrongTable"></table>
       <div id="wrongOpen" style="margin-top:16px"></div>
     </div>
@@ -1788,9 +1788,14 @@ function loadWrongOpen(){
         var ans = (x.attempts||[]).map(function(a){
           return esc(a.answer||'') + (a.correct===true?' ✓':(a.correct===false?' ✗':''));
         }).join(', ') || '<span class="muted">아직</span>';
+        var keyHtml = '';
+        if(x.has_answer_key){
+          keyHtml = '<div style="margin-top:4px"><b>정답'+(x.type?' ('+esc(x.type)+')':'')+'</b> <span style="white-space:pre-wrap">'+esc(x.answer_text||'')+'</span></div>';
+          if(x.explanation) keyHtml += '<details style="margin-top:4px"><summary class="muted">해설 보기</summary><div class="muted" style="white-space:pre-wrap">'+esc(x.explanation)+'</div></details>';
+        }
         return '<tr><td><b>'+esc(x.student)+'</b><div class="muted">'+esc(x.asked_date||'')+'</div></td>'+
           '<td>'+esc(x.book||'')+' <span class="muted">p.'+esc(x.page||'')+' · '+esc(x.label||'')+'</span></td>'+
-          '<td>'+ans+'</td>'+
+          '<td>'+ans+keyHtml+'</td>'+
           '<td>'+(x.self_fixed?'<span class="pill blue">스스로 해결</span>':'')+(x.has_answer_key?'':'<div class="muted">정답표 없음</div>')+'</td>'+
           '<td><button class="btn ghost small" onclick="wrongDone(\''+esc(x.id)+'\')">확인 완료</button></td></tr>';
       }).join('')+'</table>';
