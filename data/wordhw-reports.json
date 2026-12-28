@@ -1,6 +1,6 @@
 {
  "schemaVersion": 1,
- "updatedAt": "2026-12-28T21:41:52+09:00",
+ "updatedAt": "2026-12-28T22:06:14+09:00",
  "reports": [
   {
    "date": "2026-12-22",
@@ -935,6 +935,63 @@
     "녹음 29개(A01~A29, 22,153~55,750B, EBML 1a45dfa3 Opus, 0.83~2.22초, 평균 -27.2~-20.5dB) 모두 정상 — 5바이트 빈 stub 없음",
     "6Y6A(21:20)는 녹음 26단어 전부 통과(평균 91.2점, 최저 suit 73) · 미녹음 4단어: scarf·purse·overalls·athletic shoes",
     "시트 영어_숙제배정 34행(12-28 due Day 5) doneAt 2026-12-28 21:20:21·doneRef Day 5:HW-20261228-6Y6A로 완료 처리됨(8B2H는 같은 Day 5 추가 제출, 별도 배정행 없음)",
+    "누락·오타 기준 오답률 0%(0/30단어)"
+   ],
+   "wrongRate": 0,
+   "wrongCount": 0,
+   "totalCount": 30,
+   "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
+  },
+  {
+   "date": "2026-12-28",
+   "student": "나유진",
+   "day": "Day 13",
+   "book": "Word Master 중등실력",
+   "submittedAt": "21:47",
+   "homeworkId": "HW-20261228-NRK6",
+   "parentSms": {
+    "sent": false,
+    "note": "12/26부터 알자 발송은 최민정 님 비서 전담 — 발송 대기"
+   },
+   "pronunciation": {
+    "status": "passed",
+    "passedCount": 30,
+    "total": 30,
+    "average": 91.9,
+    "lowest": [
+     {
+      "word": "aisle",
+      "score": 72
+     },
+     {
+      "word": "pack",
+      "score": 77
+     },
+     {
+      "word": "pile",
+      "score": 78
+     },
+     {
+      "word": "bar",
+      "score": 79
+     },
+     {
+      "word": "vegetable",
+      "score": 80
+     }
+    ]
+   },
+   "missing": [],
+   "lowCount": [],
+   "typos": [],
+   "notes": [
+    "원본 사진 1장(P01) 육안 검수: Day 13 30단어(bottle~line up) 전부 5회씩 작성(총 150회), 누락·횟수 부족·스펠링 오타 없음 — 한국어 뜻 병기 모두 있음",
+    "12/28 21:47 HW-20261228-NRK6 제출 — 사진 1장(294,277B, 1200×1600) · 녹음 30개(A01~A30). 이 리포트 데이터 기준 나유진 첫 제출",
+    "스펠링 오타 없음. grain 4번째는 'i'를 이어 써 'u'처럼 보이나 점이 찍혀 있어 'grain'으로 확인됨. 띄어쓰기 변형 없음",
+    "AI 1차(photoAi): 1장 ok(handwriting 95, 30단어 enCount 5·koFound true, problems 없음) — 육안 판독과 일치",
+    "발음(Azure): 30/30 통과, 불통과 0, 미판정 0 · 평균 91.9점(합 2,756/30) · 최저 aisle 72·pack 77·pile 78·bar 79·vegetable 80",
+    "녹음 30개(A01~A30, 11,326~33,918B, EBML 1a45dfa3 Opus 48kHz, 0.90~2.58초, 평균 -20.0~-14.1dB) 모두 정상 — 5바이트 빈 stub·무음 없음",
+    "시트 영어_숙제배정 33행(12-28 due Day 13) doneAt 2026-12-28 21:47:51·doneRef Day 13:HW-20261228-NRK6로 완료 처리됨",
     "누락·오타 기준 오답률 0%(0/30단어)"
    ],
    "wrongRate": 0,
