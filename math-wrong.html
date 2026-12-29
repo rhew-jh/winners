@@ -6,7 +6,7 @@
 <script src="bridge.js?v=8"></script>
 <script src="photo-upload.js?v=10"></script>
 <script src="ans-img.js?v=6"></script>
-<script src="hw-check.js?v=8"></script>
+<script src="hw-check.js?v=9"></script>
 <style>
 :root{
   /* 2026-11-28 UI 4번 — 블루 & 오렌지 */
@@ -10406,7 +10406,12 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
           HWC.ctl = global.WINNERS_HWCHECK.mount(panel, {
             getPin: function () { return pinArg(); },
             defaultFilter: '전체',
-            allowFilter: true
+            allowFilter: true,
+            /* v37 — 숙제 검사에서 쓴 선생님 코멘트(WINNERS_수학코멘트_v1)를 ② 코멘트 탭 상자에도 바로 맞춘다 */
+            onCommentSaved: function (info) {
+              try { cmtNotify(info.studentId, info.date); } catch (e) { }
+              try { if (C.student && (C.student.id === info.studentId || C.student.name === info.student)) cLoad(C.student); } catch (e2) { }
+            }
           });
         }
         HWC.ctl.reload();

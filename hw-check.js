@@ -16,6 +16,11 @@
          눌러도 삭제가 이어서 저장된다). 책 추가·삭제는 화면에 먼저 반영
        - 교재 목록 중복 제거를 이름 → 교재ID 기준으로(개념+유형 라이트 중1-2 개념편·유형편처럼 이름이 같은 책이 서로를 목록에서 지우지 않게)
          · 이름이 같은 책은 '이름 · 개념편' 처럼 끝 토큰을 붙여 표시
+   · 2026-12-29 v37 — 💬 선생님 코멘트 입력 (숙제 검사 화면 · 황인태 쌤/원장 · math-hw-check.html · math-wrong.html 숙제 검사 탭)
+       - 카드마다 코멘트 칸(빠른 태그 8 + 직접 입력 · Enter 또는 [저장] · 저장 토스트), 카드 머리·집계 줄에 저장된 코멘트 미리보기
+       - 저장소는 새로 만들지 않고 「코멘트가 모이는 곳」 그대로 — 시트 「WINNERS_수학코멘트_v1」(학생·날짜 한 줄).
+         ② 선생님 코멘트 탭·① 숙제오답·⑥ 하와이매쓰 채점과 같은 줄을 수학 GAS 의 기존 API(w62CommentSave·w62CommentList)로 읽고 쓴다.
+         (금요일 알자 주간 문자에도 그대로 들어간다)
    · 인증: 원장 PIN(전체) · 황인태 선생님 PIN(황인태+원장 대상만) — 서버에서도 막는다.
    사용법:
      var ctl = WINNERS_HWCHECK.mount(containerEl, {
@@ -33,6 +38,11 @@
   var FILTERS = ['전체', '수학', '클리닉', '고등'];
   /* 풀이과정/글씨체 상태 사유 — 검수 화면 빠른 입력 칩 (직접 입력도 가능) */
   var SOL_CHIPS = ['글씨를 알아보기 어려움', '계산 과정 생략', '연습장 풀이 누락'];
+  /* v37 — 선생님 코멘트 빠른 태그 (math-wrong.html commentBox 와 같은 8개 · 같은 저장소) */
+  var CMT_TAGS = ['수업태도 산만', '계산실수 잦음', '집중 좋음', '과제 미완료',
+                  '풀이과정 생략', '질문 많음', '이해 빠름', '복습 필요'];
+  /* v37 — 코멘트 저장소(시트 WINNERS_수학코멘트_v1)는 수학 GAS 가 연다. 기존 API(w62CommentSave·w62CommentList)를 그대로 부른다. */
+  var MATH_EXEC = 'https://script.google.com/macros/s/AKfycbymRr0dMKGbCob4w9LyNR08N2RbmfyK4xxXrgt2SgcZan9daWbro64jG_NP3GVvpRK3sg/exec';
   var CSS_ID = 'hwc-style-v1';
 
   function el(tag, cls, text) {
@@ -129,6 +139,29 @@
       catch (e) { throw new Error('서버 응답을 읽지 못했습니다'); }
       if (j && j.ok === false) {
         var err = new Error(j.error || '요청을 처리하지 못했습니다.');
+        err.code = j.code || '';
+        throw err;
+      }
+      return j || {};
+    });
+  }
+
+  /* 수학 GAS 브리지 호출 (hw-check 의 api() 와 같은 text/plain POST 방식) — v37 코멘트 읽기/쓰기 */
+  function apiMath(fn, arg) {
+    var body = JSON.stringify({ bridge: 1, fn: fn, args: [arg || {}] });
+    return fetch(MATH_EXEC, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: body, redirect: 'follow', cache: 'no-store'
+    }).then(function (r) {
+      if (!r.ok) throw new Error('서버가 잠시 불안정해요 (' + r.status + ')');
+      return r.text();
+    }).then(function (t) {
+      var j;
+      try { j = JSON.parse(t); }
+      catch (e) { throw new Error('코멘트 서버 응답을 읽지 못했습니다'); }
+      if (j && j.ok === false) {
+        var err = new Error(j.error || '코멘트를 처리하지 못했습니다.');
         err.code = j.code || '';
         throw err;
       }
@@ -281,7 +314,22 @@
       '.hwc-tstate.dirty{color:#a05a00}',
       '.hwc-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(12px);z-index:10000;max-width:92vw;background:#12447e;color:#fff;font-weight:800;font-size:13.5px;padding:10px 14px;border-radius:12px;box-shadow:0 6px 20px rgba(8,18,34,.28);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;line-height:1.45;text-align:center}',
       '.hwc-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}',
-      '.hwc-toast.err{background:#b42318}'
+      '.hwc-toast.err{background:#b42318}',
+      /* v37 — 💬 선생님 코멘트 (기존 저장소 WINNERS_수학코멘트_v1 로 모임) */
+      '.hwc-pill.cmt{background:#e9f7ef;border-color:#a9d6bb;color:#1f6f4a;white-space:normal;line-height:1.5;border-radius:10px;max-width:100%;word-break:break-word;align-items:flex-start;text-align:left}',
+      '.hwc-cmtbox{margin-top:8px;border:1px solid #bfe0cf;background:#f7fcf9;border-radius:12px;padding:8px 10px}',
+      '.hwc-cmtbox.has{background:#f0faf4}',
+      '.hwc-cmtlab{font-size:12.5px;font-weight:900;color:#1f6f4a}',
+      '.hwc-cmthint{font-size:11.5px;font-weight:700;color:#5d7d6c;line-height:1.5;margin-top:2px}',
+      '.hwc-cmtchips{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 2px}',
+      '.hwc-cmtchip{min-height:32px;padding:0 10px;border-radius:999px;border:1px solid #b7dfc6;background:#fff;color:#1f6f4a;font-weight:800;font-size:12.5px;cursor:pointer}',
+      '.hwc-cmtchip.on{background:#1f6f4a;border-color:#1f6f4a;color:#fff}',
+      '.hwc-cmtrow{display:flex;gap:6px;align-items:center;margin-top:6px}',
+      '.hwc-cmtin{flex:1;min-width:0;min-height:40px;border:1px solid #b7d6c4;border-radius:10px;padding:6px 10px;font-size:14px;font-family:inherit;background:#fff;color:inherit}',
+      '.hwc-cmtsave{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid #1f6f4a;background:#1f6f4a;color:#fff;font-weight:900;font-size:13.5px;cursor:pointer;white-space:nowrap}',
+      '.hwc-cmtsave:disabled{opacity:.55}',
+      '.hwc-cmtstate{font-size:11.5px;font-weight:800;color:#5d7d6c;margin-top:4px;line-height:1.5}',
+      '.hwc-cmtstate.err{color:#b42318}'
     ].join('\n');
     (document.head || document.documentElement).appendChild(s);
   }
@@ -299,7 +347,8 @@
       notes: {}, solReasons: {}, aiEdits: {}, modal: null, seq: 0, missOpen: false,
       /* v29 — 학생별 진행 책·기준·숙제없음·주간 누적 보드 */
       board: null, boardErr: '', boardSeq: 0, boardOpen: true, boardMsg: '', picker: null, saving: {}, doneEdits: {},
-      saveQ: {}   /* v36 — 학생별 hwuSettingSave 직렬 큐 (저장 중 요청을 버리지 않는다) */
+      saveQ: {},  /* v36 — 학생별 hwuSettingSave 직렬 큐 (저장 중 요청을 버리지 않는다) */
+      cmts: [], cmtEdits: {}   /* v37 — 그 날의 선생님 코멘트(시트 WINNERS_수학코멘트_v1) · 카드별 편집 중 값 */
     };
 
     var root = el('div', 'hwc');
@@ -397,6 +446,9 @@
       if (nSolNone > 0) pill('solnone', '풀이과정 없음 ' + nSolNone);
       if (nRated > 0) pill('ai', 'AI 평균 오답률 ' + Math.round(sumRate / nRated) + '%');
       if (nAiNeed > 0) pill('aiwait', 'AI 확인 필요 ' + nAiNeed);
+      var nCmt = 0;
+      (d.rows || []).forEach(function (x) { var cc = commentOf(x); if (cc && cc.text) nCmt++; });
+      if (nCmt > 0) pill('cmt', '💬 코멘트 ' + nCmt);
       pill('miss', '제출 ' + (d.count || 0) + '건');
       pill('miss', '미제출 ' + (d.unsubmittedCount || 0) + '명');
     }
@@ -460,6 +512,82 @@
         clearTimeout(toastTimer);
         toastTimer = setTimeout(function () { if (toastEl) toastEl.className = 'hwc-toast'; }, 2800);
       } catch (e) { }
+    }
+
+    /* ══════════ v37 — 💬 선생님 코멘트 (기존 저장소 WINNERS_수학코멘트_v1 · 학생+날짜 한 줄) ══════════ */
+    function cmtNameKey(s) { return String(s == null ? '' : s).replace(/\s+/g, '').toUpperCase(); }
+    function cmtMatchRow(c, r, date) {
+      if (!c) return false;
+      if (String(c.date || '').slice(0, 10) !== String(date || '').slice(0, 10)) return false;
+      var cn = cmtNameKey(c.student), rn = cmtNameKey(r.studentName);
+      if (cn && rn) return cn === rn;
+      return !!(c.studentId && r.studentId && String(c.studentId).toUpperCase() === String(r.studentId).toUpperCase());
+    }
+    function commentOf(r) {
+      var arr = st.cmts || [];
+      var date = String(r.date || st.date || '').slice(0, 10);
+      var any = null;
+      for (var i = 0; i < arr.length; i++) {
+        if (cmtMatchRow(arr[i], r, date)) { any = arr[i]; if (arr[i].text) return arr[i]; }
+      }
+      return any;
+    }
+    function cmtWhen(at) {
+      var s = String(at || '');
+      if (!s) return '';
+      var m = /(\d{1,2}):(\d{2})/.exec(s);
+      var d = s.match(/(\d{4})-(\d{2})-(\d{2})/);
+      if (d) return d[2] + '-' + d[3] + (m ? ' ' + pad2(parseInt(m[1], 10)) + ':' + m[2] : '');
+      try {
+        var dt = new Date(s);
+        if (!isNaN(dt.getTime())) return pad2(dt.getMonth() + 1) + '-' + pad2(dt.getDate()) + ' ' + pad2(dt.getHours()) + ':' + pad2(dt.getMinutes());
+      } catch (e) { }
+      return '';
+    }
+    function loadComments(seq) {
+      var pin = boardPin();
+      if (!pin) return;
+      apiMath('w62CommentList', { pin: pin, date: st.date }).then(function (res) {
+        if (seq !== st.seq) return;
+        st.cmts = (res && res.rows) || [];
+        if (!st.loading && st.data) { paintSum(); paintList(); }
+      }).catch(function () { /* 코멘트를 못 읽어도 검수 목록은 그대로 보여 준다 */ });
+    }
+    function saveComment(r, b) {
+      var pin = boardPin();
+      var date = String(r.date || st.date || '').slice(0, 10);
+      var ed = st.cmtEdits[r.submitId];
+      var cmt0 = commentOf(r);
+      var tags = ed ? ed.tags.slice() : ((cmt0 && cmt0.tags) || []).slice();
+      var note = String(ed ? ed.note : ((cmt0 && cmt0.note) || '')).replace(/\s+/g, ' ').trim().slice(0, 200);
+      var clearing = !tags.length && !note;
+      if (clearing && !(cmt0 && cmt0.text)) { toast('적은 코멘트가 없어요.'); return; }
+      var who = (st.viewer && st.viewer.name) || '';
+      if (b) b.disabled = true;
+      apiMath('w62CommentSave', {
+        pin: pin, studentId: r.studentId || '', student: r.studentName || '', date: date,
+        tags: tags, note: note, teacher: who, admin: (st.viewer && st.viewer.role === 'admin') ? '원장' : ''
+      }).then(function (res) {
+        if (b) b.disabled = false;
+        var row = (res && res.row) || {
+          studentId: r.studentId || '', student: r.studentName || '', date: date, tags: tags, note: note,
+          text: tags.join(' · ') + (note ? (tags.length ? ' / ' : '') + note : ''), teacher: who, at: ''
+        };
+        if (!row.at) row.at = '';
+        var arr = st.cmts || (st.cmts = []);
+        var hit = -1;
+        for (var i = 0; i < arr.length; i++) if (cmtMatchRow(arr[i], r, date)) { hit = i; break; }
+        if (hit >= 0) arr[hit] = row; else arr.push(row);
+        delete st.cmtEdits[r.submitId];
+        paintSum();
+        paintList();
+        toast(clearing ? ('✅ ' + (r.studentName || '') + ' 코멘트를 지웠어요.')
+          : ('✅ ' + (r.studentName || '') + ' 선생님 코멘트 저장 완료 — ② 코멘트·주간 문자에 함께 모입니다.'));
+        if (opt.onCommentSaved) { try { opt.onCommentSaved({ studentId: r.studentId || '', student: r.studentName || '', date: date, row: row }); } catch (e) { } }
+      }).catch(function (e) {
+        if (b) b.disabled = false;
+        toast('코멘트를 저장하지 못했습니다: ' + ((e && e.message) || e), true);
+      });
     }
 
     /* v36 — hwuSettingSave 를 학생별로 줄 세워 보낸다.
@@ -882,6 +1010,13 @@
       if (r.reviewStatus === '통과') head.appendChild(el('span', 'hwc-pill ok', '검수완료'));
       else if (r.reviewStatus === '보완필요') head.appendChild(el('span', 'hwc-pill need', '보완필요' + (r.reviewResult && r.reviewResult !== '검수완료' ? ' · ' + r.reviewResult : '')));
       else head.appendChild(el('span', 'hwc-pill wait', '검수대기'));
+      var cmt0 = commentOf(r);
+      if (cmt0 && cmt0.text) {
+        var cpl = el('span', 'hwc-pill cmt', '💬 ' + (cmt0.text.length > 40 ? cmt0.text.slice(0, 40) + '…' : cmt0.text));
+        cpl.setAttribute('data-k', 'hwc-cmt-pill');
+        cpl.title = '선생님 코멘트: ' + cmt0.text;
+        head.appendChild(cpl);
+      }
       c.appendChild(head);
 
       var meta = el('div', 'hwc-meta');
@@ -980,6 +1115,68 @@
       editRow.appendChild(prev);
       aiBox.appendChild(editRow);
       c.appendChild(aiBox);
+
+      /* ── v37 — 💬 선생님 코멘트 (기존 저장소 WINNERS_수학코멘트_v1 · 학생+날짜 한 줄) ── */
+      var cmtDate = String(r.date || st.date || '').slice(0, 10);
+      var ced = st.cmtEdits[r.submitId];
+      var ctags = ced ? ced.tags.slice() : ((cmt0 && cmt0.tags) || []).slice();
+      var cbox = el('div', 'hwc-cmtbox' + (cmt0 && cmt0.text ? ' has' : ''));
+      cbox.setAttribute('data-k', 'hwc-cmtbox');
+      cbox.appendChild(el('div', 'hwc-cmtlab', '💬 선생님 코멘트'));
+      cbox.appendChild(el('div', 'hwc-cmthint', '② 선생님 코멘트·하와이매쓰 채점과 같은 곳에 저장(학생·날짜 한 줄) · 금요일 알자 주간 문자에도 들어갑니다.'));
+      var cchips = el('div', 'hwc-cmtchips');
+      cchips.setAttribute('data-k', 'hwc-cmtchips');
+      var chipBtns = [];
+      function paintCmtChips() {
+        chipBtns.forEach(function (o) { o.b.className = 'hwc-cmtchip' + (ctags.indexOf(o.t) >= 0 ? ' on' : ''); });
+      }
+      var cin = document.createElement('input');
+      cin.type = 'text';
+      cin.className = 'hwc-cmtin';
+      cin.setAttribute('data-k', 'hwc-cmt-input');
+      cin.maxLength = 200;
+      cin.placeholder = '코멘트 직접 적기 (예: 3쪽 풀이가 빠져 있어요 — 다음에 보충해요)';
+      cin.value = ced ? ced.note : ((cmt0 && cmt0.note) || '');
+      var cstate = el('div', 'hwc-cmtstate');
+      cstate.setAttribute('data-k', 'hwc-cmt-state');
+      function paintCmtState() {
+        cstate.className = 'hwc-cmtstate';
+        if (st.cmtEdits[r.submitId]) { cstate.textContent = '저장을 눌러 반영해 주세요.'; return; }
+        var cc = commentOf(r);
+        if (cc && cc.text) {
+          var when = cmtWhen(cc.at);
+          cstate.textContent = '저장됨 · ' + (cc.teacher || '선생님') + (when ? ' · ' + when : '') + ' — 이 학생·날짜 코멘트로 모입니다.';
+        } else cstate.textContent = '아직 코멘트가 없습니다.';
+      }
+      function markCmtEdit() {
+        st.cmtEdits[r.submitId] = { tags: ctags.slice(), note: String(cin.value || '') };
+        paintCmtState();
+      }
+      CMT_TAGS.forEach(function (t, ci) {
+        var b = btn('hwc-cmtchip', t);
+        b.setAttribute('data-k', 'hwc-cmtchip-' + ci);
+        b.onclick = function () {
+          var at = ctags.indexOf(t);
+          if (at >= 0) ctags.splice(at, 1); else ctags.push(t);
+          markCmtEdit();
+          paintCmtChips();
+        };
+        chipBtns.push({ b: b, t: t });
+        cchips.appendChild(b);
+      });
+      paintCmtChips();
+      cbox.appendChild(cchips);
+      var crow = el('div', 'hwc-cmtrow');
+      var csave = btn('hwc-cmtsave', '저장');
+      csave.setAttribute('data-k', 'hwc-cmt-save');
+      csave.onclick = function () { saveComment(r, csave); };
+      cin.oninput = markCmtEdit;
+      cin.onkeydown = function (ev) { if (ev && (ev.key === 'Enter' || ev.keyCode === 13)) { ev.preventDefault(); saveComment(r, csave); } };
+      crow.appendChild(cin); crow.appendChild(csave);
+      cbox.appendChild(crow);
+      cbox.appendChild(cstate);
+      paintCmtState();
+      c.appendChild(cbox);
 
       /* 메모 */
       var noteIn = document.createElement('input');
@@ -1171,6 +1368,7 @@
       msg.textContent = '불러오는 중…';
       msg.style.display = '';
       list.innerHTML = '';
+      st.cmts = []; st.cmtEdits = {};
       loadBoard();
       var pin = '';
       try { pin = String(opt.getPin ? (opt.getPin() || '') : ''); } catch (e) { pin = ''; }
@@ -1190,6 +1388,7 @@
         paintSum();
         paintMiss();
         paintList();
+        loadComments(seq);
       }).catch(function (e) {
         if (seq !== st.seq) return;
         st.loading = false;
@@ -1219,5 +1418,5 @@
     return ctl;
   }
 
-  global.WINNERS_HWCHECK = { EXEC: EXEC, mount: mount, api: api, todayStr: todayStr };
+  global.WINNERS_HWCHECK = { EXEC: EXEC, MATH_EXEC: MATH_EXEC, mount: mount, api: api, apiMath: apiMath, todayStr: todayStr, CMT_TAGS: CMT_TAGS };
 })(typeof window !== 'undefined' ? window : this);
