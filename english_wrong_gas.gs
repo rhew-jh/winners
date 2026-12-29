@@ -267,6 +267,16 @@
  *                      ② hwuKeyFor_: 학생에 '진행 중인 책'이 지정돼 있어도 직접 입력한 교재명은 전체 등록 교재에서 유연 매칭으로 한 번 더 찾는다
  *                      ③ hw.html: 학생 화면에서 "식(풀이과정)을 써서 다시 올려 주세요" 경고를 띄우지 않고 중립 안내만 표시
  *                        (aiSolOk·aiSolNote 원본은 시트와 선생님 숙제 검사 화면에 그대로 유지) · /exec?fn=hwuHealth 의 hwu:'hwu-8'
+ *
+ * 2026-12-29 · 배포 hwu-9 — 문항번호 전용 우회(쪽수 대신 고유 문항번호로 채점 · 라이트쎈 중3-2 임시 쪽수 대응)
+ *                      ① hwuKeyFor_: 쪽 기반 정답 조회가 0건이면 책 전체 정답 행에서 문항번호 맵(byQNo)을 확인 →
+ *                        전 문항 번호가 책 전체에서 유일한 책만 qnoMode 로 전환(중복 번호 책은 기존처럼 no_key 유지 · 오채점 0건).
+ *                        쪽수 정확 매칭되는 기존 책은 기존 동작 그대로.
+ *                      ② qnoMode 판독 — 1단계 블라인드 판독(hwuBlindPromptQNo_: 쪽 필터·문항 후보 목록 없이 사진에 인쇄된 번호와 학생 답만,
+ *                        정답은 프롬프트에 절대 미노출) → 2단계 판독 번호(선행 0 정규화 '0015'='15')를 byQNo 에서 O(1) 조회
+ *                        → 기존 hwuSameAns_·hwuJudgeEntry_ 그대로 판정. 교재에 없는 번호는 검수필요(?).
+ *                        2차 에스컬레이션도 다시 판독할 문항번호 목록만 넘겨 같은 방식으로.
+ *                      ③ /exec?fn=hwuHealth 의 hwu:'hwu-9'
  * 2026-12-26 · 배포 v5.19 — Azure 발음 기준 완화(하이브리드) + 문제그림 배치 인증 1회로 (EW.VERSION 변경 · 화면 english-wrong.html v5.19)
  *                      ① 단어 AccuracyScore 75 → 70 · 첫 음소를 뺀 나머지 음소 55 → 45 · 첫 음소는 55 유지(AZURE_PRON_PHON_FIRST_FAIL 신규)
  *                        — 실학생 24개 통과 6 → 9(suntan·sunglasses·scuba) · 틀린 소리 새 오통과 0 · 맞는 발음 오거절 1 → 0
@@ -8304,7 +8314,7 @@ function ewHealthLog(prefix) {
    ══════════════════════════════════════════════════════════════════ */
 
 var HWU = {
-  VERSION: 'hwu-8',
+  VERSION: 'hwu-9',
   SHEET: '통합_숙제제출',
   FOLDER_NAME: 'WINNERS_통합숙제',
   FOLDER_PROP: 'HWU_ROOT_FOLDER_ID',
@@ -9828,13 +9838,11 @@ function hwuPages_(s) {
   return r.ok ? r.pages : [];
 }
 
-/** 「WINNERS_수학빠른정답_v1」 에서 교재ID·쪽의 정답 행만 꺼낸다. [{page,no,answer}] */
-function hwuAnswerRows_(bookId, pages) {
+/** 「WINNERS_수학빠른정답_v1」 에서 교재ID 행만 꺼낸다. pageMap 이 있으면 그 쪽만, null 이면 책 전체(hwu-9). [{page,no,answer}] */
+function hwuAnswerRowsCore_(bookId, pageMap) {
   var sh = null;
   try { sh = ewSs_().getSheetByName(HWU.AK_SHEET); } catch (e) { return []; }
   if (!sh) return [];
-  var pageMap = {};
-  for (var i = 0; i < pages.length; i++) pageMap[String(pages[i])] = 1;
   var rows = [];
   try {
     if (typeof sh.createTextFinder === 'function') {
@@ -9858,7 +9866,7 @@ function hwuAnswerRows_(bookId, pages) {
     var r = rows[k] || [];
     if (ewNorm_(r[0]) !== bookId) continue;
     var pg = parseInt(String(r[1]).replace(/[^0-9]/g, ''), 10);
-    if (!pageMap[String(pg)]) continue;
+    if (pageMap && !pageMap[String(pg)]) continue;
     var no = hwuQNo_(r[2]);                       /* v36 — 예제1·유제1 글자 키를 1 로 합치지 않는다 */
     var ans = ewNorm_(r[3]);
     if (no === '' || !ans) continue;
@@ -9866,6 +9874,36 @@ function hwuAnswerRows_(bookId, pages) {
   }
   out.sort(function (x, y) { return x.page - y.page || String(x.no).localeCompare(String(y.no), 'ko', { numeric: true }); });
   return out;
+}
+
+/** 「WINNERS_수학빠른정답_v1」 에서 교재ID·쪽의 정답 행만 꺼낸다. [{page,no,answer}] */
+function hwuAnswerRows_(bookId, pages) {
+  var pageMap = {};
+  for (var i = 0; i < pages.length; i++) pageMap[String(pages[i])] = 1;
+  return hwuAnswerRowsCore_(bookId, pageMap);
+}
+
+/** hwu-9 — 쪽 필터 없이 책 전체 정답 행 [{page,no,answer}]. 문항번호 우회 판단·조회용 */
+function hwuAnswerRowsAll_(bookId) {
+  return hwuAnswerRowsCore_(bookId, null);
+}
+
+/** hwu-9 — 문항번호 전용 우회 안전 점검: 책 전체 정답 행의 문항번호(선행 0 제거)가 모두 유일한가?
+    같은 번호가 2개 이상(쪽이 달라도)이면 절대 우회하지 않는다 — 오채점 0건 보장.
+    반환: { ok:true, byQNo:{번호:행}, count } | { ok:false, reason } */
+function hwuQNoFallback_(rows) {
+  if (!rows || !rows.length) return { ok: false, reason: 'empty' };
+  var byQNo = {}, dup = 0, n = 0;
+  for (var i = 0; i < rows.length; i++) {
+    var k = String(hwuQNo_(rows[i].no));          /* '0012' → '12' (선행 0 정규화 비교) */
+    if (!k) continue;
+    if (Object.prototype.hasOwnProperty.call(byQNo, k)) { dup++; continue; }
+    byQNo[k] = rows[i];
+    n++;
+  }
+  if (dup > 0) return { ok: false, reason: 'dup', dup: dup, count: rows.length };
+  if (!n) return { ok: false, reason: 'empty' };
+  return { ok: true, byQNo: byQNo, count: n };
 }
 
 /** 제출 행 → { book, pages, questions:[{page,no,answer}] } 또는 null.
@@ -9905,12 +9943,34 @@ function hwuKeyFor_(row) {
   var qs = [];
   if (pages.length) {
     var allAns = hwuAnswerRows_(book.bookId, pages);
+    /* hwu-9 — 한 쪽에 정답이 AI_MAX_QUESTIONS(80)개를 넘게 몰려 있으면 그 쪽 값은 임시값(라이트쎈 중3-2: 전부 1쪽)으로 본다.
+       (쪽 기반 후보 목록을 쓰지 않고 아래 문항번호 우회로 간다) */
+    var pageSus = allAns.length > HWU.AI_MAX_QUESTIONS;
     var seen = {};
-    for (var i = 0; i < allAns.length && qs.length < HWU.AI_MAX_QUESTIONS; i++) {
-      var k = allAns[i].page + '|' + allAns[i].no;
-      if (seen[k]) continue;
-      seen[k] = 1;
-      qs.push(allAns[i]);
+    if (!pageSus) {
+      for (var i = 0; i < allAns.length && qs.length < HWU.AI_MAX_QUESTIONS; i++) {
+        var k = allAns[i].page + '|' + allAns[i].no;
+        if (seen[k]) continue;
+        seen[k] = 1;
+        qs.push(allAns[i]);
+      }
+    }
+  }
+  /* hwu-9 — 쪽 기반 조회 0건(시트 쪽이 임시값인 책: 라이트쎈 중3-2 등)이면 쪽수 대신 문항번호로 조회하는 우회(qnoMode).
+     단, 책 전체 문항번호가 유일한 책에만 허용 — 같은 번호가 2개 이상인 책(개뿔·특급기출 등)은 절대 우회하지 않고 기존처럼 no_key. */
+  if (!qs.length) {
+    var full = [];
+    try { full = hwuAnswerRowsAll_(book.bookId); } catch (eAll) { full = []; }
+    var qf = hwuQNoFallback_(full);
+    if (qf.ok) {
+      var allQ = [], seenQ = {};
+      for (var fi = 0; fi < full.length; fi++) {
+        var fk = String(hwuQNo_(full[fi].no));
+        if (!fk || seenQ[fk]) continue;
+        seenQ[fk] = 1;
+        allQ.push(full[fi]);
+      }
+      return { book: book, pages: pages, questions: allQ, qnoMode: true, byQNo: qf.byQNo };
     }
   }
   return { book: book, pages: pages, questions: qs };
@@ -10135,6 +10195,51 @@ function hwuGeminiBatch_(items) {
   return out;
 }
 
+/* ── hwu-9 블라인드 판독 프롬프트(문항번호 우회) — 쪽수 필터·문항 후보 목록 없이
+      사진에 인쇄된 문항 번호와 학생 답만 읽는다. 정답 값은 절대 넣지 않는다(블라인드 원칙 유지). ── */
+
+function hwuBlindPromptQNo_(row, key, photoNo, photoCount, recheck, focusNos) {
+  var bn = ewNorm_(key && key.book ? (key.book.name || key.book.bookId) : row.bookOrNote);
+  var focusLine = '';
+  if (recheck) {
+    if (focusNos && focusNos.length) {
+      focusLine = '\n[2차 정밀 재판독] 이번에는 아래 문항번호만 다시 판독한다: ' + focusNos.join(', ')
+        + '. 박스·동그라미 안에 적힌 글자를 있는 그대로 베껴 적어라 — 계산하거나 문제를 다시 풀지 마라. '
+        + '박스 밖 풀이 줄의 식(예: x+3=±√2, -3±√2)은 답이 아니다. 오른쪽 여백·풀이 줄의 손글씨 계산 메모(예: -4 or -3)는 답안 동그라미가 아니므로 답안 동그라미와 구분하라.\n';
+    } else {
+      focusLine = '\n[2차 정밀 재판독] 1차 판독에서 확인이 필요했던 문항만 다시 판독한다. 박스·동그라미 안에 적힌 글자를 있는 그대로 베껴 적어라 — 계산하거나 문제를 다시 풀지 마라. 박스 밖 풀이 줄의 식은 답이 아니다.\n';
+    }
+  }
+  return '너는 한국 수학 학원의 숙제 사진 판독 도우미다. 채점(O/X 판정)은 하지 않는다 — 정답은 너에게 주어지지 않는다.\n'
+    + '학생: ' + ewNorm_(row.studentName) + ' (' + ewNorm_(row.grade) + ') · 과목: ' + ewNorm_(row.subject) + '\n'
+    + '교재: ' + bn + ' · 학생이 적은 범위: ' + (ewNorm_(row.pageInfo) || '미입력') + '\n'
+    + '첨부된 사진은 학생이 낸 숙제 사진 ' + photoCount + '장 중 ' + photoNo + '번째 사진이다.\n'
+    + '이 교재는 문항 번호가 책 전체에서 이어지는 고유 번호다. 쪽 번호로 추측하지 말고, 사진에서 문제 옆에 인쇄된 문항 번호를 그대로 읽어 no 에 적어라(선행 0은 빼고 숫자만 — 예: 0007 → 7). 풀이 번호·보기 번호(①~⑤)·소문항 번호 (1), (2) 는 문항 번호가 아니므로 no 에 적지 마라.\n'
+    + focusLine
+    + '\n[판독 규칙]\n'
+    + '1) 너는 O/X 를 정하지 않는다. 정답·오답·mark 같은 필드는 만들지 마라. 학생이 실제로 표시한 값만 그대로 읽어 적는다.\n'
+    + '2) 객관식(보기 ①~⑤가 있는 문제): ①~⑤ 보기 번호에 동그라미(○)를 하거나 체크(✓)를 한 보기를 circledOption 에 적는다(예: "③"). 보기 옆이나 풀이에 함께 적은 숫자·값(예: "12", "a=12", "-4", "3")은 writtenValue 에 적는다. 동그라미·체크가 여러 개면 "②, ③" 처럼 적는다.\n'
+    + '   - 보기 번호 옆에 크게 적은 숫자(예: 보기 ④ 옆에 큰 4)나 네모·동그라미 박스 안의 숫자(예: [-1], [2])도 학생 표시다. 다만 보기 번호에 동그라미·체크가 없고 숫자만 있으면 circledOption 은 비우고 writtenValue 에 적는다.\n'
+    + '   - 보기 번호 ③에 동그라미·체크가 있으면 옆에 12·a=12 같은 값을 적었더라도 circledOption 은 "③" 이다.\n'
+    + '   - 동그라미·체크가 보기 번호(①~⑤)나 보기 텍스트에 걸쳐 있으면(보기 번호와 보기 글자를 함께 감싼 손글씨 타원) 그 보기 번호를 circledOption 으로 적는다.\n'
+    + '   - 문제 옆·여백의 손글씨 계산 메모(예: "-4 or -3")는 답안 동그라미가 아니다 — 답안 동그라미와 구분하라.\n'
+    + '   - 객관식 문제는 반드시 options 에 보기 ①~⑤의 값을 "① 1 | ② 3 | ③ 5 | ④ 7 | ⑤ 9" 처럼 전사해라(번호와 값을 함께 · 주관식은 "").\n'
+    + '3) 주관식(보기 없이 답을 쓰는 문제): 동그라미·박스 안에 적힌 최종 답을 있는 그대로 베껴 writtenValue 에 적는다(예: "a=12", "x=-6", "5±2√7", "②, ③"). 계산하거나 새로 풀지 말고, 풀이 줄의 식은 적지 마라. 근호·±·분수는 LaTeX 없이 √, ±, / 기호 그대로 적어라(\\sqrt·\\pm 금지). circledOption 은 빈 문자열 "" 로 둔다.\n'
+    + '3-1) 그래프: 정답 그래프의 모양·값은 알려 주지 않는다. 학생이 좌표평면에 그래프(포물선 등)를 그렸으면 writtenValue 에 "(그래프)" 라고 적고 answered=true, circledOption="" 로 하라. 그래프와 함께 꼭짓점의 좌표·축의 방정식 같은 텍스트를 적었으면 그 텍스트를 있는 그대로 베껴 writtenValue 에 적어라(예: "꼭짓점의 좌표: (1, 2), 축의 방정식: x=1"). 아무것도 그리지 않았으면 answered=false, writtenValue="" 로 하라.\n'
+    + '4) 풀이과정 중간의 계산 숫자·식(예: 6x-3x², a=3, -1+0+1+2, 4a=-28)은 답이 아니므로 절대 writtenValue 에 적지 마라.\n'
+    + '5) 문제 위에 선생님이 그려 둔 빨간 채점 동그라미·X표시, 다른 보기에 그어진 X표시는 무시하고, 학생이 연필·검정 펜으로 표시한 답만 읽는다.\n'
+    + '6) 별표(★)·빈 답란처럼 최종 답 표시가 없는 문항은 answered=false, circledOption="", writtenValue="" 로 하라.\n'
+    + '7) 글씨를 읽을 수 없거나 표시가 겹치거나 잘려 어느 것이 최종 답인지 애매하면 추측하지 말고 unclear=true, reason="이유" 로 하라.\n'
+    + '   - 조금이라도 확신이 낮거나, 여러 보기·값이 동시에 표시돼 어느 것이 최종 답인지 확정하기 어려우면 답을 단정하지 말고 unclear=true, reason="이유" 로 남겨라(그 문항은 선생님 확인=검수필요로 처리된다).\n'
+    + '8) 사진에 아예 없는 문항은 results 에 넣지 마라. 사진에 없는 번호를 지어내지 마라.\n'
+    + '8-1) 문항 번호가 숫자가 아니라 예제1·유제1 처럼 글자로 인쇄돼 있으면 no 에 글자까지 그대로 적어라(예: "유제1"). 숫자만 남겨 1 로 적지 마라.\n'
+    + '9) 풀이과정(식): 문제 옆·아래에 계산 식이나 풀이 과정이 쓰여 있으면 solutionOk=true. 답만 적고 식이 없거나 일부 문항(1개 이상)에 식이 없으면 solutionOk=false 로 하고 solutionNote 에 구체적으로 적어라. 예: "879번에 풀이 식이 없습니다. 식을 써서 다시 올려 주세요."\n'
+    + '10) 글씨체: 글씨가 흐리거나 날려 읽기 어려운 문항이 있으면 handwritingOk=false, handwritingNote 에 "글씨를 알아보기 어려운 문항이 있습니다." 처럼 적어라. 아니면 true 와 "" .\n'
+    + '11) 사진이 흐리거나 잘려 대부분 문항을 판독할 수 없으면 results 를 비워 두고 readable=false 로 하라.\n'
+    + '\n반드시 아래 JSON 형식으로만 답하라(다른 말 금지 — 아래 예시의 번호·보기는 형식 예시일 뿐이다):\n'
+    + '{"readable": true, "results": [{"no": 15, "circledOption": "②", "writtenValue": "3", "options": "", "answered": true, "unclear": false, "reason": ""}], "solutionOk": true, "solutionNote": "", "handwritingOk": true, "handwritingNote": ""}';
+}
+
 /* ── v34 판독 응답 정리 · 코드 O/X 판정 ─────────────────────────── */
 
 /** 사진 1장 판독 응답(hwuGeminiBatch_ 결과 1개) → 정리된 판독값.
@@ -10173,16 +10278,23 @@ function hwuReadPhoto_(resp, plan, key, byKey, byNo) {
     var no = hwuQNo_(x.no);                       /* v36 — 판독 no 도 글자 라벨(유제1) 허용 */
     if (no === '') continue;
     var pg = parseInt(String(x.page == null ? '' : x.page).replace(/[^0-9]/g, ''), 10) || 0;
-    var qq = null;
-    if (plan.page) {
+    var qq = null, unkKey = '';
+    if (plan.qno) {
+      /* hwu-9 문항번호 우회 — 판독된 번호(선행 0 정규화)를 책 전체 byQNo 에서 O(1) 조회.
+         교재에 없는 번호는 버리지 않고 검수필요(?) 후보로 남긴다. */
+      var qmap = (key && key.byQNo) ? key.byQNo : {};
+      var kno = String(no);
+      if (Object.prototype.hasOwnProperty.call(qmap, kno)) qq = qmap[kno];
+      else unkKey = '?' + kno;
+    } else if (plan.page) {
       qq = byKey[plan.page + '|' + no] || null;   /* 담당 쪽이 고정된 사진은 그 쪽 문항만 인정 */
     } else {
       if (pg) { if (byKey[pg + '|' + no]) qq = byKey[pg + '|' + no]; }
       else if (photoPage && byKey[photoPage + '|' + no]) qq = byKey[photoPage + '|' + no];
       else if (byNo[no] && byNo[no].length === 1) qq = byNo[no][0];
     }
-    if (!qq) continue;
-    var kk = qq.page + '|' + qq.no;
+    if (!qq && !unkKey) continue;
+    var kk = qq ? (qq.page + '|' + qq.no) : unkKey;
     if (out.entries[kk]) continue;
     var circ = (x.circledOption != null) ? x.circledOption : (x.option != null ? x.option : '');
     var wv = (x.writtenValue != null) ? x.writtenValue : (x.finalAnswer != null ? x.finalAnswer : (x.studentAnswer != null ? x.studentAnswer : ''));
@@ -10192,13 +10304,14 @@ function hwuReadPhoto_(resp, plan, key, byKey, byNo) {
     var ansd = ewTriBool_(x.answered);
     if (ansd === null) ansd = !!(String(circ == null ? '' : circ).trim() || String(wv == null ? '' : wv).trim());
     var unc = (ewTriBool_(x.unclear) === true) || (String(x.mark == null ? '' : x.mark).trim() === '?');
+    if (!qq) unc = true;                        /* hwu-9 — 교재에 없는 번호 → 검수필요 */
     out.entries[kk] = {
-      page: qq.page, no: qq.no,
+      page: qq ? qq.page : 0, no: qq ? qq.no : no,
       circledOption: String(circ == null ? '' : circ).replace(/\s+/g, ' ').trim().slice(0, 24),
       writtenValue: String(wv == null ? '' : wv).replace(/\s+/g, ' ').trim().slice(0, 40),
       answered: ansd === true, unclear: unc,
       options: String(optRaw == null ? '' : optRaw).replace(/\s+/g, ' ').trim().slice(0, 160),
-      reason: String(x.reason == null ? '' : x.reason).slice(0, 60)
+      reason: qq ? String(x.reason == null ? '' : x.reason).slice(0, 60) : '교재에 없는 문항번호(확인 필요)'
     };
   }
   return out;
@@ -10354,6 +10467,42 @@ function hwuEscPlan_(reads, plan, qs, allowMissing) {
   return out;
 }
 
+/** hwu-9 — 문항번호 우회(qnoMode)용 2차 에스컬레이션 계획.
+    기대 문항 목록(쪽별 후보)이 없으므로 판독된 문항만 보고 오답·검수필요·객관식 숫자만·결과 없음·판독 실패를 고른다. */
+function hwuEscPlanQNo_(reads, key) {
+  var out = [];
+  for (var a = 0; a < reads.length; a++) {
+    var rd = reads[a], reasons = [], focus = [], seenF = {};
+    var addF = function (qq) {
+      var k = (qq.page || 0) + '|' + qq.no + '|' + (qq.answer || '');
+      if (!seenF[k] && focus.length < 40) { seenF[k] = 1; focus.push(qq); }
+    };
+    if (!rd.ok || !rd.readable) {
+      reasons.push(!rd.ok ? 'fail' : 'unreadable');
+      out.push({ reasons: reasons, focus: focus });
+      continue;
+    }
+    var wrongs = 0, unc = 0, numOnly = 0, got = 0;
+    for (var kk in rd.entries) if (Object.prototype.hasOwnProperty.call(rd.entries, kk)) {
+      var e = rd.entries[kk];
+      var kno = String(e.no);
+      var qq = (key && key.byQNo && Object.prototype.hasOwnProperty.call(key.byQNo, kno))
+        ? key.byQNo[kno] : { page: 0, no: e.no, answer: '' };
+      var j = hwuJudgeEntry_(qq, e);
+      got++;
+      if (j.m === 'X') { wrongs++; addF(qq); }
+      else if (j.m === '?') { unc++; addF(qq); }
+      if (j.flags && j.flags.numOnly && j.m === '?') numOnly++;
+    }
+    if (wrongs) reasons.push('wrong');
+    if (unc) reasons.push('unclear');
+    if (numOnly) reasons.push('choice-num-only');
+    if (!got) reasons.push('no-result');
+    out.push({ reasons: reasons, focus: focus });
+  }
+  return out;
+}
+
 /* ── 판정 로직 (v34) ─────────────────────────────────────────────── */
 
 function hwuGradeCore_(row, photos, gm) {
@@ -10421,6 +10570,7 @@ function hwuGradeCore_(row, photos, gm) {
 
   /* ── 정답 모드 — 쪽별 병렬 블라인드 판독 + 코드 판정 + 선택적 에스컬레이션 ── */
   var qs = key.questions;
+  var qnoMode = !!key.qnoMode;   /* hwu-9 — 쪽 대신 고유 문항번호로 조회하는 우회 */
   var byKey = {}, byNo = {}, byPage = {}, pgs = (key.pages || []).slice();
   for (var q = 0; q < qs.length; q++) {
     byKey[qs[q].page + '|' + qs[q].no] = qs[q];
@@ -10429,10 +10579,11 @@ function hwuGradeCore_(row, photos, gm) {
     if (!byPage[qs[q].page]) byPage[qs[q].page] = [];
     byPage[qs[q].page].push(qs[q]);
   }
-  var fixedMap = !!(pgs.length && photos.length === pgs.length);
-  var singlePage = (pgs.length === 1);
+  var fixedMap = !qnoMode && !!(pgs.length && photos.length === pgs.length);
+  var singlePage = !qnoMode && (pgs.length === 1);
   var plan = [];
   for (var pi = 0; pi < photos.length; pi++) {
+    if (qnoMode) { plan.push({ photo: pi + 1, page: 0, qs: [], qno: true }); continue; }
     var pgFixed = 0;
     if (fixedMap) pgFixed = pgs[pi];
     else if (singlePage) pgFixed = pgs[0];
@@ -10444,7 +10595,8 @@ function hwuGradeCore_(row, photos, gm) {
   var items1 = [];
   for (var i1 = 0; i1 < photos.length; i1++) {
     items1.push({ models: [fastModel], parts: [
-      { text: hwuBlindPrompt_(row, key, i1 + 1, photos.length, plan[i1].qs, plan[i1].page, pgs) },
+      { text: qnoMode ? hwuBlindPromptQNo_(row, key, i1 + 1, photos.length, false, null)
+                      : hwuBlindPrompt_(row, key, i1 + 1, photos.length, plan[i1].qs, plan[i1].page, pgs) },
       { inline_data: { mime_type: photos[i1].mime, data: photos[i1].b64 } } ] });
   }
   var rr1 = hwuGeminiBatch_(items1);
@@ -10471,12 +10623,20 @@ function hwuGradeCore_(row, photos, gm) {
       if (!e) continue;
       list.push({ q: qq, j: hwuJudgeEntry_(qq, e), ph: (srcPhoto[k2] == null ? 0 : srcPhoto[k2]) + 1 });
     }
+    if (qnoMode) {
+      /* hwu-9 — 교재에 없는 번호(키 '?번호')는 검수필요(?)로 목록에 남긴다 */
+      for (var uk in merged) if (Object.prototype.hasOwnProperty.call(merged, uk) && uk.charAt(0) === '?') {
+        var ue = merged[uk];
+        var uq = { page: 0, no: ue.no, answer: '' };
+        list.push({ q: uq, j: hwuJudgeEntry_(uq, ue), ph: (srcPhoto[uk] == null ? 0 : srcPhoto[uk]) + 1 });
+      }
+    }
     return list;
   }
 
   /* 2차 — 1차 판정에서 걸린 사진(쪽)만 상위 flash 모델로 1회 재판독 */
   var allowMissing = fixedMap || photos.length === 1;
-  var escPlan = hwuEscPlan_(reads, plan, qs, allowMissing);
+  var escPlan = qnoMode ? hwuEscPlanQNo_(reads, key) : hwuEscPlan_(reads, plan, qs, allowMissing);
   var escIdx = [];
   for (var e1 = 0; e1 < escPlan.length; e1++) if (escPlan[e1].reasons.length) escIdx.push(e1);
 
@@ -10495,9 +10655,12 @@ function hwuGradeCore_(row, photos, gm) {
       var ix = escIdx[e2];
       var fq = escPlan[ix].focus;
       var qs2 = fq.length ? fq : plan[ix].qs;
+      var focusNos = [];
+      if (qnoMode) for (var fn = 0; fn < fq.length; fn++) focusNos.push(String(fq[fn].no));
       var escModels = hwuEscModels_().concat([fastModel]);
       var r2 = hwuGeminiBatch_([{ models: escModels, retries: HWU.AI_ESC_RETRIES, advanceOnError: true, markDown: hwuEscMarkDown_, parts: [
-        { text: hwuBlindPrompt_(row, key, ix + 1, photos.length, qs2, plan[ix].page, pgs, true) },
+        { text: qnoMode ? hwuBlindPromptQNo_(row, key, ix + 1, photos.length, true, focusNos)
+                        : hwuBlindPrompt_(row, key, ix + 1, photos.length, qs2, plan[ix].page, pgs, true) },
         { inline_data: { mime_type: photos[ix].mime, data: photos[ix].b64 } } ] }]);
       rr2.push((r2 && r2[0]) || {});
     }
@@ -10552,7 +10715,7 @@ function hwuGradeCore_(row, photos, gm) {
     if (j3.m === 'O' || j3.m === 'X') judgedCount++;
     if (j3.m === 'X') wrongList.push(qq3.no);
     if (j3.m === '?') unclearList.push(qq3.no);
-    detailRes.push({ p: qq3.page, n: qq3.no, m: j3.m, ph: it.ph,
+    detailRes.push({ p: qnoMode ? 0 : qq3.page, n: qq3.no, m: j3.m, ph: it.ph,
       a: String(j3.a == null ? '' : j3.a).slice(0, 28), r: String(j3.r == null ? '' : j3.r).slice(0, 40) });
   }
 
@@ -10581,7 +10744,7 @@ function hwuGradeCore_(row, photos, gm) {
       : (unclearList.length ? '판독이 애매한 문항이 있어요. ' : 'AI가 문항을 채점하지 못했어요. ');
     res.aiSolNote = why + HWU.AI_ERR_NOTE;
     res.aiDetailJson = hwuDetailJson_({ v: HWU.AI_DETAIL_V, mode: 'key', err: 'no_marks', bookId: key.book.bookId,
-      bookName: key.book.name || '', pages: key.pages.join(','), total: qs.length,
+      bookName: key.book.name || '', pages: key.pages.join(','), total: qs.length, qno: qnoMode ? true : undefined,
       model: fastModel, modelUsed: modelUsed, modelNames: modelNames, escalatedPages: escalatedPages,
       esc: escDetail, tMs: tMs, solOk: solB2, solNote: solNoteJoined,
       unclear: hwuQNoList_(unclearList), res: detailRes, ph: ph });
@@ -10595,7 +10758,7 @@ function hwuGradeCore_(row, photos, gm) {
   res.aiWrongRate = hwuAiRate_(wNums.length, judgedCount);
   res.aiDetailJson = hwuDetailJson_({ v: HWU.AI_DETAIL_V, mode: 'key', model: fastModel,
     modelUsed: modelUsed, modelNames: modelNames, escalatedPages: escalatedPages, esc: escDetail, tMs: tMs,
-    bookId: key.book.bookId, bookName: key.book.name || '', pages: key.pages.join(','),
+    bookId: key.book.bookId, bookName: key.book.name || '', pages: key.pages.join(','), qno: qnoMode ? true : undefined,
     total: qs.length, judged: judgedCount, wrong: wNums, unclear: hwuQNoList_(unclearList),
     res: detailRes, solOk: solB2, solNote: solNoteJoined, handOk: handB2, handNote: notes.join(' ').slice(0, 100), ph: ph });
   return res;
