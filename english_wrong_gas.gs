@@ -248,6 +248,16 @@
  *                      ③ hwuBoard { filter } — 클리닉 탭은 WINNERS_클리닉 「학생」 탭의 books 배정 학생만, 고등 탭은 고1~3만 표시
  *                      ④ /exec?fn=hwuHealth 의 hwu:'hwu-6'
  *
+ *
+ * 2026-12-29 · 배포 hwu-7 — 통합 숙제 자동채점 대조 규칙 강화(김가연 58 + 나유진 24 = 82문항 회귀 검증 통과)
+ *                      ① hwuSameAns_: 라벨(꼭짓점의 좌표·축의 방정식) 제거 · 단위(cm·cm²·개·도·°·% 등) 제거 ·
+ *                        LaTeX/위첨자/원문자(③=3) 정규화 · 소문항 (1)…(2)… 분할 대조 · 쉼표 나열 순서 무관 ·
+ *                        좌표쌍 괄호 유무 무시 · 간단한 수치/대수 동치 비교 (정답 쪽 객관식은 원문자만 인정)
+ *                      ② hwuJudgeEntry_: [그림] 그래프 문항 분기 — 그래프·텍스트 미기재는 오답(X) 대신 검수필요(?)로 분리
+ *                        (검수필요는 aiWrongNumbers 에서 제외 · 그래프 문항은 X 로 확정하지 않는다)
+ *                      ③ hwuBlindPrompt_: 문항 유형 힌트 (객관식/주관식/그래프) 확장(정답 값은 계속 숨김) ·
+ *                        애매·복수 표시·낮은 확신도는 unclear=true(검수필요)로 남기라는 안내 강화
+ *                      ④ AI_DETAIL_V 35 → 36 (v35 캐시로 옛 대조 결과가 재사용되지 않게) · /exec?fn=hwuHealth 의 hwu:'hwu-7'
  * 2026-12-26 · 배포 v5.19 — Azure 발음 기준 완화(하이브리드) + 문제그림 배치 인증 1회로 (EW.VERSION 변경 · 화면 english-wrong.html v5.19)
  *                      ① 단어 AccuracyScore 75 → 70 · 첫 음소를 뺀 나머지 음소 55 → 45 · 첫 음소는 55 유지(AZURE_PRON_PHON_FIRST_FAIL 신규)
  *                        — 실학생 24개 통과 6 → 9(suntan·sunglasses·scuba) · 틀린 소리 새 오통과 0 · 맞는 발음 오거절 1 → 0
@@ -8285,7 +8295,7 @@ function ewHealthLog(prefix) {
    ══════════════════════════════════════════════════════════════════ */
 
 var HWU = {
-  VERSION: 'hwu-6',
+  VERSION: 'hwu-7',
   SHEET: '통합_숙제제출',
   FOLDER_NAME: 'WINNERS_통합숙제',
   FOLDER_PROP: 'HWU_ROOT_FOLDER_ID',
@@ -8315,7 +8325,7 @@ var HWU = {
   /* v35 — 899류 판독 보완: 보기 번호·텍스트를 감싼 동그라미는 circledOption 으로 확정 · 여백 계산 메모와 답안 동그라미 구분 ·
      객관식 보기 값 전사(options)와 writtenValue 유일 일치 → 그 보기 번호로 O/X 판정(애매·불일치는 ? 유지) ·
      choice-num-only 재판독은 ? 판정 문항만 · 업로드 가속: 화면이 만든 submitId 로 hwuUploadPhoto 가 빈 제출 폴더를 대신 만든다(autoCreate) */
-  AI_DETAIL_V: 35,
+  AI_DETAIL_V: 36,          /* hwu-7 — 대조 규칙 변경으로 v35 캐시 무효화 */
   AI_MODEL_FAST: 'gemini-flash-lite-latest',                 /* 1차 판독(쪽별 병렬) */
   AI_MODEL_ESC: ['gemini-3.5-flash'],                       /* 2차 에스컬레이션 후보 — 2026-12-25 실측: gemini-3.5-flash 200·5.6초 / 2.5-flash 404 / gemini-flash-latest(3.8)는 50~150초로 느려 제외(HWU_ESC_MODEL 로 변경 가능) */
   AI_MODEL_ESC_PROP: 'HWU_ESC_MODEL',                        /* 스크립트 속성으로 2차 모델을 바꿀 수 있다 */
@@ -9247,50 +9257,338 @@ function hwuTokensEqual_(a, b) {
   return true;
 }
 
-/** v34 — 학생 답(studentAnswer)과 정답이 같은 값인지(엄격 비교 + 표기 정규화).
-    · 공백·부호 표기(−,－,–,—)·전각 숫자·동그라미 숫자(①~⑤)·"보기" 접두·괄호/대괄호·끝 마침표 제거
-    · "x=" / "a=" 같은 변수 접두는 값 비교에선 떼고, 양쪽 모두 라벨이 있으면 라벨별로 비교(a=15,b=-8 ≠ a=-8,b=15)
-    · 복수 답 순서 무관(②, ③ = ③, ② · a=−8, b=15 = b=15, a=−8)
-    · 소수/분수 수치 동치(0.5 = 1/2 = 2/4)
-    v33 의 기존 동작(③=③, -1=−1, 보기③=③, ⑤=5, 12≠③, ''≠0) 은 그대로 유지한다. */
-function hwuSameAns_(a, b) {
-  function base(s) {
-    s = String(s == null ? '' : s).trim().replace(/\s+/g, '');
-    /* v34.1 — 모델이 LaTeX 로 적은 수식(\\sqrt{7}, \\pm, \\frac{1}{2})을 보통 기호로 되돌린다 */
-    s = s.replace(/\\sqrt\s*\{([^{}]*)\}/g, '√$1').replace(/\\sqrt\s*(\d+)/g, '√$1');
-    s = s.replace(/\\pm/g, '±').replace(/\\cdot/g, '·');
-    s = s.replace(/\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '$1/$2');
-    s = s.replace(/\\(?:left|right|mathrm|text)\b/g, '').replace(/\\[,;!:\s]/g, '');
-    s = s.replace(/[\u2212\u2010-\u2015\uFF0D]/g, '-');
-    s = s.replace(/[①-⑤]/g, function (c) { return String(c.charCodeAt(0) - 0x2460 + 1); });
-    s = s.replace(/[０-９]/g, function (c) { return String(c.charCodeAt(0) - 0xFF10); });
-    s = s.replace(/^보기/, '');
-    s = s.replace(/[()\[\]{}]/g, '');
-    s = s.replace(/[.。]$/, '');
-    return s;
+/* ── v37 (hwu-7) — 답 대조 정규화·동치 규칙 (work_hwu_verify/verify_compare.py 이식) ──
+   · LaTeX(√·\frac·±) → 기호, 위첨자(²→^2)·유니코드 마이너스·전각/원문자 NFKC 정규화
+   · 라벨 제거(꼭짓점의 좌표: · 축의 방정식:), 단위 제거(cm²·cm·m·개·도·°·% 등)
+   · 소문항 (1)…(2)… 분할 대조 · 쉼표 나열 순서 무관 · 좌표쌍 괄호 유무 무시
+   · 간단한 수치 동치(분수·소수·근호) · 일변수 식 동치(표본값 대입)
+   · 정답 쪽 객관식 판별은 원문자(①~⑤)만 인정 — 주관식 정답 '4' 를 ④ 로 오인하지 않는다. */
+
+var HWU_ANS_SUP_ = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9' };
+
+/** v37 — 전각 영숫자·기호, 전각 공백, 원문자(①~⑤) → 반각/숫자 (NFKC 축약판) */
+function hwuAnsNfkc_(s) {
+  s = String(s == null ? '' : s);
+  var out = '', i, c, code;
+  for (i = 0; i < s.length; i++) {
+    c = s.charAt(i); code = s.charCodeAt(i);
+    if (code >= 0xFF01 && code <= 0xFF5E) out += String.fromCharCode(code - 0xFEE0);
+    else if (code === 0x3000) out += ' ';
+    else if (code >= 0x2460 && code <= 0x2464) out += String(code - 0x2460 + 1);   /* ①~⑤ → 1~5 */
+    else out += c;
   }
-  function numVal(t) {
-    var m = /^(-?\d+(?:\.\d+)?)$/.exec(t);
-    if (m) return parseFloat(m[1]);
-    var f = /^(-?\d+)\/(\d+)$/.exec(t);
-    if (f) { var den = parseFloat(f[2]); if (!den) return null; return parseFloat(f[1]) / den; }
-    return null;
+  return out;
+}
+
+/** v37 — 답 비교 전처리: 위첨자·마이너스·LaTeX·단위기호를 보통 기호로 되돌리고 NFKC 정규화 */
+function hwuAnsPre_(s) {
+  s = String(s == null ? '' : s).trim();
+  s = s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g, function (c) { return '^' + (HWU_ANS_SUP_[c] || c); });
+  s = s.replace(/[\u2212\u2010-\u2015\uFF0D]/g, '-');
+  s = s.replace(/\\sqrt\s*\{([^{}]*)\}/g, '√($1)');
+  s = s.replace(/\\sqrt\s*(\d+)/g, '√$1');
+  s = s.replace(/\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '($1)/($2)');
+  s = s.replace(/\\pm/g, '±').replace(/\\cdot/g, '*').replace(/\\times/g, '*').replace(/\\div/g, '/');
+  s = s.replace(/\\(?:left|right|mathrm|text)\b/g, '');
+  s = s.replace(/\\[,;!:\s]/g, '');
+  s = s.replace(/√\{/g, '√(').replace(/√ /g, '√');
+  s = s.replace(/㎠/g, 'cm^2').replace(/㎤/g, 'cm^3');
+  s = s.replace(/×/g, '*').replace(/·/g, '*').replace(/÷/g, '/');
+  return hwuAnsNfkc_(s);
+}
+
+/** v37 — 공백 제거 · "보기" 접두/끝 마침표 제거 */
+function hwuAnsCanon_(s) {
+  s = hwuAnsPre_(s);
+  s = s.replace(/ /g, '').replace(/\u00a0/g, '');
+  s = s.replace(/^보기/, '');
+  s = s.replace(/（/g, '(').replace(/）/g, ')');
+  s = s.replace(/[.。]+$/, '');
+  return s;
+}
+
+var HWU_ANS_UNIT_RE_ = /(?:\(?(?:cm\^?2|cm\^?3|cm|m\^?2|m\^?3|km|mm|개|명|도|°|%|원|분|초|시|쪽|칸|배|걸음|g|kg|L|ml|ℓ)\)?)$/i;
+
+/** v37 — 답 끝에 붙은 단위 제거: "4개"→"4", "5√7cm"→"5√7", "16√3/3cm^2"→"16√3/3", "30°"→"30" */
+function hwuAnsStripUnits_(s) {
+  s = String(s == null ? '' : s).replace(/^\s+|\s+$/g, '');
+  while (HWU_ANS_UNIT_RE_.test(s)) {
+    var m = HWU_ANS_UNIT_RE_.exec(s);
+    if (!m) break;
+    s = s.slice(0, m.index).replace(/^\s+|\s+$/g, '');
   }
-  function tokEq(x, y) {
-    if (x === y) return true;
-    var nx = numVal(x), ny = numVal(y);
-    if (nx != null && ny != null && Math.abs(nx - ny) < 1e-9) return true;
-    return false;
+  return s;
+}
+
+/** v37 — 간이 수식 계산기(숫자·+ - * / ( ) ^ sqrt 만 허용). 실패하면 null */
+function hwuAnsEval_(text) {
+  var s = String(text == null ? '' : text), i = 0;
+  function skip() { while (i < s.length && /\s/.test(s.charAt(i))) i++; }
+  function peek() { skip(); return s.charAt(i); }
+  function atom() {
+    skip();
+    var ch = s.charAt(i);
+    if (ch === '(') {
+      i++; var v = expr(); skip();
+      if (s.charAt(i) !== ')') throw 'bad';
+      i++; return v;
+    }
+    if (s.substr(i, 4) === 'sqrt') {
+      i += 4; skip();
+      if (s.charAt(i) !== '(') throw 'bad';
+      i++;
+      var a = expr(); skip();
+      if (s.charAt(i) !== ')') throw 'bad';
+      i++;
+      if (!(a >= 0)) throw 'bad';
+      return Math.sqrt(a);
+    }
+    var m = /^(?:\d+(?:\.\d*)?|\.\d+)/.exec(s.slice(i));
+    if (!m) throw 'bad';
+    i += m[0].length;
+    return parseFloat(m[0]);
   }
-  function side(s) {
-    var raw = base(s);
-    if (!raw) return null;
-    var parts = raw.split(/[,;、]/), list = [];
+  function power() {
+    var b = atom();
+    if (peek() === '^') { i++; var e = factor(); return Math.pow(b, e); }
+    return b;
+  }
+  function factor() {
+    skip();
+    var ch = s.charAt(i);
+    if (ch === '+') { i++; return factor(); }
+    if (ch === '-') { i++; return -factor(); }
+    return power();
+  }
+  function term() {
+    var v = factor();
+    while (true) {
+      var ch = peek();
+      if (ch === '*') { i++; v *= factor(); }
+      else if (ch === '/') { i++; v /= factor(); }
+      else break;
+    }
+    return v;
+  }
+  function expr() {
+    var v = term();
+    while (true) {
+      var ch = peek();
+      if (ch === '+') { i++; v += term(); }
+      else if (ch === '-') { i++; v -= term(); }
+      else break;
+    }
+    return v;
+  }
+  try {
+    var out = expr();
+    skip();
+    if (i < s.length) return null;
+    if (typeof out !== 'number' || !isFinite(out)) return null;
+    return out;
+  } catch (e) { return null; }
+}
+
+/** v37 — 비교용 수식 문자열(실패면 null). xval 을 주면 x 자리에 그 값을 대입 */
+function hwuAnsToPy_(expr, xval) {
+  var x = String(expr == null ? '' : expr);
+  if (x.indexOf('±') >= 0) return null;
+  if (xval == null && x.indexOf('x') >= 0) return null;
+  x = x.replace(/√\s*\(([^()]*)\)/g, 'sqrt($1)');
+  x = x.replace(/√\s*(\d+(?:\.\d+)?)/g, 'sqrt($1)');
+  if (xval != null) x = x.replace(/x/g, '(' + String(xval) + ')');
+  x = x.replace(/(\d|\))\s*(sqrt\()/g, '$1*$2');
+  x = x.replace(/(\d|\))\s*\(/g, '$1*(');
+  x = x.replace(/\)\s*(\d|sqrt\()/g, ')*$1');
+  if (/[^0-9+\-*/().\s^]/.test(x.replace(/sqrt/g, ''))) return null;
+  return x;
+}
+
+/** v37 — 수치 동치(분수·소수·근호). true/false/null(비교 불가) */
+function hwuAnsNumEq_(a, b) {
+  var pa = hwuAnsToPy_(a, null), pb = hwuAnsToPy_(b, null);
+  if (pa === null || pb === null) return null;
+  var va = hwuAnsEval_(pa), vb = hwuAnsEval_(pb);
+  if (va === null || vb === null) return null;
+  return Math.abs(va - vb) <= 1e-9 * Math.max(1, Math.abs(va), Math.abs(vb));
+}
+
+/** v37 — 일변수(x) 식 동치: 표본값 6개 대입해 비교. true/false/null(비교 불가) */
+function hwuAnsAlgEq_(a, b) {
+  a = String(a == null ? '' : a); b = String(b == null ? '' : b);
+  if (a.indexOf('x') < 0 && b.indexOf('x') < 0) return null;
+  if (hwuAnsToPy_(a, 0) === null || hwuAnsToPy_(b, 0) === null) return null;
+  var xs = [0, 1, -1, 2, 0.5, 3.7];
+  for (var i = 0; i < xs.length; i++) {
+    var qa = hwuAnsToPy_(a, xs[i]), qb = hwuAnsToPy_(b, xs[i]);
+    var va = (qa === null) ? null : hwuAnsEval_(qa);
+    var vb = (qb === null) ? null : hwuAnsEval_(qb);
+    if (va === null || vb === null) return null;
+    if (Math.abs(va - vb) > 1e-6 * Math.max(1, Math.abs(va), Math.abs(vb))) return false;
+  }
+  return true;
+}
+
+/** v37 — "(1) … (2) …" 소문항 분리 → [[번호, 내용], ...] · 없으면 null */
+function hwuAnsSplitNumbered_(s) {
+  var parts = String(s == null ? '' : s).split(/\(\s*([1-9])\s*\)/);
+  if (parts.length < 3) return null;
+  var out = [];
+  for (var i = 1; i < parts.length; i += 2) {
+    var body = (i + 1 < parts.length) ? parts[i + 1] : '';
+    body = body.replace(/^[\s,;]+|[\s,;]+$/g, '');
+    out.push([parts[i], body]);
+  }
+  return out;
+}
+
+/** v37 — 라벨 제거("꼭짓점의 좌표:", "축의 방정식:" …) */
+function hwuAnsStripLabels_(s) {
+  return String(s == null ? '' : s).replace(/(?:꼭짓점\s*의\s*좌표|꼭짓점|축\s*의\s*방정식)\s*[:：]?/g, '');
+}
+
+/** v37 — 괄호 깊이 0 기준 쉼표·세미콜론 나열 분리 */
+function hwuAnsSplitTop_(s) {
+  s = String(s == null ? '' : s);
+  var out = [], cur = '', depth = 0;
+  for (var i = 0; i < s.length; i++) {
+    var ch = s.charAt(i);
+    if (ch === '(' || ch === '[' || ch === '{') depth++;
+    else if (ch === ')' || ch === ']' || ch === '}') depth--;
+    if (depth === 0 && ',，、;；'.indexOf(ch) >= 0) { out.push(cur); cur = ''; }
+    else cur += ch;
+  }
+  out.push(cur);
+  var res = [];
+  for (var j = 0; j < out.length; j++) {
+    var t = out[j].replace(/^\s+|\s+$/g, '');
+    if (t) res.push(t);
+  }
+  return res;
+}
+
+function hwuAnsStripBrackets_(s) {
+  return String(s == null ? '' : s).replace(/[()\[\]{}]/g, '');
+}
+
+/** v37 — 좌표쌍 "(a, b)" 괄호 유무 무시용: 전체를 감싼 바깥 괄호 한 겹만 벗긴다 */
+function hwuAnsDropOuterParen_(s) {
+  if (s.charAt(0) === '(' && s.charAt(s.length - 1) === ')') {
+    var d = 0;
+    for (var i = 0; i < s.length; i++) {
+      if (s.charAt(i) === '(') d++;
+      else if (s.charAt(i) === ')') {
+        d--;
+        if (d === 0 && i !== s.length - 1) return s;
+      }
+    }
+    return s.slice(1, -1);
+  }
+  return s;
+}
+
+/** v37 — 토큰 1개 비교: 단위 제거 → 괄호 제거 문자열 / 수치 동치 / 일변수 식 동치 */
+function hwuSameToken_(s, o) {
+  var s2 = hwuAnsStripUnits_(s), o2 = hwuAnsStripUnits_(o);
+  var cs = hwuAnsCanon_(hwuAnsStripBrackets_(s2)), co = hwuAnsCanon_(hwuAnsStripBrackets_(o2));
+  if (cs !== '' && cs === co) return true;
+  if (hwuAnsNumEq_(s2, o2) === true) return true;
+  if (hwuAnsAlgEq_(hwuAnsCanon_(s2), hwuAnsCanon_(o2)) === true) return true;
+  return false;
+}
+
+/** v37 — 정답(빠른정답) 쪽 객관식 판별: 원문자(①~⑤)만으로 이루어진 경우에만 번호 목록(정렬),
+    아니면 null. 주관식 정답 '4' 를 ④ 로 오인하지 않도록 정답 쪽은 원문자만 인정한다. */
+function hwuKeyChoiceTokens_(o) {
+  var raw = String(o == null ? '' : o).replace(/\s+/g, '');
+  var nums = [], seen = {}, i, k, circ = '①②③④⑤';
+  for (i = 0; i < raw.length; i++) {
+    k = circ.indexOf(raw.charAt(i));
+    if (k >= 0 && !seen[k + 1]) { seen[k + 1] = 1; nums.push(k + 1); }
+  }
+  if (!nums.length) return null;
+  var rest = raw.replace(/[①-⑤,、\/;]/g, '');
+  if (rest !== '') return null;
+  nums.sort(function (a, b) { return a - b; });
+  return nums;
+}
+
+/** v37 — 학생 판독값에서 객관식 번호 추출: 원문자가 있으면 그것, 없으면 1~5 숫자 나열만 인정.
+    '⑤ / 5' 처럼 뒤에 쓴 값은 원문자 쪽을 우선한다. */
+function hwuStudentChoiceTokens_(s) {
+  var raw = String(s == null ? '' : s).replace(/\s+/g, '');
+  var nums = [], seen = {}, i, k, circ = '①②③④⑤';
+  for (i = 0; i < raw.length; i++) {
+    k = circ.indexOf(raw.charAt(i));
+    if (k >= 0 && !seen[k + 1]) { seen[k + 1] = 1; nums.push(k + 1); }
+  }
+  if (nums.length) { nums.sort(function (a, b) { return a - b; }); return nums; }
+  var t = raw.replace(/^보기/, '').replace(/^[()\[\]]+/, '').replace(/[()\[\]]+$/, '');
+  if (!/^[1-5](?:[,、\/][1-5])*$/.test(t)) return null;
+  var parts = t.split(/[,、\/]/), seen2 = {}, out = [];
+  for (i = 0; i < parts.length; i++) {
+    var n = parseInt(parts[i], 10);
+    if (n >= 1 && n <= 5 && !seen2[n]) { seen2[n] = 1; out.push(n); }
+  }
+  out.sort(function (a, b) { return a - b; });
+  return out.length ? out : null;
+}
+
+/** v37 — 최종 답 비교(verify_compare.same_answer 이식). true=같음 / false=다름 / null=비교 불가 */
+function hwuSameAnswer_(student, official) {
+  var s = String(student == null ? '' : student).trim();
+  var o = String(official == null ? '' : official).trim();
+  if (o === '') return null;
+  var co = hwuKeyChoiceTokens_(o);
+  if (co) {
+    var cs = hwuStudentChoiceTokens_(s);
+    if (!cs) return s ? null : false;
+    return hwuTokensEqual_(cs, co);
+  }
+  var po = hwuAnsSplitNumbered_(hwuAnsCanon_(o));
+  if (po) {
+    var ps = hwuAnsSplitNumbered_(hwuAnsCanon_(s));
+    if (!ps || ps.length !== po.length) return false;
+    for (var i = 0; i < po.length; i++) {
+      if (po[i][0] !== ps[i][0]) return false;
+      if (hwuSameAnswer_(ps[i][1], po[i][1]) !== true) return false;
+    }
+    return true;
+  }
+  var o2 = hwuAnsStripLabels_(hwuAnsCanon_(o));
+  var s2 = hwuAnsStripLabels_(hwuAnsCanon_(s));
+  var op = o2.charAt(0) === '(' && o2.charAt(o2.length - 1) === ')';
+  var sp = s2.charAt(0) === '(' && s2.charAt(s2.length - 1) === ')';
+  if (op !== sp) {
+    if (op) o2 = hwuAnsDropOuterParen_(o2);
+    if (sp) s2 = hwuAnsDropOuterParen_(s2);
+  }
+  var to = hwuAnsSplitTop_(o2), ts = hwuAnsSplitTop_(s2);
+  if (to.length > 1 || ts.length > 1) {
+    if (to.length !== ts.length) return false;
+    var used = [];
+    for (var a1 = 0; a1 < to.length; a1++) {
+      var hit = false;
+      for (var b1 = 0; b1 < ts.length; b1++) {
+        if (!used[b1] && hwuSameToken_(ts[b1], to[a1])) { used[b1] = 1; hit = true; break; }
+      }
+      if (!hit) return false;
+    }
+    return true;
+  }
+  if (hwuAnsCanon_(s2) === '') return false;
+  return hwuSameToken_(s2, o2);
+}
+
+/** v37 — 기존(≤hwu-6) 라벨 대조 호환: "x=-4" ↔ "-4" 같은 변수 접두 차이, "a=…, b=…" 라벨별 대조.
+    새 규칙(hwuSameAnswer_)으로 '다름'일 때만 보조로 불린다. */
+function hwuAnsLabelFallback_(a, b) {
+  function parseSide(x) {
+    var c = hwuAnsStripLabels_(hwuAnsCanon_(x));
+    if (!c) return null;
+    var parts = hwuAnsSplitTop_(c), list = [];
     for (var i = 0; i < parts.length; i++) {
-      var p = parts[i];
-      if (!p) continue;
-      var lab = '';
-      var m = /^([a-zA-Z])=(.+)$/.exec(p);
+      var p = parts[i], lab = '', m = /^([a-zA-Z])=(.+)$/.exec(p);
       if (m) { lab = m[1].toLowerCase(); p = m[2]; }
       else p = p.replace(/^[a-zA-Z]=/, '');
       if (!p) continue;
@@ -9298,37 +9596,55 @@ function hwuSameAns_(a, b) {
     }
     return list.length ? list : null;
   }
-  function sameMap(A, B) {
-    /* 양쪽 모두 모든 항목에 라벨이 있으면 라벨별 비교 */
-    if (A.length === B.length) {
-      var allA = true, allB = true, i;
-      for (i = 0; i < A.length; i++) if (!A[i].lab) allA = false;
-      for (i = 0; i < B.length; i++) if (!B[i].lab) allB = false;
-      if (allA && allB) {
-        var used = [];
-        for (i = 0; i < A.length; i++) {
-          var hit = -1;
-          for (var j = 0; j < B.length; j++) if (!used[j] && B[j].lab === A[i].lab) { hit = j; break; }
-          if (hit < 0 || !tokEq(A[i].v, B[hit].v)) return false;
-          used[hit] = 1;
-        }
-        return true;
-      }
-    }
-    /* 그 밖에는 값 다중집합 비교(순서 무관) */
-    if (A.length !== B.length) return false;
-    var used2 = [];
-    for (var x = 0; x < A.length; x++) {
-      var h2 = -1;
-      for (var y = 0; y < B.length; y++) if (!used2[y] && tokEq(A[x].v, B[y].v)) { h2 = y; break; }
-      if (h2 < 0) return false;
-      used2[h2] = 1;
+  var A = parseSide(a), B = parseSide(b);
+  if (!A || !B || A.length !== B.length) return false;
+  var allA = true, allB = true, i, j;
+  for (i = 0; i < A.length; i++) if (!A[i].lab) allA = false;
+  for (i = 0; i < B.length; i++) if (!B[i].lab) allB = false;
+  if (allA && allB) {
+    var used = [];
+    for (i = 0; i < A.length; i++) {
+      var hit = -1;
+      for (j = 0; j < B.length; j++) if (!used[j] && B[j].lab === A[i].lab) { hit = j; break; }
+      if (hit < 0 || !hwuSameToken_(A[i].v, B[hit].v)) return false;
+      used[hit] = 1;
     }
     return true;
   }
-  var A = side(a), B = side(b);
-  if (!A || !B) return false;
-  return sameMap(A, B);
+  var used2 = [];
+  for (i = 0; i < A.length; i++) {
+    var h2 = -1;
+    for (j = 0; j < B.length; j++) if (!used2[j] && hwuSameToken_(A[i].v, B[j].v)) { h2 = j; break; }
+    if (h2 < 0) return false;
+    used2[h2] = 1;
+  }
+  return true;
+}
+
+/** v34 — 학생 답(studentAnswer)과 정답이 같은 값인지(표기 정규화 + v37 대조 규칙).
+    · v37(hwu-7): hwuSameAnswer_(verify_compare.py 이식) + 기존 라벨 호환(hwuAnsLabelFallback_)
+    · v33 의 기존 동작(③=③, -1=−1, 보기③=③, ⑤=5, 12≠③, ''≠0) 은 그대로 유지한다. */
+function hwuSameAns_(a, b) {
+  var r = hwuSameAnswer_(a, b);
+  if (r === true) return true;
+  if (r === null) return false;
+  return hwuAnsLabelFallback_(a, b);
+}
+
+/** v37 — 정답에 "[그림]" 이 있으면 그래프 문항: [그림] 을 뺀 나머지 텍스트(없으면 ''), 아니면 null */
+function hwuGraphText_(ans) {
+  var s = String(ans == null ? '' : ans);
+  if (!/[\[［]\s*그림\s*[\]］]/.test(s)) return null;
+  s = s.replace(/[\[［]\s*그림\s*[\]］]/g, '');
+  s = s.replace(/^[\s;；:：]+/, '').replace(/[\s;；]+$/, '');
+  return s;
+}
+
+/** v37 — 판독 프롬프트 문항 유형 힌트: 객관식 / 주관식 / 그래프 / 그래프+좌표·축 텍스트 (정답 값은 알려 주지 않는다) */
+function hwuQTypeHint_(ans) {
+  var g = hwuGraphText_(ans);
+  if (g !== null) return g === '' ? '그래프' : '그래프+좌표·축 텍스트';
+  return hwuAnsIsChoice_(ans) ? '객관식' : '주관식';
 }
 
 function hwuDetailJson_(obj) {
@@ -9549,7 +9865,7 @@ function hwuBlindPrompt_(row, key, photoNo, photoCount, qs, fixedPage, pgs, rech
   for (var i = 0; i < qs.length; i++) {
     var q = qs[i];
     if (!byPg[q.page]) { byPg[q.page] = []; order.push(q.page); }
-    byPg[q.page].push(q.no + '(' + (hwuAnsIsChoice_(q.answer) ? '객관식' : '주관식') + ')');
+    byPg[q.page].push(q.no + '(' + hwuQTypeHint_(q.answer) + ')');
   }
   order.sort(function (a, b) { return a - b; });
   var listLines = [];
@@ -9578,10 +9894,14 @@ function hwuBlindPrompt_(row, key, photoNo, photoCount, qs, fixedPage, pgs, rech
     + '   - 문제 옆·여백의 손글씨 계산 메모(예: "-4 or -3")는 답안 동그라미가 아니다 — 답안 동그라미와 구분하라.\n'
     + '   - 객관식 문항은 반드시 options 에 보기 ①~⑤의 값을 "① 1 | ② 3 | ③ 5 | ④ 7 | ⑤ 9" 처럼 전사해라(번호와 값을 함께 · 주관식은 "").\n'
     + '3) 주관식(유형 주관식): 동그라미·박스 안에 적힌 최종 답을 있는 그대로 베껴 writtenValue 에 적는다(예: "a=12", "x=-6", "5±2√7", "②, ③"). 계산하거나 새로 풀지 말고, 풀이 줄의 식은 적지 마라. 근호·±·분수는 LaTeX 없이 √, ±, / 기호 그대로 적어라(\\sqrt·\\pm 금지). circledOption 은 빈 문자열 "" 로 둔다.\n'
+    + '3-1) 그래프(유형 그래프·그래프+좌표·축 텍스트): 정답 그래프의 모양·값은 알려 주지 않는다.\n'
+    + '   - 유형이 "그래프"뿐이면: 학생이 좌표평면에 그래프(포물선 등)를 그렸으면 writtenValue 에 "(그래프)" 라고 적고 answered=true, circledOption="" 로 하라. 아무것도 그리지 않았거나 비어 있으면 answered=false, writtenValue="" 로 하라.\n'
+    + '   - 유형이 "그래프+좌표·축 텍스트"이면: 학생이 그래프와 함께 적은 꼭짓점의 좌표·축의 방정식 텍스트를 있는 그대로 베껴 writtenValue 에 적어라(예: "꼭짓점의 좌표: (1, 2), 축의 방정식: x=1"). 텍스트 없이 그래프만 있으면 writtenValue="(그래프)", answered=true 로 하라.\n'
     + '4) 풀이과정 중간의 계산 숫자·식(예: 6x-3x², a=3, -1+0+1+2, 4a=-28)은 답이 아니므로 절대 writtenValue 에 적지 마라.\n'
     + '5) 문제 위에 선생님이 그려 둔 빨간 채점 동그라미·X표시, 다른 보기에 그어진 X표시는 무시하고, 학생이 연필·검정 펜으로 표시한 답만 읽는다.\n'
     + '6) 별표(★)·빈 답란처럼 최종 답 표시가 없는 문항은 answered=false, circledOption="", writtenValue="" 로 하라.\n'
     + '7) 글씨를 읽을 수 없거나 표시가 겹치거나 잘려 어느 것이 최종 답인지 애매하면 추측하지 말고 unclear=true, reason="이유" 로 하라.\n'
+    + '   - 조금이라도 확신이 낮거나, 여러 보기·값이 동시에 표시돼 어느 것이 최종 답인지 확정하기 어려우면 답을 단정하지 말고 unclear=true, reason="이유" 로 남겨라(그 문항은 선생님 확인=검수필요로 처리된다).\n'
     + '8) 사진에 아예 없는 문항은 results 에 넣지 마라.\n'
     + '8-1) 문항 번호가 숫자가 아니라 예제1·유제1 처럼 글자로 인쇄돼 있으면 no 에 글자까지 그대로 적어라(예: "유제1"). 숫자만 남겨 1 로 적지 마라.\n'
     + '9) 풀이과정(식): 문제 옆·아래에 계산 식이나 풀이 과정이 쓰여 있으면 solutionOk=true. 답만 적고 식이 없거나 일부 문항(1개 이상)에 식이 없으면 solutionOk=false 로 하고 solutionNote 에 구체적으로 적어라. 예: "879번에 풀이 식이 없습니다. 식을 써서 다시 올려 주세요."\n'
@@ -9873,7 +10193,9 @@ function hwuValueMatch_(wv, options) {
 /** v34 — 판독값 1개를 코드가 정답과 대조해 O/X/? 로 판정한다(모델의 mark 는 쓰지 않는다).
     flags.numOnly = 객관식인데 circledOption 없이 숫자(writtenValue)만 읽힘 → 에스컬레이션 대상
     v35 — circledOption 없이 writtenValue 만 있을 때, 보기 값(options 전사)과 유일 일치하는 보기가 있으면
-          그 보기 번호로 O/X 판정(flags.valueMatch). 애매(2개 이상·불일치)하면 기존처럼 ? */
+          그 보기 번호로 O/X 판정(flags.valueMatch). 애매(2개 이상·불일치)하면 기존처럼 ? 
+    v37(hwu-7) — [그림] 그래프 문항 분기: 그림·텍스트 미기재는 오답(X) 대신 검수필요(?)로 분리한다.
+          그래프 문항은 어떤 경우에도 X(오답)로 확정하지 않으므로 aiWrongNumbers 에 들어가지 않는다. */
 function hwuJudgeEntry_(qq, e) {
   e = e || {};
   var ans = String(qq.answer == null ? '' : qq.answer);
@@ -9883,6 +10205,24 @@ function hwuJudgeEntry_(qq, e) {
   var choice = hwuAnsIsChoice_(ans);
   var flags = { numOnly: false };
   var shown = choice ? (co || wv) : (wv || co);
+  /* v37 — [그림] 그래프 문항:
+     · [그림] 만 정답: 그래프를 그렸다는 판독이 있으면 O, 없거나 비어 있으면 검수필요(?)
+     · [그림] + 텍스트(꼭짓점 좌표·축의 방정식): 텍스트를 대조해 맞으면 O, 없거나 다르면 검수필요(?) */
+  var gText = hwuGraphText_(ans);
+  if (gText !== null) {
+    var gShown = String(shown == null ? '' : shown).trim();
+    flags.graph = true;
+    if (e.unclear) return { m: '?', a: gShown, r: reason || '판독 애매(확인 필요)', flags: flags };
+    if (gText === '') {
+      if (gShown && e.answered !== false) return { m: 'O', a: gShown, r: '', flags: flags };
+      return { m: '?', a: gShown, r: '그래프 문항 — 그림 답안 확인 필요', flags: flags };
+    }
+    if (!gShown) return { m: '?', a: '', r: '그래프 문항 — 텍스트 답안 미기재(확인 필요)', flags: flags };
+    if (/^\(?\s*그래프\s*\)?$/.test(gShown)) return { m: '?', a: gShown, r: '그래프만 그리고 텍스트 미기재(확인 필요)', flags: flags };
+    var okG = hwuSameAnswer_(gShown, gText);
+    if (okG === true) return { m: 'O', a: gShown, r: '', flags: flags };
+    return { m: '?', a: gShown, r: '그래프 문항 — 텍스트 답안 확인 필요', flags: flags };
+  }
   if (e.unclear) return { m: '?', a: shown, r: reason || '판독 애매(확인 필요)', flags: flags };
   if (choice) {
     var kt = hwuChoiceTokens_(ans);
