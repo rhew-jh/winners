@@ -438,7 +438,8 @@
       board: null, boardErr: '', boardSeq: 0, boardOpen: true, boardMsg: '', picker: null, saving: {}, doneEdits: {},
       saveQ: {},  /* v36 — 학생별 hwuSettingSave 직렬 큐 (저장 중 요청을 버리지 않는다) */
       cmts: [], cmtEdits: {},   /* v37 — 그 날의 선생님 코멘트(시트 WINNERS_수학코멘트_v1) · 카드별 편집 중 값 */
-      bulk: null   /* v38 — 📚 책으로 학생 일괄 배정 모달 상태 */
+      bulk: null,   /* v38 — 📚 책으로 학생 일괄 배정 모달 상태 */
+      gridTop: 0    /* v38 — 교재 선정 내부 스크롤 위치 유지 */
     };
 
     var root = el('div', 'hwc');
@@ -1422,6 +1423,10 @@
 
     function paintBoard() { keepScroll(paintBoardNow); }
     function paintBoardNow() {
+      /* v38 — 보드 안쪽 스크롤(.hwc-bgrid · max-height:470px) 위치도 지킨다
+         (다시 그릴 때마다 보드 안 첫 학생으로 튀어 올라가던 것) */
+      var oldGrid = board.querySelector('[data-k="hwc-bgrid"]');
+      if (oldGrid) st.gridTop = oldGrid.scrollTop;
       board.innerHTML = '';
       if (st.boardErr) { board.appendChild(el('div', 'hwc-msg err', st.boardErr)); return; }
       var b = st.board;
@@ -1466,6 +1471,7 @@
       grid.setAttribute('data-k', 'hwc-bgrid');
       (b.students || []).forEach(function (s) { grid.appendChild(studentCard(s, b)); });
       board.appendChild(grid);
+      if (st.gridTop) { try { grid.scrollTop = st.gridTop; } catch (eG) { } }
     }
 
     function paintMiss() {
