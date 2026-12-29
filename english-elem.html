@@ -737,10 +737,12 @@
   $('loginLogo').src = LOGO; $('elemLogo').src = LOGO; $('midLogo').src = LOGO;
   (function () {
     var saved = '';
-    try { saved = localStorage.getItem('wae3t_teacher_token') || ''; } catch (e) {}
+    /* 2026-12-30 (QA 2): 교사 토큰은 탭을 닫으면 지워지는 sessionStorage 에만 둔다 */
+    try { localStorage.removeItem('wae3t_teacher_token'); } catch (e) {}
+    try { saved = sessionStorage.getItem('wae3t_teacher_token') || ''; } catch (e) {}
     if (saved) $('mToken').value = saved;
     $('mToken').addEventListener('change', function () {
-      try { localStorage.setItem('wae3t_teacher_token', $('mToken').value); } catch (e) {}
+      try { sessionStorage.setItem('wae3t_teacher_token', $('mToken').value); } catch (e) {}
     });
   })();
   SESSION = readSession();

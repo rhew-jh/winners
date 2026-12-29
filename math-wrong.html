@@ -6,7 +6,7 @@
 <script src="bridge.js?v=8"></script>
 <script src="photo-upload.js?v=10"></script>
 <script src="ans-img.js?v=6"></script>
-<script src="hw-check.js?v=11"></script>
+<script src="hw-check.js?v=12"></script>
 <style>
 :root{
   /* 2026-11-28 UI 4번 — 블루 & 오렌지 */
@@ -837,6 +837,16 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
   'use strict';
 
   var LS_T = 'wmath_wb_teacher_v3';
+  /* 2026-12-30 (QA 2): 공용 태블릿에서 선생님 PIN 로그인이 계속 남지 않는다.
+     · 탭을 닫으면 사라지는 sessionStorage 에만 보관한다(새 탭·새로 열기 → PIN 다시 입력).
+     · 30분 동안 손대지 않으면 자동으로 잠근다.
+     · 예전에 localStorage 에 계속 남던 선생님 로그인 흔적은 지운다. */
+  var SESS_T = 'wmath_wb_teacher_sess_v1';
+  var IDLE_MS = 30 * 60 * 1000;
+  function sessSave(t) { try { sessionStorage.setItem(SESS_T, JSON.stringify(t)); } catch (e) { } }
+  function sessLoad() { try { return JSON.parse(sessionStorage.getItem(SESS_T) || 'null'); } catch (e) { return null; } }
+  function sessClear() { try { sessionStorage.removeItem(SESS_T); } catch (e) { } }
+  try { localStorage.removeItem(LS_T); } catch (e) { }
   var LS_M = 'wmath_wb_meta_v3';
   var CIRCLED = { '1': '①', '2': '②', '3': '③', '4': '④', '5': '⑤' };
   var ATT = [['guess', '찍음'], ['nosol', '풀이과정없음'], ['bad', '글씨엉망'], ['check', '확인필요']];
@@ -1107,10 +1117,17 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     if (x[1] !== y[1]) return x[1] - y[1];
     return String(a).localeCompare(String(b));
   }
+  /* 2026-12-30 (QA 1): 화면의 「오늘」은 기기 시간대와 상관없이 항상 한국 날짜(Asia/Seoul)다. */
   function today() {
-    var d = new Date();
-    var p = function (n) { return (n < 10 ? '0' : '') + n; };
-    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+    try {
+      var f = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' });
+      var p = {};
+      f.formatToParts(new Date()).forEach(function (x) { p[x.type] = x.value; });
+      if (p.year && p.month && p.day) return p.year + '-' + p.month + '-' + p.day;
+    } catch (e) { }
+    var d = new Date(Date.now() + 9 * 3600000);
+    var q = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getUTCFullYear() + '-' + q(d.getUTCMonth() + 1) + '-' + q(d.getUTCDate());
   }
   function dayText(iso) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
@@ -1349,7 +1366,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     cfg = cfg || {};
     var S = {
       mode: 'teacher',
-      teacher: load(LS_T) || null,
+      teacher: sessLoad() || null,
       admin: '',
       today: today(),
       students: [], books: [], scope: '',
@@ -1602,7 +1619,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
           S.admin = '';
           /* 2026-11-28 P1: 원장 계정은 admin 자리에 자기 핀을 넣어 두어 모든 요청이 핀으로 인증되게 한다 */
           if (S.teacher.admin && !S.admin) S.admin = pin;
-          store(LS_T, S.teacher);
+          sessSave(S.teacher);
           bEnter.disabled = false;
           boot();
         }).catch(function (e) {
@@ -1706,7 +1723,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     barOut.onclick = function () {
       S.teacher = null;
       S.admin = '';
-      try { localStorage.removeItem(LS_T); } catch (e) { }
+      sessClear();
       app.classList.add('hide'); loginWrap.classList.remove('hide'); paintLogin('');
     };
     bar.appendChild(barLogo);
@@ -7435,7 +7452,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       return srv('w62WbRoster', teacherReq()).then(function (r) {
         S.students = r.students || [];
         S.books = r.books || [];
-        if (r.today) S.today = r.today;
+        S.today = today();   /* QA 1: 서버 날짜가 아니라 오늘(KST) */
         HW_TODAY = r.hw || {};
         FP_TODAY = r.fp || {};
         return true;
@@ -8720,7 +8737,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         St.student = { id: stu.id || sid, name: stu.name || '', grade: stu.grade || '', token: stu.grade || '' };
         St.k = k;
         S.books = (r && r.books) || [];
-        if (r && r.today) S.today = r.today;
+        S.today = today();
         stuSessSet(sid, k, St.student.name, St.student.grade);
         stuWho.textContent = (St.student.name || '') + ' 학생 · ' + (St.student.grade || '');
         stuWho.classList.remove('hide');
@@ -8746,7 +8763,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
         var stu = r.student || {};
         St.student = { id: stu.id, name: stu.name, grade: stu.grade, token: stu.grade };
         S.books = r.books || [];
-        if (r.today) { S.today = r.today; }
+        S.today = today();
         stuWho.textContent = (stu.name || '') + ' 학생 · ' + (stu.grade || '');
         stuWho.classList.remove('hide');
         buildLockedPicker();
@@ -10452,7 +10469,9 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       S.scope = r.scope || '';
       HW_TODAY = r.hw || {};
       FP_TODAY = r.fp || {};
-      if (r.today) S.today = r.today;
+      /* QA 1: 캐시(localStorage)에 저장된 옛 날짜(12/13 등)를 쓰지 않고 늘 오늘(KST)로
+         연다. 서버 응답을 기다리는 동안에도 날짜가 맞다. */
+      S.today = today();
       barDate.textContent = dayText(S.today);
       if (S.scope && S.scope !== '전체' && !S.teacher.admin) {
         barWho.textContent = S.teacher.name + ' 선생님 · ' + S.scope;
@@ -10520,7 +10539,7 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
       }).catch(function (e) {
         if (/핀|AUTH|선생님/.test(e.message)) {
           S.teacher = null;
-          try { localStorage.removeItem(LS_T); } catch (x) { }
+          sessClear();
           app.classList.add('hide'); loginWrap.classList.remove('hide'); paintLogin(e.message);
           return;
         }
@@ -10534,6 +10553,27 @@ input[type=number]{-moz-appearance:textfield;appearance:textfield}
     paintLogin('');
     app.classList.add('hide');
     if (S.teacher && S.teacher.pin) boot('wrong');
+
+    /* ── 2026-12-30 (QA 2): 30분 무활동 자동 잠금 — 공용 태블릿에서 열어 둔 채 나가도 PIN 이 필요하다 ── */
+    var lastAct = Date.now();
+    function touchAct() { lastAct = Date.now(); }
+    ['pointerdown', 'keydown', 'touchstart', 'input', 'scroll'].forEach(function (ev) {
+      try { global.addEventListener(ev, touchAct, { passive: true, capture: true }); } catch (e) { }
+    });
+    function lockIdle() {
+      if (!S.teacher) return;
+      S.teacher = null; S.admin = '';
+      sessClear();
+      app.classList.add('hide'); loginWrap.classList.remove('hide');
+      paintLogin('30분 동안 활동이 없어 자동으로 잠겼습니다. PIN을 다시 넣어 주세요.');
+    }
+    try {
+      global.document.addEventListener('visibilitychange', function () {
+        if (global.document.hidden) return;
+        if (S.teacher && Date.now() - lastAct > IDLE_MS) lockIdle(); else touchAct();
+      });
+    } catch (e) { }
+    setInterval(function () { if (S.teacher && Date.now() - lastAct > IDLE_MS) lockIdle(); }, 20000);
 
     /* ── 주소별 화면 (2026-11-28) ──
        ?mode=student  학생 자가 입력(QR)

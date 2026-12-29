@@ -34,7 +34,7 @@
 </style>
 </head>
 <body>
-<header><b>수학 채점 · 원장 화면</b><span class="who hide" id="who">관리자</span></header>
+<header><b>수학 채점 · 원장 화면</b><span class="who hide" id="who">관리자</span><button class="mini hide" id="lockBtn" style="margin-left:8px">🔒 잠금</button></header>
 <main>
   <div class="card" id="loginCard">
     <h2>관리자 토큰</h2>
@@ -76,8 +76,15 @@
 <script>
 const $=s=>document.querySelector(s);
 const LS='wmath_admin_v1';
+/* 2026-12-30 (QA 2): 공용 태블릿에서 관리자 토큰이 계속 남지 않는다.
+   탭을 닫으면 지워지는 sessionStorage 에만 보관 · 30분 무활동 자동 잠금 · 예전 localStorage 흔적 삭제 */
+const SESS='wmath_admin_sess_v1', IDLE_MS=30*60*1000;
 let TOKEN='';
-function saved(){try{return JSON.parse(localStorage.getItem(LS)||'null')}catch(e){return null}}
+function sessSave(t){try{sessionStorage.setItem(SESS,JSON.stringify(t))}catch(e){}}
+function sessLoad(){try{return JSON.parse(sessionStorage.getItem(SESS)||'null')}catch(e){return null}}
+function sessClear(){try{sessionStorage.removeItem(SESS)}catch(e){}}
+try{localStorage.removeItem(LS)}catch(e){}
+function saved(){return sessLoad()}
 function gs(payload){return new Promise((res,rej)=>{if(!window.google||!google.script||!google.script.run){res({ok:false,code:'NORUN',error:'앱 연결을 확인해 주세요.'});return;}google.script.run.withSuccessHandler(res).withFailureHandler(rej).apiCall(payload);});}
 function api(q){const o={}; q.split('&').forEach(kv=>{const [k,v]=kv.split('='); o[decodeURIComponent(k)]=decodeURIComponent(v||'');}); return gs(o);}
 function post(o){return gs(o);}
@@ -85,11 +92,24 @@ function msg(id,t,c){const e=$(id);e.textContent=t;e.className='note'+(c?' '+c:'
 
 async function login(){
   TOKEN=$('#token').value.trim();
-  const d=await gs({api:'exams', token:TOKEN});
-  if(!d.ok){ msg('#loginMsg', d.code==='ADMIN'?'토큰이 맞지 않습니다.':(d.error||'실패'),'err'); return; }
-  localStorage.setItem(LS,JSON.stringify({token:TOKEN}));
-  $('#loginCard').classList.add('hide'); $('#app').classList.remove('hide'); $('#who').classList.remove('hide');
-  paintExams(d.exams||[]); loadTeachers(); loadGrades();
+  /* 2026-12-30 (QA 6): 빈 토큰으로 [열기] — 입력하라는 안내를 먼저 띄운다 */
+  if(!TOKEN){ msg('#loginMsg','관리자 토큰을 넣어 주세요.','err'); try{$('#token').focus();}catch(e){} return; }
+  try{
+    const d=await gs({api:'exams', token:TOKEN});
+    if(!d.ok){ msg('#loginMsg', d.code==='ADMIN'?'토큰이 맞지 않습니다.':(d.error||'실패'),'err'); return; }
+    sessSave({token:TOKEN});
+    $('#loginCard').classList.add('hide'); $('#app').classList.remove('hide'); $('#who').classList.remove('hide');
+    try{$('#lockBtn').classList.remove('hide')}catch(e){}
+    paintExams(d.exams||[]); loadTeachers(); loadGrades();
+  }catch(e){ msg('#loginMsg','연결 오류: '+((e&&e.message)||e),'err'); }
+}
+/* 2026-12-30 (QA 2): 잠금 */
+function lockAdmin(manual){
+  TOKEN=''; sessClear();
+  $('#app').classList.add('hide'); $('#loginCard').classList.remove('hide'); $('#who').classList.add('hide');
+  try{$('#lockBtn').classList.add('hide')}catch(e){}
+  $('#token').value=''; $('#newToken').value='';
+  msg('#loginMsg', manual ? '잠갔습니다. 관리자 토큰을 다시 넣어 주세요.' : '30분 동안 활동이 없어 자동으로 잠겼습니다. 관리자 토큰을 다시 넣어 주세요.', 'err');
 }
 async function loadTeachers(){
   const d=await gs({api:'teachers', token:TOKEN});
@@ -105,8 +125,14 @@ async function loadTeachers(){
       <td><button class="mini">저장</button></td>`;
     tr.querySelector('button').onclick=async ()=>{
       const g=k=>tr.querySelector(`[data-k="${k}"]`).value;
-      const r=await post({api:'setTeacher',token:TOKEN,slot:t.slot,name:g('name'),pin:g('pin'),active:g('active')});
-      msg('#tMsg', r.ok?`${t.slot} 저장했습니다.`:(r.error||'실패'), r.ok?'ok':'err');
+      const nm=String(g('name')||'').trim(), pn=String(g('pin')||'').trim();
+      /* 2026-12-30 (QA 6): 빈 이름·핀을 그대로 보내면 서버가 조용히 넘어가 「저장했습니다」만 떴다 */
+      if(!nm){ msg('#tMsg', t.slot+' 선생님 이름을 넣어 주세요.', 'err'); try{tr.querySelector('[data-k="name"]').focus();}catch(e){} return; }
+      if(!/^\d{4}$/.test(pn)){ msg('#tMsg', t.slot+' 핀은 숫자 4자리로 넣어 주세요.', 'err'); try{tr.querySelector('[data-k="pin"]').focus();}catch(e){} return; }
+      try{
+        const r=await post({api:'setTeacher',token:TOKEN,slot:t.slot,name:nm,pin:pn,active:g('active')});
+        msg('#tMsg', r.ok?`${t.slot} 저장했습니다.`:(r.error||'실패'), r.ok?'ok':'err');
+      }catch(e){ msg('#tMsg','연결 오류: '+((e&&e.message)||e),'err'); }
     };
     tb.appendChild(tr);
   });
@@ -138,18 +164,31 @@ $('#chgBtn').onclick=async ()=>{
   const nt=$('#newToken').value.trim();
   if(nt.length<6){ msg('#chgMsg','6자 이상으로 정해 주세요.','err'); return; }
   const r=await post({api:'setToken',token:TOKEN,newToken:nt});
-  if(r.ok){ localStorage.removeItem(LS); msg('#chgMsg','토큰을 바꿨습니다. 새 토큰으로 다시 열어 주세요.','ok'); TOKEN=''; }
+  if(r.ok){ sessClear(); msg('#chgMsg','토큰을 바꿨습니다. 새 토큰으로 다시 열어 주세요.','ok'); TOKEN='';
+    $('#app').classList.add('hide'); $('#loginCard').classList.remove('hide'); $('#who').classList.add('hide');
+    try{$('#lockBtn').classList.add('hide')}catch(e){}
+  }
   else msg('#chgMsg', r.error||'실패','err');
 };
+$('#lockBtn').onclick=function(){ lockAdmin(true); };
 (function boot(){
   const s=saved();
   if(s&&s.token){ TOKEN=s.token; $('#token').value=s.token;
     gs({api:'exams', token:TOKEN}).then(d=>{
       if(d.ok){ $('#loginCard').classList.add('hide'); $('#app').classList.remove('hide');
-        $('#who').classList.remove('hide'); paintExams(d.exams||[]); loadTeachers(); loadGrades(); }
-      else { localStorage.removeItem(LS); msg('#loginMsg','저장된 토큰이 더 이상 유효하지 않습니다. 새 토큰을 넣어 주세요.','err'); }
-    });
+        $('#who').classList.remove('hide'); try{$('#lockBtn').classList.remove('hide')}catch(e){}
+        paintExams(d.exams||[]); loadTeachers(); loadGrades(); }
+      else { sessClear(); msg('#loginMsg','저장된 토큰이 더 이상 유효하지 않습니다. 새 토큰을 넣어 주세요.','err'); }
+    }).catch(()=>{});
   }
+  /* 2026-12-30 (QA 2): 30분 무활동 자동 잠금 */
+  let lastAct=Date.now();
+  ['pointerdown','keydown','touchstart','input','scroll'].forEach(ev=>{
+    try{ window.addEventListener(ev, ()=>{lastAct=Date.now();}, {passive:true, capture:true}); }catch(e){}
+  });
+  function checkIdle(){ if(TOKEN && Date.now()-lastAct>IDLE_MS) lockAdmin(false); }
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ if(TOKEN && Date.now()-lastAct>IDLE_MS) lockAdmin(false); else lastAct=Date.now(); } });
+  setInterval(checkIdle, 20000);
 })();
 </script>
 </body>

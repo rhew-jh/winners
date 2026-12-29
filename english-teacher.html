@@ -576,10 +576,12 @@
    
   (function () {
     var saved = '';
-    try { saved = localStorage.getItem('wae3t_teacher_token') || ''; } catch (e) {}
+    /* 2026-12-30 (QA 2): 공용 태블릿에서 교사 토큰이 계속 남지 않게 sessionStorage 에만 둔다(탭을 닫으면 지움) */
+    try { localStorage.removeItem('wae3t_teacher_token'); } catch (e) {}
+    try { saved = sessionStorage.getItem('wae3t_teacher_token') || ''; } catch (e) {}
     if (saved) $('token').value = saved;
     $('token').addEventListener('change', function () {
-      try { localStorage.setItem('wae3t_teacher_token', $('token').value); } catch (e) {}
+      try { sessionStorage.setItem('wae3t_teacher_token', $('token').value); } catch (e) {}
     });
   })();
 </script>

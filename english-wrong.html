@@ -719,11 +719,21 @@ body.ew-hwbody{background:#eef4fb}
   var CFG = global.ENGLISH_WRONG_CONFIG || {};
   var VERSION = CFG.version || '2026-12-12.v3';
   var LS_T = 'ew_teacher_v1';
+  /* 2026-12-30 (QA 2): 공용 태블릿에서 선생님 PIN 로그인이 계속 남지 않는다.
+     · 탭을 닫으면 사라지는 sessionStorage 에만 보관한다(새로 열기 → PIN 다시 입력).
+     · 30분 동안 손대지 않으면 자동으로 잠근다.
+     · 예전 localStorage 에 계속 남던 로그인 흔적은 지운다. */
+  var SESS_T = 'ew_teacher_sess_v1';
+  var IDLE_MS = 30 * 60 * 1000;
+  function sget(k) { try { return JSON.parse(sessionStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+  function sset(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
+  function sdel(k) { try { sessionStorage.removeItem(k); } catch (e) { } }
+  try { localStorage.removeItem(LS_T); } catch (e) { }
   var LS_ROSTER = 'ew_roster_v1';
   var LS_PAGES = 'ew_pages_v2_'; /* 2026-12-12: 교재 정답 보정 반영 — 예전 캐시(v1)를 쓰지 않게 키를 올렸다 */
   var LS_STATE = 'ew_state_v1_';
 
-  var S = { teacher: null, students: [], books: [], today: '', tab: 'grade', todayDone: {}, defaultPin: false, stu: null };
+  var S = { teacher: null, students: [], books: [], today: todayKst(), tab: 'grade', todayDone: {}, defaultPin: false, stu: null };
   /* 2단계: 단어시험 명부(전 학년) — 탭을 처음 열 때 받는다 */
   var VB_STUDENTS = null;
 
@@ -991,26 +1001,66 @@ body.ew-hwbody{background:#eef4fb}
     var t = hhmm(v);
     return mdLabel(d) + (t ? ' ' + t : '');
   }
-  function todayYmd() { return ymd(S.today) || ymd(new Date()); }
+  /* 2026-12-30 (QA 1): 「오늘」은 기기 시간대와 상관없이 늘 한국 날짜(Asia/Seoul).
+     localStorage 명단 캐시에 저장됐던 옛 날짜(12/12 등)를 쓰지 않는다. */
+  function todayKst() {
+    try {
+      var f = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' });
+      var p = {};
+      f.formatToParts(new Date()).forEach(function (x) { p[x.type] = x.value; });
+      if (p.year && p.month && p.day) return p.year + '-' + p.month + '-' + p.day;
+    } catch (e) { }
+    var d = new Date(Date.now() + 9 * 3600000);
+    var q = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getUTCFullYear() + '-' + q(d.getUTCMonth() + 1) + '-' + q(d.getUTCDate());
+  }
+  function todayYmd() { return todayKst(); }
 
   /* 학생 한 줄 표기 — 어느 화면에서든 같은 글자로 보이게(반·학년 표기가 화면마다 달라지지 않도록) */
   function stuLabel(s) {
     if (!s) return '';
-    var g = String(s.grade || '').trim();
+    var g = gradeLabelOf(s);
+    if (g === '학년 미등록') g = '';
     var c = String(s.cls || '').trim();
     var tail = g || c;
     return String(s.name || s.id || '') + (tail ? ' · ' + tail : '');
   }
-  function isTestStu(s) { return /테스트/.test(String((s && s.name) || '')); }
+  /* 2026-12-30 (QA 4): 테스트 계정(이름에 테스트·test, 상태 '테스트', STTEST…)은 학년 그룹·학생 목록에서 뺀다. */
+  function isTestStu(s) {
+    if (!s) return false;
+    return /테스트|test/i.test(String(s.name || ''))
+      || String(s.status || '').trim() === '테스트'
+      || /^STTEST/i.test(String(s.id || ''));
+  }
+  /* 2026-12-30 (QA 4): 학년 표기 통일 — '6학년'·'초6' → '초6', '중2'→'중2', '고1'→'고1'.
+     학년 칸이 비어 있으면 반(cls)에서 읽는다. 실제 학년과 다른 칸(반 이름)에 끌려가지 않도록 학년을 먼저 본다. */
+  function gradeLabelOf(s) {
+    var g = String((s && s.grade) || '').trim();
+    var c = String((s && s.cls) || '').trim();
+    function tok(x) {
+      var m;
+      if (!x) return '';
+      if ((m = /^(?:초\s*)?([1-6])\s*학년/.exec(x)) && !/중|고/.test(x)) return '초' + m[1];
+      if ((m = /^초\s*([1-6])/.exec(x))) return '초' + m[1];
+      if ((m = /^중\s*([1-3])/.exec(x))) return '중' + m[1];
+      if ((m = /^고\s*([1-3])/.exec(x))) return '고' + m[1];
+      return '';
+    }
+    var t = tok(g);
+    if (!t && c) { var m = /^(초|중|고)\s*([1-6])/.exec(c); if (m) t = m[1] + m[2]; }
+    if (!t && c) { var m2 = /^([1-6])\s*학년/.exec(c); if (m2) t = '초' + m2[1]; }
+    return t || g || '학년 미등록';
+  }
+  function gradeOrderOf(k) {
+    var m = /^(초|중|고)\s*([1-6])$/.exec(String(k || ''));
+    if (!m) return 900;
+    return (m[1] === '초' ? 0 : (m[1] === '중' ? 100 : 200)) + Number(m[2]);
+  }
   function stuSort(list) {
     var arr = (list || []).slice();
     var rank = function (s) {
-      var g = String((s && s.grade) || '');
-      var n = (g.match(/([1-6])/) || [])[1] || '9';
-      if (/초|학년/.test(g) && !/중|고/.test(g)) return 10 + Number(n);
-      if (/중/.test(g)) return 30 + Number(n);
-      if (/고/.test(g)) return 50 + Number(n);
-      return 90;
+      var r = gradeOrderOf(gradeLabelOf(s));
+      return r >= 900 ? 90 : r;
     };
     arr.sort(function (a, b) {
       var ta = isTestStu(a) ? 0 : 1, tb = isTestStu(b) ? 0 : 1;
@@ -1086,7 +1136,7 @@ body.ew-hwbody{background:#eef4fb}
         var t = r.teacher || {};
         S.teacher = { name: t.name || '선생님', slot: t.slot || '', scope: t.scope || '전체', admin: !!t.admin, pin: v };
         S.defaultPin = !!r.defaultPin;
-        jset(LS_T, S.teacher);
+        sset(SESS_T, S.teacher);
         boot();
         if (r.warn) setSay(r.warn, 'err');
       }).catch(function (e) {
@@ -1151,7 +1201,7 @@ body.ew-hwbody{background:#eef4fb}
     var bOut = btn('ew-mini', '선생님 바꾸기');
     bOut.onclick = function () {
       S.teacher = null;
-      jdel(LS_T);
+      sdel(SESS_T);
       app.classList.add('hide');
       loginWrap.classList.remove('hide');
       paintLogin('');
@@ -1268,8 +1318,8 @@ body.ew-hwbody{background:#eef4fb}
     sel.innerHTML = '';
     sel.appendChild(el('option', '', opt.first || '— 학생 선택 —')).value = '';
     var byGrade = {}, order = [];
-    stuSort(S.students || []).forEach(function (s) {
-      var g = s.grade || '학년 미등록';
+    stuSort(S.students || []).filter(function (s) { return !isTestStu(s); }).forEach(function (s) {
+      var g = gradeLabelOf(s);
       if (!byGrade[g]) { byGrade[g] = []; order.push(g); }
       byGrade[g].push(s);
     });
@@ -1279,7 +1329,7 @@ body.ew-hwbody{background:#eef4fb}
       byGrade[g].forEach(function (s) {
         var o = document.createElement('option');
         o.value = s.id;
-        o.textContent = (isTestStu(s) ? '★ ' : '') + stuLabel(s) + (S.todayDone && S.todayDone[s.id] ? ' ✓' : '');
+        o.textContent = stuLabel(s) + (S.todayDone && S.todayDone[s.id] ? ' ✓' : '');
         og.appendChild(o);
       });
       sel.appendChild(og);
@@ -3749,13 +3799,13 @@ body.ew-hwbody{background:#eef4fb}
     asEls.box.innerHTML = '';
     if (!(S.students || []).length) { asEls.box.appendChild(el('div', 'ew-status', '학생 명단이 없습니다.')); return; }
     var byGrade = {}, order = [];
-    stuSort(S.students).forEach(function (s) {
-      var g = s.grade || '학년 미등록';
+    stuSort(S.students || []).filter(function (s) { return !isTestStu(s); }).forEach(function (s) {
+      var g = gradeLabelOf(s);
       if (!byGrade[g]) { byGrade[g] = []; order.push(g); }
       byGrade[g].push(s);
     });
     order.forEach(function (g) {
-      var head = el('div', 'ew-note', g);
+      var head = el('div', 'ew-note', g + ' (' + byGrade[g].length + '명)');
       head.style.fontWeight = '900';
       head.style.margin = '6px 4px 2px';
       asEls.box.appendChild(head);
@@ -5095,7 +5145,7 @@ body.ew-hwbody{background:#eef4fb}
       vbEls.selStu.appendChild(el('option', '', '불러오는 중…')).value = '';
     }
     srv('ewWbVocabStudents', { pin: pin() }).then(function (r) {
-      VB.students = r.students || [];
+      VB.students = (r.students || []).filter(function (s) { return !isTestStu(s); });
       VB.warn = r.warn || '';
       vbFillGradeChips();
       vbFillStudents();
@@ -5123,10 +5173,12 @@ body.ew-hwbody{background:#eef4fb}
     vbEls.grades.innerHTML = '';
     var seen = {}, order = [];
     (VB.students || []).forEach(function (s) {
-      var k = vbGradeKey(s.grade);
+      if (isTestStu(s)) return;
+      var k = gradeLabelOf(s);
       if (!seen[k]) { seen[k] = 0; order.push(k); }
       seen[k]++;
     });
+    order.sort(function (a, b) { return gradeOrderOf(a) - gradeOrderOf(b); });
     var all = btn('ew-chip' + (VB.grade === '' ? ' on' : ''), '전체 ' + (VB.students || []).length);
     all.setAttribute('data-grade', '');
     all.onclick = function () { VB.grade = ''; vbFillGradeChips(); vbFillStudents(); };
@@ -5149,7 +5201,8 @@ body.ew-hwbody{background:#eef4fb}
     vbEls.selStu.appendChild(head);
     var byGrade = {}, order = [];
     (VB.students || []).forEach(function (s) {
-      var k = vbGradeKey(s.grade);
+      if (isTestStu(s)) return;
+      var k = gradeLabelOf(s);
       if (VB.grade && k !== VB.grade) return;
       if (q && String(s.name + ' ' + s.id + ' ' + (s.cls || '')).toLowerCase().indexOf(q) < 0) return;
       if (!byGrade[k]) { byGrade[k] = []; order.push(k); }
@@ -10169,16 +10222,18 @@ body.ew-hwbody{background:#eef4fb}
     var f = S.flt || {};
     var show = !!(f.applied && f.hidden > 0);
     n.textContent = show
-      ? '영어 수강생만 보입니다 — 「학생관리」 수강과목에 영어가 없는 학생 ' + f.hidden + '명은 목록에서 뺐습니다(이름에 「테스트」가 든 계정은 그대로).'
+      ? '영어 수강생만 보입니다 — 「학생관리」 수강과목에 영어가 없는 학생 ' + f.hidden + '명과 테스트 계정은 목록에서 뺐습니다.'
       : '';
     n.className = 'ew-note' + (show ? '' : ' hide');
   }
 
   function applyRoster(r) {
-    S.students = r.students || [];
+    /* QA 4: 테스트 계정은 명단에서 뺀다(학년 그룹에 섞이지 않게) */
+    S.students = (r.students || []).filter(function (s) { return !isTestStu(s); });
     S.books = r.books || [];
     S.flt = r.flt || null;
-    S.today = r.today || S.today;
+    /* QA 1: 캐시(localStorage)에 저장된 옛 today(12/12 등)를 쓰지 않고 늘 오늘(KST) */
+    S.today = todayKst();
     S.todayDone = r.todayDone || {};
     /* v5.7 — 로스터와 함께 온 지정 교재를 바로 반영(따로 한 번 더 부르지 않는다) */
     if (r.prefs && !PREF.loaded) {
@@ -10191,7 +10246,7 @@ body.ew-hwbody{background:#eef4fb}
     }
     if (r.teacher) {
       S.teacher = { name: r.teacher.name, slot: r.teacher.slot, scope: r.teacher.scope, admin: !!r.teacher.admin, pin: pin() };
-      jset(LS_T, S.teacher);
+      sset(SESS_T, S.teacher);
     }
     if (barTeachers) barTeachers.classList.toggle('hide', !(S.teacher && S.teacher.admin));
     barWho.textContent = (S.teacher.admin ? '원장' : S.teacher.name + ' 선생님')
@@ -10243,6 +10298,7 @@ body.ew-hwbody{background:#eef4fb}
     S.tab = (qTab && panels[qTab] ? qTab : (jget('ew_tab_v1') || 'grade'));
     setTab(S.tab);
     barWho.textContent = S.teacher.admin ? '원장' : (S.teacher.name + ' 선생님');
+    barDate.textContent = mdLabel(S.today) || S.today;   /* QA 1: 명단을 기다리지 않고 오늘(KST)을 바로 보여 준다 */
     var cached = jget(LS_ROSTER);
     if (cached && (cached.students || []).length) { try { applyRoster(cached); } catch (e) { } }
     return srv('ewWbRoster', { pin: pin(), admin: S.teacher.admin ? pin() : '' }).then(function (r) {
@@ -10252,7 +10308,7 @@ body.ew-hwbody{background:#eef4fb}
     }).catch(function (e) {
       if (/핀|AUTH|선생님/.test(e.message)) {
         S.teacher = null;
-        jdel(LS_T);
+        sdel(SESS_T);
         app.classList.add('hide');
         loginWrap.classList.remove('hide');
         paintLogin(e.message);
@@ -13009,11 +13065,33 @@ body.ew-hwbody{background:#eef4fb}
   if (audioIsMode()) { audioBoot(); return; }        /* ?mode=audio — 학부모 녹음 듣기(v5.7) */
   setSay(defaultSay());
   paintLogin('');
-  var saved = jget(LS_T);
+  var saved = sget(SESS_T);
   if (saved && saved.pin) {
     S.teacher = saved;
     boot();
   }
+
+  /* ── 2026-12-30 (QA 2): 30분 무활동 자동 잠금 — 열어 둔 채 자리를 비워도 PIN 이 필요하다 ── */
+  var lastAct = Date.now();
+  function touchAct() { lastAct = Date.now(); }
+  ['pointerdown', 'keydown', 'touchstart', 'input', 'scroll'].forEach(function (ev) {
+    try { global.addEventListener(ev, touchAct, { passive: true, capture: true }); } catch (e) { }
+  });
+  function lockIdle() {
+    if (!S.teacher) return;
+    S.teacher = null;
+    sdel(SESS_T);
+    app.classList.add('hide');
+    loginWrap.classList.remove('hide');
+    paintLogin('30분 동안 활동이 없어 자동으로 잠겼습니다. PIN을 다시 넣어 주세요.');
+  }
+  try {
+    global.document.addEventListener('visibilitychange', function () {
+      if (global.document.hidden) return;
+      if (S.teacher && Date.now() - lastAct > IDLE_MS) lockIdle(); else touchAct();
+    });
+  } catch (e) { }
+  setInterval(function () { if (S.teacher && Date.now() - lastAct > IDLE_MS) lockIdle(); }, 20000);
   /* 저장하지 않은 채점이 있으면 창을 닫거나 새로고침할 때 브라우저가 한 번 물어본다(P2) */
   try {
     global.addEventListener('beforeunload', function (e) {

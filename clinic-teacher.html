@@ -108,11 +108,12 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
     <h1>위너스 클리닉 · 선생님</h1>
     <div class="sub">과목별 요일 배분 · 시험범위/서술형 제외 → 주간 계획표 저장 · 숙제 배정·제출 · 자기주도 계획 승인 · 제출 현황</div>
   </div>
+  <button class="btn ghost small" id="lockBtn" onclick="lockTeacher(true)" title="이 기기의 교사 키를 지우고 잠급니다" style="display:none">🔒 잠금</button>
 </header>
 
 <div class="card hide" id="keyCard">
   <h2>교사 키</h2>
-  <div class="muted">선생님 화면은 교사 키를 넣어야 열립니다. 한 번 넣으면 이 기기에 저장됩니다.</div>
+  <div class="muted">선생님 화면은 교사 키를 넣어야 열립니다. 공용 태블릿을 위해 <b>탭을 닫으면 지워지고</b>(새로 열 때 다시 입력), 30분 동안 손대지 않아도 자동으로 잠깁니다.</div>
   <div class="row" style="margin-top:10px">
     <input type="password" id="keyInput" placeholder="교사 키" style="flex:1;min-width:200px">
     <button class="btn" onclick="saveKey()">열기</button>
@@ -391,7 +392,17 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 <script>
 var BOOT = {"version": "clinic-gas-2.0", "ui": "teacher", "today": "2026-11-26", "timezone": "Asia/Seoul"};
 var $ = function(s){ return document.querySelector(s); };
-var state = { key: localStorage.getItem('clinic.teacherKey') || '', students: [], books: [],
+/* 2026-12-30 (QA 2): 공용 태블릿에서 교사 키 로그인이 계속 남지 않는다.
+   · 탭을 닫으면 사라지는 sessionStorage 에만 보관한다(새로 열기 → 키 다시 입력).
+   · 30분 동안 손대지 않으면 자동으로 잠근다(🔒 잠금 버튼도 있음).
+   · 예전 localStorage 에 계속 남던 교사 키는 지운다. */
+var KEY_SESS = 'clinic.teacherKey';
+var KEY_IDLE_MS = 30 * 60 * 1000;
+function keyLoad(){ try { return sessionStorage.getItem(KEY_SESS) || ''; } catch(e){ return ''; } }
+function keyStore(k){ try { sessionStorage.setItem(KEY_SESS, k); } catch(e){} }
+function keyClear(){ try { sessionStorage.removeItem(KEY_SESS); } catch(e){} }
+try { localStorage.removeItem('clinic.teacherKey'); } catch(e){}
+var state = { key: keyLoad(), students: [], books: [],
               selected: null, units: [], weekdays: [], subjects: [], plan: null, status: [], hwPicked: {},
               grades: [], gradeFilter: 'all', hwStuGrade: 'all', hidden: [], hiddenOpen: false,
               yStatus: {}, yDate: '', yLoaded: false };
@@ -416,9 +427,22 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){
   return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 
 function saveKey(){
-  state.key = $('#keyInput').value.trim();
-  localStorage.setItem('clinic.teacherKey', state.key);
+  var k = ($('#keyInput').value || '').trim();
+  /* 2026-12-30 (QA 6): 빈 칸으로 [열기]를 눌렀을 때 아무 말이 없던 문제 — 분명한 오류 문구를 띄운다 */
+  if(!k){ $('#keyErr').textContent = '교사 키를 입력해 주세요.'; try { $('#keyInput').focus(); } catch(e){} return; }
+  state.key = k;
+  keyStore(k);
+  $('#keyErr').textContent = '';
   boot();
+}
+/* 2026-12-30 (QA 2): 잠금 — 이 기기의 교사 키를 지우고 키 입력 화면으로 돌아간다 */
+function lockTeacher(manual){
+  state.key = '';
+  keyClear();
+  try { stopPolling(); } catch(e){}
+  try { $('#app').classList.add('hide'); $('#keyCard').classList.remove('hide'); $('#lockBtn').style.display = 'none'; } catch(e){}
+  try { $('#keyInput').value = ''; } catch(e){}
+  $('#keyErr').textContent = manual ? '잠갔습니다. 교사 키를 다시 넣어 주세요.' : '30분 동안 활동이 없어 자동으로 잠겼습니다. 교사 키를 다시 넣어 주세요.';
 }
 function tab(t){
   var btns = document.querySelectorAll('.tabs button');
@@ -513,6 +537,7 @@ function boot(){
     }
     $('#keyErr').textContent = '';
     $('#keyCard').classList.add('hide'); $('#app').classList.remove('hide');
+    try { $('#lockBtn').style.display = ''; } catch(e){}
     state.students = r.students||[];
     state.grades = r.grades || [];
     state.hidden = r.hidden || [];
@@ -1952,6 +1977,25 @@ if(state.key) { $('#keyInput').value = state.key; }
 renderWeekdays();
 renderSubjects();
 boot();
+
+/* 2026-12-30 (QA 2): 30분 무활동 자동 잠금 (공용 태블릿) */
+(function(){
+  var lastAct = Date.now();
+  function touch(){ lastAct = Date.now(); }
+  ['pointerdown','keydown','touchstart','input','scroll'].forEach(function(ev){
+    try{ window.addEventListener(ev, touch, {passive:true, capture:true}); }catch(e){}
+  });
+  function checkIdle(){
+    if(state.key && Date.now() - lastAct > KEY_IDLE_MS) lockTeacher(false);
+  }
+  try{
+    document.addEventListener('visibilitychange', function(){
+      if(document.hidden) return;
+      if(state.key && Date.now() - lastAct > KEY_IDLE_MS) lockTeacher(false); else touch();
+    });
+  }catch(e){}
+  setInterval(checkIdle, 20000);
+})();
 </script>
 </body>
 </html>

@@ -50,10 +50,21 @@ input,select{width:100%;padding:12px;font-size:16px;border:1px solid var(--line)
 </header>
 
 <div class="wrap">
-  
+
+  <!-- 2026-12-30 (QA 3): QR 이 안 열리거나 링크에 시험 코드가 없을 때 직접 넣는 칸 -->
+  <div id="vCode" class="card hide">
+    <div style="font-weight:800;font-size:15px;margin-bottom:2px">시험 코드로 열기</div>
+    <div style="font-size:12.5px;color:#6f7883">시험지에 인쇄된 QR이 안 열리면, 시험지에 적힌 <b>시험 코드</b>를 넣어 주세요.</div>
+    <label>시험 코드</label>
+    <input id="codeIn" type="text" placeholder="예: A1B2C3" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <div id="codeErr" class="err hide"></div>
+    <div style="height:12px"></div>
+    <button class="btn pri" id="btnCode">시험 코드로 열기</button>
+  </div>
+
   <div id="vLogin" class="card hide">
     <div style="font-weight:800;font-size:15px;margin-bottom:2px">선생님 로그인</div>
-    <div style="font-size:12.5px;color:#6f7883">한 번만 하면 이 폰에 저장됩니다. 원장님이 핀을 바꾸면 다시 로그인해야 합니다.</div>
+    <div style="font-size:12.5px;color:#6f7883">한 번 하면 이 탭에서만 기억됩니다(탭을 닫으면 다시 입력). 원장님이 핀을 바꾸면 다시 로그인해야 합니다.</div>
     <label>이름</label>
     <select id="selName"></select>
     <label>핀 (4자리)</label>
@@ -102,18 +113,41 @@ input,select{width:100%;padding:12px;font-size:16px;border:1px solid var(--line)
 var BOOT = {"EXAM": (window.__BOOTEXAM||"")};
 var CODE = BOOT.EXAM || '';
 var LS = 'wae20_teacher';
+/* 2026-12-30 (QA 2): 선생님 이름·핀을 영구 저장하지 않는다 — 탭을 닫으면 지워진다 */
+try{ localStorage.removeItem(LS); }catch(e){}
 var teacher = null, exam = null, marks = {};
-if (!CODE) { document.addEventListener('DOMContentLoaded', function(){ var e = document.getElementById('loginErr'); if (e) { e.textContent = '시험 코드가 없습니다. 시험지의 QR을 다시 찍어 주세요.'; e.classList.remove('hide'); } }); }
 
 function $(s){ return document.querySelector(s); }
 function el(t,c,h){ var e=document.createElement(t); if(c)e.className=c; if(h!=null)e.innerHTML=h; return e; }
-function api(d){
-  return new Promise(function(res, rej){
-    google.script.run.withSuccessHandler(res).withFailureHandler(rej).wae20Api(d);
-  });
+/* 2026-12-30 (QA 3·6): 브리지는 {ok:false} 응답을 실패(reject) 로 돌려준다 —
+   실패해도 raw 응답을 그대로 받아 화면에 오류 문구를 띄울 수 있게 한다. */
+async function api(d){
+  try{
+    return await new Promise(function(res, rej){
+      google.script.run.withSuccessHandler(res).withFailureHandler(rej).wae20Api(d);
+    });
+  }catch(e){
+    if (e && e.data && typeof e.data === 'object') return e.data;
+    return {ok:false, code:(e && e.code) || '', error:(e && e.message) || String(e)};
+  }
 }
 function show(id){ ['vLogin','vGrade'].forEach(function(x){ $('#'+x).classList.toggle('hide', x!==id); });
-  $('#bar').classList.toggle('hide', id!=='vGrade'); }
+  $('#bar').classList.toggle('hide', id!=='vGrade');
+  /* QA 3: 시험지가 열리기 전에는 시험 코드 입력 칸을 늘 보여 준다 */
+  $('#vCode').classList.toggle('hide', id==='vGrade'); }
+function codeSay(text){ var e=$('#codeErr'); if(!e) return; e.textContent=text||''; e.classList.toggle('hide', !text); }
+function useCode(){
+  var v=String($('#codeIn').value||'').toUpperCase().replace(/[^0-9A-Z]/g,'');
+  if(!v){ codeSay('시험 코드를 넣어 주세요.'); try{$('#codeIn').focus();}catch(e){} return; }
+  CODE=v; BOOT.EXAM=v;
+  try{ history.replaceState(null,'', location.pathname+'?exam='+encodeURIComponent(v)); }catch(e){}
+  codeSay(''); $('#loginErr').classList.add('hide');
+  $('#hSub').textContent='시험지 QR을 읽었습니다 · '+v;
+  $('#vLogin').classList.add('hide'); $('#vGrade').classList.add('hide');
+  boot();
+}
+$('#btnCode').onclick=useCode;
+$('#codeIn').addEventListener('keydown', function(e){ if(e.key==='Enter') useCode(); });
 
 function paint(){
   var o=0,x=0;
@@ -128,16 +162,32 @@ function paint(){
 }
 
 async function boot(){
-  if (!CODE){ $('#hSub').textContent='주소에 시험 코드가 없습니다.'; return; }
-  var st = JSON.parse(localStorage.getItem(LS) || 'null');
+  if (!CODE){
+    /* QA 3: 시험 코드가 없으면 막다른 길 대신 시험 코드 입력 칸을 보여 준다 */
+    $('#hSub').textContent='주소에 시험 코드가 없습니다. 아래 칸에 시험지의 시험 코드를 넣어 주세요.';
+    $('#vLogin').classList.add('hide'); $('#vGrade').classList.add('hide'); $('#bar').classList.add('hide');
+    $('#vCode').classList.remove('hide');
+    codeSay('시험 코드가 없습니다. 시험지의 시험 코드를 넣어 주세요.');
+    return;
+  }
+  try{ $('#codeIn').value = CODE; }catch(e){}
+  var st = JSON.parse(sessionStorage.getItem(LS) || 'null');
   var r = await api({action:'roster'});
-  var sel = $('#selName');
+  var sel = $('#selName'); sel.innerHTML='';
   (r.teachers||[]).forEach(function(n){ var o=el('option'); o.value=n; o.textContent=n; sel.appendChild(o); });
   if (st && st.name){ sel.value = st.name; }
   if (st && st.pin){
     var j = await api({action:'examInfo', code:CODE, name:st.name, pin:st.pin});
     if (j.ok) return enter(j, st);
-    localStorage.removeItem(LS);
+    if (j.code==='AUTH'){ sessionStorage.removeItem(LS); }
+    else {
+      /* 시험지는 못 찾았지만 선생님 확인은 그대로 — 시험 코드만 고치게 한다 */
+      $('#hSub').textContent='시험지를 찾지 못했습니다 · '+CODE;
+      $('#vLogin').classList.add('hide'); $('#vGrade').classList.add('hide'); $('#bar').classList.add('hide');
+      $('#vCode').classList.remove('hide');
+      codeSay('시험 코드 '+CODE+' — '+(j.error||'시험지를 찾지 못했습니다.')+' 시험 코드를 다시 확인해 주세요.');
+      return;
+    }
   }
   show('vLogin');
   $('#btnLogin').onclick = login;
@@ -148,9 +198,19 @@ async function login(){
   $('#loginErr').classList.add('hide');
   var j = await api({action:'login', name:name, pin:pin});
   if (!j.ok){ $('#loginErr').textContent = j.error||'로그인 실패'; $('#loginErr').classList.remove('hide'); return; }
-  localStorage.setItem(LS, JSON.stringify({name:name, pin:pin}));
+  sessionStorage.setItem(LS, JSON.stringify({name:name, pin:pin}));
   var info = await api({action:'examInfo', code:CODE, name:name, pin:pin});
-  if (!info.ok){ $('#loginErr').textContent = '시험 코드 ' + CODE + ' — ' + (info.error || '문제지를 찾지 못했습니다. QR을 다시 찍어 주세요.'); $('#loginErr').classList.remove('hide'); return; }
+  if (!info.ok){
+    if (info.code==='NO_EXAM'){
+      /* 시험 코드가 틀린 경우 — 시험 코드 입력 칸을 보여 주고 고치게 한다 */
+      $('#hSub').textContent='시험지를 찾지 못했습니다 · '+CODE;
+      $('#vLogin').classList.add('hide');
+      $('#vCode').classList.remove('hide');
+      codeSay('시험 코드 '+CODE+' — '+(info.error||'시험지를 찾지 못했습니다.')+' 시험 코드를 다시 확인해 주세요.');
+      return;
+    }
+    $('#loginErr').textContent = '시험 코드 ' + CODE + ' — ' + (info.error || '문제지를 찾지 못했습니다. QR을 다시 찍어 주세요.'); $('#loginErr').classList.remove('hide'); return;
+  }
   enter(info, {name:name, pin:pin});
 }
 
@@ -190,13 +250,13 @@ async function openSol(no){
   $('#mTitle').textContent = no + '번 해설';
   $('#mImg').src = '';
   $('#modal').classList.remove('hide');
-  var j = await api({action:'sol', code:CODE, no:Number(no), name:teacher.name, pin:JSON.parse(localStorage.getItem(LS)).pin});
+  var j = await api({action:'sol', code:CODE, no:Number(no), name:teacher.name, pin:JSON.parse(sessionStorage.getItem(LS)).pin});
   if (j.ok) $('#mImg').src = j.img; else $('#mImg').alt = j.error||'';
 }
 $('#mClose').onclick = function(){ $('#modal').classList.add('hide'); };
 
 async function save(){
-  var st = JSON.parse(localStorage.getItem(LS));
+  var st = JSON.parse(sessionStorage.getItem(LS));
   var j = await api({action:'save', code:CODE, marks:marks, student:$('#student').value.trim(),
     note:$('#note').value.trim(), name:st.name, pin:st.pin});
   $('#saveMsg').innerHTML = j.ok
@@ -206,7 +266,7 @@ async function save(){
 }
 
 async function loadHistory(){
-  var st = JSON.parse(localStorage.getItem(LS));
+  var st = JSON.parse(sessionStorage.getItem(LS));
   var j = await api({action:'history', code:CODE, name:st.name, pin:st.pin});
   if (!j.ok || !j.rows.length) return;
   $('#hist').classList.remove('hide');

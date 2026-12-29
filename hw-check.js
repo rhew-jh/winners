@@ -519,6 +519,8 @@
       });
     }
 
+    /* 2026-12-30 (QA 5): 통계 숫자가 비거나 NaN·undefined 로 보이지 않게 숫자로만 읽는다. */
+    function _cnt(v) { var n = Number(v); return isFinite(n) ? n : 0; }
     function paintSum() {
       sum.innerHTML = '';
       var d = st.data;
@@ -527,9 +529,21 @@
         var p = el('span', 'hwc-pill ' + cls, txt);
         sum.appendChild(p);
       }
-      pill('wait', '검수대기 ' + (d.counts ? d.counts.pending || 0 : 0));
-      pill('ok', '검수완료 ' + (d.counts ? d.counts.ok || 0 : 0));
-      pill('need', '보완필요 ' + (d.counts ? d.counts.need || 0 : 0));
+      var rows = d.rows || [];
+      var counts = d.counts || null;
+      if (!counts) {
+        /* 서버가 counts 를 안 주면 rows 의 검수상태에서 직접 센다 */
+        counts = { pending: 0, ok: 0, need: 0 };
+        rows.forEach(function (x) {
+          var rs = String(x.reviewStatus || '');
+          if (/보완|부족|재제출/.test(rs)) counts.need++;
+          else if (/통과|완료/.test(rs)) counts.ok++;
+          else counts.pending++;
+        });
+      }
+      pill('wait', '검수대기 ' + _cnt(counts.pending));
+      pill('ok', '검수완료 ' + _cnt(counts.ok));
+      pill('need', '보완필요 ' + _cnt(counts.need));
       var nSolNone = 0, nRated = 0, sumRate = 0, nAiNeed = 0;
       (d.rows || []).forEach(function (x) {
         if (x.hasSolution === 'N') nSolNone++;
@@ -542,8 +556,8 @@
       var nCmt = 0;
       (d.rows || []).forEach(function (x) { var cc = commentOf(x); if (cc && cc.text) nCmt++; });
       if (nCmt > 0) pill('cmt', '💬 코멘트 ' + nCmt);
-      pill('miss', '제출 ' + (d.count || 0) + '건');
-      pill('miss', '미제출 ' + (d.unsubmittedCount || 0) + '명');
+      pill('miss', '제출 ' + _cnt(d.count != null ? d.count : rows.length) + '건');
+      pill('miss', '미제출 ' + _cnt(d.unsubmittedCount) + '명');
     }
 
     /* ══════════ v29 — 학생별 진행 책 · 기준 쪽수 · 오늘 숙제 없음 · 주간 누적 ══════════ */
@@ -884,7 +898,7 @@
       var tIn = document.createElement('input');
       tIn.type = 'text'; tIn.inputMode = 'numeric'; tIn.className = 'hwc-bnum';
       tIn.setAttribute('data-k', 'hwc-stu-target');
-      tIn.value = String(s.dailyTargetPages);
+      tIn.value = (s.dailyTargetPages == null || s.dailyTargetPages === '') ? '0' : String(s.dailyTargetPages);
       tIn.title = '하루 기준 쪽수 (0 = 자율)';
       tIn.disabled = !canEdit;
       lbT.appendChild(tIn);
