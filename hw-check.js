@@ -21,6 +21,16 @@
        - 저장소는 새로 만들지 않고 「코멘트가 모이는 곳」 그대로 — 시트 「WINNERS_수학코멘트_v1」(학생·날짜 한 줄).
          ② 선생님 코멘트 탭·① 숙제오답·⑥ 하와이매쓰 채점과 같은 줄을 수학 GAS 의 기존 API(w62CommentSave·w62CommentList)로 읽고 쓴다.
          (금요일 알자 주간 문자에도 그대로 들어간다)
+   · 2026-12-30 v38:
+       - 📚 책으로 학생 일괄 배정: [📚 책으로 학생 일괄 배정] → ① 책 1권 고르기(검색 · 개념편/유형편 구분) → ② 학생 여러 명 체크
+         (학년 칩 · 이름 검색 · 학년 전체 선택 · 이미 그 책이 있는 학생은 '✓ 이미 있음'으로 잠금) → ③ [선택한 N명에게 추가]
+         · 저장은 기존 hwuSettingSave 를 학생별로 차례로(activeBooks 만 보냄 → 기존 책·기준 쪽수·주말 포함 그대로). GAS 변경 없음
+       - 화면 순서: 요약/필터 → 숙제 미제출 → 숙제 제출 명단 → 교재 선정(맨 아래)
+       - 다시 그려도 화면이 맨 위로 튀지 않는다(keepScroll — 보드·목록을 비우기 전 스크롤 위치를 잡아 두고 되돌림 · 교재 선정 펼침 유지)
+       - 사진 모달: ✕ 단추·Esc·배경 탭 닫기, 배경 스크롤 잠금 + overscroll-behavior + touchmove 막기(당겨서 새로고침으로 튕기던 것),
+         base64 → Blob objectURL, img onerror → [다시 불러오기] + [원본 드라이브로 열기], 60초 시간초과 안내
+       - AI '검토 필요 N문항' 배지는 이미 검수 끝난 카드(통과·보완필요)에서 숨김
+       - 괄호 소문항 '23-(2)' · '7-1(3)' · '23(2)' 을 parseWrongNums 가 버리지 않고 토큰 하나로 유지·집계
    · 인증: 원장 PIN(전체) · 황인태 선생님 PIN(황인태+원장 대상만) — 서버에서도 막는다.
    사용법:
      var ctl = WINNERS_HWCHECK.mount(containerEl, {
@@ -99,10 +109,17 @@
      v36 — 일품 중3-1 사고력 창의문제처럼 문항 번호가 '예제1'·'유제1' 글자 라벨이면
      숫자만 남겨 1 로 합치지 않고 라벨 그대로 둔다.
      v37 — '1-1'·'3-1' 하이픈 하위 번호는 범위로 펼치지 않고 그대로 둔다(예전에는 '3-1'→1,2,3 범위로 해석).
-           범위 표기는 '~' 만: '3~5' → 3,4,5. 정렬은 1, 1-1, 2, 3, 3-1, 유제1 순 자연 순서. */
+           범위 표기는 '~' 만: '3~5' → 3,4,5. 정렬은 1, 1-1, 2, 3, 3-1, 유제1 순 자연 순서.
+     v38 — 괄호 소문항('23-(2)' · '7-1(3)' · '23(2)' · '유제1(2)')을 버리지 않고 토큰 하나로 유지·집계한다.
+           (예: "10, 23-(2)" → [10, '23-(2)'] → 2문항 — 전에는 23-(2)가 빠져 1문항 4%로 잘못 계산) */
   function parseWrongNums(v) {
     var out = [], seen = {};
-    var s = String(v == null ? '' : v).replace(/[\u2013\u2014\u2212]/g, '-').replace(/(\d)\s*-\s*(\d)/g, '$1-$2').replace(/(\d)\s*~\s*(\d)/g, '$1~$2');
+    var s = String(v == null ? '' : v)
+      .replace(/[\u2013\u2014\u2212\uFF0D]/g, '-')
+      .replace(/\uFF08/g, '(').replace(/\uFF09/g, ')')
+      .replace(/(\d)\s*-\s*(\d)/g, '$1-$2')
+      .replace(/(\d)\s*~\s*(\d)/g, '$1~$2')
+      .replace(/(\d)\s+\(/g, '$1(');
     s.replace(/[\[\]{}"']/g, ' ').split(/[,;\s]+/).forEach(function (t) {
       if (!t) return;
       var tok = String(t).replace(/번$/, '');      /* "12번" → "12", "유제1번" → "유제1", "3-1번" → "3-1" */
@@ -121,6 +138,11 @@
       if (/^\d+$/.test(tok)) {
         var q = parseInt(tok, 10);
         if (q > 0 && !seen[q]) { seen[q] = 1; out.push(q); }
+        return;
+      }
+      /* v38 — 괄호 소문항 토큰: '23-(2)' · '7-1(3)' · '23(2)' · '유제1(2)' */
+      if (/^[0-9A-Za-z가-힣-]+\(\d+\)$/.test(tok)) {
+        if (!seen['s:' + tok]) { seen['s:' + tok] = 1; out.push(tok); }
         return;
       }
       if (/\d/.test(tok) && /^[가-힣A-Za-z]+\d+$/.test(tok) && !seen['s:' + tok]) { seen['s:' + tok] = 1; out.push(tok); }
@@ -255,8 +277,17 @@
       '.hwc-act.redo{border-color:#f0c987;background:#fff7e6;color:#a05a00}',
       '.hwc-act.on{box-shadow:0 0 0 2px rgba(23,71,119,.25)}',
       '.hwc-saved{font-size:12px;color:#6f8093;margin-top:6px}',
-      '.hwc-modal{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(8,18,34,.86);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px}',
-      '.hwc-modal img{max-width:96vw;max-height:76vh;border-radius:8px;background:#fff;object-fit:contain}',
+      '.hwc-modal{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(8,18,34,.86);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;overscroll-behavior:contain;touch-action:manipulation;-webkit-user-select:none;user-select:none}',
+      '.hwc-modal img{max-width:96vw;max-height:76vh;border-radius:8px;background:#fff;object-fit:contain;-webkit-user-drag:none}',
+      /* v38 — 사진 모달 강화: 닫기 ✕ 단추 · 오류 안내 · 배경 스크롤 잠금(당겨서 새로고침으로 페이지가 튕기지 않게) */
+      '.hwc-mx{position:absolute;top:10px;right:10px;width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.55);background:rgba(8,18,34,.6);color:#fff;font-size:19px;font-weight:900;line-height:1;cursor:pointer;z-index:10001;padding:0}',
+      '.hwc-mstage{position:relative;display:flex;align-items:center;justify-content:center;flex:1 1 auto;min-height:0;max-width:96vw}',
+      '.hwc-merr{display:none;max-width:88vw;background:#fff;color:#1d2b3a;border-radius:14px;padding:16px 14px;text-align:center;font-size:14px;font-weight:800;line-height:1.6}',
+      '.hwc-merr.show{display:block}',
+      '.hwc-merrb{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}',
+      '.hwc-mact{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid #cdd9e6;background:#f2f8ff;color:#1769bd;font-weight:900;font-size:13.5px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}',
+      '.hwc-mact.retry{border-color:#174777;background:#174777;color:#fff}',
+      '.hwc-lock,.hwc-lock body{overflow:hidden!important;overscroll-behavior:none!important}',
       '.hwc-mbar{display:flex;align-items:center;gap:8px;margin-top:10px;color:#fff;font-weight:800;font-size:14px}',
       '.hwc-mbtn{min-height:42px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.12);color:#fff;font-weight:800;font-size:14px;cursor:pointer}',
       '.hwc-mcap{color:#dbe6f2;font-size:13px;margin-top:4px}',
@@ -335,7 +366,59 @@
       '.hwc-cmtsave{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid #1f6f4a;background:#1f6f4a;color:#fff;font-weight:900;font-size:13.5px;cursor:pointer;white-space:nowrap}',
       '.hwc-cmtsave:disabled{opacity:.55}',
       '.hwc-cmtstate{font-size:11.5px;font-weight:800;color:#5d7d6c;margin-top:4px;line-height:1.5}',
-      '.hwc-cmtstate.err{color:#b42318}'
+      '.hwc-cmtstate.err{color:#b42318}',
+      /* v38 — 📚 책으로 학생 일괄 배정 (책 1권 → 학생 여러 명 → 한 번에 추가) */
+      '.hwc-bulkopen{min-height:34px;padding:0 11px;border-radius:9px;border:1px solid #174777;background:#174777;color:#fff;font-weight:800;font-size:12.5px;cursor:pointer;white-space:nowrap}',
+      '.hwc-bulkopen:active{background:#12447e}',
+      '.hwc-bulk{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(8,18,34,.72);z-index:9998;display:flex;align-items:center;justify-content:center;padding:10px}',
+      '.hwc-bulkpanel{width:min(680px,100%);max-height:94vh;background:#fff;border-radius:16px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 34px rgba(8,18,34,.35)}',
+      '.hwc-bulkhead{display:flex;align-items:center;gap:8px;padding:12px 14px 6px;flex:0 0 auto}',
+      '.hwc-bulktitle{font-size:16.5px;font-weight:900;color:#12447e}',
+      '.hwc-bulkx{margin-left:auto;min-height:38px;padding:0 12px;border-radius:10px;border:1px solid #d3e0ec;background:#eef4f8;color:#2d5470;font-weight:800;font-size:13px;cursor:pointer;white-space:nowrap}',
+      '.hwc-bulkx:disabled{opacity:.5}',
+      '.hwc-bulksteps{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;padding:0 14px 8px;font-size:12px;font-weight:800;color:#8194a8;flex:0 0 auto}',
+      '.hwc-bkstepnum{padding:2px 9px;border-radius:999px;border:1px solid #d5dfeb;background:#f7fafd;white-space:nowrap}',
+      '.hwc-bkstepnum.on{background:#174777;border-color:#174777;color:#fff}',
+      '.hwc-bkarrow{color:#b3c1d0}',
+      '.hwc-bulkbody{flex:1 1 auto;overflow-y:auto;padding:0 14px 10px;min-height:0}',
+      '.hwc-bkinstr{font-size:12.5px;font-weight:800;color:#47607a;line-height:1.55;margin:0 0 8px}',
+      '.hwc-bkqrow{display:flex;gap:6px;align-items:center;margin:0 0 8px}',
+      '.hwc-bksearch{flex:1;min-width:0;min-height:42px;border:1px solid #cdd9e6;border-radius:10px;padding:0 10px;font-size:14px;font-weight:700;font-family:inherit;background:#fff;color:inherit}',
+      '.hwc-bkcount{font-size:11.5px;font-weight:800;color:#6f8093;white-space:nowrap}',
+      '.hwc-bkbooks{display:flex;flex-direction:column;gap:5px}',
+      '.hwc-bkbook{display:flex;align-items:center;gap:8px;text-align:left;min-height:46px;padding:6px 10px;border-radius:10px;border:1px solid #dce5ef;background:#fff;color:#1d3a5a;font-weight:800;font-size:14px;cursor:pointer}',
+      '.hwc-bkbook:active{background:#eef6ff}',
+      '.hwc-bkbookt{flex:1;min-width:0;line-height:1.35}',
+      '.hwc-bkbookn{flex:0 0 auto;font-size:11.5px;font-weight:800;color:#6f8093;white-space:nowrap}',
+      '.hwc-bkselbook{margin:0 0 6px}',
+      '.hwc-bkstep{font-size:12.5px;font-weight:900;color:#47607a;margin-bottom:4px}',
+      '.hwc-bkbookbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:#eef6ff;border:1px solid #b9d3f2;border-radius:10px;padding:7px 9px}',
+      '.hwc-bkbookname{flex:1;min-width:0;font-size:14px;font-weight:900;color:#12447e;line-height:1.35}',
+      '.hwc-bkchange{min-height:34px;padding:0 10px;border-radius:8px;border:1px solid #cdd9e6;background:#fff;color:#1769bd;font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap}',
+      '.hwc-bkchange:disabled{opacity:.5}',
+      '.hwc-bkgrades{display:flex;flex-wrap:wrap;gap:5px;margin:2px 0 8px}',
+      '.hwc-bkgradechip{min-height:34px;padding:0 11px;border-radius:999px;border:1px solid #d3e0ec;background:#fff;color:#2d5470;font-weight:800;font-size:12.5px;cursor:pointer}',
+      '.hwc-bkgradechip.on{background:#174777;border-color:#174777;color:#fff}',
+      '.hwc-bkall{min-height:42px;padding:0 11px;border-radius:10px;border:1px solid #174777;background:#fff;color:#174777;font-weight:800;font-size:12.5px;cursor:pointer;white-space:nowrap}',
+      '.hwc-bkall.on{background:#e8f5ee;border-color:#1f6f4a;color:#1f6f4a}',
+      '.hwc-bkall:disabled{opacity:.5}',
+      '.hwc-bkstus{display:flex;flex-direction:column;gap:4px;margin-top:2px}',
+      '.hwc-bkstu{display:flex;align-items:center;gap:7px;min-height:46px;padding:5px 9px;border-radius:10px;border:1px solid #e1e9f2;background:#fbfdff;cursor:pointer}',
+      '.hwc-bkstu.on{background:#eef6ff;border-color:#9dc2ea}',
+      '.hwc-bkstu.have{background:#f4f6f8;border-style:dashed;cursor:default}',
+      '.hwc-bkcb{width:20px;height:20px;accent-color:#174777;margin:0;flex:0 0 auto}',
+      '.hwc-bkname{font-size:14.5px;font-weight:900;color:#12447e}',
+      '.hwc-bkgrade{font-size:11.5px;font-weight:800;color:#6f8093}',
+      '.hwc-bkhave{margin-left:auto;display:inline-flex;align-items:center;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:900;border:1px solid #a9d6bb;background:#e8f5ee;color:#1f6f4a;white-space:nowrap}',
+      '.hwc-bkother{margin-left:auto;font-size:11px;font-weight:800;color:#8194a8;white-space:nowrap}',
+      '.hwc-bkfoot{flex:0 0 auto;border-top:1px solid #dce5ef;background:#fbfdff;padding:8px 14px 10px}',
+      '.hwc-bkhint{font-size:12px;font-weight:800;color:#47607a;line-height:1.5;margin-bottom:6px}',
+      '.hwc-bkhint.err{color:#b42318}',
+      '.hwc-bkfootrow{display:flex;align-items:center;gap:8px}',
+      '.hwc-bkpick{font-size:13px;font-weight:900;color:#6f8093}',
+      '.hwc-bkpick.on{color:#174777}',
+      '.hwc-bkadd{margin-left:auto;min-height:46px;padding:0 16px;border-radius:12px;border:1px solid #174777;background:#174777;color:#fff;font-weight:900;font-size:14.5px;cursor:pointer}',
+      '.hwc-bkadd:disabled{opacity:.45;cursor:default}'
     ].join('\n');
     (document.head || document.documentElement).appendChild(s);
   }
@@ -354,7 +437,8 @@
       /* v29 — 학생별 진행 책·기준·숙제없음·주간 누적 보드 */
       board: null, boardErr: '', boardSeq: 0, boardOpen: true, boardMsg: '', picker: null, saving: {}, doneEdits: {},
       saveQ: {},  /* v36 — 학생별 hwuSettingSave 직렬 큐 (저장 중 요청을 버리지 않는다) */
-      cmts: [], cmtEdits: {}   /* v37 — 그 날의 선생님 코멘트(시트 WINNERS_수학코멘트_v1) · 카드별 편집 중 값 */
+      cmts: [], cmtEdits: {},   /* v37 — 그 날의 선생님 코멘트(시트 WINNERS_수학코멘트_v1) · 카드별 편집 중 값 */
+      bulk: null   /* v38 — 📚 책으로 학생 일괄 배정 모달 상태 */
     };
 
     var root = el('div', 'hwc');
@@ -394,12 +478,8 @@
     sum.setAttribute('data-k', 'hwc-sum');
     root.appendChild(sum);
 
-    /* ── v29 — 학생별 진행 책·기준 쪽수·오늘 숙제 없음·주간 누적 ── */
-    var board = el('div', 'hwc-board');
-    board.setAttribute('data-k', 'hwc-board');
-    root.appendChild(board);
-
-    /* ── 미제출 ── */
+    /* ── v38 — 화면 순서: 요약/필터 → 숙제 미제출 → 숙제 제출 명단 → 교재 선정(맨 아래) ── */
+    /* ── 미제출 (맨 위) ── */
     var miss = el('div', 'hwc-miss');
     miss.setAttribute('data-k', 'hwc-miss');
     root.appendChild(miss);
@@ -408,9 +488,15 @@
     msg.setAttribute('data-k', 'hwc-msg');
     root.appendChild(msg);
 
+    /* ── 숙제 제출 명단 ── */
     var list = el('div', 'hwc-list');
     list.setAttribute('data-k', 'hwc-list');
     root.appendChild(list);
+
+    /* ── v29 — 학생별 진행 책·기준 쪽수·오늘 숙제 없음·주간 누적 (교재 선정 · 맨 아래) ── */
+    var board = el('div', 'hwc-board');
+    board.setAttribute('data-k', 'hwc-board');
+    root.appendChild(board);
 
     function paintFilters() {
       filters.innerHTML = '';
@@ -917,7 +1003,425 @@
       return c;
     }
 
-    function paintBoard() {
+    /* ══ v38 — 재렌더해도 화면이 맨 위로 튀지 않게: 스크롤 위치를 기억했다가 그리기 직후 · 다음 프레임에 되돌린다 ══
+       (보드·목록을 innerHTML='' 로 비우는 순간 문서 높이가 줄어 브라우저가 스크롤을 위로 밀어 올리던 것)
+       · keepScroll(fn): 그리기 전 scrollY 를 잡아 두고 fn() 직후에 되돌리고, 한 프레임 뒤에도 한 번 더 맞춘다. */
+    function scrollYNow() {
+      try { return global.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0; } catch (e) { return 0; }
+    }
+    function scrollToY(y) {
+      try { global.scrollTo(0, y); } catch (e) { }
+    }
+    function keepScroll(fn) {
+      var y = scrollYNow();
+      var r = fn();
+      scrollToY(y);
+      try {
+        if (global.requestAnimationFrame) global.requestAnimationFrame(function () { scrollToY(y); });
+      } catch (e) { }
+      return r;
+    }
+
+    /* ══════════ v38 — 📚 책으로 학생 일괄 배정 (책 1권 → 학생 여러 명 체크 → 한 번에 추가) ══════════
+       · 교사 검사 화면의 [📚 책으로 학생 일괄 배정] 단추로 연다(원장 · canEdit).
+       · ① 책 1권 고르기(검색 · 개념편/유형편은 bookId 꼬리로 구분) → ② 학생 여러 명 체크(학년 칩 · 이름 검색 ·
+         학년 전체 선택 · 이미 그 책이 있는 학생은 '✓ 이미 있음' 배지로 잠금) → ③ [선택한 N명에게 추가].
+       · 저장은 기존 hwuSettingSave 를 학생별로 차례로 부른다 — activeBooks 에 이 책만 덧붙이고
+         기준 쪽수·주말 포함은 보내지 않는다(GAS 는 보낸 필드만 바꾼다 → 기존 책·설정 그대로 남는다).
+       · 같은 학생에게 먼저 보내 둔 저장(기준 쪽수 등)이 끝나기를 기다렸다가 보낸다(순서가 뒤바뀌어 책 배정이 덮이지 않게). */
+    var bulkEl = null;
+
+    function bulkGradeRank(g) {
+      var s = String(g || '').trim();
+      var ord = { '4학년': 1, '5학년': 2, '6학년': 3, '초4': 1, '초5': 2, '초6': 3, '중1': 4, '중2': 5, '중3': 6, '고1': 7, '고2': 8, '고3': 9 };
+      if (ord[s]) return ord[s];
+      var m = /^(\d+)\s*학년/.exec(s);
+      if (m) return 10 + parseInt(m[1], 10);
+      if (/^초/.test(s)) return 20;
+      if (/^중/.test(s)) return 30;
+      if (/^고/.test(s)) return 40;
+      return 90;
+    }
+    function bulkGradeKey(s) { return String((s && s.grade) || '').trim() || '학년 미정'; }
+    function bulkBooksList() { return (st.board && st.board.books) || []; }
+    function bulkBookKey(bk) { return String((bk && (bk.bookId || bk.name)) || ''); }
+    function bulkBookById(key) {
+      var arr = bulkBooksList();
+      for (var i = 0; i < arr.length; i++) if (bulkBookKey(arr[i]) === String(key || '')) return arr[i];
+      return null;
+    }
+    /* 학생이 이미 그 책을 갖고 있나 — bookId 가 있으면 bookId 로, 없으면(직접 입력) 이름으로 견준다 */
+    function studHasBook(s, bk) {
+      if (!s || !bk) return false;
+      var cur = (s && s.activeBooks) || [];
+      var bid = String(bk.bookId || '');
+      if (bid) return cur.some(function (x) { return String(x.bookId || '') === bid; });
+      return cur.some(function (x) { return String(x.name || '') === String(bk.name || ''); });
+    }
+    function bulkStudentsSorted() {
+      var arr = ((st.board && st.board.students) || []).slice();
+      arr.sort(function (a, c) {
+        var ra = bulkGradeRank(bulkGradeKey(a)), rc = bulkGradeRank(bulkGradeKey(c));
+        if (ra !== rc) return ra - rc;
+        return String(a.name || '').localeCompare(String(c.name || ''), 'ko');
+      });
+      return arr;
+    }
+    function closeBulk(force) {
+      if (st.bulk && st.bulk.saving && !force) return;
+      st.bulk = null;
+      if (bulkEl && bulkEl.parentNode) bulkEl.parentNode.removeChild(bulkEl);
+      bulkEl = null;
+    }
+    function openBulk() {
+      var b = st.board;
+      if (!b || !b.canEdit) { toast('책 배정은 원장님만 바꿀 수 있어요.', true); return; }
+      st.bulk = { step: 1, bookId: '', q: '', gq: '전체', sq: '', sel: {}, saving: false, done: 0, total: 0, fails: [] };
+      if (bulkEl && bulkEl.parentNode) bulkEl.parentNode.removeChild(bulkEl);
+      bulkEl = el('div', 'hwc-bulk');
+      bulkEl.setAttribute('data-k', 'hwc-bulk');
+      bulkEl.onclick = function (ev) { if (ev.target === bulkEl) closeBulk(); };
+      document.body.appendChild(bulkEl);
+      paintBulk();
+    }
+
+    function paintBulk() {
+      if (!bulkEl || !st.bulk) return;
+      var B = st.bulk;
+      bulkEl.innerHTML = '';
+      var panel = el('div', 'hwc-bulkpanel');
+      panel.setAttribute('data-k', 'hwc-bulkpanel');
+      bulkEl.appendChild(panel);
+
+      var head = el('div', 'hwc-bulkhead');
+      head.appendChild(el('b', 'hwc-bulktitle', '📚 책으로 학생 일괄 배정'));
+      var x = btn('hwc-bulkx', '닫기 ✕');
+      x.setAttribute('data-k', 'hwc-bulk-close');
+      x.disabled = !!B.saving;
+      x.onclick = function () { closeBulk(); };
+      head.appendChild(x);
+      panel.appendChild(head);
+
+      var steps = el('div', 'hwc-bulksteps');
+      steps.appendChild(el('span', 'hwc-bkstepnum' + (B.step === 1 ? ' on' : ''), '① 책 고르기'));
+      steps.appendChild(el('span', 'hwc-bkarrow', '→'));
+      steps.appendChild(el('span', 'hwc-bkstepnum' + (B.step === 2 ? ' on' : ''), '② 학생 고르기'));
+      steps.appendChild(el('span', 'hwc-bkarrow', '→'));
+      steps.appendChild(el('span', 'hwc-bkstepnum', '③ 선택한 학생에게 추가'));
+      panel.appendChild(steps);
+
+      if (B.step === 1) buildBulkBookStep(panel); else buildBulkStudentStep(panel);
+    }
+
+    function buildBulkBookStep(panel) {
+      var B = st.bulk;
+      var body = el('div', 'hwc-bulkbody');
+      body.setAttribute('data-k', 'hwc-bulk-bookstep');
+      body.appendChild(el('div', 'hwc-bkinstr', '1️⃣ 숙제로 지정할 책을 1권 고르세요. 이름이 같은 개념편·유형편은 끝에 편 이름이 붙습니다.'));
+      var qrow = el('div', 'hwc-bkqrow');
+      var qIn = document.createElement('input');
+      qIn.type = 'text'; qIn.className = 'hwc-bksearch';
+      qIn.placeholder = '교재 검색 (예: 라이트쎈 3-1 · 개념편)';
+      qIn.setAttribute('data-k', 'hwc-bulk-booksearch');
+      qIn.value = B.q || '';
+      qrow.appendChild(qIn);
+      var cnt = el('span', 'hwc-bkcount');
+      cnt.setAttribute('data-k', 'hwc-bulk-bookcount');
+      qrow.appendChild(cnt);
+      body.appendChild(qrow);
+      var listEl = el('div', 'hwc-bkbooks');
+      listEl.setAttribute('data-k', 'hwc-bulk-booklist');
+      body.appendChild(listEl);
+      panel.appendChild(body);
+
+      var books = bulkBooksList();
+      var nameCnt = bookNameCounts(st.board);
+      var students = (st.board && st.board.students) || [];
+
+      function paintBookList() {
+        listEl.innerHTML = '';
+        B.q = qIn.value;
+        var q = String(qIn.value || '').replace(/\s+/g, '').toLowerCase();
+        var shown = 0;
+        books.forEach(function (bk) {
+          var lab = bookLabel(bk, nameCnt);
+          var hay = (String(bk.name || '') + ' ' + lab + ' ' + String(bk.bookId || '')).replace(/\s+/g, '').toLowerCase();
+          if (q && hay.indexOf(q) < 0) return;
+          shown++;
+          var nHave = 0;
+          students.forEach(function (s) { if (studHasBook(s, bk)) nHave++; });
+          var it = btn('hwc-bkbook', '');
+          it.setAttribute('data-k', 'hwc-bulk-book');
+          it.setAttribute('data-bookid', bk.bookId || '');
+          it.appendChild(el('span', 'hwc-bkbookt', lab));
+          it.appendChild(el('span', 'hwc-bkbookn', nHave ? (nHave + '명 보유') : '아직 0명'));
+          it.onclick = function () {
+            if (B.saving) return;
+            B.bookId = bulkBookKey(bk);
+            B.step = 2;
+            B.gq = '전체';
+            B.sq = '';
+            B.sel = {};
+            paintBulk();
+          };
+          listEl.appendChild(it);
+        });
+        if (!shown) listEl.appendChild(el('div', 'hwc-pickempty', q ? '검색 결과가 없어요 — 다른 말로 찾아 보세요.' : '등록 교재가 없어요.'));
+        cnt.textContent = books.length + '권 중 ' + shown + '권';
+      }
+      qIn.oninput = paintBookList;
+      paintBookList();
+    }
+
+    function buildBulkStudentStep(panel) {
+      var B = st.bulk;
+      var bk = bulkBookById(B.bookId);
+      if (!bk) { B.step = 1; paintBulk(); return; }
+      var nameCnt = bookNameCounts(st.board);
+      var students = bulkStudentsSorted();
+      var byId = {};
+      students.forEach(function (s) { byId[s.id] = s; });
+
+      var body = el('div', 'hwc-bulkbody');
+      body.setAttribute('data-k', 'hwc-bulk-stustep');
+
+      var top = el('div', 'hwc-bkselbook');
+      top.appendChild(el('div', 'hwc-bkstep', '2️⃣ 이 책을 받을 학생을 고르세요'));
+      var bar = el('div', 'hwc-bkbookbar');
+      var nmEl = el('span', 'hwc-bkbookname', bookLabel(bk, nameCnt));
+      nmEl.setAttribute('data-k', 'hwc-bulk-selbook');
+      bar.appendChild(nmEl);
+      var chg = btn('hwc-bkchange', '← 다른 책 고르기');
+      chg.setAttribute('data-k', 'hwc-bulk-changebook');
+      chg.disabled = !!B.saving;
+      chg.onclick = function () { if (B.saving) return; B.step = 1; paintBulk(); };
+      bar.appendChild(chg);
+      top.appendChild(bar);
+      body.appendChild(top);
+
+      var chips = el('div', 'hwc-bkgrades');
+      chips.setAttribute('data-k', 'hwc-bulk-grades');
+      body.appendChild(chips);
+
+      var qrow = el('div', 'hwc-bkqrow');
+      var sIn = document.createElement('input');
+      sIn.type = 'text'; sIn.className = 'hwc-bksearch';
+      sIn.placeholder = '학생 이름 검색';
+      sIn.setAttribute('data-k', 'hwc-bulk-stusearch');
+      sIn.value = B.sq || '';
+      qrow.appendChild(sIn);
+      var selAll = btn('hwc-bkall', '전체 선택');
+      selAll.setAttribute('data-k', 'hwc-bulk-selectall');
+      qrow.appendChild(selAll);
+      body.appendChild(qrow);
+
+      var listEl = el('div', 'hwc-bkstus');
+      listEl.setAttribute('data-k', 'hwc-bulk-stulist');
+      body.appendChild(listEl);
+      panel.appendChild(body);
+
+      var foot = el('div', 'hwc-bkfoot');
+      foot.setAttribute('data-k', 'hwc-bulk-foot');
+      var hint = el('div', 'hwc-bkhint', '');
+      hint.setAttribute('data-k', 'hwc-bulk-hint');
+      foot.appendChild(hint);
+      var frow = el('div', 'hwc-bkfootrow');
+      var pick = el('span', 'hwc-bkpick', '');
+      pick.setAttribute('data-k', 'hwc-bulk-pickcnt');
+      frow.appendChild(pick);
+      var addBtn = btn('hwc-bkadd', '선택한 0명에게 추가');
+      addBtn.setAttribute('data-k', 'hwc-bulk-add');
+      addBtn.onclick = function () { runBulkAssign(); };
+      frow.appendChild(addBtn);
+      foot.appendChild(frow);
+      panel.appendChild(foot);
+
+      function filtered() {
+        var q = String(B.sq || '').replace(/\s+/g, '').toLowerCase();
+        return students.filter(function (s) {
+          if (B.gq !== '전체' && bulkGradeKey(s) !== B.gq) return false;
+          if (q && String(s.name || '').replace(/\s+/g, '').toLowerCase().indexOf(q) < 0) return false;
+          return true;
+        });
+      }
+      function selectable() { return filtered().filter(function (s) { return !studHasBook(s, bk); }); }
+      function selectedIds() {
+        var out = [];
+        Object.keys(B.sel).forEach(function (id) {
+          var s = byId[id];
+          if (s && !studHasBook(s, bk)) out.push(id);
+        });
+        return out;
+      }
+
+      function paintGrades() {
+        chips.innerHTML = '';
+        var all = btn('hwc-bkgradechip' + (B.gq === '전체' ? ' on' : ''), '전체 ' + students.length);
+        all.setAttribute('data-k', 'hwc-bulk-gradechip');
+        all.setAttribute('data-grade', '전체');
+        all.onclick = function () { if (B.saving) return; B.gq = '전체'; paintGrades(); paintStudents(); };
+        chips.appendChild(all);
+        var seen = {}, grades = [];
+        students.forEach(function (s) { var g = bulkGradeKey(s); if (!seen[g]) { seen[g] = 1; grades.push(g); } });
+        grades.sort(function (x, y) { return bulkGradeRank(x) - bulkGradeRank(y) || x.localeCompare(y, 'ko'); });
+        grades.forEach(function (g) {
+          var n = 0; students.forEach(function (s) { if (bulkGradeKey(s) === g) n++; });
+          var c = btn('hwc-bkgradechip' + (B.gq === g ? ' on' : ''), g + ' ' + n);
+          c.setAttribute('data-k', 'hwc-bulk-gradechip');
+          c.setAttribute('data-grade', g);
+          c.onclick = function () { if (B.saving) return; B.gq = g; paintGrades(); paintStudents(); };
+          chips.appendChild(c);
+        });
+      }
+
+      function paintSelectAll() {
+        var cands = selectable();
+        var allOn = cands.length > 0 && cands.every(function (s) { return !!B.sel[s.id]; });
+        var pre = (B.gq === '전체' ? '' : B.gq + ' ') + (String(B.sq || '').trim() ? '검색 결과 ' : '');
+        selAll.textContent = allOn ? (pre + '전체 해제')
+          : (pre + '전체 선택' + (cands.length ? ' (' + cands.length + '명)' : ''));
+        selAll.className = 'hwc-bkall' + (allOn ? ' on' : '');
+        selAll.disabled = !cands.length || !!B.saving;
+      }
+      selAll.onclick = function () {
+        if (B.saving) return;
+        var cands = selectable();
+        var allOn = cands.length > 0 && cands.every(function (s) { return !!B.sel[s.id]; });
+        cands.forEach(function (s) { if (allOn) delete B.sel[s.id]; else B.sel[s.id] = 1; });
+        paintStudents();
+      };
+
+      function paintFoot() {
+        var ids = selectedIds();
+        var nHave = 0;
+        students.forEach(function (s) { if (studHasBook(s, bk)) nHave++; });
+        hint.className = 'hwc-bkhint';
+        if (B.saving) {
+          hint.textContent = '저장 중… ' + B.done + '/' + B.total + '명';
+        } else {
+          hint.textContent = '기존 책은 그대로 유지되고 이 책만 추가돼요.' + (nHave ? (' 이 책이 이미 있는 ' + nHave + '명은 선택할 수 없어요.') : '');
+        }
+        pick.textContent = '선택 ' + ids.length + '명';
+        pick.className = 'hwc-bkpick' + (ids.length ? ' on' : '');
+        if (B.saving) {
+          addBtn.textContent = '저장 중… ' + B.done + '/' + B.total;
+          addBtn.disabled = true;
+        } else {
+          addBtn.textContent = '선택한 ' + ids.length + '명에게 추가';
+          addBtn.disabled = !ids.length;
+        }
+      }
+
+      function paintStudents() {
+        listEl.innerHTML = '';
+        var arr = filtered();
+        if (!arr.length) listEl.appendChild(el('div', 'hwc-pickempty', '조건에 맞는 학생이 없어요.'));
+        arr.forEach(function (s) {
+          var have = studHasBook(s, bk);
+          var on = !have && !!B.sel[s.id];
+          var row = el('label', 'hwc-bkstu' + (have ? ' have' : '') + (on ? ' on' : ''));
+          row.setAttribute('data-k', 'hwc-bulk-stu');
+          row.setAttribute('data-student', s.id);
+          var cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.className = 'hwc-bkcb';
+          cb.setAttribute('data-k', 'hwc-bulk-stucb');
+          cb.checked = on;
+          cb.disabled = have || !!B.saving;
+          cb.onchange = function () {
+            if (cb.checked) B.sel[s.id] = 1; else delete B.sel[s.id];
+            row.className = 'hwc-bkstu' + (have ? ' have' : '') + (cb.checked ? ' on' : '');
+            paintFoot();
+            paintSelectAll();
+          };
+          row.appendChild(cb);
+          row.appendChild(el('span', 'hwc-bkname', s.name || s.id));
+          row.appendChild(el('span', 'hwc-bkgrade', s.grade || ''));
+          if (have) {
+            var hb = el('span', 'hwc-bkhave', '✓ 이미 있음');
+            hb.setAttribute('data-k', 'hwc-bulk-have');
+            row.appendChild(hb);
+          } else if (s.activeBooks && s.activeBooks.length) {
+            row.appendChild(el('span', 'hwc-bkother', '책 ' + s.activeBooks.length + '권'));
+          }
+          listEl.appendChild(row);
+        });
+        paintSelectAll();
+        paintFoot();
+      }
+
+      function runBulkAssign() {
+        if (B.saving) return;
+        var ids = selectedIds();
+        var targets = [];
+        ids.forEach(function (id) {
+          var s = byId[id];
+          if (!s || studHasBook(s, bk)) return;
+          var next = (s.activeBooks || []).slice();
+          next.push({ name: bk.name, bookId: bk.bookId || '' });
+          targets.push({ s: s, next: next });
+        });
+        if (!targets.length) { toast('추가할 학생을 먼저 선택해 주세요.'); return; }
+        B.saving = true; B.total = targets.length; B.done = 0; B.fails = [];
+        paintFoot();
+        paintStudents();
+
+        function step(i) {
+          if (i >= targets.length) { finishBulk(); return; }
+          var t = targets[i];
+          /* 같은 학생에게 먼저 보내 둔 저장(기준 쪽수 등)이 끝나기를 기다렸다 — 순서가 뒤바뀌어 책 배정이 덮이지 않게 */
+          var q = st.saveQ[t.s.id];
+          if (q && q.running) { setTimeout(function () { step(i); }, 120); return; }
+          api('hwuSettingSave', { pin: boardPin(), studentId: t.s.id, activeBooks: t.next }).then(function (res) {
+            var got = (res && res.activeBooks) || [];
+            var ok = false;
+            for (var k = 0; k < got.length; k++) {
+              if (String(got[k].bookId || '') === String(bk.bookId || '') && String(got[k].name || '') === String(bk.name || '')) { ok = true; break; }
+            }
+            if (ok && got.length >= t.next.length) {
+              t.s.activeBooks = got;
+              B.done++;
+            } else {
+              B.fails.push((t.s.name || t.s.id) + ' — 저장 결과가 서버와 달라요');
+            }
+            if (st.bulk === B) paintFoot();
+            step(i + 1);
+          }).catch(function (e) {
+            B.fails.push((t.s.name || t.s.id) + ' — ' + ((e && e.message) || e));
+            if (st.bulk === B) paintFoot();
+            step(i + 1);
+          });
+        }
+
+        function finishBulk() {
+          var okN = B.done, failN = B.fails.length;
+          var lab = bookLabel(bk, nameCnt);
+          if (okN === 0) {
+            B.saving = false;
+            paintStudents();
+            hint.className = 'hwc-bkhint err';
+            hint.textContent = '⚠️ 저장하지 못했어요: ' + (B.fails[0] || '알 수 없는 오류');
+            toast('책을 추가하지 못했습니다: ' + (B.fails[0] || ''), true);
+            return;
+          }
+          B.saving = false;
+          var msgTxt = failN ? ('✅ ' + okN + '명에게 책 추가: ' + lab + ' · ⚠️ ' + failN + '명 실패 — ' + B.fails.slice(0, 2).join(' / '))
+            : ('✅ ' + okN + '명에게 책 추가: ' + lab);
+          st.boardMsg = msgTxt;
+          closeBulk(true);
+          paintBoard();
+          toast(msgTxt, failN > 0);
+          loadBoard();
+        }
+        step(0);
+      }
+
+      paintGrades();
+      paintStudents();
+    }
+
+    function paintBoard() { keepScroll(paintBoardNow); }
+    function paintBoardNow() {
       board.innerHTML = '';
       if (st.boardErr) { board.appendChild(el('div', 'hwc-msg err', st.boardErr)); return; }
       var b = st.board;
@@ -932,6 +1436,14 @@
       wkb.setAttribute('data-k', 'hwc-bweek');
       head.appendChild(wkb);
       if (b.active) head.appendChild(el('span', 'hwc-bnote', '금요일 보고: 전체 푼 쪽수 / 주간 총 목표'));
+      /* v38 — 📚 책으로 학생 일괄 배정 (원장만) */
+      if (b.canEdit && b.students && b.students.length) {
+        var bulkOpenBtn = btn('hwc-bulkopen', '📚 책으로 학생 일괄 배정');
+        bulkOpenBtn.setAttribute('data-k', 'hwc-bulkopen');
+        bulkOpenBtn.title = '책 1권을 먼저 고르고 학생 여러 명을 체크해 한 번에 배정합니다';
+        bulkOpenBtn.onclick = function () { openBulk(); };
+        head.appendChild(bulkOpenBtn);
+      }
       var tg = btn('hwc-btoggle', st.boardOpen ? '접기 ▴' : '펼치기 ▾');
       tg.setAttribute('data-k', 'hwc-btoggle');
       tg.onclick = function () { st.boardOpen = !st.boardOpen; paintBoard(); };
@@ -984,7 +1496,8 @@
       }
     }
 
-    function paintList() {
+    function paintList() { keepScroll(paintListNow); }
+    function paintListNow() {
       list.innerHTML = '';
       var d = st.data;
       if (!d) return;
@@ -1068,11 +1581,14 @@
       } else {
         aiHead.appendChild(el('span', 'hwc-aipill', 'AI 1차 채점 전'));
       }
-      /* v30 — 판독이 애매해 '?' 로 넘긴 문항(선생님 확인 필요) */
+      /* v30 — 판독이 애매해 '?' 로 넘긴 문항(선생님 확인 필요)
+         v38 — 이미 검수를 끝낸 카드(통과·보완필요·검수완료)에서는 노란 '검토 필요 N문항' 배지를 숨긴다
+                (최종 검수한 카드에 배지가 남아 '또 뭐가 있나' 오해하던 것) */
       var unums = unclearNumsOf(r);
       var uncN = (r.aiUnclearCount === '' || r.aiUnclearCount == null) ? 0 : Number(r.aiUnclearCount);
       if (!uncN) uncN = unums.length;
-      if (uncN > 0) {
+      var reviewDone = (r.reviewStatus === '통과' || r.reviewStatus === '보완필요' || r.reviewStatus === '검수완료');
+      if (uncN > 0 && !reviewDone) {
         var uncPill = el('span', 'hwc-aipill nokey', '검토 필요 ' + uncN + '문항' + (unums.length ? (' (' + unums.join(', ') + '번)') : ''));
         uncPill.setAttribute('data-k', 'hwc-ai-unclear');
         aiHead.appendChild(uncPill);
@@ -1312,27 +1828,70 @@
       });
     }
 
-    /* ── 사진 확대 모달 ── */
-    var modalEl = null;
+    /* ── 사진 확대 모달 (v38 — 안드로이드에서 사진 보다가 화면이 튕기던 것 방지)
+       · 배경 스크롤 잠금 + overscroll-behavior:contain + touchmove 기본동작 막기 → 사진 위에서 밀어내려도
+         당겨서 새로고침(페이지 리로드 → PIN 화면으로 튕김)이 일어나지 않는다.
+       · ✕ 단추(오른쪽 위) · 배경 탭 · 닫기 · Esc 로 닫히고 history/location 은 건드리지 않는다.
+       · base64 → Blob objectURL 로 띄우고 닫을 때 해제. img onerror → 안내 + [다시 불러오기] + [원본 드라이브로 열기].
+       · hwuPhoto 응답이 오래 걸리면 60초 뒤 시간초과 안내(다시 불러오기). */
+    var modalEl = null, modalKeyFn = null, modalObjUrl = '';
+    function modalRevoke() {
+      try { if (modalObjUrl && global.URL && global.URL.revokeObjectURL) global.URL.revokeObjectURL(modalObjUrl); } catch (e) { }
+      modalObjUrl = '';
+    }
+    function modalLock(on) {
+      try { document.documentElement.classList.toggle('hwc-lock', !!on); } catch (e) { }
+    }
     function closeModal() {
+      if (modalKeyFn) { try { document.removeEventListener('keydown', modalKeyFn); } catch (e0) { } modalKeyFn = null; }
+      modalRevoke();
+      modalLock(false);
       if (modalEl && modalEl.parentNode) modalEl.parentNode.removeChild(modalEl);
       modalEl = null;
       st.modal = null;
     }
+    function withTimeout(p, ms, msg) {
+      return new Promise(function (resolve, reject) {
+        var done = false;
+        var tm = setTimeout(function () { if (!done) { done = true; reject(new Error(msg || '시간이 너무 오래 걸려요')); } }, ms);
+        p.then(function (v) { if (done) return; done = true; clearTimeout(tm); resolve(v); },
+          function (e) { if (done) return; done = true; clearTimeout(tm); reject(e); });
+      });
+    }
     function openModal(r, idx) {
       closeModal();
       st.modal = { r: r, idx: idx };
+      var M = st.modal;
+      var total = (r.photoIds || []).length;
       var m = el('div', 'hwc-modal');
       m.setAttribute('data-k', 'hwc-modal');
+
+      var xBtn = btn('hwc-mx', '✕');
+      xBtn.setAttribute('data-k', 'hwc-modal-x');
+      xBtn.setAttribute('aria-label', '사진 닫기');
+      xBtn.title = '닫기';
+      xBtn.onclick = function (ev) { if (ev) ev.stopPropagation(); closeModal(); };
+      m.appendChild(xBtn);
+
+      var stage = el('div', 'hwc-mstage');
       var img = document.createElement('img');
       img.alt = (r.studentName || '') + ' 사진 ' + (idx + 1);
       img.setAttribute('data-k', 'hwc-modal-img');
-      m.appendChild(img);
+      img.setAttribute('draggable', 'false');
+      img.style.display = 'none';
+      stage.appendChild(img);
+      var errBox = el('div', 'hwc-merr');
+      errBox.setAttribute('data-k', 'hwc-modal-err');
+      stage.appendChild(errBox);
+      m.appendChild(stage);
+
       var bar = el('div', 'hwc-mbar');
       var prev = btn('hwc-mbtn', '← 이전');
-      prev.onclick = function (ev) { ev.stopPropagation(); showIdx(idx - 1); };
+      prev.setAttribute('data-k', 'hwc-modal-prev');
+      prev.onclick = function (ev) { ev.stopPropagation(); if (st.modal) showIdx(st.modal.idx - 1); };
       var next = btn('hwc-mbtn', '다음 →');
-      next.onclick = function (ev) { ev.stopPropagation(); showIdx(idx + 1); };
+      next.setAttribute('data-k', 'hwc-modal-next');
+      next.onclick = function (ev) { ev.stopPropagation(); if (st.modal) showIdx(st.modal.idx + 1); };
       var close = btn('hwc-mbtn', '닫기 ✕');
       close.setAttribute('data-k', 'hwc-modal-close');
       close.onclick = function (ev) { ev.stopPropagation(); closeModal(); };
@@ -1341,28 +1900,97 @@
       var cap = el('div', 'hwc-mcap', '불러오는 중…');
       cap.setAttribute('data-k', 'hwc-modal-cap');
       m.appendChild(cap);
-      m.onclick = function (ev) { if (ev.target === m) closeModal(); };
+
+      m.onclick = function (ev) { if (ev.target === m || ev.target === stage) closeModal(); };
+      /* 사진·배경 위에서 손가락을 끌어도 페이지가 밀리거나 당겨서 새로고침되지 않게 (단추 터치는 그대로) */
+      m.addEventListener('touchmove', function (ev) {
+        var tg = ev.target;
+        if ((tg && tg.tagName === 'IMG') || tg === m || tg === stage || (tg && tg.className === 'hwc-merr')) {
+          if (ev.cancelable) ev.preventDefault();
+        }
+      }, { passive: false });
+
       document.body.appendChild(m);
       modalEl = m;
+      modalLock(true);
 
-      var total = (r.photoIds || []).length;
+      modalKeyFn = function (ev) {
+        if (!ev) return;
+        if (ev.key === 'Escape' || ev.keyCode === 27) { closeModal(); return; }
+        if (ev.key === 'ArrowLeft' || ev.keyCode === 37) { showIdx((st.modal ? st.modal.idx : idx) - 1); return; }
+        if (ev.key === 'ArrowRight' || ev.keyCode === 39) { showIdx((st.modal ? st.modal.idx : idx) + 1); return; }
+      };
+      try { document.addEventListener('keydown', modalKeyFn); } catch (eK) { }
+
+      var seq = 0;
+
+      function clearErr() { errBox.className = 'hwc-merr'; errBox.innerHTML = ''; }
+      function showErr(msg, i) {
+        img.style.display = 'none';
+        errBox.innerHTML = '';
+        errBox.className = 'hwc-merr show';
+        errBox.appendChild(el('div', 'hwc-merrmsg', msg));
+        var row = el('div', 'hwc-merrb');
+        var rt = btn('hwc-mact retry', '다시 불러오기');
+        rt.setAttribute('data-k', 'hwc-modal-retry');
+        rt.onclick = function (ev) { ev.stopPropagation(); showIdx(i); };
+        row.appendChild(rt);
+        var pid = (r.photoIds || [])[i];
+        if (pid) {
+          var a = document.createElement('a');
+          a.className = 'hwc-mact';
+          a.setAttribute('data-k', 'hwc-modal-drive');
+          a.href = 'https://drive.google.com/file/d/' + encodeURIComponent(pid) + '/view';
+          a.target = '_blank'; a.rel = 'noopener noreferrer';
+          a.textContent = '원본 드라이브로 열기';
+          a.onclick = function (ev) { ev.stopPropagation(); };
+          row.appendChild(a);
+        }
+        errBox.appendChild(row);
+      }
+
       function showIdx(i) {
+        if (!st.modal || st.modal !== M) return;
         if (i < 0 || i >= total) return;
-        idx = i; st.modal.idx = i;
+        M.idx = i;
+        var mySeq = ++seq;
+        clearErr();
         img.style.display = 'none';
         cap.textContent = (r.studentName || '') + ' · 사진 ' + (i + 1) + '/' + total + ' 불러오는 중…';
         prev.disabled = i <= 0; next.disabled = i >= total - 1;
-        api('hwuPhoto', { pin: String(opt.getPin ? (opt.getPin() || '') : ''), submitId: r.submitId, idx: i }).then(function (res) {
-          if (!st.modal || st.modal.idx !== i || st.modal.r.submitId !== r.submitId) return;
-          img.src = 'data:' + (res.mime || 'image/jpeg') + ';base64,' + res.b64;
-          img.style.display = '';
-          cap.textContent = (r.studentName || '') + ' · ' + (r.grade || '') + ' · ' + (r.subject || '') + ' · 사진 ' + (i + 1) + '/' + total + ' (' + res.name + ')';
-        }).catch(function (e) {
-          cap.textContent = '사진을 불러오지 못했습니다: ' + ((e && e.message) || e);
-        });
+        var pin = '';
+        try { pin = String(opt.getPin ? (opt.getPin() || '') : ''); } catch (eP) { pin = ''; }
+        withTimeout(api('hwuPhoto', { pin: pin, submitId: r.submitId, idx: i }), 60000, '사진을 불러오는 시간이 너무 길어요')
+          .then(function (res) {
+            if (st.modal !== M || M.idx !== i || mySeq !== seq) return;
+            var mime = (res && res.mime) || 'image/jpeg';
+            var b64 = (res && res.b64) || '';
+            cap.textContent = (r.studentName || '') + ' · ' + (r.grade || '') + ' · ' + (r.subject || '') + ' · 사진 ' + (i + 1) + '/' + total + ((res && res.name) ? (' (' + res.name + ')') : '');
+            if (!b64) { showErr('사진 데이터가 비어 있어요.', i); return; }
+            modalRevoke();
+            var url = '';
+            try {
+              var bin = global.atob(b64);
+              var n = bin.length, buf = new Uint8Array(n);
+              for (var k = 0; k < n; k++) buf[k] = bin.charCodeAt(k);
+              if (global.Blob && global.URL && global.URL.createObjectURL) url = global.URL.createObjectURL(new global.Blob([buf], { type: mime }));
+              else url = 'data:' + mime + ';base64,' + b64;
+            } catch (e1) { url = 'data:' + mime + ';base64,' + b64; }
+            modalObjUrl = url;
+            img.onload = function () { if (st.modal === M) img.style.display = ''; };
+            img.onerror = function () {
+              if (st.modal !== M) return;
+              showErr('사진을 화면에 표시하지 못했어요.', i);
+            };
+            img.src = url;
+          }).catch(function (e) {
+            if (st.modal !== M || M.idx !== i || mySeq !== seq) return;
+            var em = (e && e.message) || '';
+            cap.textContent = (r.studentName || '') + ' · 사진 ' + (i + 1) + '/' + total;
+            showErr('사진을 불러오지 못했어요.' + (em ? (' — ' + em) : ''), i);
+          });
       }
-      showPrevNextStart();
-      function showPrevNextStart() { showIdx(idx); }
+      showIdx(idx);
     }
 
     /* ── 목록 불러오기 ── */
@@ -1373,7 +2001,7 @@
       msg.className = 'hwc-msg';
       msg.textContent = '불러오는 중…';
       msg.style.display = '';
-      list.innerHTML = '';
+      /* v38 — 불러오는 동안 예전 목록을 비우지 않는다(비우면 문서 높이가 줄어 스크롤이 맨 위로 튐) */
       st.cmts = []; st.cmtEdits = {};
       loadBoard();
       var pin = '';
@@ -1397,15 +2025,18 @@
         loadComments(seq);
       }).catch(function (e) {
         if (seq !== st.seq) return;
-        st.loading = false;
-        st.data = null;
-        sum.innerHTML = '';
-        miss.style.display = 'none';
-        msg.style.display = '';
-        msg.className = 'hwc-msg err';
-        var m = (e && e.message) || '불러오지 못했습니다.';
-        if (e && e.code === 'AUTH') m = '이 화면은 황인태 선생님과 원장님 PIN으로만 열 수 있습니다.';
-        msg.textContent = m;
+        keepScroll(function () {
+          st.loading = false;
+          st.data = null;
+          sum.innerHTML = '';
+          miss.style.display = 'none';
+          list.innerHTML = '';
+          msg.style.display = '';
+          msg.className = 'hwc-msg err';
+          var m = (e && e.message) || '불러오지 못했습니다.';
+          if (e && e.code === 'AUTH') m = '이 화면은 황인태 선생님과 원장님 PIN으로만 열 수 있습니다.';
+          msg.textContent = m;
+        });
       });
     }
 
