@@ -670,18 +670,16 @@
             it.appendChild(ul);
           }
         } else if (x.aiStatus === 'no_key') {
-          var al2 = el('div', 'ai-line', '풀이과정 1차 확인 완료 · 문항 채점은 선생님이 확인해요');
+          var al2 = el('div', 'ai-line', '제출 완료! 문항 채점과 확인은 선생님이 진행해요.');
           al2.setAttribute('data-k', 'hw-today-ai-nokey');
           it.appendChild(al2);
         }
-        if (x.aiSolOk === 'N') {
-          var asb = el('div', 'ai-sol', '✍️ ' + (x.aiSolNote || '식(풀이과정)을 써서 다시 올려 주세요!'));
-          asb.setAttribute('data-k', 'hw-today-ai-sol');
-          it.appendChild(asb);
-        } else if (x.aiSolNote) {
-          var asl = el('div', 'ai-line', '✍️ ' + x.aiSolNote);
-          asl.setAttribute('data-k', 'hw-today-ai-sol');
-          it.appendChild(asl);
+        /* hwu-8 — 학생 화면에는 풀이과정 재제출 경고를 띄우지 않는다(초·중·고 전체).
+           aiSolOk·aiSolNote 원본은 시트와 선생님 숙제 검사 화면에 그대로 남아 선생님이 판단한다. */
+        if (x.aiStatus !== 'no_key' && (x.aiSolOk === 'N' || x.aiSolNote)) {
+          var asn = el('div', 'ai-line', '제출 완료! 선생님 확인 후 결과를 알려 줄게요.');
+          asn.setAttribute('data-k', 'hw-today-ai-sol');
+          it.appendChild(asn);
         }
         /* 선생님이 남긴 풀이과정·글씨체 사유와 검수 메모 — 학생 화면에도 그대로 보여 준다 */
         if (x.solutionReason) {
@@ -1138,7 +1136,7 @@
         d.appendChild(uEl);
       }
     } else if (stt === 'no_key') {
-      var l1 = el('div', 'ai-line', '풀이과정 1차 확인 완료 · 문항 채점은 선생님이 확인해요');
+      var l1 = el('div', 'ai-line', '제출 완료! 문항 채점과 확인은 선생님이 진행해요.');
       l1.setAttribute('data-k', 'hw-ai-nokey');
       d.appendChild(l1);
     } else if (stt === 'cancel') {
@@ -1146,23 +1144,18 @@
       lc.setAttribute('data-k', 'hw-ai-canceled');
       d.appendChild(lc);
     } else if (stt === 'error') {
-      var l2 = el('div', 'ai-line', solNote || '선생님이 직접 확인해 드릴게요.');
+      var l2 = el('div', 'ai-line', '제출 완료! 선생님 확인 후 결과를 알려 줄게요.');
       l2.setAttribute('data-k', 'hw-ai-error');
       d.appendChild(l2);
     }
-    if (x.aiSolOk === 'N') {
-      var sb = el('div', 'ai-sol');
-      sb.setAttribute('data-k', 'hw-ai-sol');
-      sb.appendChild(el('span', 't', '✍️ 식(풀이과정)을 써서 다시 올려 주세요!'));
-      sb.appendChild(document.createTextNode(solNote || '풀이 식이 없는 문항이 있습니다.'));
-      d.appendChild(sb);
-    } else if (solNote) {
-      var sb2 = el('div', 'ai-sol soft');
-      sb2.setAttribute('data-k', 'hw-ai-sol');
-      sb2.appendChild(document.createTextNode('✍️ ' + solNote));
-      d.appendChild(sb2);
+    /* hwu-8 — 학생 화면에는 풀이과정 재제출 경고를 띄우지 않는다(초·중·고 전체).
+       aiSolOk·aiSolNote 원본은 시트와 선생님 숙제 검사 화면에 그대로 남아 선생님이 판단한다. */
+    if (stt !== 'no_key' && (x.aiSolOk === 'N' || solNote)) {
+      var sbn = el('div', 'ai-line', '제출 완료! 선생님 확인 후 결과를 알려 줄게요.');
+      sbn.setAttribute('data-k', 'hw-ai-sol');
+      d.appendChild(sbn);
     }
-    if (stt === 'done' || stt === 'no_key' || stt === 'error') d.appendChild(el('div', 'ai-foot', '최종 확인은 선생님이 다시 검사해요.'));
+    if (stt === 'done' || stt === 'no_key' || stt === 'error') d.appendChild(el('div', 'ai-foot', '최종 확인은 선생님이 진행해요.'));
     box.appendChild(d);
   }
 

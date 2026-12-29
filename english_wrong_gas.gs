@@ -258,6 +258,15 @@
  *                      ③ hwuBlindPrompt_: 문항 유형 힌트 (객관식/주관식/그래프) 확장(정답 값은 계속 숨김) ·
  *                        애매·복수 표시·낮은 확신도는 unclear=true(검수필요)로 남기라는 안내 강화
  *                      ④ AI_DETAIL_V 35 → 36 (v35 캐시로 옛 대조 결과가 재사용되지 않게) · /exec?fn=hwuHealth 의 hwu:'hwu-7'
+ *
+ * 2026-12-29 · 배포 hwu-8 — 교재명 유연 매칭 + 학생 화면 경고 순화(화면 hw.html · 서버 hwu*)
+ *                      ① hwuMatchBook_: 정확 일치 → 기존 정규화(85) → 추가 유연 매칭(82/78/76) 순서.
+ *                        괄호·공백·하이픈 제거, 학년 접두사(중/초/고) 생략 허용 ("쎈1-1" ↔ "쎈 중1-1", "라이트쎈3-1" ↔ "라이트쎈 중3-1",
+ *                        별칭 개뿔유/개뿔라이트/개념플러스유형/라쎈 → 개념유형·개념유형라이트·라이트쎈).
+ *                        학기 숫자(1-1·3-2 …)와 편(개념편/유형편)은 반드시 일치(오매칭 금지) · 편 없는 동일 이름 2권은 동점 → null(no_key)
+ *                      ② hwuKeyFor_: 학생에 '진행 중인 책'이 지정돼 있어도 직접 입력한 교재명은 전체 등록 교재에서 유연 매칭으로 한 번 더 찾는다
+ *                      ③ hw.html: 학생 화면에서 "식(풀이과정)을 써서 다시 올려 주세요" 경고를 띄우지 않고 중립 안내만 표시
+ *                        (aiSolOk·aiSolNote 원본은 시트와 선생님 숙제 검사 화면에 그대로 유지) · /exec?fn=hwuHealth 의 hwu:'hwu-8'
  * 2026-12-26 · 배포 v5.19 — Azure 발음 기준 완화(하이브리드) + 문제그림 배치 인증 1회로 (EW.VERSION 변경 · 화면 english-wrong.html v5.19)
  *                      ① 단어 AccuracyScore 75 → 70 · 첫 음소를 뺀 나머지 음소 55 → 45 · 첫 음소는 55 유지(AZURE_PRON_PHON_FIRST_FAIL 신규)
  *                        — 실학생 24개 통과 6 → 9(suntan·sunglasses·scuba) · 틀린 소리 새 오통과 0 · 맞는 발음 오거절 1 → 0
@@ -8295,7 +8304,7 @@ function ewHealthLog(prefix) {
    ══════════════════════════════════════════════════════════════════ */
 
 var HWU = {
-  VERSION: 'hwu-7',
+  VERSION: 'hwu-8',
   SHEET: '통합_숙제제출',
   FOLDER_NAME: 'WINNERS_통합숙제',
   FOLDER_PROP: 'HWU_ROOT_FOLDER_ID',
@@ -9675,6 +9684,27 @@ function hwuNormKeyLoose_(s) {
     .replace(/수학/g, '');
 }
 
+/** hwu-8 — 추가 유연 매칭용 토막: 학기 숫자(sem) · 편(ed: 개념편/유형편) · 나머지 본문(body).
+    · sem  — 괄호 내용·개정·학년 접두사를 뗀 뒤 남는 모든 숫자 묶음(예: 1-1, 2-1, 1). 다르면 절대 매칭하지 않는다.
+    · ed   — 개념편/유형편 (없으면 '')
+    · body — 숫자·편·학년 접두사·수학·개정을 뗀 글자(별칭 정리: 개뿔/개뿔유/개념플러스유형→개념유형, 라쎈→라이트쎈) */
+function hwuBookFlex_(s) {
+  var raw = String(s == null ? '' : s).toLowerCase();
+  var ed = raw.indexOf('개념편') >= 0 ? '개념편' : (raw.indexOf('유형편') >= 0 ? '유형편' : '');
+  var t = raw.replace(/\([^)]*\)/g, ' ').replace(/\[[^\]]*\]/g, ' ');
+  t = t.replace(/22\s*개정|개정/g, ' ');
+  t = t.replace(/개념\s*\+\s*유형|개념\s*플러스\s*유형|개념플러스유형/g, '개념유형');
+  t = t.replace(/개뿔\s*라이트/g, '개념유형라이트');
+  t = t.replace(/개뿔\s*유/g, '개념유형');
+  t = t.replace(/개뿔/g, '개념유형');
+  t = t.replace(/라쎈/g, '라이트쎈');
+  t = t.replace(/(?:중등|초등|고등|중|초|고)\s*(?=\d)/g, ' ');
+  var nums = t.match(/\d+/g) || [];
+  var sem = nums.join('-');                            /* "중1-1" → 1-1 · "초6-2" → 6-2 · "공통수학1" → 1 */
+  var body = t.replace(/\d+/g, ' ').replace(/개념편|유형편|[^0-9a-z가-힣]/g, '').replace(/수학/g, '');
+  return { sem: sem, ed: ed, body: body };
+}
+
 /** 「WINNERS_수학교재_구조_v1」 (교재ID, 교재명) 목록 */
 function hwuBookCands_() {
   var sh = null;
@@ -9704,6 +9734,7 @@ function hwuMatchBook_(query, books, minScore) {
   if (!qLoose) return null;
   var qConcept = q.indexOf('개념편') >= 0, qType = q.indexOf('유형편') >= 0;
   var q2 = q.indexOf('2회') >= 0, qMid = q.indexOf('중간') >= 0, qFin = q.indexOf('기말') >= 0;
+  var qFlex = hwuBookFlex_(q);
   var scored = [];
   for (var i = 0; i < books.length; i++) {
     var b = books[i], nm = b.name || '';
@@ -9719,6 +9750,25 @@ function hwuMatchBook_(query, books, minScore) {
       else if (qLoose.length >= 3 && cL.indexOf(qLoose) >= 0) sc = 60;
       else if (cL.length >= 3 && qLoose.indexOf(cL) >= 0 && cL.length >= qLoose.length * 0.6) sc = 55;
       if (sc > best) best = sc;
+    }
+    /* hwu-8 — 추가 유연 매칭: 학기 숫자·편은 엄격 일치, 학년 접두사 생략·별칭·축약만 허용.
+       후보 이름/교재ID 꼬리표만 쓴다(전체 bookId 의 폴더 접두사 숫자는 학기와 섞이므로 제외). */
+    if (qFlex.sem && qFlex.body) {
+      var flexEd = '';
+      for (var jf = 0; jf < 2; jf++) {
+        var candStr = (jf === 0 ? nm : tail);
+        var fc = hwuBookFlex_(candStr);
+        if (!fc.sem || !fc.body) continue;
+        if (fc.ed && !flexEd) flexEd = fc.ed;
+        if (fc.sem !== qFlex.sem) continue;                       /* 학기 숫자 엄격 일치 (1-1 ≠ 1-2) */
+        if (qFlex.ed && fc.ed !== qFlex.ed) continue;             /* 편 엄격 일치 (개념편 ≠ 유형편) */
+        var fs = 0;
+        if (fc.body === qFlex.body) fs = 82;
+        else if (qFlex.body.length >= 3 && fc.body.indexOf(qFlex.body) >= 0) fs = 78;
+        else if (fc.body.length >= 3 && qFlex.body.indexOf(fc.body) >= 0 && fc.body.length >= qFlex.body.length * 0.6) fs = 76;
+        if (fs > best) best = fs;
+      }
+      if (qFlex.ed && flexEd && flexEd !== qFlex.ed) best = 0;    /* 편이 다르면 기존 점수도 무효 */
     }
     if (best <= 0) continue;
     var combined = nm + ' ' + tail;
@@ -9840,7 +9890,15 @@ function hwuKeyFor_(row) {
       if (hit && hit.bookId && !seenB[hit.bookId]) { seenB[hit.bookId] = 1; pool.push(hit); }
     }
   }
-  var book = hwuMatchBook_(row.bookOrNote, pool, (act && act.length) ? 85 : 0);
+  /* hwu-8 — 진행 중인 책이 지정돼 있어도, 학생이 직접 입력한 다른 교재명은 전체 등록 교재에서
+     유연 매칭으로 한 번 더 찾는다(학기 숫자·편은 엄격 일치, 부분 문자열 오매칭은 75 미만이라 제외). */
+  var book = null;
+  if (act && act.length) {
+    book = hwuMatchBook_(row.bookOrNote, pool, 75);
+    if (!book) book = hwuMatchBook_(row.bookOrNote, all, 75);
+  } else {
+    book = hwuMatchBook_(row.bookOrNote, all, 0);
+  }
   if (!book || !book.bookId) return null;
   var pages = hwuPages_(row.pageInfo);
   if (pages.length > HWU.AI_MAX_PAGES) pages = pages.slice(0, HWU.AI_MAX_PAGES);
