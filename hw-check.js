@@ -10,6 +10,12 @@
        hwuSettingSave { pin, studentId, activeBooks?, dailyTargetPages?, includeWeekend? }  → 원장 전용 설정 저장 (v29)
        hwuNoHw { pin, date, studentId, noHw }  → 원장 전용 '오늘 숙제 없음' 체크/해제 (v29)
        hwuStudentHide { pin, studentId }   → 학생 삭제(목록 숨김): 원본 행 삭제 없이 학생관리 재원상태=퇴원
+   · 2026-12-29 v36:
+       - 기준 쪽수 입력 옆에 명시적인 [수정] 버튼(Enter 도 저장) + 저장 완료 토스트/응답 검증
+       - hwuSettingSave 를 학생별 직렬 큐로 보낸다(저장 중에 들어온 삭제·추가를 버리지 않음 — 포커스 이동으로 쪽수 저장이 시작된 직후 × 를
+         눌러도 삭제가 이어서 저장된다). 책 추가·삭제는 화면에 먼저 반영
+       - 교재 목록 중복 제거를 이름 → 교재ID 기준으로(개념+유형 라이트 중1-2 개념편·유형편처럼 이름이 같은 책이 서로를 목록에서 지우지 않게)
+         · 이름이 같은 책은 '이름 · 개념편' 처럼 끝 토큰을 붙여 표시
    · 인증: 원장 PIN(전체) · 황인태 선생님 PIN(황인태+원장 대상만) — 서버에서도 막는다.
    사용법:
      var ctl = WINNERS_HWCHECK.mount(containerEl, {
@@ -266,7 +272,16 @@
       '.hwc-sday.unk{background:#fff7e6;border-color:#f3d08a;color:#a05a00}',
       '.hwc-sday.today{box-shadow:0 0 0 2px rgba(23,71,119,.22)}',
       '.hwc-dpedit{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;border:1px solid #dce5ef;background:#fbfdff;border-radius:10px;padding:7px 9px}',
-      '.hwc-dpedit .hwc-aiin.num{width:58px}'
+      '.hwc-dpedit .hwc-aiin.num{width:58px}',
+      /* v36 — 기준 쪽수 수정 버튼 · 저장 표시 · 토스트 */
+      '.hwc-bsave{min-height:32px;padding:0 11px;border-radius:8px;border:1px solid #174777;background:#174777;color:#fff;font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap}',
+      '.hwc-bsave:disabled{opacity:.55}',
+      '.hwc-bsave.dirty{box-shadow:0 0 0 2px rgba(23,71,119,.28)}',
+      '.hwc-tstate{font-size:11.5px;font-weight:800;color:#6f8093}',
+      '.hwc-tstate.dirty{color:#a05a00}',
+      '.hwc-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(12px);z-index:10000;max-width:92vw;background:#12447e;color:#fff;font-weight:800;font-size:13.5px;padding:10px 14px;border-radius:12px;box-shadow:0 6px 20px rgba(8,18,34,.28);opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;line-height:1.45;text-align:center}',
+      '.hwc-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}',
+      '.hwc-toast.err{background:#b42318}'
     ].join('\n');
     (document.head || document.documentElement).appendChild(s);
   }
@@ -283,7 +298,8 @@
       data: null, loading: false, err: '', viewer: null, allowFilter: !!opt.allowFilter,
       notes: {}, solReasons: {}, aiEdits: {}, modal: null, seq: 0, missOpen: false,
       /* v29 — 학생별 진행 책·기준·숙제없음·주간 누적 보드 */
-      board: null, boardErr: '', boardSeq: 0, boardOpen: true, boardMsg: '', picker: null, saving: {}, doneEdits: {}
+      board: null, boardErr: '', boardSeq: 0, boardOpen: true, boardMsg: '', picker: null, saving: {}, doneEdits: {},
+      saveQ: {}   /* v36 — 학생별 hwuSettingSave 직렬 큐 (저장 중 요청을 버리지 않는다) */
     };
 
     var root = el('div', 'hwc');
@@ -408,26 +424,95 @@
 
     function mmdd(s) { return String(s || '').slice(5).replace('-', '/'); }
 
-    function saveSetting(s, patch) {
-      if (st.saving[s.id]) return;
-      st.saving[s.id] = true;
-      var arg = { pin: boardPin(), studentId: s.id };
-      for (var k in patch) if (Object.prototype.hasOwnProperty.call(patch, k)) arg[k] = patch[k];
-      api('hwuSettingSave', arg).then(function () {
-        delete st.saving[s.id];
-        loadBoard();
-      }).catch(function (e) {
-        delete st.saving[s.id];
-        alert('설정을 저장하지 못했습니다: ' + ((e && e.message) || e));
-        loadBoard();
-      });
+    /* v36 — 끝에 붙은 구분 토큰(개념편·유형편 등): bookId '중1-2/개념플러스유형라이트_중1-2_개념편' → '개념편' */
+    function bookTail(bookId) {
+      var s = String(bookId || '');
+      if (!s) return '';
+      var tail = s.indexOf('/') >= 0 ? s.split('/').pop() : s;
+      var parts = String(tail).split('_').filter(function (x) { return !!x; });
+      return parts.length ? parts[parts.length - 1] : '';
+    }
+    /* 같은 이름의 책이 여럿이면(개념+유형 라이트 중1-2 개념편·유형편) 끝 토큰을 덧붙여 구분한다.
+       이름 자체(activeBooks.name · 제출 bookOrNote)는 바꾸지 않는다. */
+    function bookLabel(b, nameCount) {
+      var nm = String((b && b.name) || '');
+      var t = bookTail(b && b.bookId);
+      if (t && nm.indexOf(t) < 0 && (!nameCount || nameCount[nm] > 1)) return nm + ' · ' + t;
+      return nm;
+    }
+    function bookNameCounts(b) {
+      var m = {};
+      ((b && b.books) || []).forEach(function (bk) { var nm = String(bk.name || ''); m[nm] = (m[nm] || 0) + 1; });
+      return m;
+    }
+
+    /* 저장 결과 안내 토스트 (화면 아래 잠깐 뜨고 사라진다) */
+    var toastEl = null, toastTimer = null;
+    function toast(text, isErr) {
+      try {
+        if (!toastEl || !toastEl.parentNode) {
+          toastEl = el('div', 'hwc-toast');
+          toastEl.setAttribute('data-k', 'hwc-toast');
+          document.body.appendChild(toastEl);
+        }
+        toastEl.textContent = text;
+        toastEl.className = 'hwc-toast show' + (isErr ? ' err' : '');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { if (toastEl) toastEl.className = 'hwc-toast'; }, 2800);
+      } catch (e) { }
+    }
+
+    /* v36 — hwuSettingSave 를 학생별로 줄 세워 보낸다.
+       (예전에는 저장 중에 들어온 요청을 그냥 버려서 — 기준 쪽수를 고친 직후 × 를 누르면 blur→change 저장이 먼저 시작되고
+        × 의 삭제 저장은 조용히 사라져 '삭제가 반영 안 됨' 이 됐다. 이제는 보낼 때까지 합쳐 두고 차례로 보낸다.) */
+    function saveSetting(s, patch, onDone) {
+      var id = s.id;
+      var q = st.saveQ[id];
+      if (!q) { q = st.saveQ[id] = { patch: null, running: false, cbs: [] }; }
+      if (!q.patch) q.patch = {};
+      for (var k0 in patch) if (Object.prototype.hasOwnProperty.call(patch, k0)) q.patch[k0] = patch[k0];
+      if (typeof onDone === 'function') q.cbs.push(onDone);
+      if (q.running) return;
+      q.running = true;
+      (function run() {
+        var send = q.patch; q.patch = null;
+        var arg = { pin: boardPin(), studentId: id };
+        for (var k in send) if (Object.prototype.hasOwnProperty.call(send, k)) arg[k] = send[k];
+        api('hwuSettingSave', arg).then(function (res) {
+          if (q.patch) { run(); return; }
+          q.running = false;
+          var cbs = q.cbs; q.cbs = [];
+          cbs.forEach(function (fn) { try { fn(null, res || {}); } catch (eC) { } });
+          loadBoard();
+        }).catch(function (e) {
+          q.running = false; q.patch = null;
+          var cbs2 = q.cbs; q.cbs = [];
+          cbs2.forEach(function (fn) { try { fn(e, null); } catch (eC2) { } });
+          alert('설정을 저장하지 못했습니다: ' + ((e && e.message) || e));
+          loadBoard();
+        });
+      })();
     }
     function addBook(s, bobj) {
       var cur = (s.activeBooks || []).slice();
-      var dup = cur.some(function (x) { return (x.name === bobj.name) || (bobj.bookId && x.bookId === bobj.bookId); });
-      if (!dup) cur.push(bobj);
+      /* v36 — 교재ID 가 있으면 교재ID 로 견준다(이름이 같은 개념편·유형편을 다른 책으로 본다). 직접 입력(bookId '')은 이름으로. */
+      var dup = cur.some(function (x) { return bobj.bookId ? x.bookId === bobj.bookId : x.name === bobj.name; });
       if (st.picker) st.picker = null;
-      saveSetting(s, { activeBooks: cur });
+      if (dup) { paintBoard(); toast('이미 추가된 책이에요: ' + bookLabel(bobj)); return; }
+      cur.push(bobj);
+      s.activeBooks = cur;                 /* 화면에 바로 반영 */
+      paintBoard();
+      saveSetting(s, { activeBooks: cur }, function (err, res) {
+        if (err) return;
+        var sent = cur.map(function (x) { return (x.bookId || '') + '|' + x.name; }).join('\n');
+        var back = (res && res.activeBooks || []).map(function (x) { return (x.bookId || '') + '|' + x.name; }).join('\n');
+        if (back === sent) {
+          var msg = '✅ ' + (s.name || '') + ' 책 추가: ' + bookLabel(bobj);
+          st.boardMsg = msg; toast(msg);
+        } else {
+          toast('책 추가 결과가 서버와 달라요 — 새로고침해 확인해 주세요.', true);
+        }
+      });
     }
     function toggleNoHw(s, on) {
       api('hwuNoHw', { pin: boardPin(), date: st.date, studentId: s.id, noHw: !!on }).then(function () {
@@ -472,8 +557,13 @@
       customRow.appendChild(cAdd);
       pk.appendChild(customRow);
 
-      var have = {};
-      (s.activeBooks || []).forEach(function (x) { have['n|' + x.name] = 1; have[(x.bookId || '') + '|' + x.name] = 1; });
+      var have = {};   /* v36 — 교재ID 가 있으면 교재ID 로, 직접 입력(bookId '')만 이름으로 견준다.
+                          (이름으로 견주면 개념+유형 라이트 중1-2 개념편을 고를 때 이름이 같은 유형편도 목록에서 사라졌다) */
+      (s.activeBooks || []).forEach(function (x) {
+        if (x.bookId) have['id|' + x.bookId] = 1;
+        else have['n|' + x.name] = 1;
+      });
+      var nameCnt = bookNameCounts(b);
 
       function paintList() {
         var q = String(qIn.value || '').replace(/\s+/g, '').toLowerCase();
@@ -481,12 +571,13 @@
         listEl.innerHTML = '';
         var shown = 0;
         (b.books || []).forEach(function (bk) {
-          if (have['n|' + bk.name] || have[(bk.bookId || '') + '|' + bk.name]) return;
-          var hay = (String(bk.name || '') + ' ' + String(bk.bookId || '')).replace(/\s+/g, '').toLowerCase();
+          if (bk.bookId ? have['id|' + bk.bookId] : have['n|' + bk.name]) return;
+          var lab = bookLabel(bk, nameCnt);
+          var hay = (String(bk.name || '') + ' ' + lab + ' ' + String(bk.bookId || '')).replace(/\s+/g, '').toLowerCase();
           if (q && hay.indexOf(q) < 0) return;
           if (shown >= 60) return;
           shown++;
-          var it = btn('hwc-pickitem', bk.name);
+          var it = btn('hwc-pickitem', lab);
           it.setAttribute('data-k', 'hwc-bookitem');
           it.title = bk.bookId || bk.name;
           it.onclick = function () { addBook(s, { name: bk.name, bookId: bk.bookId || '' }); };
@@ -502,6 +593,7 @@
 
     function studentCard(s, b) {
       var canEdit = !!b.canEdit;
+      var nameCnt = bookNameCounts(b);
       var c = el('div', 'hwc-stu' + (s.noHomework ? ' nohw' : ''));
       c.setAttribute('data-k', 'hwc-stu');
       c.setAttribute('data-student', s.id);
@@ -523,14 +615,27 @@
       (s.activeBooks || []).forEach(function (bobj, bi) {
         var chip = el('span', 'hwc-bookchip');
         chip.setAttribute('data-k', 'hwc-bookchip');
-        chip.appendChild(document.createTextNode(bobj.name));
+        chip.appendChild(document.createTextNode(bookLabel(bobj, nameCnt)));
         if (canEdit) {
           var x = btn('hwc-bookx', '×');
           x.setAttribute('data-k', 'hwc-bookdel');
           x.title = '책 빼기';
           x.onclick = function () {
             var next = (s.activeBooks || []).filter(function (_, i) { return i !== bi; });
-            saveSetting(s, { activeBooks: next });
+            if (st.picker) st.picker = null;
+            s.activeBooks = next;                /* 화면에 먼저 반영 — 곧바로 저장 요청 */
+            paintBoard();
+            saveSetting(s, { activeBooks: next }, function (err, res) {
+              if (err) return;
+              var sent = next.map(function (y) { return (y.bookId || '') + '|' + y.name; }).join('\n');
+              var back = (res && res.activeBooks || []).map(function (y) { return (y.bookId || '') + '|' + y.name; }).join('\n');
+              if (back === sent) {
+                var msg = '✅ ' + (s.name || '') + ' 책 뺐음: ' + bookLabel(bobj, nameCnt);
+                st.boardMsg = msg; toast(msg);
+              } else {
+                toast('책 빼기 결과가 서버와 달라요 — 새로고침해 확인해 주세요.', true);
+              }
+            });
           };
           chip.appendChild(x);
         }
@@ -561,19 +666,71 @@
       tIn.value = String(s.dailyTargetPages);
       tIn.title = '하루 기준 쪽수 (0 = 자율)';
       tIn.disabled = !canEdit;
-      tIn.onchange = function () {
-        var v = String(tIn.value || '').replace(/[^0-9]/g, '');
-        saveSetting(s, { dailyTargetPages: v === '' ? '' : parseInt(v, 10) });
-      };
       lbT.appendChild(tIn);
       lbT.appendChild(document.createTextNode(' 쪽'));
       row.appendChild(lbT);
+
+      /* v36 — 기준 쪽수를 바꾸면 명시적인 [수정] 버튼(또는 Enter)으로 저장한다.
+         (예전에는 포커스를 옮길 때 onchange 가 몰래 저장해서 — 버튼이 없고, 그 직후 × 로 책을 빼면 저장이 버려졌다) */
+      if (canEdit) {
+        var tBtn = btn('hwc-bsave', '수정');
+        tBtn.setAttribute('data-k', 'hwc-stu-target-save');
+        tBtn.title = '바꾼 기준 쪽수를 저장합니다';
+        var tState = el('span', 'hwc-tstate', '');
+        tState.setAttribute('data-k', 'hwc-stu-target-state');
+        function markTargetDirty() {
+          var raw = String(tIn.value || '').replace(/[^0-9]/g, '');
+          var dirty = raw !== String(s.dailyTargetPages) || String(tIn.value || '') !== String(s.dailyTargetPages);
+          tBtn.classList.toggle('dirty', dirty);
+          tState.className = 'hwc-tstate' + (dirty ? ' dirty' : '');
+          tState.textContent = dirty ? '수정을 눌러 저장' : '';
+        }
+        function saveTarget() {
+          var raw = String(tIn.value || '').replace(/[^0-9]/g, '');
+          if (raw === '') { tState.className = 'hwc-tstate dirty'; tState.textContent = '0~100 숫자를 넣어 주세요'; try { tIn.focus(); } catch (eF0) { } return; }
+          var val = parseInt(raw, 10);
+          if (isNaN(val) || val < 0 || val > 100) { tState.className = 'hwc-tstate dirty'; tState.textContent = '0~100 사이로 넣어 주세요'; try { tIn.focus(); } catch (eF1) { } return; }
+          if (val === Number(s.dailyTargetPages)) { toast('이미 기준 쪽수 ' + val + '쪽으로 저장돼 있어요.'); tIn.value = String(s.dailyTargetPages); markTargetDirty(); return; }
+          tBtn.disabled = true; tBtn.textContent = '저장 중…';
+          saveSetting(s, { dailyTargetPages: val }, function (err, res) {
+            tBtn.disabled = false; tBtn.textContent = '수정';
+            if (err) return;
+            var sv = (res && res.dailyTargetPages != null && res.dailyTargetPages !== '') ? Number(res.dailyTargetPages) : null;
+            if (sv === val) {
+              s.dailyTargetPages = val;
+              var msg = '✅ ' + (s.name || '') + ' 기준 쪽수 ' + val + '쪽 저장 완료';
+              st.boardMsg = msg; toast(msg);
+            } else {
+              var wm = '기준 쪽수를 저장했는데 서버 값이 ' + (sv == null ? '비어 있어요' : (sv + '쪽으로 돌아왔어요')) + ' — 다시 확인해 주세요.';
+              st.boardMsg = '';
+              toast(wm, true);
+              alert(wm);
+            }
+          });
+        }
+        tIn.oninput = markTargetDirty;
+        tIn.onkeydown = function (ev) { if (ev && (ev.key === 'Enter' || ev.keyCode === 13)) { ev.preventDefault(); saveTarget(); } };
+        tBtn.onclick = function () { saveTarget(); };
+        row.appendChild(tBtn);
+        row.appendChild(tState);
+      }
 
       var wLab = el('label', 'hwc-bchk');
       var wIn = document.createElement('input');
       wIn.type = 'checkbox'; wIn.checked = !!s.includeWeekend; wIn.setAttribute('data-k', 'hwc-stu-weekend');
       wIn.disabled = !canEdit;
-      wIn.onchange = function () { saveSetting(s, { includeWeekend: wIn.checked }); };
+      wIn.onchange = function () {
+        saveSetting(s, { includeWeekend: wIn.checked }, function (err, res) {
+          if (err) return;
+          var got = !!(res && res.includeWeekend);
+          if (got === wIn.checked) {
+            var msg = (got ? '✅ 주말 포함' : '✅ 주말 제외') + ' — ' + (s.name || '');
+            st.boardMsg = msg; toast(msg);
+          } else {
+            toast('주말 포함 설정이 서버와 달라요 — 새로고침해 확인해 주세요.', true);
+          }
+        });
+      };
       wLab.appendChild(wIn);
       wLab.appendChild(document.createTextNode(' 주말 포함'));
       row.appendChild(wLab);

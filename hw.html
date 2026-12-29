@@ -128,6 +128,8 @@
   .hw-chip{min-height:44px;padding:0 13px;border-radius:12px;border:1.5px solid #cdd9e6;background:#f7fafd;color:var(--navy);
     font-weight:900;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;font-family:inherit}
   .hw-chip.on{background:#174777;border-color:#174777;color:#fff}
+  .hw-chip.custom{border-style:dashed;color:#1769bd;background:#fff}
+  .hw-chip.custom.on{background:#1769bd;border-color:#1769bd;color:#fff}
   .hw-done-row{display:flex;align-items:center;gap:6px}
   .hw-done-row .hw-in{width:110px;font-weight:900;font-size:17px;text-align:center}
   .hw-done-unit{font-weight:900;color:#47607a;font-size:14px}
@@ -385,6 +387,8 @@
     activeBooks: [],  /* v29 — 선생님이 지정한 진행 중인 책 [{name, bookId}] */
     catalog: [],      /* v29 — 등록 교재 전체 목록(자유 입력 datalist) */
     bookName: '',     /* v29 — 고른 진행 책 이름 */
+    bookKey: '',      /* v36 — 고른 칩 구분(교재ID 또는 custom) */
+    bookCustom: false,/* v36 — 목록에 없는 교재를 직접 입력하는 중 */
     step: 'login'
   };
 
@@ -721,12 +725,28 @@
   /* ───────────── ④ 폼 ───────────── */
   var chkHigh = $('hwHighChk'), highWrap = $('hwHighWrap');
 
-  /* ── v29 — 진행 중인 책(선생님이 지정): 지정돼 있으면 그 책들 중에서만 고른다 ── */
+  /* ── v29 — 진행 중인 책(선생님이 지정): 지정돼 있으면 그 책들 중에서 고르거나,
+       목록에 없으면(교재 업데이트 전) '직접 입력' 으로 책 이름을 적는다 (v36) ── */
+  function bookTail(bookId) {
+    var s = String(bookId || '');
+    if (!s) return '';
+    var tail = s.indexOf('/') >= 0 ? s.split('/').pop() : s;
+    var parts = String(tail).split('_').filter(function (x) { return !!x; });
+    return parts.length ? parts[parts.length - 1] : '';
+  }
+  /* 이름이 같은 책(개념+유형 라이트 중1-2 개념편·유형편)은 끝 토큰을 붙여 구분해 보여 준다. 제출은 name 그대로 */
+  function bookLabel(b) {
+    var nm = String((b && b.name) || '');
+    var t = bookTail(b && b.bookId);
+    if (t && nm.indexOf(t) < 0) return nm + ' · ' + t;
+    return nm;
+  }
+  function bookKeyOf(b) { return b && b.bookId ? ('id:' + b.bookId) : ('n:' + ((b && b.name) || '')); }
   function prepareBooks(subject) {
     var bs = S.home && S.home.bookSettings;
     S.catalog = (S.home && S.home.books) || [];
     S.activeBooks = (subject === '수학' && bs && bs.activeBooks) ? bs.activeBooks : [];
-    S.bookName = '';
+    S.bookName = ''; S.bookKey = ''; S.bookCustom = false;
     var chips = $('hwBookChips'), fieldChips = $('hwBookChipsField'), fieldBook = $('hwBookField');
     $('hwBookChipMsg').textContent = '';
     chips.innerHTML = '';
@@ -737,14 +757,27 @@
       fieldChips.classList.remove('hide');
       fieldBook.classList.add('hide');
       S.activeBooks.forEach(function (b) {
-        var c = el('button', 'hw-chip', b.name);
+        var key = bookKeyOf(b);
+        var c = el('button', 'hw-chip', bookLabel(b));
         c.type = 'button';
         c.setAttribute('data-k', 'hw-book-chip');
         c.setAttribute('data-book', b.name || '');
-        c.onclick = function () { S.bookName = b.name; paintBookChips(); };
+        c.setAttribute('data-key', key);
+        c.onclick = function () { S.bookCustom = false; S.bookKey = key; S.bookName = b.name; paintBookChips(); };
         chips.appendChild(c);
       });
-      if (S.activeBooks.length === 1) S.bookName = S.activeBooks[0].name;
+      /* v36 — 교재가 아직 목록에 없는 학생: 책 이름을 직접 적어 제출한다 */
+      var cus = el('button', 'hw-chip custom', '✏️ 목록에 없는 교재 직접 입력');
+      cus.type = 'button';
+      cus.setAttribute('data-k', 'hw-book-chip-custom');
+      cus.setAttribute('data-key', 'custom');
+      cus.onclick = function () {
+        S.bookCustom = true; S.bookKey = 'custom'; S.bookName = '';
+        paintBookChips();
+        try { $('hwBook').focus(); } catch (eF) { }
+      };
+      chips.appendChild(cus);
+      if (S.activeBooks.length === 1) { S.bookKey = bookKeyOf(S.activeBooks[0]); S.bookName = S.activeBooks[0].name; }
       paintBookChips();
     } else {
       fieldChips.classList.add('hide');
@@ -754,9 +787,20 @@
   function paintBookChips() {
     var chips = $('hwBookChips');
     Array.prototype.slice.call(chips.children).forEach(function (c) {
-      c.classList.toggle('on', c.getAttribute('data-book') === S.bookName);
+      c.classList.toggle('on', !!S.bookKey && c.getAttribute('data-key') === S.bookKey);
     });
-    $('hwBookChipMsg').textContent = S.bookName ? ('고른 책: ' + S.bookName) : '위에서 오늘 한 책을 하나 골라 주세요.';
+    var fieldBook = $('hwBookField');
+    if (S.activeBooks.length) fieldBook.classList.toggle('hide', !S.bookCustom);
+    if (S.bookCustom) {
+      $('hwBook').placeholder = '목록에 없는 교재 이름 (예: 라이트쎈 3-1)';
+      $('hwBookChipMsg').textContent = '아래 칸에 오늘 한 책 이름을 직접 적어 주세요. (예: 라이트쎈 3-1)';
+      return;
+    }
+    var label = S.bookName || '';
+    for (var i = 0; i < S.activeBooks.length; i++) {
+      if (bookKeyOf(S.activeBooks[i]) === S.bookKey) { label = bookLabel(S.activeBooks[i]); break; }
+    }
+    $('hwBookChipMsg').textContent = label ? ('고른 책: ' + label) : '위에서 오늘 한 책을 하나 골라 주세요.';
   }
 
   /* ── v30 — 쪽수 문자열 파싱+검증 (GAS hwuParsePages_ 와 같은 규칙) ── */
@@ -1146,12 +1190,12 @@
     var subject = S.subject;
     var isHigh = (subject === '수학' && (st.high || chkHigh.checked)) ? 'Y' : 'N';
     var hasSolution = solApplies() ? (chkNoSol.checked ? 'N' : 'Y') : '';
-    var book = (subject === '수학' && S.activeBooks.length) ? S.bookName : (($('hwBook').value || '').trim());
+    var book = (subject === '수학' && S.activeBooks.length && !S.bookCustom) ? S.bookName : (($('hwBook').value || '').trim());
     var page = ($('hwPage').value || '').trim();
     /* v30 — 제출 전 필수 입력(교재·쪽수) · 쪽수 범위 검증 */
     var pageRes = { ok: false, pages: [] };
     if (subject === '수학') {
-      if (!book) { sayForm('교재명을 적어 주세요 — 교재를 알아야 정답과 대조해 채점할 수 있어요.', true); return; }
+      if (!book) { sayForm(S.bookCustom ? '아래 칸에 교재명을 직접 적어 주세요 — 교재를 알아야 정답과 대조해 채점할 수 있어요.' : '교재명을 적어 주세요 — 교재를 알아야 정답과 대조해 채점할 수 있어요.', true); if (S.bookCustom) { try { $('hwBook').focus(); } catch (eB0) { } } return; }
       if (!page) { sayForm('쪽수를 적어 주세요 — 쪽수를 알아야 채점할 수 있어요. 예: 32~35쪽', true); try { $('hwPage').focus(); } catch (e0) { } return; }
       pageRes = parsePageInfo(page);
       if (!pageRes.ok) { sayForm(pageRes.error, true); try { $('hwPage').focus(); } catch (e1) { } return; }
