@@ -130,6 +130,20 @@
   .hw-chip.on{background:#174777;border-color:#174777;color:#fff}
   .hw-chip.custom{border-style:dashed;color:#1769bd;background:#fff}
   .hw-chip.custom.on{background:#1769bd;border-color:#1769bd;color:#fff}
+  /* v37 — 등록 교재 스크롤 선택 (초등~고등 · 내 학년이 맨 위) */
+  .hw-bookpick{max-height:240px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+    border:1.5px solid #cdd9e6;border-radius:12px;background:#eef3fa;padding:4px;display:flex;flex-direction:column;gap:4px}
+  .hw-bookpick::-webkit-scrollbar{width:6px}
+  .hw-bookpick::-webkit-scrollbar-thumb{background:#c3d2e3;border-radius:999px}
+  .hw-bookitem{display:flex;align-items:center;gap:8px;width:100%;flex:0 0 auto;min-height:46px;border:1.5px solid #dbe5f0;border-radius:10px;
+    background:#fff;color:var(--ink);font-family:inherit;font-size:14px;font-weight:800;line-height:1.35;text-align:left;padding:7px 9px;cursor:pointer}
+  .hw-bookitem:active{background:#e6eef7}
+  .hw-bookitem.on{background:#174777;border-color:#174777;color:#fff}
+  .hw-bookitem.mine{border-color:#9dc2ea}
+  .hw-bk-grade{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;min-width:44px;padding:3px 7px;
+    border-radius:999px;background:#eef6ff;border:1px solid #b9d3f2;color:#12447e;font-size:11.5px;font-weight:900;white-space:nowrap}
+  .hw-bookitem.on .hw-bk-grade{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.55);color:#fff}
+  .hw-bk-name{flex:1 1 auto;overflow-wrap:anywhere}
   .hw-done-row{display:flex;align-items:center;gap:6px}
   .hw-done-row .hw-in{width:110px;font-weight:900;font-size:17px;text-align:center}
   .hw-done-unit{font-weight:900;color:#47607a;font-size:14px}
@@ -255,11 +269,16 @@
         </label>
       </div>
 
-      <!-- v29 — 선생님이 지정한 '진행 중인 책' 이 있으면 그 책들 중에서만 고른다 -->
+      <!-- v29 — 선생님이 지정한 '진행 중인 책' 칩 (배정 책이 있으면 맨 위에) · v37 — 직접 입력 칩은 배정 책이 없어도 항상 -->
       <div class="hw-field hide" id="hwBookChipsField" data-k="hw-book-chips-field">
-        <span class="hw-lab">진행 중인 책 <small style="font-weight:700;color:#6f8093">(하나만 골라 주세요)</small></span>
+        <span class="hw-lab" id="hwBookChipsLab">진행 중인 책 <small style="font-weight:700;color:#6f8093">(하나만 골라 주세요)</small></span>
         <div class="hw-chips" id="hwBookChips" data-k="hw-book-chips"></div>
-        <div class="hw-note" id="hwBookChipMsg" data-k="hw-book-chip-msg" style="font-size:12px;min-height:16px"></div>
+      </div>
+      <!-- v37 — 등록 교재 스크롤 선택 (초등~고등 · 내 학년 교재가 맨 위) -->
+      <div class="hw-field hide" id="hwBookPickField" data-k="hw-book-pick-field">
+        <span class="hw-lab" id="hwBookPickLab">📚 교재 목록에서 고르기 <small style="font-weight:700;color:#6f8093" id="hwBookPickSub">(스크롤해서 오늘 한 책을 눌러 주세요)</small></span>
+        <div class="hw-bookpick" id="hwBookPick" data-k="hw-book-pick" role="listbox" aria-labelledby="hwBookPickLab"></div>
+        <div class="hw-note" id="hwBookChipMsg" data-k="hw-book-chip-msg" style="font-size:12px;min-height:16px;margin:6px 2px 0"></div>
       </div>
       <div class="hw-field" id="hwBookField" data-k="hw-book-field">
         <label class="hw-lab" for="hwBook" id="hwBookLab">교재명 (필수)</label>
@@ -387,6 +406,7 @@
     activeBooks: [],  /* v29 — 선생님이 지정한 진행 중인 책 [{name, bookId}] */
     catalog: [],      /* v29 — 등록 교재 전체 목록(자유 입력 datalist) */
     bookName: '',     /* v29 — 고른 진행 책 이름 */
+    bookId: '',       /* v37 — 고른 교재의 고유 bookId (개념편·유형편 구분) */
     bookKey: '',      /* v36 — 고른 칩 구분(교재ID 또는 custom) */
     bookCustom: false,/* v36 — 목록에 없는 교재를 직접 입력하는 중 */
     step: 'login'
@@ -712,6 +732,7 @@
     if (S.uploadAbort) { try { S.uploadAbort.abort(); } catch (e2) { } }
     S.aiAbort = null; S.uploadAbort = null;
     S.student = null; S.home = null; S.photos = []; S.pending = null; S.subject = ''; S.ai = null;
+    S.bookName = ''; S.bookId = ''; S.bookKey = ''; S.bookCustom = false;
     S.adding = 0; S.lastSig = ''; S.lastSigAt = 0;
     S.pin = ''; code = ''; paintDots(); sayLogin('');
     $('hwWho').textContent = '';
@@ -724,7 +745,10 @@
   var chkHigh = $('hwHighChk'), highWrap = $('hwHighWrap');
 
   /* ── v29 — 진행 중인 책(선생님이 지정): 지정돼 있으면 그 책들 중에서 고르거나,
-       목록에 없으면(교재 업데이트 전) '직접 입력' 으로 책 이름을 적는다 (v36) ── */
+       목록에 없으면(교재 업데이트 전) '직접 입력' 으로 책 이름을 적는다 (v36)
+       v37 — 등록 교재 54권을 스크롤 목록으로 고른다. 고유 키는 name 이 아니라 bookId,
+       라벨은 개념편/유형편이 같은 이름인 교재를 ' · 개념편' / ' · 유형편' 으로 구분해
+       그 라벨을 bookOrNote 로 보내고 GAS hwuMatchBook_(hwu-8) 이 편을 엄격 매칭하게 한다. ── */
   function bookTail(bookId) {
     var s = String(bookId || '');
     if (!s) return '';
@@ -732,73 +756,203 @@
     var parts = String(tail).split('_').filter(function (x) { return !!x; });
     return parts.length ? parts[parts.length - 1] : '';
   }
-  /* 이름이 같은 책(개념+유형 라이트 중1-2 개념편·유형편)은 끝 토큰을 붙여 구분해 보여 준다. 제출은 name 그대로 */
+  /* 이름이 같은 두 권(개념+유형 라이트 중1-2·중3-2 개념편/유형편)만 끝 토큰 ' · 개념편' / ' · 유형편' 을 붙여 구분한다.
+     나머지는 교재명 그대로. 이 라벨이 그대로 제출 bookOrNote 로 들어간다. */
   function bookLabel(b) {
     var nm = String((b && b.name) || '');
     var t = bookTail(b && b.bookId);
-    if (t && nm.indexOf(t) < 0) return nm + ' · ' + t;
+    if ((t === '개념편' || t === '유형편') && nm.indexOf(t) < 0) return nm + ' · ' + t;
     return nm;
   }
   function bookKeyOf(b) { return b && b.bookId ? ('id:' + b.bookId) : ('n:' + ((b && b.name) || '')); }
+  /* v37 — 학년 표기 → {level, num, key:'초6'|'중3'|'고1', label:'초6'|"중3"|"고등"} */
+  function gradeInfo(g, groupHint) {
+    var s = String(g == null ? '' : g).replace(/\s+/g, '');
+    var lvl = '', num = 0;
+    if (/^(초|초등)/.test(s)) lvl = '초등';
+    else if (/^(중|중등)/.test(s)) lvl = '중등';
+    else if (/^(고|고등)/.test(s)) lvl = '고등';
+    else if (/^[1-6]학년/.test(s)) lvl = '초등';
+    else if (groupHint === '초등' || groupHint === '중등' || groupHint === '고등') lvl = groupHint;
+    else if (/중/.test(s)) lvl = '중등';
+    else if (/고/.test(s)) lvl = '고등';
+    var m = /([1-6])/.exec(s);
+    if (m) num = parseInt(m[1], 10);
+    var pre = (lvl === '초등' ? '초' : (lvl === '중등' ? '중' : (lvl === '고등' ? '고' : '')));
+    var label = lvl === '고등' ? '고등' : (pre && num ? pre + num : (lvl ? pre + '등' : ''));
+    return { level: lvl, num: num, key: pre + (num || ''), label: label };
+  }
+  var LEVEL_IDX = { '초등': 0, '중등': 1, '고등': 2 };
+  var HIGH_BOOK_ORDER = { '공통수학1': 1, '공통수학2': 2, '대수': 3, '미적분1': 4, '미적분2': 5 };
+  /* v37 — 교재 1권의 학년·학기 정보(bookId 접두사 기준, 없으면 교재명으로 추정) */
+  function bookInfo(b) {
+    var bid = String((b && b.bookId) || '');
+    var nm = String((b && b.name) || '');
+    var pre = bid.indexOf('/') >= 0 ? bid.split('/')[0] : '';
+    var lvl = '', num = 0, sem = 0, hi = 99;
+    var m = /^(초|중|고)\s*(\d)\s*(?:-\s*(\d))?/.exec(pre);
+    if (m) {
+      lvl = m[1] === '초' ? '초등' : (m[1] === '중' ? '중등' : '고등');
+      num = parseInt(m[2], 10);
+      sem = m[3] ? parseInt(m[3], 10) : 0;
+    } else if (/^(공통수학|대수|미적분|확률과통계|기하|수학[12])/.test(pre)) {
+      lvl = '고등';
+      hi = HIGH_BOOK_ORDER[pre] || 9;
+    }
+    if (!lvl) {
+      if (/초등|초[1-6]/.test(nm)) lvl = '초등';
+      else if (/중등|중[1-3]/.test(nm)) lvl = '중등';
+      else if (/고등|공통수학|대수|미적분/.test(nm)) lvl = '고등';
+    }
+    if (!num && lvl !== '고등') {
+      var gm = /(?:초|중|고)?\s*([1-6])\s*-\s*([12])/.exec(nm);
+      if (gm) { num = parseInt(gm[1], 10); if (!sem) sem = parseInt(gm[2], 10); }
+    }
+    var preCh = lvl === '초등' ? '초' : (lvl === '중등' ? '중' : (lvl === '고등' ? '고' : ''));
+    var gradeText = lvl === '고등' ? '고등' : (preCh && num ? preCh + num : (lvl || '기타'));
+    return { level: lvl, num: num, sem: sem, hi: hi, gradeText: gradeText };
+  }
+  /* v37 — 내 학년 교재 맨 위 → 같은 급수 나머지 → 가까운 급수(초6: 중등→고등) → 학년·학기·이름 순 */
+  function sortBooksByGrade(books, gi) {
+    var myIdx = LEVEL_IDX[gi.level] == null ? 9 : LEVEL_IDX[gi.level];
+    var list = books.map(function (b) { return { b: b, i: bookInfo(b) }; });
+    function tier(it) {
+      var idx = LEVEL_IDX[it.i.level] == null ? 9 : LEVEL_IDX[it.i.level];
+      var sameLvl = (it.i.level === gi.level && gi.level !== '');
+      var sameGrade = sameLvl && (gi.level === '고등' || it.i.num === gi.num);
+      if (sameGrade) return 0;
+      if (sameLvl) return 1;
+      if (idx === 9) return 8;
+      return 2 + Math.abs(idx - myIdx) * 2 + (idx < myIdx ? 1 : 0);
+    }
+    list.sort(function (x, y) {
+      var tx = tier(x), ty = tier(y);
+      if (tx !== ty) return tx - ty;
+      var ix = LEVEL_IDX[x.i.level] == null ? 9 : LEVEL_IDX[x.i.level];
+      var iy = LEVEL_IDX[y.i.level] == null ? 9 : LEVEL_IDX[y.i.level];
+      if (ix !== iy) return ix - iy;
+      if (x.i.num !== y.i.num) return x.i.num - y.i.num;
+      if (x.i.sem !== y.i.sem) return x.i.sem - y.i.sem;
+      if (x.i.hi !== y.i.hi) return x.i.hi - y.i.hi;
+      return String(x.b.name || '').localeCompare(String(y.b.name || ''), 'ko')
+        || String(x.b.bookId || '').localeCompare(String(y.b.bookId || ''), 'ko');
+    });
+    return list.map(function (x) { return x.b; });
+  }
+  function selectBook(b, key) {
+    S.bookCustom = false;
+    S.bookKey = key || bookKeyOf(b);
+    S.bookName = bookLabel(b);
+    S.bookId = b.bookId || '';
+    paintBookChips();
+  }
   function prepareBooks(subject) {
     var bs = S.home && S.home.bookSettings;
     S.catalog = (S.home && S.home.books) || [];
     S.activeBooks = (subject === '수학' && bs && bs.activeBooks) ? bs.activeBooks : [];
-    S.bookName = ''; S.bookKey = ''; S.bookCustom = false;
-    var chips = $('hwBookChips'), fieldChips = $('hwBookChipsField'), fieldBook = $('hwBookField');
+    S.bookName = ''; S.bookId = ''; S.bookKey = ''; S.bookCustom = false;
+    var chips = $('hwBookChips'), fieldChips = $('hwBookChipsField'), pickField = $('hwBookPickField'), fieldBook = $('hwBookField');
     $('hwBookChipMsg').textContent = '';
     chips.innerHTML = '';
     var dl = $('hwBookList');
     dl.innerHTML = '';
-    S.catalog.forEach(function (b) { var o = document.createElement('option'); o.value = b.name || ''; dl.appendChild(o); });
-    if (S.activeBooks.length) {
+    S.catalog.forEach(function (b) { var o = document.createElement('option'); o.value = bookLabel(b); dl.appendChild(o); });
+    if (subject === '수학') {
       fieldChips.classList.remove('hide');
+      pickField.classList.remove('hide');
       fieldBook.classList.add('hide');
+      $('hwBookChipsLab').innerHTML = S.activeBooks.length
+        ? '진행 중인 책 <small style="font-weight:700;color:#6f8093">(하나만 골라 주세요)</small>'
+        : '오늘 한 책 <small style="font-weight:700;color:#6f8093">(목록에서 고르거나 직접 입력)</small>';
       S.activeBooks.forEach(function (b) {
         var key = bookKeyOf(b);
         var c = el('button', 'hw-chip', bookLabel(b));
         c.type = 'button';
         c.setAttribute('data-k', 'hw-book-chip');
         c.setAttribute('data-book', b.name || '');
+        c.setAttribute('data-book-id', b.bookId || '');
         c.setAttribute('data-key', key);
-        c.onclick = function () { S.bookCustom = false; S.bookKey = key; S.bookName = b.name; paintBookChips(); };
+        c.onclick = function () { selectBook(b, key); };
         chips.appendChild(c);
       });
-      /* v36 — 교재가 아직 목록에 없는 학생: 책 이름을 직접 적어 제출한다 */
+      /* v36 — 교재가 아직 목록에 없는 학생: 책 이름을 직접 적어 제출한다 (배정 책이 없어도 항상 보인다) */
       var cus = el('button', 'hw-chip custom', '✏️ 목록에 없는 교재 직접 입력');
       cus.type = 'button';
       cus.setAttribute('data-k', 'hw-book-chip-custom');
       cus.setAttribute('data-key', 'custom');
       cus.onclick = function () {
-        S.bookCustom = true; S.bookKey = 'custom'; S.bookName = '';
+        S.bookCustom = true; S.bookKey = 'custom'; S.bookName = ''; S.bookId = '';
         paintBookChips();
         try { $('hwBook').focus(); } catch (eF) { }
       };
       chips.appendChild(cus);
-      if (S.activeBooks.length === 1) { S.bookKey = bookKeyOf(S.activeBooks[0]); S.bookName = S.activeBooks[0].name; }
+      paintBookPick();
+      if (S.activeBooks.length === 1) { S.bookKey = bookKeyOf(S.activeBooks[0]); S.bookName = bookLabel(S.activeBooks[0]); S.bookId = S.activeBooks[0].bookId || ''; }
       paintBookChips();
     } else {
       fieldChips.classList.add('hide');
+      pickField.classList.add('hide');
       fieldBook.classList.remove('hide');
     }
+  }
+  /* v37 — 등록 교재 스크롤 목록: 학년 배지 + 교재명, 내 학년이 맨 위 */
+  function paintBookPick() {
+    var box = $('hwBookPick');
+    box.innerHTML = '';
+    var sub = $('hwBookPickSub');
+    if (!S.catalog.length) {
+      box.appendChild(el('div', 'hw-note', '등록된 교재 목록이 비어 있어요 — ✏️ 직접 입력으로 적어 주세요.'));
+      if (sub) sub.textContent = '';
+      return;
+    }
+    var st = S.student || {};
+    var gi = gradeInfo(st.grade, (S.home && S.home.bookSettings && S.home.bookSettings.gradeGroup) || '');
+    var sorted = sortBooksByGrade(S.catalog, gi);
+    sorted.forEach(function (b) {
+      var info = bookInfo(b);
+      var key = bookKeyOf(b);
+      var sameGrade = gi.level && info.level === gi.level && (gi.level === '고등' || info.num === gi.num);
+      var it = el('button', 'hw-bookitem' + (sameGrade ? ' mine' : ''));
+      it.type = 'button';
+      it.setAttribute('data-k', 'hw-book-opt');
+      it.setAttribute('data-book-id', b.bookId || '');
+      it.setAttribute('data-book', b.name || '');
+      it.setAttribute('data-key', key);
+      it.setAttribute('data-grade', info.gradeText);
+      it.setAttribute('role', 'option');
+      it.setAttribute('aria-selected', 'false');
+      it.appendChild(el('span', 'hw-bk-grade', info.gradeText));
+      it.appendChild(el('span', 'hw-bk-name', bookLabel(b)));
+      it.onclick = function () { selectBook(b, key); };
+      box.appendChild(it);
+    });
+    if (sub) sub.textContent = gi.label
+      ? '(' + gi.label + ' 교재가 맨 위 · 스크롤해서 오늘 한 책을 눌러 주세요)'
+      : '(스크롤해서 오늘 한 책을 눌러 주세요)';
   }
   function paintBookChips() {
     var chips = $('hwBookChips');
     Array.prototype.slice.call(chips.children).forEach(function (c) {
       c.classList.toggle('on', !!S.bookKey && c.getAttribute('data-key') === S.bookKey);
     });
+    Array.prototype.slice.call($('hwBookPick').children).forEach(function (c) {
+      if (c.getAttribute('data-k') !== 'hw-book-opt') return;
+      var on = !!S.bookKey && c.getAttribute('data-key') === S.bookKey;
+      c.classList.toggle('on', on);
+      c.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
     var fieldBook = $('hwBookField');
-    if (S.activeBooks.length) fieldBook.classList.toggle('hide', !S.bookCustom);
+    if (S.subject === '수학') fieldBook.classList.toggle('hide', !S.bookCustom);
     if (S.bookCustom) {
       $('hwBook').placeholder = '목록에 없는 교재 이름 (예: 라이트쎈 3-1)';
       $('hwBookChipMsg').textContent = '아래 칸에 오늘 한 책 이름을 직접 적어 주세요. (예: 라이트쎈 3-1)';
       return;
     }
-    var label = S.bookName || '';
-    for (var i = 0; i < S.activeBooks.length; i++) {
-      if (bookKeyOf(S.activeBooks[i]) === S.bookKey) { label = bookLabel(S.activeBooks[i]); break; }
-    }
-    $('hwBookChipMsg').textContent = label ? ('고른 책: ' + label) : '위에서 오늘 한 책을 하나 골라 주세요.';
+    $('hwBookChipMsg').textContent = S.bookName
+      ? ('고른 책: ' + S.bookName)
+      : (S.activeBooks.length
+        ? '위 진행 중인 책을 고르거나, 아래 목록에서 오늘 한 책을 눌러 주세요.'
+        : '아래 교재 목록에서 오늘 한 책을 눌러 주세요. (없으면 ✏️ 직접 입력)');
   }
 
   /* ── v30 — 쪽수 문자열 파싱+검증 (GAS hwuParsePages_ 와 같은 규칙) ── */
@@ -1183,12 +1337,18 @@
     var subject = S.subject;
     var isHigh = (subject === '수학' && (st.high || chkHigh.checked)) ? 'Y' : 'N';
     var hasSolution = solApplies() ? (chkNoSol.checked ? 'N' : 'Y') : '';
-    var book = (subject === '수학' && S.activeBooks.length && !S.bookCustom) ? S.bookName : (($('hwBook').value || '').trim());
+    var book = '';
+    if (subject === '수학') {
+      /* v37 — 직접 입력이면 칸의 글자, 아니면 목록/배정 칩에서 고른 라벨(bookId 고유 · 개념편/유형편 구분) */
+      book = S.bookCustom ? (($('hwBook').value || '').trim()) : (S.bookName || '');
+    } else {
+      book = (($('hwBook').value || '').trim());
+    }
     var page = ($('hwPage').value || '').trim();
     /* v30 — 제출 전 필수 입력(교재·쪽수) · 쪽수 범위 검증 */
     var pageRes = { ok: false, pages: [] };
     if (subject === '수학') {
-      if (!book) { sayForm(S.bookCustom ? '아래 칸에 교재명을 직접 적어 주세요 — 교재를 알아야 정답과 대조해 채점할 수 있어요.' : '교재명을 적어 주세요 — 교재를 알아야 정답과 대조해 채점할 수 있어요.', true); if (S.bookCustom) { try { $('hwBook').focus(); } catch (eB0) { } } return; }
+      if (!book) { sayForm(S.bookCustom ? '아래 칸에 교재명을 직접 적어 주세요 — 교재를 알아야 정답과 대조해 채점할 수 있어요.' : '오늘 한 교재를 골라 주세요 — 아래 교재 목록에서 누르거나 ✏️ 직접 입력을 눌러 주세요.', true); if (S.bookCustom) { try { $('hwBook').focus(); } catch (eB0) { } } else { try { $('hwBookPick').scrollIntoView({ block: 'center' }); } catch (eB1) { } } return; }
       if (!page) { sayForm('쪽수를 적어 주세요 — 쪽수를 알아야 채점할 수 있어요. 예: 32~35쪽', true); try { $('hwPage').focus(); } catch (e0) { } return; }
       pageRes = parsePageInfo(page);
       if (!pageRes.ok) { sayForm(pageRes.error, true); try { $('hwPage').focus(); } catch (e1) { } return; }
@@ -1261,7 +1421,8 @@
       if (signal && signal.aborted) { var ae = new Error('aborted'); ae.name = 'AbortError'; throw ae; }
       updProg('제출 확인 중… 95%');
       return api('hwuFinish', { pin: S.pin, studentId: st.id, submitId: P.submitId, subject: subject,
-        isHighSchool: isHigh, bookOrNote: book, pageInfo: page, hasSolution: hasSolution, donePages: donePages }, signal);
+        isHighSchool: isHigh, bookOrNote: book, bookId: (subject === '수학' && !S.bookCustom) ? (S.bookId || '') : '',
+        pageInfo: page, hasSolution: hasSolution, donePages: donePages }, signal);
     }).then(function (r) {
       S.busy = false; S.uploadAbort = null; setSubmitLabel(); hideProg();
       S.lastSig = sig; S.lastSigAt = Date.now();
