@@ -95,32 +95,38 @@
     return [];
   }
 
-  /* 틀린 번호 입력("3, 7, 12" · "3번, 7번" · "3-5" · "유제1") → 정렬된 번호 배열.
+  /* 틀린 번호 입력("3, 7, 12" · "3번, 7번" · "3~5" · "유제1" · "1-1") → 정렬된 번호 배열.
      v36 — 일품 중3-1 사고력 창의문제처럼 문항 번호가 '예제1'·'유제1' 글자 라벨이면
-     숫자만 남겨 1 로 합치지 않고 라벨 그대로 둔다(숫자는 앞에, 라벨은 뒤에 정렬). */
+     숫자만 남겨 1 로 합치지 않고 라벨 그대로 둔다.
+     v37 — '1-1'·'3-1' 하이픈 하위 번호는 범위로 펼치지 않고 그대로 둔다(예전에는 '3-1'→1,2,3 범위로 해석).
+           범위 표기는 '~' 만: '3~5' → 3,4,5. 정렬은 1, 1-1, 2, 3, 3-1, 유제1 순 자연 순서. */
   function parseWrongNums(v) {
-    var nums = [], strs = [], seen = {};
-    String(v == null ? '' : v).replace(/[\[\]{}"']/g, ' ').split(/[,;\s]+/).forEach(function (t) {
+    var out = [], seen = {};
+    var s = String(v == null ? '' : v).replace(/[\u2013\u2014\u2212]/g, '-').replace(/(\d)\s*-\s*(\d)/g, '$1-$2').replace(/(\d)\s*~\s*(\d)/g, '$1~$2');
+    s.replace(/[\[\]{}"']/g, ' ').split(/[,;\s]+/).forEach(function (t) {
       if (!t) return;
-      var tok = String(t).replace(/번$/, '');      /* "12번" → "12", "유제1번" → "유제1" */
+      var tok = String(t).replace(/번$/, '');      /* "12번" → "12", "유제1번" → "유제1", "3-1번" → "3-1" */
       if (!tok) return;
-      var m = /^(\d+)[-~](\d+)$/.exec(tok);
+      var m = /^(\d+)~(\d+)$/.exec(tok);
       if (m) {
         var a = parseInt(m[1], 10), b = parseInt(m[2], 10);
         if (a > b) { var tmp = a; a = b; b = tmp; }
-        for (var n = a; n <= b && n - a < 200; n++) if (n > 0 && !seen[n]) { seen[n] = 1; nums.push(n); }
+        for (var n = a; n <= b && n - a < 200; n++) if (n > 0 && !seen[n]) { seen[n] = 1; out.push(n); }
+        return;
+      }
+      if (/^\d+-\d+$/.test(tok)) {
+        if (!seen['s:' + tok]) { seen['s:' + tok] = 1; out.push(tok); }
         return;
       }
       if (/^\d+$/.test(tok)) {
         var q = parseInt(tok, 10);
-        if (q > 0 && !seen[q]) { seen[q] = 1; nums.push(q); }
+        if (q > 0 && !seen[q]) { seen[q] = 1; out.push(q); }
         return;
       }
-      if (/\d/.test(tok) && /^[가-힣A-Za-z]+\d+$/.test(tok) && !seen['s:' + tok]) { seen['s:' + tok] = 1; strs.push(tok); }
+      if (/\d/.test(tok) && /^[가-힣A-Za-z]+\d+$/.test(tok) && !seen['s:' + tok]) { seen['s:' + tok] = 1; out.push(tok); }
     });
-    nums.sort(function (x, y) { return x - y; });
-    strs.sort(function (x, y) { return String(x).localeCompare(String(y), 'ko', { numeric: true }); });
-    return nums.concat(strs);
+    out.sort(function (x, y) { return String(x).localeCompare(String(y), 'ko', { numeric: true }); });
+    return out;
   }
 
   /* 서버 호출 — text/plain POST (CORS preflight 없음) → GAS 302 Location GET 결과(JSON) */
@@ -1084,7 +1090,7 @@
       var editRow = el('div', 'hwc-aiedit');
       var lb1 = el('label', 'hwc-aifield', '틀린 번호 ');
       var wnIn = document.createElement('input');
-      wnIn.type = 'text'; wnIn.className = 'hwc-aiin wn'; wnIn.placeholder = '예: 3, 7, 12';
+      wnIn.type = 'text'; wnIn.className = 'hwc-aiin wn'; wnIn.placeholder = '예: 3, 7, 12 · 1-1 (범위는 3~5)';
       wnIn.setAttribute('data-k', 'hwc-ai-wrongnums');
       wnIn.value = (aed.wn != null) ? aed.wn : wrongNumsOf(r).join(', ');
       var lb2 = el('label', 'hwc-aifield', '전체 문항 ');

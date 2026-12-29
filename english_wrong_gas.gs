@@ -277,6 +277,14 @@
  *                        → 기존 hwuSameAns_·hwuJudgeEntry_ 그대로 판정. 교재에 없는 번호는 검수필요(?).
  *                        2차 에스컬레이션도 다시 판독할 문항번호 목록만 넘겨 같은 방식으로.
  *                      ③ /exec?fn=hwuHealth 의 hwu:'hwu-9'
+ *
+ * 2026-12-29 · 배포 hwu-10 — 하이픈 하위 문항번호('1-1'·'3-1') 보존(임은령 ST031 제보 · 화면 hw.html·hw-check.js · 서버 hwu*)
+ *                      ① hwuQNoList_·hwuQNo_: '1-1'·'3-1'·'1-2' 같은 하이픈 하위번호를 범위(a-b = a부터 b까지)로 펼치지 않고 원문 그대로 둔다
+ *                        (예전에는 '1-1'→1, '3-1'→1,2,3 으로 펼쳐져 하위번호가 오답 목록·오답 수·오답률에서 통째로 사라졌다).
+ *                        범위 표기는 '~' 만 펼친다('3~5'→3,4,5) · '3번'·'1 - 1' 표기도 정리 · 번호는 1, 1-1, 2, 3, 3-1 순 자연 정렬.
+ *                      ② hwuAiOut_ unclear·hwuFindGradeCache_ 오답 목록이 ewNums_(숫자만 뽑음)를 타던 곳을 hwuQNoList_ 로 교체.
+ *                      ③ hwuBlindPrompt_·hwuBlindPromptQNo_ 에 8-2) 하이픈 하위번호는 하이픈까지 그대로 적으라는 판독 규칙 추가(정답은 계속 숨김).
+ *                      ④ AI_DETAIL_V 36 → 37 (옛 하위번호 누락 캐시 무효화) · /exec?fn=hwuHealth 의 hwu:'hwu-10'
  * 2026-12-26 · 배포 v5.19 — Azure 발음 기준 완화(하이브리드) + 문제그림 배치 인증 1회로 (EW.VERSION 변경 · 화면 english-wrong.html v5.19)
  *                      ① 단어 AccuracyScore 75 → 70 · 첫 음소를 뺀 나머지 음소 55 → 45 · 첫 음소는 55 유지(AZURE_PRON_PHON_FIRST_FAIL 신규)
  *                        — 실학생 24개 통과 6 → 9(suntan·sunglasses·scuba) · 틀린 소리 새 오통과 0 · 맞는 발음 오거절 1 → 0
@@ -8314,7 +8322,7 @@ function ewHealthLog(prefix) {
    ══════════════════════════════════════════════════════════════════ */
 
 var HWU = {
-  VERSION: 'hwu-9',
+  VERSION: 'hwu-10',
   SHEET: '통합_숙제제출',
   FOLDER_NAME: 'WINNERS_통합숙제',
   FOLDER_PROP: 'HWU_ROOT_FOLDER_ID',
@@ -8344,7 +8352,7 @@ var HWU = {
   /* v35 — 899류 판독 보완: 보기 번호·텍스트를 감싼 동그라미는 circledOption 으로 확정 · 여백 계산 메모와 답안 동그라미 구분 ·
      객관식 보기 값 전사(options)와 writtenValue 유일 일치 → 그 보기 번호로 O/X 판정(애매·불일치는 ? 유지) ·
      choice-num-only 재판독은 ? 판정 문항만 · 업로드 가속: 화면이 만든 submitId 로 hwuUploadPhoto 가 빈 제출 폴더를 대신 만든다(autoCreate) */
-  AI_DETAIL_V: 36,          /* hwu-7 — 대조 규칙 변경으로 v35 캐시 무효화 */
+  AI_DETAIL_V: 37,          /* hwu-10 — 하위번호('1-1'·'3-1') 누락 캐시 무효화 (hwu-7 에서 36) */
   AI_MODEL_FAST: 'gemini-flash-lite-latest',                 /* 1차 판독(쪽별 병렬) */
   AI_MODEL_ESC: ['gemini-3.5-flash'],                       /* 2차 에스컬레이션 후보 — 2026-12-25 실측: gemini-3.5-flash 200·5.6초 / 2.5-flash 404 / gemini-flash-latest(3.8)는 50~150초로 느려 제외(HWU_ESC_MODEL 로 변경 가능) */
   AI_MODEL_ESC_PROP: 'HWU_ESC_MODEL',                        /* 스크립트 속성으로 2차 모델을 바꿀 수 있다 */
@@ -9149,34 +9157,39 @@ function hwuAiInt_(v) {
 }
 
 /** v36 — 문항 번호 정규화: '12' → 12 · '예제1'·'유제1' 같은 글자 키는 글자 그대로 둔다.
-    (parseInt 로 숫자만 뽑으면 예제1·유제1 이 모두 1 로 합쳐져 엉뚱한 정답과 대조된다 — 일품 중3-1 사고력 창의문제) */
+    (parseInt 로 숫자만 뽑으면 예제1·유제1 이 모두 1 로 합쳐져 엉뚱한 정답과 대조된다 — 일품 중3-1 사고력 창의문제)
+    v37(hwu-10) — 하위 번호 '1-1'·'3-1' 은 하이픈 그대로 둔다(대시 종류는 '-' 로 통일). */
 function hwuQNo_(v) {
-  var s = ewNorm_(v).replace(/\s+/g, '');
+  var s = ewNorm_(v).replace(/\s+/g, '').replace(/[\u2013\u2014\u2212]/g, '-');
   if (!s) return '';
   return /^\d+$/.test(s) ? parseInt(s, 10) : s;
 }
 
-/** v36 — 문항 번호 목록("879, 유제1" · 배열) → 숫자·글자 라벨 토큰 배열(중복제거 · 숫자는 앞에 정렬) */
+/** v36 — 문항 번호 목록("879, 유제1" · 배열) → 숫자·글자 라벨·하위번호 토큰 배열(중복제거 · 자연 정렬)
+    v37(hwu-10) — 하이픈 하위 번호('1-1'·'3-1'·'1-2')는 범위로 펼치지 않고 원문 그대로 둔다.
+      (예전에는 '3-1'→1,2,3 · '1-1'→1 범위로 해석해 하위 번호가 오답 목록·오답 수에서 통째로 사라졌다 — 임은령 ST031 12-29)
+      범위 표기는 '~' 만 펼친다('3~5'→3,4,5). 정렬은 1, 1-1, 2, 3, 3-1, 10 처럼 자연 순서. */
 function hwuQNoList_(v) {
   var raw = Object.prototype.toString.call(v) === '[object Array]' ? v.join(',') : String(v == null ? '' : v);
-  var parts = String(raw).replace(/[\[\]{}"']/g, ' ').split(/[,;\/\s]+/);
-  var nums = [], strs = [], seen = {}, i;
+  raw = String(raw).replace(/[\u2013\u2014\u2212]/g, '-').replace(/(\d)\s*-\s*(\d)/g, '$1-$2').replace(/(\d)\s*~\s*(\d)/g, '$1~$2');
+  var parts = raw.replace(/[\[\]{}"']/g, ' ').split(/[,;\/\s]+/);
+  var out = [], seen = {}, i;
   for (i = 0; i < parts.length; i++) {
-    var t = ewNorm_(parts[i]);
+    var t = ewNorm_(parts[i]).replace(/번$/, '');
     if (!t) continue;
-    var r = /^(\d+)\s*[-~]\s*(\d+)$/.exec(t);
+    var r = /^(\d+)~(\d+)$/.exec(t);
     if (r) {
       var a = parseInt(r[1], 10), b = parseInt(r[2], 10);
       if (a > b) { var tmp = a; a = b; b = tmp; }
-      for (var n = a; n <= b && n - a < 500; n++) if (n > 0 && !seen[n]) { seen[n] = 1; nums.push(n); }
+      for (var n = a; n <= b && n - a < 500; n++) if (n > 0 && !seen[n]) { seen[n] = 1; out.push(n); }
       continue;
     }
-    if (/^\d+$/.test(t)) { var q = parseInt(t, 10); if (q > 0 && !seen[q]) { seen[q] = 1; nums.push(q); } continue; }
-    if (!seen['s:' + t]) { seen['s:' + t] = 1; strs.push(t); }
+    if (/^\d+-\d+$/.test(t)) { if (!seen['s:' + t]) { seen['s:' + t] = 1; out.push(t); } continue; }
+    if (/^\d+$/.test(t)) { var q = parseInt(t, 10); if (q > 0 && !seen[q]) { seen[q] = 1; out.push(q); } continue; }
+    if (!seen['s:' + t]) { seen['s:' + t] = 1; out.push(t); }
   }
-  nums.sort(function (x, y) { return x - y; });
-  strs.sort(function (x, y) { return String(x).localeCompare(String(y), 'ko', { numeric: true }); });
-  return nums.concat(strs);
+  out.sort(function (x, y) { return String(x).localeCompare(String(y), 'ko', { numeric: true }); });
+  return out;
 }
 
 /** 틀린 수/전체 수 → 오답률 정수 퍼센트(0~100) 또는 '' */
@@ -9209,7 +9222,7 @@ function hwuAiOut_(o) {
   }
   var wc = hwuAiInt_(o.aiWrongCount);
   if (wc === '' && dWrong.length) wc = dWrong.length;
-  var unc = (d && d.unclear != null) ? ewNums_(d.unclear) : [];
+  var unc = (d && d.unclear != null) ? hwuQNoList_(d.unclear) : [];
   return {
     aiStatus: hwuAiStatus_(o.aiStatus),
     aiWrongNumbers: wrongStr,
@@ -10022,6 +10035,7 @@ function hwuBlindPrompt_(row, key, photoNo, photoCount, qs, fixedPage, pgs, rech
     + '   - 조금이라도 확신이 낮거나, 여러 보기·값이 동시에 표시돼 어느 것이 최종 답인지 확정하기 어려우면 답을 단정하지 말고 unclear=true, reason="이유" 로 남겨라(그 문항은 선생님 확인=검수필요로 처리된다).\n'
     + '8) 사진에 아예 없는 문항은 results 에 넣지 마라.\n'
     + '8-1) 문항 번호가 숫자가 아니라 예제1·유제1 처럼 글자로 인쇄돼 있으면 no 에 글자까지 그대로 적어라(예: "유제1"). 숫자만 남겨 1 로 적지 마라.\n'
+    + '8-2) 문항 번호가 1-1·3-1 처럼 하이픈(-)이 붙은 하위 번호면 하이픈까지 그대로 적어라(예: "1-1", "3-1"). 1-1 을 1 로, 3-1 을 3 으로 적지 마라.\n'
     + '9) 풀이과정(식): 문제 옆·아래에 계산 식이나 풀이 과정이 쓰여 있으면 solutionOk=true. 답만 적고 식이 없거나 일부 문항(1개 이상)에 식이 없으면 solutionOk=false 로 하고 solutionNote 에 구체적으로 적어라. 예: "879번에 풀이 식이 없습니다. 식을 써서 다시 올려 주세요."\n'
     + '10) 글씨체: 글씨가 흐리거나 날려 읽기 어려운 문항이 있으면 handwritingOk=false, handwritingNote 에 "글씨를 알아보기 어려운 문항이 있습니다." 처럼 적어라. 아니면 true 와 "" .\n'
     + '11) 사진이 흐리거나 잘려 대부분 문항을 판독할 수 없으면 results 를 비워 두고 readable=false 로 하라.\n'
@@ -10214,7 +10228,7 @@ function hwuBlindPromptQNo_(row, key, photoNo, photoCount, recheck, focusNos) {
     + '학생: ' + ewNorm_(row.studentName) + ' (' + ewNorm_(row.grade) + ') · 과목: ' + ewNorm_(row.subject) + '\n'
     + '교재: ' + bn + ' · 학생이 적은 범위: ' + (ewNorm_(row.pageInfo) || '미입력') + '\n'
     + '첨부된 사진은 학생이 낸 숙제 사진 ' + photoCount + '장 중 ' + photoNo + '번째 사진이다.\n'
-    + '이 교재는 문항 번호가 책 전체에서 이어지는 고유 번호다. 쪽 번호로 추측하지 말고, 사진에서 문제 옆에 인쇄된 문항 번호를 그대로 읽어 no 에 적어라(선행 0은 빼고 숫자만 — 예: 0007 → 7). 풀이 번호·보기 번호(①~⑤)·소문항 번호 (1), (2) 는 문항 번호가 아니므로 no 에 적지 마라.\n'
+    + '이 교재는 문항 번호가 책 전체에서 이어지는 고유 번호다. 쪽 번호로 추측하지 말고, 사진에서 문제 옆에 인쇄된 문항 번호를 그대로 읽어 no 에 적어라(선행 0은 빼고 — 예: 0007 → 7 · 1-1·3-1 처럼 하이픈 하위 번호는 하이픈까지 그대로). 풀이 번호·보기 번호(①~⑤)·소문항 번호 (1), (2) 는 문항 번호가 아니므로 no 에 적지 마라.\n'
     + focusLine
     + '\n[판독 규칙]\n'
     + '1) 너는 O/X 를 정하지 않는다. 정답·오답·mark 같은 필드는 만들지 마라. 학생이 실제로 표시한 값만 그대로 읽어 적는다.\n'
@@ -10233,6 +10247,7 @@ function hwuBlindPromptQNo_(row, key, photoNo, photoCount, recheck, focusNos) {
     + '   - 조금이라도 확신이 낮거나, 여러 보기·값이 동시에 표시돼 어느 것이 최종 답인지 확정하기 어려우면 답을 단정하지 말고 unclear=true, reason="이유" 로 남겨라(그 문항은 선생님 확인=검수필요로 처리된다).\n'
     + '8) 사진에 아예 없는 문항은 results 에 넣지 마라. 사진에 없는 번호를 지어내지 마라.\n'
     + '8-1) 문항 번호가 숫자가 아니라 예제1·유제1 처럼 글자로 인쇄돼 있으면 no 에 글자까지 그대로 적어라(예: "유제1"). 숫자만 남겨 1 로 적지 마라.\n'
+    + '8-2) 문항 번호가 1-1·3-1 처럼 하이픈(-)이 붙은 하위 번호면 하이픈까지 그대로 적어라(예: "1-1", "3-1"). 1-1 을 1 로, 3-1 을 3 으로 적지 마라.\n'
     + '9) 풀이과정(식): 문제 옆·아래에 계산 식이나 풀이 과정이 쓰여 있으면 solutionOk=true. 답만 적고 식이 없거나 일부 문항(1개 이상)에 식이 없으면 solutionOk=false 로 하고 solutionNote 에 구체적으로 적어라. 예: "879번에 풀이 식이 없습니다. 식을 써서 다시 올려 주세요."\n'
     + '10) 글씨체: 글씨가 흐리거나 날려 읽기 어려운 문항이 있으면 handwritingOk=false, handwritingNote 에 "글씨를 알아보기 어려운 문항이 있습니다." 처럼 적어라. 아니면 true 와 "" .\n'
     + '11) 사진이 흐리거나 잘려 대부분 문항을 판독할 수 없으면 results 를 비워 두고 readable=false 로 하라.\n'
@@ -10812,7 +10827,7 @@ function hwuFindGradeCache_(mySubmitId, curOut, md5s) {
       for (var k in d) if (Object.prototype.hasOwnProperty.call(d, k)) d2[k] = d[k];
       d2.cached = true;
       d2.cachedFrom = src.submitId;
-      return { aiStatus: 'done', aiWrongNumbers: ewNums_(src.aiWrongNumbers).join(', '),
+      return { aiStatus: 'done', aiWrongNumbers: hwuQNoList_(src.aiWrongNumbers).join(', '),
                aiWrongCount: src.aiWrongCount, aiTotalCount: src.aiTotalCount, aiWrongRate: src.aiWrongRate,
                aiSolOk: src.aiSolOk, aiSolNote: src.aiSolNote, aiDetailJson: hwuDetailJson_(d2) };
     }
