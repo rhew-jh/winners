@@ -103,6 +103,17 @@
   .hw-target{font-size:12.5px;font-weight:800;color:#5b2ea6;background:#f3ecff;border:1px solid #cdb8f0;border-radius:10px;padding:7px 10px;margin-top:8px;line-height:1.5}
   .hw-done-ico{font-size:44px;text-align:center;line-height:1}
   .hw-foot{font-size:12px;color:var(--mut);line-height:1.6;margin-top:14px;text-align:center}
+  /* hwu-11 — 수능독해 FLOW */
+  .hw-flowguide{background:#f4f9ff;border:1px solid #c5daf3;border-radius:14px;padding:11px 12px;margin-top:10px}
+  .hw-flowguide .t{font-size:14px;font-weight:900;color:#12447e;margin-bottom:6px}
+  .hw-flowguide .hw-note{font-size:12px;margin:7px 0 0;line-height:1.55;color:#3c5a78}
+  .hw-flowguide .hw-chip{min-height:38px;padding:0 11px;font-size:12.5px;border-radius:10px}
+  .flow-card{margin-top:10px;border:1px solid #d7e4f2;border-radius:12px;padding:10px 11px;background:#fff}
+  .flow-card .flow-t{font-size:13.5px;font-weight:900;color:#12447e;margin-bottom:4px}
+  .flow-card .ai-big{font-size:16.5px}
+  .flow-card .flow-hints{margin-top:6px}
+  .flow-card .flow-hint{font-size:13px;font-weight:800;color:#8a3f00;background:#fffaf0;border:1px dashed #f0c987;border-radius:8px;padding:5px 8px;margin-top:5px;line-height:1.5;word-break:break-word}
+  .flow-card .ai-line{font-size:13px;color:#2d4a66;margin-top:4px}
   /* v28 — AI 1차 채점 결과 카드 */
   .hw-ai{margin-top:12px;border:1px solid #dce5ef;border-radius:14px;padding:12px 12px 10px;background:#f8fbff;text-align:left}
   .hw-ai .ai-load{font-size:14.5px;font-weight:900;color:#12447e;display:flex;align-items:center;gap:8px;line-height:1.4}
@@ -252,6 +263,85 @@
       <div class="hw-today" id="hwToday" data-k="hw-today"></div>
 
       <button type="button" class="hw-btn ghost hw-stu" id="hwSwitch" data-k="hw-switch" style="margin-top:6px">학생 바꾸기</button>
+    </div>
+  </section>
+
+  <!-- ③-b 영어 숙제 고르기 (hwu-11) -->
+  <section id="vEng" class="hide">
+    <div class="hw-card">
+      <button type="button" class="hw-back" id="hwEngBack" data-k="hw-eng-back">← 과목 다시 고르기</button>
+      <div class="hw-h" style="margin-top:4px">🔤 영어 숙제</div>
+      <div class="hw-sub">오늘 할 영어 숙제를 골라 주세요.</div>
+      <div class="hw-eng" style="margin-top:6px">
+        <div class="t">🔤 단어숙제</div>
+        <div id="hwEngBody2" style="font-size:13.5px;color:#35506c;line-height:1.55"></div>
+        <a class="link" id="hwEngLink2" href="english-wrong.html?mode=wordhw">영어 화면에서 단어숙제 하기 →</a>
+        <div class="hw-note" style="font-size:12px;margin:6px 0 0">영어 화면에서 PIN 4자리를 한 번 더 누르면 돼요.</div>
+      </div>
+      <button type="button" class="hw-btn" id="hwFlowOpen" data-k="hw-flow-open" style="margin-top:10px">📖 수능독해 FLOW 숙제 제출</button>
+      <div class="hw-note" style="font-size:12px">해석 쓰기 · 문제 풀이(STEP1·2 · STEP3) · 둘 다 한 번에</div>
+    </div>
+  </section>
+
+  <!-- ③-c 수능독해 FLOW 숙제 제출 폼 (hwu-11) -->
+  <section id="vFlow" class="hide">
+    <div class="hw-card">
+      <button type="button" class="hw-back" id="hwFlowBack" data-k="hw-flow-back">← 영어 숙제 다시 고르기</button>
+      <div class="hw-h" style="margin-top:4px">📖 수능독해 FLOW 숙제</div>
+      <div class="hw-sub">레벨 · 유형 · 쪽수를 고르면 지문을 자동으로 찾아요.</div>
+
+      <div class="hw-field">
+        <span class="hw-lab">① 레벨</span>
+        <div class="hw-chips" id="hwFlowLv" data-k="hw-flow-lv"></div>
+      </div>
+      <div class="hw-field">
+        <span class="hw-lab">② 제출 유형</span>
+        <div class="hw-chips" id="hwFlowType" data-k="hw-flow-type"></div>
+      </div>
+      <div class="hw-field">
+        <label class="hw-lab" for="hwFlowPage">③ 쪽수 (책에 인쇄된 쪽 번호)</label>
+        <input class="hw-in" id="hwFlowPage" data-k="hw-flow-page" type="text" inputmode="numeric" maxlength="30" placeholder="예: 124~126" autocomplete="off">
+        <div class="hw-note" id="hwFlowMatch" data-k="hw-flow-match" style="font-size:12.5px;min-height:18px"></div>
+      </div>
+
+      <div class="hw-flowguide hide" id="hwFlowTransGuide" data-k="hw-flow-trans-guide">
+        <div class="t">📝 해석 쓰기 안내</div>
+        <div class="hw-chips" id="hwFlowMode" data-k="hw-flow-mode">
+          <button type="button" class="hw-chip" data-mode="simple">모르는 단어 없음 — 한 번에 쓰기</button>
+          <button type="button" class="hw-chip" data-mode="two">모르는 단어 있음 — 1차 → 단어 찾기 → 2차</button>
+        </div>
+        <div class="hw-note">예: ① 1차 해석 <b>코끼리는 (    )이다.</b> → ② 단어 찾기 <b>animal = 동물</b> → ③ 2차 해석 <b>코끼리는 동물이다.</b><br>모르는 단어가 없으면 완성된 해석만 한 번에 쓰면 돼요.</div>
+      </div>
+
+      <div class="hw-field hide" id="hwFlowTransField" data-k="hw-flow-trans-field">
+        <span class="hw-lab" id="hwFlowTransLab">📷 해석 노트 사진 (여러 장 가능)</span>
+        <div class="hw-photos" id="hwFlowTransPhotos" data-k="hw-flow-trans-photos"></div>
+        <div class="hw-addrow">
+          <label class="hw-add">📷 사진 찍기
+            <input type="file" accept="image/*" capture="environment" id="hwFlowTransCam" data-k="hw-flow-trans-cam">
+          </label>
+          <label class="hw-add">🖼 앨범에서
+            <input type="file" accept="image/*" multiple id="hwFlowTransFile" data-k="hw-flow-trans-file">
+          </label>
+        </div>
+      </div>
+
+      <div class="hw-field hide" id="hwFlowProbField" data-k="hw-flow-prob-field">
+        <span class="hw-lab">📷 문제 푼 페이지 사진 (여러 장 가능)</span>
+        <div class="hw-photos" id="hwFlowProbPhotos" data-k="hw-flow-prob-photos"></div>
+        <div class="hw-addrow">
+          <label class="hw-add">📷 사진 찍기
+            <input type="file" accept="image/*" capture="environment" id="hwFlowProbCam" data-k="hw-flow-prob-cam">
+          </label>
+          <label class="hw-add">🖼 앨범에서
+            <input type="file" accept="image/*" multiple id="hwFlowProbFile" data-k="hw-flow-prob-file">
+          </label>
+        </div>
+      </div>
+
+      <div class="hw-target" id="hwFlowTarget" data-k="hw-flow-target" style="display:none"></div>
+      <button type="button" class="hw-btn" id="hwFlowSubmit" data-k="hw-flow-submit">FLOW 숙제 제출</button>
+      <div class="hw-note" id="hwFlowMsg" data-k="hw-flow-msg"></div>
     </div>
   </section>
 
@@ -409,6 +499,9 @@
     bookId: '',       /* v37 — 고른 교재의 고유 bookId (개념편·유형편 구분) */
     bookKey: '',      /* v36 — 고른 칩 구분(교재ID 또는 custom) */
     bookCustom: false,/* v36 — 목록에 없는 교재를 직접 입력하는 중 */
+    flowIdx: null,    /* hwu-11 — FLOW 목차(메타만) */
+    flowLv: 0, flowType: '', flowMode: 'simple',
+    flowT: [], flowP: [], flowAdding: 0, flowMatch: null, flowBusy: false,
     step: 'login'
   };
 
@@ -469,7 +562,7 @@
     return out;
   }
 
-  var views = { login: $('vLogin'), confirm: $('vConfirm'), pick: $('vPick'), home: $('vHome'), form: $('vForm'), done: $('vDone') };
+  var views = { login: $('vLogin'), confirm: $('vConfirm'), pick: $('vPick'), home: $('vHome'), eng: $('vEng'), flow: $('vFlow'), form: $('vForm'), done: $('vDone') };
   function show(step) {
     S.step = step;
     Object.keys(views).forEach(function (k) { views[k].classList.toggle('hide', k !== step); });
@@ -649,7 +742,14 @@
         var it = el('div', 'it');
         it.setAttribute('data-k', 'hw-today-item');
         var top = el('div', 'it-top');
-        top.appendChild(document.createTextNode((x.subject || '') + (x.isHighSchool === 'Y' && x.subject === '수학' ? ' (고등)' : '')));
+        if (x.flow) {
+          var fT = x.flow.type === 'trans' ? '해석 쓰기' : (x.flow.type === 'prob' ? '문제 풀이' : '해석+문제');
+          var flb = el('span', 'it-book', '영어 · FLOW ' + (x.flow.lv || x.flow.level || '') + ' · ' + fT);
+          flb.setAttribute('data-k', 'hw-today-flow-label');
+          top.appendChild(flb);
+        } else {
+          top.appendChild(document.createTextNode((x.subject || '') + (x.isHighSchool === 'Y' && x.subject === '수학' ? ' (고등)' : '')));
+        }
         /* v30 — 오늘 낸 숙제 목록에 교재명·쪽수 표시 */
         if (x.bookOrNote) {
           var bkEl = el('span', 'it-book', x.bookOrNote);
@@ -681,8 +781,30 @@
           x.reviewStatus === '통과' ? '검수완료' : (x.reviewStatus === '보완필요' ? (x.reviewResult || '보완필요') : '검수대기'));
         top.appendChild(stx);
         it.appendChild(top);
-        /* v28 — AI 1차 채점: 틀린 번호 · 답지 미등록 안내 · 풀이(식) 안내 */
-        if (x.aiStatus === 'done' && x.aiWrongRate !== '' && x.aiWrongRate != null) {
+        if (x.flow) {
+          /* hwu-11 — FLOW 숙제 요약(정답·모범 해석 비노출: 방향 힌트만) */
+          var fr = x.flowResult;
+          if (fr && fr.trans) {
+            it.appendChild(el('div', 'ai-line', '📝 읽은 문장 ' + fr.trans.read + ' / ' + fr.trans.total + '문장 · 완료율 ' + fr.trans.rate + '%'));
+            var flH = [];
+            if (fr.trans.missing && fr.trans.missing.length) flH.push('빠진 문장: ' + fr.trans.missing.join('번, ') + '번');
+            if (fr.transMode === 'two' && fr.trans.blankSentences && fr.trans.blankSentences.length) flH.push('1차 빈칸 문장: ' + fr.trans.blankSentences.join('번, ') + '번');
+            if (fr.trans.blankNoSecond && fr.trans.blankNoSecond.length) flH.push('1차 빈칸인데 2차 해석이 없는 문장: ' + fr.trans.blankNoSecond.join('번, ') + '번');
+            (fr.trans.hints || []).forEach(function (h) { if (h.line) flH.push(h.line); });
+            flH.slice(0, 4).forEach(function (ln) { it.appendChild(el('div', 'ai-line', '• ' + ln)); });
+            (fr.trans.wordIssues || []).slice(0, 2).forEach(function (w) { it.appendChild(el('div', 'ai-line', "• 찾은 단어 '" + w.word + "' " + w.issue)); });
+          }
+          if (fr && fr.prob) {
+            var okP = fr.prob.total - fr.prob.wrongCount - ((fr.prob.unclear || []).length);
+            it.appendChild(el('div', 'ai-line', '✏️ 맞은 것 ' + okP + ' / ' + fr.prob.total + '개' + (fr.prob.wrongCount ? ' · 틀린 것 ' + fr.prob.wrongCount + '개' : '')));
+            if (fr.prob.wrong && fr.prob.wrong.length) it.appendChild(el('div', 'ai-line', '• 틀린 번호: ' + fr.prob.wrong.join(', ')));
+            if (fr.prob.unclear && fr.prob.unclear.length) it.appendChild(el('div', 'ai-line', '🔎 선생님 확인: ' + fr.prob.unclear.join(', ')));
+          }
+          if (!fr) {
+            if (x.aiStatus === 'done') it.appendChild(el('div', 'ai-line', '제출 완료! 문항 채점과 확인은 선생님이 진행해요.'));
+            else if (x.aiStatus === 'error') it.appendChild(el('div', 'ai-line', '제출 완료! 선생님 확인 후 결과를 알려 줄게요.'));
+          }
+        } else if (x.aiStatus === 'done' && x.aiWrongRate !== '' && x.aiWrongRate != null) {
           var awc2 = (x.aiWrongCount === '' || x.aiWrongCount == null) ? 0 : Number(x.aiWrongCount);
           if (awc2 > 0) {
             var an = parseWrongNums(x.aiWrongNumbers);
@@ -709,7 +831,7 @@
         }
         /* hwu-8 — 학생 화면에는 풀이과정 재제출 경고를 띄우지 않는다(초·중·고 전체).
            aiSolOk·aiSolNote 원본은 시트와 선생님 숙제 검사 화면에 그대로 남아 선생님이 판단한다. */
-        if (x.aiStatus !== 'no_key' && (x.aiSolOk === 'N' || x.aiSolNote)) {
+        if (!x.flow && x.aiStatus !== 'no_key' && (x.aiSolOk === 'N' || x.aiSolNote)) {
           var asn = el('div', 'ai-line', '제출 완료! 선생님 확인 후 결과를 알려 줄게요.');
           asn.setAttribute('data-k', 'hw-today-ai-sol');
           it.appendChild(asn);
@@ -735,7 +857,7 @@
 
     $('hwSubjMath').onclick = function () { openForm('수학'); };
     $('hwSubjClinic').onclick = function () { openForm('클리닉'); };
-    $('hwSubjEng').onclick = function () { window.location.href = 'english-wrong.html?mode=wordhw'; };
+    $('hwSubjEng').onclick = function () { openEngPick(); };   /* hwu-11 — 영어 선택 → 단어숙제 / 수능독해 FLOW 고르기 */
     $('hwSwitch').onclick = function () { resetToLogin(); };
   }
 
@@ -1270,6 +1392,7 @@
     var x = S.ai || {};
     var stt = x.aiStatus || '';
     if (!stt) return;
+    if (x.flow || x.flowResult) { paintFlowResult(x); return; }   /* hwu-11 — FLOW 전용 결과 카드 */
     var d = el('div', 'hw-ai');
     d.setAttribute('data-k', 'hw-ai-result');
     var solNote = x.aiSolNote || '';
@@ -1491,6 +1614,324 @@
     renderHome();
     show('home');
   };
+
+
+  /* ═════════ hwu-11 — 수능독해 FLOW 숙제 (해석 쓰기 · 문제 풀이 · 둘 다) ═════════ */
+  function sayFlow(t, err) {
+    var m = $('hwFlowMsg');
+    if (!m) return;
+    m.textContent = t || '';
+    m.className = 'hw-note' + (err ? ' err' : '');
+  }
+  function loadFlowIndex() {
+    if (S.flowIdx) return Promise.resolve(S.flowIdx);
+    return api('hwuFlowIndex', {}).then(function (r) { S.flowIdx = r; return r; }).catch(function () { return null; });
+  }
+  function flowLevelObj(lv) {
+    var ls = (S.flowIdx && S.flowIdx.levels) || [];
+    for (var i = 0; i < ls.length; i++) if (Number(ls[i].level) === Number(lv)) return ls[i];
+    return null;
+  }
+  function flowExpandPages(txt) {
+    var s = String(txt || '').replace(/\s+/g, '').replace(/[\u2013\u2014\u2212]/g, '-').replace(/[pP]\.?/g, '').replace(/쪽$/, '');
+    var out = [], seen = {};
+    s.split(',').forEach(function (part) {
+      if (!part) return;
+      var m = /^(\d+)(?:[~\-](\d+))?$/.exec(part);
+      if (!m) return;
+      var a = parseInt(m[1], 10), b = m[2] ? parseInt(m[2], 10) : a;
+      if (a > b) { var t = a; a = b; b = t; }
+      for (var n = a; n <= b && n - a < 30; n++) if (n > 0 && n <= 2000 && !seen[n]) { seen[n] = 1; out.push(n); }
+    });
+    return out;
+  }
+  function flowMatchNow() {
+    var lv = S.flowLv, pg = flowExpandPages($('hwFlowPage').value || '');
+    var box = $('hwFlowMatch');
+    S.flowMatch = null;
+    if (!lv) { box.className = 'hw-note'; box.textContent = '먼저 ① 레벨을 골라 주세요.'; return; }
+    if (!pg.length) { box.className = 'hw-note'; box.textContent = '쪽수를 넣으면 지문을 찾아 드려요. 예: 124~126'; return; }
+    var lo = flowLevelObj(lv), cands = [];
+    ((lo && lo.readings) || []).forEach(function (r) {
+      var hasT = pg.indexOf(r.passagePage) >= 0, has12 = pg.indexOf(r.step12Page) >= 0, has3 = pg.indexOf(r.step3Page) >= 0;
+      if (hasT || has12 || has3) cands.push({ r: r, hasT: hasT, has12: has12, has3: has3 });
+    });
+    if (!cands.length) { box.className = 'hw-note err'; box.textContent = 'FLOW ' + lv + '에서 채점 대상이 되는 쪽수가 아니에요. 예: 지문 124 · 문제 125~126'; return; }
+    if (cands.length > 1) { box.className = 'hw-note err'; box.textContent = '한 번에 한 지문만 낼 수 있어요 — 쪽수 범위를 한 지문 안(예: 124~126)으로 맞춰 주세요.'; return; }
+    var c = cands[0], r = c.r;
+    var title = 'FLOW ' + lv + ' · UNIT ' + (r.unitNo < 10 ? '0' + r.unitNo : r.unitNo) + ' ' + r.unitName + ' · READING ' + (r.readingNo < 10 ? '0' + r.readingNo : r.readingNo) + ' ' + r.title + ' · p.' + r.passagePage + '~' + r.checkPage;
+    var bits = [];
+    if (c.hasT) bits.push('해석 ' + r.sentenceCount + '문장(p.' + r.passagePage + ')');
+    if (c.has12) bits.push('STEP1·2 ' + r.step12Count + '문항(p.' + r.step12Page + ')');
+    if (c.has3) bits.push('STEP3 ' + r.step3Count + '항목(p.' + r.step3Page + ')');
+    S.flowMatch = { r: r, hasT: c.hasT, has12: c.has12, has3: c.has3 };
+    var needT = (S.flowType === 'trans' || S.flowType === 'both'), needP = (S.flowType === 'prob' || S.flowType === 'both');
+    var warn = '';
+    if (needT && !c.hasT) warn = ' ⚠️ 해석 쓰기에는 지문 쪽(p.' + r.passagePage + ')이 필요해요.';
+    if (needP && !c.has12 && !c.has3) warn = ' ⚠️ 문제 풀이에는 문제 쪽(p.' + r.step12Page + '~' + r.step3Page + ')이 필요해요.';
+    box.className = 'hw-note' + (warn ? ' err' : ' ok');
+    box.innerHTML = '';
+    box.appendChild(el('b', '', title));
+    box.appendChild(document.createTextNode(' · ' + bits.join(' · ') + warn));
+  }
+  function paintFlowChips() {
+    var lvBox = $('hwFlowLv'); lvBox.innerHTML = '';
+    [1, 2, 3].forEach(function (lv) {
+      var b = el('button', 'hw-chip' + (S.flowLv === lv ? ' on' : ''), 'FLOW ' + lv);
+      b.type = 'button'; b.setAttribute('data-k', 'hw-flow-lv-' + lv);
+      b.onclick = function () { if (S.flowBusy) return; S.flowLv = lv; paintFlowChips(); paintFlowForm(); };
+      lvBox.appendChild(b);
+    });
+    var tBox = $('hwFlowType'); tBox.innerHTML = '';
+    [['trans', '해석 쓰기'], ['prob', '문제 풀이'], ['both', '둘 다 한 번에']].forEach(function (x) {
+      var b = el('button', 'hw-chip' + (S.flowType === x[0] ? ' on' : ''), x[1]);
+      b.type = 'button'; b.setAttribute('data-k', 'hw-flow-type-' + x[0]);
+      b.onclick = function () { if (S.flowBusy) return; S.flowType = x[0]; paintFlowChips(); paintFlowForm(); };
+      tBox.appendChild(b);
+    });
+    var mBox = $('hwFlowMode'); mBox.innerHTML = '';
+    [['simple', '모르는 단어 없음 — 한 번에 쓰기'], ['two', '모르는 단어 있음 — 1차 → 단어 찾기 → 2차']].forEach(function (x) {
+      var b = el('button', 'hw-chip' + (S.flowMode === x[0] ? ' on' : ''), x[1]);
+      b.type = 'button'; b.setAttribute('data-k', 'hw-flow-mode-' + x[0]);
+      b.onclick = function () { if (S.flowBusy) return; S.flowMode = x[0]; paintFlowChips(); paintFlowForm(); };
+      mBox.appendChild(b);
+    });
+  }
+  function paintFlowForm() {
+    var type = S.flowType;
+    var isT = (type === 'trans' || type === 'both'), isP = (type === 'prob' || type === 'both');
+    $('hwFlowTransGuide').classList.toggle('hide', !isT);
+    $('hwFlowTransField').classList.toggle('hide', !isT);
+    $('hwFlowProbField').classList.toggle('hide', !isP);
+    $('hwFlowTransLab').textContent = (isT && S.flowMode === 'two') ? '📷 해석 사진 — 1차 해석 · 단어 찾기 · 2차 해석 (여러 장)' : '📷 해석 노트 사진 (여러 장 가능)';
+    paintFlowPhotos();
+    flowMatchNow();
+  }
+  function paintFlowPhotos() {
+    function draw(boxId, arr) {
+      var box = $(boxId); box.innerHTML = '';
+      arr.forEach(function (p, i) {
+        var d = el('div', 'hw-thumb');
+        var img = document.createElement('img'); img.src = p.url; img.alt = '사진 ' + (i + 1); d.appendChild(img);
+        var x = el('button', 'x', '×'); x.type = 'button'; x.setAttribute('data-k', 'hw-flow-photo-del'); x.title = '사진 빼기';
+        x.onclick = function () { if (S.flowBusy) return; arr.splice(i, 1); paintFlowPhotos(); };
+        d.appendChild(x); box.appendChild(d);
+      });
+      var tot = S.flowT.length + S.flowP.length;
+      var note = el('div', 'hw-note', arr.length + '장' + (arr.length ? '' : ' — 아직 사진이 없어요.') + ' (전체 ' + tot + '/' + MAX_PHOTOS + '장)');
+      note.setAttribute('data-k', 'hw-flow-photo-count');
+      box.appendChild(note);
+    }
+    draw('hwFlowTransPhotos', S.flowT);
+    draw('hwFlowProbPhotos', S.flowP);
+  }
+  function addFlowFiles(files, which) {
+    var arr = Array.prototype.slice.call(files || []);
+    var dest = (which === 'T') ? S.flowT : S.flowP;
+    if (!arr.length) return;
+    if (S.flowBusy) { sayFlow('제출 중에는 사진을 바꿀 수 없어요.', true); return; }
+    arr.forEach(function (f) {
+      if (!/^image\//.test(f.type || '')) { sayFlow('사진 파일만 올릴 수 있어요.', true); return; }
+      if (S.flowT.length + S.flowP.length + S.flowAdding >= MAX_PHOTOS) { sayFlow('사진은 최대 ' + MAX_PHOTOS + '장까지 올릴 수 있어요.', true); return; }
+      S.flowAdding++;
+      paintFlowPhotos();
+      var rd = new FileReader();
+      rd.onload = function () {
+        var url = String(rd.result || '');
+        var im = new Image();
+        im.onload = function () {
+          shrink(im, function (b64, mime) {
+            S.flowAdding = Math.max(0, S.flowAdding - 1);
+            var h = strHash(b64);
+            var dup = S.flowT.concat(S.flowP).some(function (p) { return p.hash === h; });
+            if (dup) { sayFlow('이미 추가한 사진이에요 — 같은 사진은 한 번만 올려요.', true); paintFlowPhotos(); return; }
+            if (S.flowT.length + S.flowP.length >= MAX_PHOTOS) { sayFlow('사진은 최대 ' + MAX_PHOTOS + '장까지 올릴 수 있어요.', true); paintFlowPhotos(); return; }
+            dest.push({ url: ('data:' + mime + ';base64,' + b64), b64: b64, mime: mime, name: f.name || 'photo', hash: h, kb: Math.round(b64.length * 0.75 / 1024) });
+            paintFlowPhotos();
+          });
+        };
+        im.onerror = function () { S.flowAdding = Math.max(0, S.flowAdding - 1); sayFlow('사진을 읽지 못했습니다 — 다른 사진으로 해보세요.', true); paintFlowPhotos(); };
+        im.src = url;
+      };
+      rd.onerror = function () { S.flowAdding = Math.max(0, S.flowAdding - 1); sayFlow('사진을 읽지 못했습니다.', true); paintFlowPhotos(); };
+      rd.readAsDataURL(f);
+    });
+  }
+  function openEngPick() {
+    var body2 = $('hwEngBody2'); body2.innerHTML = '';
+    var wl = (S.home && S.home.wordHw) || [];
+    if (!wl.length) body2.appendChild(el('div', '', '오늘 배정된 영어 단어숙제는 없어요.'));
+    else wl.forEach(function (w) {
+      body2.appendChild(el('div', '', '📋 ' + (w.vocabTitle || w.vocabId || '단어숙제') + ' · ' + ((w.days || []).join(', ') || 'Day') + (w.done ? ' · 제출 완료' : ' · 아직 안 냄')));
+    });
+    $('hwEngLink2').setAttribute('href', 'english-wrong.html?mode=wordhw');
+    show('eng');
+  }
+  function openFlowForm() {
+    if (S.flowBusy) return;
+    S.flowLv = 0; S.flowType = ''; S.flowMode = 'simple';
+    S.flowT = []; S.flowP = []; S.flowAdding = 0; S.flowMatch = null;
+    $('hwFlowPage').value = '';
+    sayFlow('');
+    setFlowSubmitLabel();
+    paintFlowChips(); paintFlowForm();
+    show('flow');
+    loadFlowIndex().then(function (idx) {
+      if (!idx) { sayFlow('FLOW 목차를 불러오지 못했어요 — 잠시 뒤 다시 열어 주세요.', true); return; }
+      paintFlowChips(); paintFlowForm();
+    });
+  }
+  function setFlowSubmitLabel() {
+    var b = $('hwFlowSubmit');
+    if (!b) return;
+    b.disabled = !!S.flowBusy;
+    b.textContent = S.flowBusy ? '올리는 중…' : 'FLOW 숙제 제출';
+  }
+  function doFlowSubmit() {
+    if (S.flowBusy) return;
+    if (S.flowAdding > 0) { sayFlow('사진을 준비하고 있어요 — 잠시 뒤 다시 눌러 주세요.', true); return; }
+    var st = S.student || {};
+    var lv = S.flowLv, type = S.flowType;
+    if (!lv) { sayFlow('① 레벨(FLOW 1·2·3)을 골라 주세요.', true); return; }
+    if (type !== 'trans' && type !== 'prob' && type !== 'both') { sayFlow('② 제출 유형(해석 쓰기 · 문제 풀이 · 둘 다)을 골라 주세요.', true); return; }
+    var pageTxt = String($('hwFlowPage').value || '').trim();
+    if (!pageTxt) { sayFlow('③ 쪽수를 넣어 주세요. 예: 124~126', true); return; }
+    flowMatchNow();
+    var m = S.flowMatch;
+    if (!m) { sayFlow($('hwFlowMatch').textContent || '쪽수를 다시 확인해 주세요.', true); return; }
+    var isT = (type === 'trans' || type === 'both'), isP = (type === 'prob' || type === 'both');
+    if (isT && !m.hasT) { sayFlow('해석 쓰기인데 지문 쪽(p.' + m.r.passagePage + ')이 쪽수 범위에 없어요.', true); return; }
+    if (isP && !m.has12 && !m.has3) { sayFlow('문제 풀이인데 문제 쪽(p.' + m.r.step12Page + '~' + m.r.step3Page + ')이 쪽수 범위에 없어요.', true); return; }
+    if (isT && !S.flowT.length) { sayFlow(S.flowMode === 'two' ? '해석 사진(1차 해석 · 단어 찾기 · 2차 해석)을 올려 주세요.' : '해석 노트 사진을 올려 주세요.', true); return; }
+    if (isP && !S.flowP.length) { sayFlow('문제 푼 페이지 사진을 올려 주세요.', true); return; }
+    var photos = S.flowT.concat(S.flowP);
+    if (!photos.length) { sayFlow('사진을 한 장 이상 올려 주세요.', true); return; }
+    if (photos.length > MAX_PHOTOS) { sayFlow('사진은 최대 ' + MAX_PHOTOS + '장까지 올릴 수 있어요.', true); return; }
+    S.flowBusy = true; setFlowSubmitLabel();
+    sayFlow('올리는 중…');
+    var submitId = newSubmitId();
+    var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var signal = ctl ? ctl.signal : undefined;
+    S.uploadAbort = ctl;
+    var done = 0;
+    function up(i) {
+      sayFlow('사진 ' + (i + 1) + '/' + photos.length + ' 올리는 중…');
+      return api('hwuUploadPhoto', { pin: S.pin, studentId: st.id, submitId: submitId, idx: i, b64: photos[i].b64, mime: photos[i].mime, autoCreate: 1, subject: '영어' }, signal)
+        .then(function () { done++; });
+    }
+    var chain = Promise.resolve();
+    photos.forEach(function (_, i) { chain = chain.then(function () { return up(i); }); });
+    chain.then(function () {
+      sayFlow('제출 확인 중…');
+      return api('hwuFinish', { pin: S.pin, studentId: st.id, submitId: submitId, subject: '영어',
+        bookOrNote: '수능독해 FLOW ' + lv, pageInfo: pageTxt, isHighSchool: 'N', hasSolution: '', donePages: '',
+        flowLevel: lv, flowType: type, flowTransMode: S.flowMode, flowTransCount: S.flowT.length }, signal);
+    }).then(function (r) {
+      S.flowBusy = false; S.uploadAbort = null; setFlowSubmitLabel();
+      var row = (r && r.row) || {};
+      var nphotos = row.photoCount || photos.length;
+      var typeTxt = type === 'trans' ? '해석 쓰기' : (type === 'prob' ? '문제 풀이' : '해석+문제');
+      $('hwDoneSub').textContent = (st.name || '') + ' 학생 · 영어 FLOW ' + lv + ' · ' + typeTxt + ' · 사진 ' + nphotos + '장을 냈어요. (' + hhmm(row.submittedAt) + ') · ' + pageTxt + '쪽';
+      $('hwDoneTarget').textContent = targetText(row.reportTarget || '원장');
+      S.ai = null;
+      S.flowT = []; S.flowP = [];
+      paintAiLoading();
+      show('done');
+      var aiCtl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      S.aiAbort = aiCtl;
+      api('hwuAutoGrade', { submitId: submitId, studentId: st.id, pin: S.pin }, aiCtl ? aiCtl.signal : undefined).then(function (res) {
+        stopAiTimer(); S.aiAbort = null;
+        S.ai = (res && res.row) || null;
+        if (S.step === 'done') paintAiResult();
+        refreshHomeSilent(st.id, S.pin);
+      }).catch(function (err) {
+        stopAiTimer(); S.aiAbort = null;
+        var wasAbort = err && err.name === 'AbortError';
+        S.ai = wasAbort ? { aiStatus: 'cancel' } : { aiStatus: 'error' };
+        if (S.step === 'done') paintAiResult();
+        refreshHomeSilent(st.id, S.pin);
+      });
+      refreshHomeSilent(st.id, S.pin);
+    }).catch(function (e) {
+      S.flowBusy = false; S.uploadAbort = null; setFlowSubmitLabel();
+      if (e && e.name === 'AbortError') { sayFlow('업로드를 취소했어요. 다시 제출해 주세요.', true); return; }
+      sayFlow((e && e.message) || '제출하지 못했습니다. 잠시 뒤 다시 시도해 주세요.', true);
+    });
+  }
+  function paintFlowResult(x) {
+    var box = $('hwAiBox');
+    box.innerHTML = '';
+    var d = el('div', 'hw-ai');
+    d.setAttribute('data-k', 'hw-flow-result');
+    var fr = x.flowResult || null;
+    var fl = x.flow || {};
+    var fType = fl.type === 'trans' ? '해석 쓰기' : (fl.type === 'prob' ? '문제 풀이' : '해석+문제');
+    d.appendChild(el('div', 'ai-line', '📖 수능독해 FLOW ' + (fl.lv || '') + ' · ' + fType + (fl.pagesText ? ' · ' + fl.pagesText + '쪽' : '') + (fr && fr.title ? ' · ' + fr.title : '')));
+    if (!fr) {
+      if (x.aiStatus === 'error') d.appendChild(el('div', 'ai-line', '제출 완료! 선생님 확인 후 결과를 알려 줄게요.'));
+      else if (x.aiStatus === 'cancel') d.appendChild(el('div', 'ai-line', '채점을 기다리지 않았어요 — 선생님이 직접 확인해 드릴게요.'));
+      else d.appendChild(el('div', 'ai-line', '제출 완료! 문항 채점과 확인은 선생님이 진행해요.'));
+      box.appendChild(d); return;
+    }
+    if (fr.trans) {
+      var t = fr.trans;
+      var card = el('div', 'flow-card'); card.setAttribute('data-k', 'hw-flow-trans-card');
+      card.appendChild(el('div', 'flow-t', (fr.transMode === 'two' ? '📝 해석 쓰기 (2단계 — 1차 빈칸 → 단어 찾기 → 2차)' : '📝 해석 쓰기')));
+      var big = el('div', 'ai-big' + (t.read >= t.total ? ' good' : ''), '읽은 문장 ' + t.read + ' / ' + t.total + '문장 · 완료율 ' + t.rate + '%');
+      big.setAttribute('data-k', 'hw-flow-trans-rate');
+      card.appendChild(big);
+      var hintLines = [];
+      if (t.missing && t.missing.length) hintLines.push('빠진 문장: ' + t.missing.join('번, ') + '번');
+      if (fr.transMode === 'two' && t.blankSentences && t.blankSentences.length) hintLines.push('1차 빈칸 문장: ' + t.blankSentences.join('번, ') + '번');
+      if (t.blankNoSecond && t.blankNoSecond.length) hintLines.push('1차 빈칸인데 2차 해석이 없는 문장: ' + t.blankNoSecond.join('번, ') + '번');
+      (t.hints || []).forEach(function (h) { if (h.line) hintLines.push(h.line); });
+      if (hintLines.length) {
+        var ul = el('div', 'flow-hints'); ul.setAttribute('data-k', 'hw-flow-trans-hints');
+        hintLines.forEach(function (ln) { ul.appendChild(el('div', 'flow-hint', '• ' + ln)); });
+        card.appendChild(ul);
+      } else {
+        card.appendChild(el('div', 'ai-line', '모든 문장을 확인했어요 👍'));
+      }
+      if (t.wordIssues && t.wordIssues.length) {
+        var wbox = el('div', 'flow-hints'); wbox.setAttribute('data-k', 'hw-flow-word-issues');
+        t.wordIssues.forEach(function (w) { wbox.appendChild(el('div', 'flow-hint', "• 찾은 단어 '" + w.word + "' " + w.issue)); });
+        card.appendChild(wbox);
+      }
+      d.appendChild(card);
+    }
+    if (fr.prob) {
+      var p = fr.prob;
+      var card2 = el('div', 'flow-card'); card2.setAttribute('data-k', 'hw-flow-prob-card');
+      card2.appendChild(el('div', 'flow-t', '✏️ 문제 풀이'));
+      var okN = p.total - p.wrongCount - ((p.unclear || []).length);
+      var big2 = el('div', 'ai-big' + (p.wrongCount === 0 && !(p.unclear || []).length ? ' good' : ''), '맞은 것 ' + okN + ' / ' + p.total + '개' + (p.wrongCount ? ' · 틀린 것 ' + p.wrongCount + '개' : ''));
+      big2.setAttribute('data-k', 'hw-flow-prob-score');
+      card2.appendChild(big2);
+      if (p.wrong && p.wrong.length) {
+        var wl2 = el('div', 'flow-hint', '• 틀린 번호: ' + p.wrong.join(', '));
+        wl2.setAttribute('data-k', 'hw-flow-prob-wrong');
+        card2.appendChild(wl2);
+      }
+      if (p.unclear && p.unclear.length) {
+        var ucl = el('div', 'flow-hint', '🔎 선생님 확인이 필요한 항목: ' + p.unclear.join(', '));
+        ucl.setAttribute('data-k', 'hw-flow-prob-unclear');
+        card2.appendChild(ucl);
+      }
+      (p.hints || []).forEach(function (h) { if (h.line) card2.appendChild(el('div', 'flow-hint', '• ' + h.line)); });
+      d.appendChild(card2);
+    }
+    d.appendChild(el('div', 'ai-foot', '최종 확인은 선생님이 진행해요 · 모범 해석과 정답은 보여 주지 않아요.'));
+    box.appendChild(d);
+  }
+  $('hwEngBack').onclick = function () { S.flowT = []; S.flowP = []; renderHome(); show('home'); };
+  $('hwFlowOpen').onclick = function () { openFlowForm(); };
+  $('hwFlowBack').onclick = function () { if (S.flowBusy) return; openEngPick(); };
+  $('hwFlowPage').addEventListener('input', function () { flowMatchNow(); });
+  $('hwFlowTransCam').onchange = function () { var fs = this.files; addFlowFiles(fs, 'T'); this.value = ''; };
+  $('hwFlowTransFile').onchange = function () { var fs = this.files; addFlowFiles(fs, 'T'); this.value = ''; };
+  $('hwFlowProbCam').onchange = function () { var fs = this.files; addFlowFiles(fs, 'P'); this.value = ''; };
+  $('hwFlowProbFile').onchange = function () { var fs = this.files; addFlowFiles(fs, 'P'); this.value = ''; };
+  $('hwFlowSubmit').onclick = function () { doFlowSubmit(); };
 
   paintDots();
   show('login');

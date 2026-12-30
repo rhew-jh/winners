@@ -45,7 +45,7 @@
   'use strict';
 
   var EXEC = 'https://script.google.com/macros/s/AKfycbwnKCHTH6ny5nCTlkEUjeWQffpAGwjyq0tx579SmM3LxjM6YBRXa7s37OAZizF07_lK0A/exec';
-  var FILTERS = ['전체', '수학', '클리닉', '고등'];
+  var FILTERS = ['전체', '수학', '클리닉', '고등', '영어'];
   /* 풀이과정/글씨체 상태 사유 — 검수 화면 빠른 입력 칩 (직접 입력도 가능) */
   var SOL_CHIPS = ['글씨를 알아보기 어려움', '계산 과정 생략', '연습장 풀이 누락'];
   /* v37 — 선생님 코멘트 빠른 태그 (math-wrong.html commentBox 와 같은 8개 · 같은 저장소) */
@@ -261,6 +261,20 @@
       '.hwc-card{background:#fff;border:1px solid #dce5ef;border-radius:16px;padding:12px 13px;box-shadow:0 1px 2px rgba(20,40,70,.04)}',
       '.hwc-card.need{border-color:#efb9b9}',
       '.hwc-card.ok{border-color:#bfe0cf}',
+      /* hwu-11 — FLOW 카드 */
+      '.hwc-pill.flow{background:#eef6ff;border-color:#b9d3f2;color:#12508f;font-weight:900}',
+      '.hwc-meta.flow{font-weight:900;color:#12508f;margin-top:2px}',
+      '.hwc-aibox.flow{border-color:#c5daf3;background:#f7fbff}',
+      '.hwc-flowdet{margin-top:6px}',
+      '.hwc-flowdet summary{cursor:pointer;font-size:12.5px;font-weight:900;color:#1769bd;padding:4px 0;min-height:32px}',
+      '.hwc-flowsub{font-size:12px;font-weight:900;color:#12447e;margin:8px 0 3px}',
+      '.hwc-flowrow{border:1px solid #e3ebf4;border-radius:8px;padding:5px 7px;margin-top:4px;background:#fbfdff}',
+      '.hwc-flowrow.ok{border-color:#cfe8da;background:#f8fdfa}',
+      '.hwc-flowrow.warn{border-color:#f0d39b;background:#fffdf5}',
+      '.hwc-flowrow.miss{border-color:#f2b8b8;background:#fffafa}',
+      '.hwc-flowlinehead{font-size:12px;font-weight:900;color:#23415f;line-height:1.45}',
+      '.hwc-flowtxt{font-size:12px;color:#3a4f66;line-height:1.5;white-space:pre-wrap;word-break:break-word}',
+      '.hwc-flowtxt.off{color:#7a2e2e}',
       '.hwc-chead{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:4px}',
       '.hwc-name{font-size:17px;font-weight:900;color:#12447e}',
       '.hwc-grade{font-size:13px;font-weight:800;color:#47607a}',
@@ -1530,6 +1544,79 @@
       });
     }
 
+    function flowTypeTxt_(t) { return t === 'trans' ? '해석 쓰기' : (t === 'prob' ? '문제 풀이' : '해석+문제'); }
+
+    /* hwu-11 — FLOW 제출 카드 본문: AI 요약 + (펼치면) 학생 사진 판독 vs 공식 전문해석·문제 정답 대조 */
+    function flowBox(r) {
+      var fl = r.flow || {};
+      var d = r.aiDetail || null;
+      var fr = r.flowResult || (d && d.flowPub) || null;
+      var box = el('div', 'hwc-aibox flow');
+      box.setAttribute('data-k', 'hwc-flowbox');
+      var head = el('div', 'hwc-aihead');
+      head.appendChild(el('span', 'hwc-ailab', '🤖 FLOW AI 1차 채점'));
+      if (r.aiStatus === 'done') {
+        var wc0 = (r.aiWrongCount === '' || r.aiWrongCount == null) ? 0 : Number(r.aiWrongCount);
+        head.appendChild(el('span', 'hwc-aipill rate' + (wc0 === 0 ? ' zero' : ''), '오답률 ' + r.aiWrongRate + '%'));
+        head.appendChild(el('span', 'hwc-pill wn', wc0 + '/' + (r.aiTotalCount === '' || r.aiTotalCount == null ? 0 : r.aiTotalCount) + '개 재확인'));
+      } else if (r.aiStatus === 'error') {
+        head.appendChild(el('span', 'hwc-aipill err', 'AI 확인 실패 · 선생님이 직접 확인'));
+      } else {
+        head.appendChild(el('span', 'hwc-aipill', 'AI 1차 채점 전'));
+      }
+      box.appendChild(head);
+      if (fr) {
+        if (fr.trans) {
+          box.appendChild(el('div', 'hwc-ailine', '📝 해석: 읽은 문장 ' + fr.trans.read + '/' + fr.trans.total + ' · 완료율 ' + fr.trans.rate + '%'
+            + (fr.trans.missing && fr.trans.missing.length ? ' · 빠진 문장 ' + fr.trans.missing.join(', ') : '')
+            + (fr.trans.blankNoSecond && fr.trans.blankNoSecond.length ? ' · 2차 해석 없는 빈칸 ' + fr.trans.blankNoSecond.join(', ') : '')));
+        }
+        if (fr.prob) {
+          box.appendChild(el('div', 'hwc-ailine', '✏️ 문제: 틀린 ' + fr.prob.wrongCount + '/' + fr.prob.total + '항목'
+            + (fr.prob.wrong && fr.prob.wrong.length ? ' (' + fr.prob.wrong.join(', ') + ')' : '')
+            + (fr.prob.unclear && fr.prob.unclear.length ? ' · 확인필요 ' + fr.prob.unclear.join(', ') : '')));
+        }
+      }
+      if (d && d.flowv) {
+        var det = el('details', 'hwc-flowdet');
+        det.setAttribute('data-k', 'hwc-flow-detail');
+        det.appendChild(el('summary', '', '📖 AI 판독 vs 공식 전문해석 · 문제 채점 상세 보기'));
+        if (d.trans && d.trans.sentences) {
+          det.appendChild(el('div', 'hwc-flowsub', '해석 쓰기 — 문장별 (공식 전문해석은 선생님 화면에만 보여요)'));
+          var tb = el('div', 'hwc-flowtbl');
+          d.trans.sentences.forEach(function (s) {
+            var st = s.v === 'ok' ? '확인' : (s.v === 'missing' ? '빠짐' : (s.v === 'blank_pending' ? '1차 빈칸(2차 없음)' : (s.v === 'off' ? '의미 벗어남' : '어색함')));
+            var row = el('div', 'hwc-flowrow' + (s.v === 'ok' ? ' ok' : (s.v === 'missing' ? ' miss' : ' warn')));
+            row.appendChild(el('div', 'hwc-flowlinehead', '#' + s.no + ' · ' + st + (s.blank ? ' · 빈칸' : '') + (s.hint ? ' · 힌트: ' + s.hint : '')));
+            row.appendChild(el('div', 'hwc-flowtxt stu', '학생 1차: ' + (s.first || '—')));
+            if (d.transMode === 'two') row.appendChild(el('div', 'hwc-flowtxt stu', '학생 2차: ' + (s.second || '—')));
+            row.appendChild(el('div', 'hwc-flowtxt off', '공식 전문해석: ' + (s.official || '')));
+            tb.appendChild(row);
+          });
+          det.appendChild(tb);
+        }
+        if (d.trans && d.trans.wordIssues && d.trans.wordIssues.length) {
+          det.appendChild(el('div', 'hwc-flowsub', '단어 찾기 — 확인: ' + d.trans.wordIssues.map(function (w) { return w.word + ' (' + w.issue + ')'; }).join(', ')));
+        }
+        if (d.prob && d.prob.items) {
+          det.appendChild(el('div', 'hwc-flowsub', '문제 풀이 — 항목별 (학생 → 정답)'));
+          var tb2 = el('div', 'hwc-flowtbl');
+          d.prob.items.forEach(function (it) {
+            var row = el('div', 'hwc-flowrow ' + (it.verdict === 'O' ? 'ok' : (it.verdict === '?' ? 'warn' : 'miss')));
+            row.appendChild(el('div', 'hwc-flowlinehead', it.label + ' · ' + (it.verdict === 'O' ? 'O' : (it.verdict === '?' ? '확인 필요' : 'X')) + (it.hint ? ' · ' + it.hint : '')));
+            row.appendChild(el('div', 'hwc-flowtxt stu', '학생: ' + (it.student || '—') + '  →  정답: ' + (it.official || '')));
+            tb2.appendChild(row);
+          });
+          det.appendChild(tb2);
+        }
+        if (d.err) det.appendChild(el('div', 'hwc-ailine', 'error: ' + d.err));
+        box.appendChild(det);
+      } else if (r.aiDetail === null) {
+        box.appendChild(el('div', 'hwc-ailine', '상세 대조는 교사 PIN으로 불러올 때 표시됩니다.'));
+      }
+      return box;
+    }
+
     function card(r) {
       var c = el('div', 'hwc-card' + (r.reviewStatus === '통과' ? ' ok' : (r.reviewStatus === '보완필요' ? ' need' : '')));
       c.setAttribute('data-k', 'hwc-card');
@@ -1539,6 +1626,7 @@
       head.appendChild(el('span', 'hwc-name', r.studentName || r.studentId));
       if (r.grade) head.appendChild(el('span', 'hwc-grade', r.grade));
       head.appendChild(el('span', 'hwc-pill', r.subject || '수학'));
+      if (r.flow) head.appendChild(el('span', 'hwc-pill flow', 'FLOW ' + (r.flow.lv || '') + ' · ' + flowTypeTxt_(r.flow.type) + ((r.flow.mode === 'two' && r.flow.type !== 'prob') ? ' · 2단계' : '')));
       if (r.isHighSchool === 'Y') head.appendChild(el('span', 'hwc-pill high', r.subject === '클리닉' ? '고등 체크' : '고등'));
       head.appendChild(el('span', 'hwc-pill tgt', '보고: ' + (r.reportTarget || '원장')));
       if (r.hasSolution === 'N') {
@@ -1567,6 +1655,12 @@
       meta.appendChild(el('span', 'k', '푼 쪽수'));
       meta.appendChild(document.createTextNode(' ' + ((r.donePages === '' || r.donePages == null) ? '미확인' : (r.donePages + '쪽'))));
       c.appendChild(meta);
+      if (r.flow) {
+        var flMeta = el('div', 'hwc-meta flow');
+        flMeta.setAttribute('data-k', 'hwc-flow-meta');
+        flMeta.textContent = '영어 · 수능독해 FLOW ' + (r.flow.lv || '') + ' · ' + flowTypeTxt_(r.flow.type) + (r.pageInfo ? ' · p.' + String(r.pageInfo).replace(/쪽$/, '') : '');
+        c.appendChild(flMeta);
+      }
 
       /* 사진 — 누르면 원본(모달 확대) */
       var ph = el('div', 'hwc-photos');
@@ -1578,7 +1672,10 @@
       });
       c.appendChild(ph);
 
-      /* ── AI 1차 채점 박스 (v28) ── */
+      /* ── AI 1차 채점 박스 (v28) · hwu-11: FLOW 는 전용 박스 ── */
+      if (r.flow) {
+        c.appendChild(flowBox(r));
+      } else {
       var aiDone = (r.aiStatus === 'done' && r.aiWrongRate !== '' && r.aiWrongRate != null);
       var aiBox = el('div', 'hwc-aibox' + (aiDone ? '' : ' warn'));
       aiBox.setAttribute('data-k', 'hwc-aibox');
@@ -1657,6 +1754,7 @@
       editRow.appendChild(prev);
       aiBox.appendChild(editRow);
       c.appendChild(aiBox);
+      }
 
       /* ── v37 — 💬 선생님 코멘트 (기존 저장소 WINNERS_수학코멘트_v1 · 학생+날짜 한 줄) ── */
       var cmtDate = String(r.date || st.date || '').slice(0, 10);
@@ -1783,7 +1881,7 @@
       dpRow.appendChild(document.createTextNode(' 쪽'));
       var dpBtn = btn('hwc-act', '쪽수 저장');
       dpBtn.setAttribute('data-k', 'hwc-done-save');
-      dpBtn.onclick = function () { saveReview(r, null, noteIn.value, solIn.value, dpBtn, calcAi(true), dpIn.value); };
+      dpBtn.onclick = function () { saveReview(r, null, noteIn.value, solIn.value, dpBtn, r.flow ? null : calcAi(true), dpIn.value); };
       dpRow.appendChild(dpBtn);
       c.appendChild(dpRow);
 
@@ -1792,7 +1890,7 @@
       [['검수완료', 'ok', '검수완료'], ['부족분', 'need', '부족분'], ['재제출필요', 'redo', '재제출필요']].forEach(function (x) {
         var b = btn('hwc-act ' + x[1] + (r.reviewResult === x[0] ? ' on' : ''), x[2]);
         b.setAttribute('data-k', 'hwc-review-' + x[0]);
-        b.onclick = function () { saveReview(r, x[0], noteIn.value, solIn.value, b, calcAi(true)); };
+        b.onclick = function () { saveReview(r, x[0], noteIn.value, solIn.value, b, r.flow ? null : calcAi(true)); };
         acts.appendChild(b);
       });
       c.appendChild(acts);

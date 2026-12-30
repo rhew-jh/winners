@@ -285,6 +285,17 @@
  *                      ② hwuAiOut_ unclear·hwuFindGradeCache_ 오답 목록이 ewNums_(숫자만 뽑음)를 타던 곳을 hwuQNoList_ 로 교체.
  *                      ③ hwuBlindPrompt_·hwuBlindPromptQNo_ 에 8-2) 하이픈 하위번호는 하이픈까지 그대로 적으라는 판독 규칙 추가(정답은 계속 숨김).
  *                      ④ AI_DETAIL_V 36 → 37 (옛 하위번호 누락 캐시 무효화) · /exec?fn=hwuHealth 의 hwu:'hwu-10'
+ *
+ * 2026-12-30 · 배포 hwu-11 — 수능 독해 FLOW 1·2·3 숙제 (해석 쓰기 · 문제 풀이 · 둘 다 한 번에 · 학생 hw.html · 교사 hw-check.js v13)
+ *                      ① 비공개 탭「FLOW_해석정답」(90지문 = 3레벨 × 30 READING · 문장별 전문해석·STEP1/2/STEP3 정답 JSON)을 읽기 전용으로 읽는다
+ *                        (공개 저장소에 전문해석·정답 없음 · 학생 응답에서 aiDetail 제거 · flowPub 만 내려줌).
+ *                      ② 해석 쓰기: 1단계(완성 해석) / 2단계(1차 빈칸 해석 → 단어 찾기 → 2차 완성 해석). 빠진 문장·1차 빈칸·단어 찾기·2차 완성 검사.
+ *                        Gemini flash-lite 1차 → 실패·판독불가 시 gemini-3.5-flash 폴백(hwuGeminiBatch_) · 힌트에 공식 해석 문구가 새면 기본 힌트로 대체.
+ *                      ③ 문제 풀이: STEP1·2 객관식 + STEP3(①·② 보기 단어, ③ 우리말 요지 단답 — 대괄호 동의어 확장·규칙으로 못 가리면 AI 판정).
+ *                      ④ 제출: hwuUploadStart/Photo/Finish subject '영어' 허용 · HWU_HDR AF열 flowJson(level·type·mode·pages·transCount·readingId).
+ *                        hwuAutoGrade 가 flowJson 행을 hwuFlowGradeCore_ 로 보내고 aiStatus/aiWrongNumbers/…/aiDetailJson 에 저장.
+ *                      ⑤ 신규: hwuFlowIndex(공개 메타 목차) · hwuFlowGradeCore_ 등 flow* 함수 · /exec?fn=hwuHealth 의 hwu:'hwu-11', flowReadings
+ *                      ⑥ AI_MAX_DETAIL 6000 → 12000 (해석 문장별 대조 상세 저장) · 학생 화면 결과 카드(flowResult: 정답·원문 없음)
  * 2026-12-26 · 배포 v5.19 — Azure 발음 기준 완화(하이브리드) + 문제그림 배치 인증 1회로 (EW.VERSION 변경 · 화면 english-wrong.html v5.19)
  *                      ① 단어 AccuracyScore 75 → 70 · 첫 음소를 뺀 나머지 음소 55 → 45 · 첫 음소는 55 유지(AZURE_PRON_PHON_FIRST_FAIL 신규)
  *                        — 실학생 24개 통과 6 → 9(suntan·sunglasses·scuba) · 틀린 소리 새 오통과 0 · 맞는 발음 오거절 1 → 0
@@ -8177,7 +8188,9 @@ var EW_API = (function () {
     hwuBoard: hwuBoard,
     hwuSettingSave: hwuSettingSave,
     hwuNoHw: hwuNoHw,
-    hwuStudentHide: hwuStudentHide
+    hwuStudentHide: hwuStudentHide,
+    /* 배포 hwu-11 (2026-12-30) — 수능독해 FLOW 1·2·3 숙제 목차(메타만) */
+    hwuFlowIndex: hwuFlowIndex
   };
 })();
 
@@ -8322,7 +8335,10 @@ function ewHealthLog(prefix) {
    ══════════════════════════════════════════════════════════════════ */
 
 var HWU = {
-  VERSION: 'hwu-10',
+  VERSION: 'hwu-11',
+  /* hwu-11 (2026-12-30) — 수능 독해 FLOW 1·2·3 숙제: 비공개 탭「FLOW_해석정답」(전문해석 원문·STEP 정답 JSON) */
+  FLOW_SHEET: 'FLOW_해석정답',
+  FLOW_HDR: ['readingId', 'level', 'unitNo', 'unitName', 'readingNo', 'title', 'passagePage', 'step12Page', 'step3Page', 'checkPage', 'sentencesJson', 'step1Json', 'step2Json', 'step3Json', 'updatedAt'],
   SHEET: '통합_숙제제출',
   FOLDER_NAME: 'WINNERS_통합숙제',
   FOLDER_PROP: 'HWU_ROOT_FOLDER_ID',
@@ -8344,7 +8360,7 @@ var HWU = {
   AI_MAX_PHOTOS: 10,                /* v30 — 10장까지 AI 에 보낸다 */
   AI_MAX_PAGES: 12,
   AI_MAX_QUESTIONS: 80,
-  AI_MAX_DETAIL: 6000,
+  AI_MAX_DETAIL: 12000,   /* hwu-11 — FLOW 해석 상세(문장별 official·first·second·hint)까지 담도록 6000→12000 */
   AI_RETRY_WAITS: [1500, 3500],     /* 429·네트워크 실패 시 지수 백오프(최대 2회 재시도) */
   AI_ERR_NOTE: '선생님이 직접 확인해 드릴게요.',
   /* v34 — AI 판독(블라인드)과 코드 O/X 판정 분리 · 사진 1장씩 병렬(1차 flash-lite) ·
@@ -8381,7 +8397,7 @@ var HWU_HDR = ['submitId', 'submittedAt', 'date', 'studentId', 'studentName', 'g
   'reviewStatus', 'reviewNote', 'reviewedBy', 'reviewedAt', 'sentAljaAt', 'reviewResult',
   'hasSolution', 'solutionReason',
   'aiStatus', 'aiWrongNumbers', 'aiWrongCount', 'aiTotalCount', 'aiWrongRate', 'aiSolOk', 'aiSolNote', 'aiDetailJson',
-  'donePages'];
+  'donePages', 'flowJson'];   /* AF열 flowJson — hwu-11 FLOW 숙제 메타(level·type·pages·transCount·readingId) */
 
 /* v29 — 「통합_숙제설정」(학생별 진행 책·기준 쪽수·주말 포함) · 「통합_숙제없음」(선생님 화면 전용 체크) 머리글 */
 var HWU_SETTINGS_HDR = ['studentId', 'studentName', 'activeBooksJson', 'dailyTargetPages', 'includeWeekend',
@@ -8614,6 +8630,16 @@ function hwuRowOut_(o) {
   /* v28 — AI 1차 채점 필드(W~AD) */
   var ai = hwuAiOut_(o);
   for (var ak in ai) if (Object.prototype.hasOwnProperty.call(ai, ak)) out[ak] = ai[ak];
+  /* hwu-11 — FLOW 숙제 메타 + 학생 화면용 결과(flowResult: 정답·원문 없음) */
+  var flRaw = ewNorm_(o.flowJson);
+  if (flRaw) {
+    var flObj = null;
+    try { flObj = JSON.parse(flRaw); } catch (eFl) { flObj = null; }
+    if (flObj && typeof flObj === 'object') {
+      out.flow = flObj;
+      if (out.aiDetail && out.aiDetail.flowPub) out.flowResult = out.aiDetail.flowPub;
+    }
+  }
   return out;
 }
 
@@ -8661,9 +8687,12 @@ function hwuHealth(a) {
   try { nSet = Number(Object.keys(hwuReadSettings_()).length) || 0; } catch (e3) { }
   try { nNo = Number(Object.keys(hwuReadNoHw_()).length) || 0; } catch (e4) { }
   try { sc = ewStudents_().length; } catch (e2) { }
+  var flowN = 0;
+  try { var fsh = ewSs_().getSheetByName(HWU.FLOW_SHEET); flowN = fsh ? Math.max(0, fsh.getLastRow() - 1) : 0; } catch (eF5) { }
   return hwuOk_({ app: 'WINNERS 통합 숙제', today: ewToday_(), sheet: HWU.SHEET,
                   folder: HWU.FOLDER_NAME, students: sc, rows: cnt,
                   settingsSheet: HWU.SETTINGS_SHEET, settings: nSet, noHwSheet: HWU.NOHW_SHEET, noHw: nNo,
+                  flowSheet: HWU.FLOW_SHEET, flowReadings: flowN,
                   startDate: HWU.START_DATE });
 }
 
@@ -8737,7 +8766,8 @@ function hwuStudentHome(a) {
                     aiStatus: ro.aiStatus, aiWrongNumbers: ro.aiWrongNumbers, aiWrongCount: ro.aiWrongCount,
                     aiTotalCount: ro.aiTotalCount, aiWrongRate: ro.aiWrongRate,
                     aiUnclearNumbers: ro.aiUnclearNumbers, aiUnclearCount: ro.aiUnclearCount,
-                    aiSolOk: ro.aiSolOk, aiSolNote: ro.aiSolNote });
+                    aiSolOk: ro.aiSolOk, aiSolNote: ro.aiSolNote,
+                    flow: ro.flow || null, flowResult: ro.flowResult || null });
       }
     }
   } catch (e2) { subs = []; }
@@ -8777,7 +8807,7 @@ function hwuUploadStart(a) {
   a = a || {};
   var s = ewHwStudent_({ studentId: a.studentId, code: a.pin });
   var subject = ewNorm_(a.subject);
-  if (subject !== '수학' && subject !== '클리닉') throw ewErr_('과목을 [수학] 또는 [클리닉] 중에서 골라 주세요.', 'BAD_SUBJECT');
+  if (subject !== '수학' && subject !== '클리닉' && subject !== '영어') throw ewErr_('과목을 [수학]·[클리닉]·[영어] 중에서 골라 주세요.', 'BAD_SUBJECT');
   var high = (subject === '수학' && (hwuIsHighGrade_(s.grade) || String(ewNorm_(a.isHighSchool)).toUpperCase() === 'Y')) ? 'Y' : 'N';
   var hasSolution = hwuSolForSubmit_(subject, a.hasSolution);
   var submitId = '', folder = null;
@@ -8809,7 +8839,8 @@ function hwuEnsureSubmitFolder_(s, submitId, subject) {
     var f = hwuFindFolder_(sid);
     if (f) { found = f; return; }
     var nm = String((s && s.name) || '').replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 20) || String((s && s.id) || '');
-    var subj = (ewNorm_(subject) === '클리닉') ? '클리닉' : '수학';
+    var sjF = ewNorm_(subject);
+    var subj = (sjF === '클리닉') ? '클리닉' : (sjF === '영어' ? '영어' : '수학');
     var ds = sid.split('-');
     var ymd = ds.length >= 2 ? ds[1] : '';
     var dateName = ymd.length === 8 ? (ymd.slice(0, 4) + '-' + ymd.slice(4, 6) + '-' + ymd.slice(6, 8)) : ewToday_();
@@ -8877,7 +8908,7 @@ function hwuFinish(a) {
                     message: '이미 접수된 제출입니다.' });
   }
   var subject = ewNorm_(a.subject);
-  if (subject !== '수학' && subject !== '클리닉') throw ewErr_('과목을 [수학] 또는 [클리닉] 중에서 골라 주세요.', 'BAD_SUBJECT');
+  if (subject !== '수학' && subject !== '클리닉' && subject !== '영어') throw ewErr_('과목을 [수학]·[클리닉]·[영어] 중에서 골라 주세요.', 'BAD_SUBJECT');
   var bookVal = String(a.bookOrNote == null ? '' : a.bookOrNote).replace(/\s+/g, ' ').trim().slice(0, 120);
   var pageVal = String(a.pageInfo == null ? '' : a.pageInfo).replace(/\s+/g, ' ').trim().slice(0, 60);
   /* v30 — 채점 불가 상태로 조용히 제출되지 않도록: 수학은 교재·쪽수 필수, 쪽수 범위 검증 */
@@ -8888,6 +8919,28 @@ function hwuFinish(a) {
   var pageCheck = pageVal ? hwuParsePages_(pageVal) : { ok: false, code: 'NEED_PAGE', error: '쪽수를 적어 주세요. 예: 32~35쪽' };
   if (pageVal && !pageCheck.ok) throw ewErr_(pageCheck.error, pageCheck.code);
   if (subject === '수학' && !pageCheck.ok) throw ewErr_(pageCheck.error || '쪽수를 적어 주세요.', pageCheck.code || 'NEED_PAGE');
+  /* hwu-11 — 수능독해 FLOW: 레벨·유형·쪽수 검증 → flowMeta */
+  var flowMeta = null;
+  if (subject === '영어') {
+    var fLv = parseInt(a.flowLevel, 10) || 0;
+    if (!(fLv >= 1 && fLv <= 3)) throw ewErr_('FLOW 레벨(1·2·3)을 골라 주세요.', 'BAD_FLOW');
+    var fType = ewNorm_(a.flowType);
+    if (fType !== 'trans' && fType !== 'prob' && fType !== 'both') throw ewErr_('FLOW 제출 유형(해석 쓰기·문제 풀이·둘 다)을 골라 주세요.', 'BAD_FLOW');
+    var fMode = ewNorm_(a.flowTransMode) === 'two' ? 'two' : 'simple';
+    if (!pageCheck.ok) throw ewErr_('쪽수를 적어 주세요 — 예: 124~126', 'NEED_PAGE');
+    var fData = hwuFlowReadData_();
+    var fCand = hwuFlowResolve_(fData, fLv, pageCheck.pages);
+    if (!fCand.length) throw ewErr_('FLOW ' + fLv + '에서 채점 대상이 되는 쪽수가 아니에요. 해석은 지문 쪽, 문제는 STEP1·2·STEP3 쪽으로 넣어 주세요. 예: 124~126', 'FLOW_NO_READING');
+    if (fCand.length > 1) throw ewErr_('한 번에 한 지문만 낼 수 있어요 — 쪽수 범위를 한 지문 안(예: 124~126)으로 맞춰 주세요.', 'FLOW_MULTI');
+    var fC = fCand[0];
+    var wantT = (fType === 'trans' || fType === 'both'), wantP = (fType === 'prob' || fType === 'both');
+    if (wantT && !fC.doTrans) throw ewErr_('해석 쓰기인데 지문 쪽(p.' + fC.r.passagePage + ')이 쪽수 범위에 없어요.', 'FLOW_PAGES');
+    if (wantP && !(fC.doProb12 || fC.doProb3)) throw ewErr_('문제 풀이인데 문제 쪽(p.' + fC.r.step12Page + '~' + fC.r.step3Page + ')이 쪽수 범위에 없어요.', 'FLOW_PAGES');
+    flowMeta = { v: 1, lv: fLv, type: fType, mode: fMode, pages: pageCheck.pages, pagesText: pageVal,
+      readingId: fC.r.id, doTrans: wantT && fC.doTrans, doProb12: wantP && fC.doProb12, doProb3: wantP && fC.doProb3,
+      transCount: 0 };
+    bookVal = '수능독해 FLOW ' + fLv;
+  }
   /* v30 — 푼 쪽수 수동 입력 상한(1~MAX_DONE_PAGES) · 0쪽 저장 차단 */
   var rawDone = String(a.donePages == null ? '' : a.donePages).replace(/\s+/g, '');
   if (subject === '수학' && rawDone !== '') {
@@ -8907,6 +8960,19 @@ function hwuFinish(a) {
   files.sort(function (x, y) { return x.getName() < y.getName() ? -1 : (x.getName() > y.getName() ? 1 : 0); });
   if (!files.length) throw ewErr_('올린 사진이 없습니다. 사진을 한 장 이상 올려 주세요.', 'NO_PHOTO');
   if (files.length > HWU.MAX_PHOTOS) throw ewErr_('사진은 최대 ' + HWU.MAX_PHOTOS + '장까지 올릴 수 있어요.', 'TOO_MANY_PHOTOS');
+  /* hwu-11 — FLOW 사진 분리(해석 사진 앞, 문제 사진 뒤) */
+  var flowVal = '';
+  if (flowMeta) {
+    var phN = files.length;
+    if (flowMeta.type === 'trans') flowMeta.transCount = phN;
+    else if (flowMeta.type === 'prob') flowMeta.transCount = 0;
+    else {
+      var tt = parseInt(a.flowTransCount, 10) || 0;
+      if (!(tt >= 1 && tt < phN)) throw ewErr_('해석 사진과 문제 사진을 각각 1장 이상 올려 주세요.', 'FLOW_PHOTOS');
+      flowMeta.transCount = tt;
+    }
+    flowVal = JSON.stringify(flowMeta);
+  }
   /* v30 — 같은 날 같은 학생이 같은 교재·쪽수·같은 사진(md5)으로 이미 낸 숙제면 중복 제출로 막는다 */
   if (hwuFindDuplicate_(rd, s.id, subject, bookVal, pageCheck.ok ? pageCheck.pages.join(',') : '', files)) {
     try { folder.setTrashed(true); } catch (eDup) { }
@@ -8926,7 +8992,8 @@ function hwuFinish(a) {
     reportTarget: hwuReportTarget_(subject, s.grade, high),
     reviewStatus: HWU.REVIEW_PENDING, reviewNote: '', reviewedBy: '', reviewedAt: '', sentAljaAt: '',
     reviewResult: '', hasSolution: hwuSolForSubmit_(subject, a.hasSolution), solutionReason: '',
-    donePages: hwuDonePages_(subject === '수학' ? a.donePages : '', subject === '수학' ? pageVal : '')   /* v29 — 푼 쪽수 · v30 검증 후 */
+    donePages: hwuDonePages_(subject === '수학' ? a.donePages : '', subject === '수학' ? pageVal : ''),   /* v29 — 푼 쪽수 · v30 검증 후 */
+    flowJson: flowVal   /* hwu-11 — FLOW 숙제일 때만 값이 있다 */
   };
   ewLock_(function () { ewAppend_(rd, one); });
   var row = hwuRowOut_(one);
@@ -8942,7 +9009,7 @@ function hwuList(a) {
   var date = ewDateStr_(a.date) || ewToday_();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) date = ewToday_();
   var filter = ewNorm_(a.filter) || '전체';
-  if (filter !== '전체' && filter !== '수학' && filter !== '클리닉' && filter !== '고등') filter = '전체';
+  if (filter !== '전체' && filter !== '수학' && filter !== '클리닉' && filter !== '고등' && filter !== '영어') filter = '전체';
   if (t.restrict) filter = '고등';   /* 황인태 = 자기 보고 대상(고등)만 */
   hwuEnsureTabs_();
 
@@ -8961,14 +9028,15 @@ function hwuList(a) {
     if (filter === '수학' && r.subject !== '수학') continue;
     if (filter === '클리닉' && r.subject !== '클리닉') continue;
     if (filter === '고등' && !(r.subject === '수학' && r.isHighSchool === 'Y')) continue;
+    if (filter === '영어' && r.subject !== '영어') continue;
     out.push(r);
   }
 
-  /* 같은 날 제출(위 필터에 맞는 것)이 없는 수학 재원생 = 미제출 */
+  /* 같은 날 제출(위 필터에 맞는 것)이 없는 수학 재원생 = 미제출 · hwu-11: 영어(FLOW) 제출은 수학 미제출에서 빼지 않는다 */
   var submitted = {};
-  for (var k = 0; k < out.length; k++) submitted[String(out[k].studentId).toUpperCase()] = 1;
+  for (var k = 0; k < out.length; k++) { if (out[k].subject === '영어') continue; submitted[String(out[k].studentId).toUpperCase()] = 1; }
   var missing = [];
-  if (filter !== '클리닉') {
+  if (filter !== '클리닉' && filter !== '영어') {
     var all = ewStudents_();
     for (var q = 0; q < all.length; q++) {
       var s = all[q];
@@ -10866,7 +10934,7 @@ function hwuAutoGrade(a) {
   var curOut = hwuRowOut_(cur);
   var force = (String(a.force || '') === '1' || a.force === true);
   if (!force && (curOut.aiStatus === 'done' || curOut.aiStatus === 'no_key')) {
-    return hwuOk_({ submitId: submitId, cached: true, row: curOut });
+    return hwuOk_({ submitId: submitId, cached: true, row: t ? curOut : hwuPubRow_(curOut) });
   }
 
   /* 사진(최대 10장) + 사진 md5 목록(캐시 키) */
@@ -10887,7 +10955,8 @@ function hwuAutoGrade(a) {
 
   /* v30 — 같은 사진+교재+쪽수의 이전 채점 결과가 있으면 Gemini 를 다시 부르지 않고 재사용 */
   var cacheHit = force ? null : hwuFindGradeCache_(submitId, curOut, md5s);
-  var out = cacheHit || hwuGradeCore_(curOut, photos, md5s);
+  /* hwu-11 — FLOW 숙제(subject 영어 · flowJson 있음)는 전용 채점 코어로 */
+  var out = curOut.flow ? hwuFlowGradeCore_(curOut, photos, md5s) : (cacheHit || hwuGradeCore_(curOut, photos, md5s));
   hwuSaveAi_(submitId, out);
 
   var rd2 = ewRead_(HWU.SHEET, HWU_HDR);
@@ -10896,7 +10965,9 @@ function hwuAutoGrade(a) {
     var o2 = ewRow_(rd2, rd2.rows[q]);
     if (String(ewNorm_(o2.submitId)).toUpperCase() === submitId) { fresh = hwuRowOut_(o2); break; }
   }
-  return hwuOk_({ submitId: submitId, cached: cacheHit ? 'photo' : false, row: fresh || curOut });
+  var finalRow = fresh || curOut;
+  if (!t && finalRow.flow) finalRow = hwuPubRow_(finalRow);   /* 학생에게는 aiDetail(전문해석 원문·정답)을 절대 내리지 않는다 */
+  return hwuOk_({ submitId: submitId, cached: cacheHit ? 'photo' : false, row: finalRow });
 }
 
 
@@ -11431,4 +11502,533 @@ function hwuNoHw(a) {
   });
   return hwuOk_({ date: date, studentId: sid, studentName: stu.name, noHomework: want,
                   message: want ? '오늘 숙제 없음으로 표시했습니다.' : '오늘 숙제 없음 체크를 풀었습니다.' });
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   hwu-11 (2026-12-30) — 수능 독해 FLOW 1·2·3 숙제 (해석 쓰기 / 문제 풀이 / 둘 다 한 번에)
+   ──────────────────────────────────────────────────────────────────
+   · 데이터: 비공개 탭 「FLOW_해석정답」 (읽기 전용 — 전문해석 원문·STEP 정답 JSON). GAS 에서만 읽는다.
+   · 해석 쓰기: 1단계(완성 해석) 또는 2단계(1차 빈칸 해석 → 단어 찾기 → 2차 완성 해석).
+       학생 화면에는 모범 전문해석 원문·정답을 절대 내리지 않는다 — flowPub 에 방향 힌트만.
+       4가지 필수 체크: ① 빠진 문장 ② 1차 빈칸 ③ 단어 찾기(뜻·철자) ④ 2차 해석 완성도
+   · 문제 풀이: STEP1·2(객관식) + STEP3(① 보기 단어 · ② 보기 단어 · ③ 우리말 요지 단답 — 의미 동치 인정).
+   · 기존 칸 재사용: aiStatus·aiWrongNumbers·aiWrongCount·aiTotalCount·aiWrongRate·aiDetailJson + flowJson 열 추가.
+   · AI: 기존 Gemini 2단계(flash-lite 1차 → 실패·판독불가 시 gemini-3.5-flash) 파이프라인(hwuGeminiBatch_)을 그대로 쓴다.
+   ══════════════════════════════════════════════════════════════════ */
+
+function hwuFlowParseJson_(s, dflt) {
+  try { var v = JSON.parse(String(s == null ? '' : s)); return v == null ? dflt : v; } catch (e) { return dflt; }
+}
+
+function hwuFlowTxt_(v) {
+  return String(v == null ? '' : ewNorm_(v)).replace(/\s+/g, ' ').trim();
+}
+
+/** 「FLOW_해석정답」 시트 → { list, map } (읽기 전용 · 90지문) */
+function hwuFlowReadData_() {
+  var rd;
+  try { rd = ewRead_(HWU.FLOW_SHEET, HWU.FLOW_HDR); } catch (e) { return { list: [], map: {} }; }
+  var list = [], map = {};
+  for (var i = 0; i < rd.rows.length; i++) {
+    var o = ewRow_(rd, rd.rows[i]);
+    var id = ewNorm_(o.readingId);
+    if (!id) continue;
+    var r = {
+      id: id, level: parseInt(o.level, 10) || 0, unitNo: parseInt(o.unitNo, 10) || 0, unitName: ewNorm_(o.unitName),
+      readingNo: parseInt(o.readingNo, 10) || 0, title: ewNorm_(o.title),
+      passagePage: parseInt(o.passagePage, 10) || 0, step12Page: parseInt(o.step12Page, 10) || 0,
+      step3Page: parseInt(o.step3Page, 10) || 0, checkPage: parseInt(o.checkPage, 10) || 0,
+      sentences: hwuFlowParseJson_(o.sentencesJson, []),
+      step1: hwuFlowParseJson_(o.step1Json, []),
+      step2: hwuFlowParseJson_(o.step2Json, []),
+      step3: hwuFlowParseJson_(o.step3Json, { g1: [], g2: [], g3: '' })
+    };
+    if (!r.step3) r.step3 = { g1: [], g2: [], g3: '' };
+    list.push(r); map[id] = r;
+  }
+  return { list: list, map: map };
+}
+
+/** 공개 메타 목차 — 정답·해석 원문 없음 (쪽수·Unit·Reading · 문장 수만) */
+function hwuFlowIndex(a) {
+  a = a || {};
+  var d = hwuFlowReadData_();
+  var levels = [];
+  for (var lv = 1; lv <= 3; lv++) {
+    var rs = [];
+    for (var i = 0; i < d.list.length; i++) {
+      var r = d.list[i];
+      if (r.level !== lv) continue;
+      rs.push({ id: r.id, unitNo: r.unitNo, unitName: r.unitName, readingNo: r.readingNo, title: r.title,
+        passagePage: r.passagePage, step12Page: r.step12Page, step3Page: r.step3Page, checkPage: r.checkPage,
+        sentenceCount: r.sentences.length, step12Count: r.step1.length + r.step2.length,
+        step3Count: r.step3.g1.length + r.step3.g2.length + (r.step3.g3 ? 1 : 0) });
+    }
+    rs.sort(function (x, y) { return x.passagePage - y.passagePage; });
+    levels.push({ level: lv, name: '수능 독해 FLOW ' + lv, readings: rs });
+  }
+  return hwuOk_({ levels: levels, count: d.list.length });
+}
+
+/** 쪽수 목록으로 지문 후보 찾기 — 해석=지문쪽 · 문제=STEP1·2 쪽/STEP3 쪽 */
+function hwuFlowResolve_(d, lv, pages) {
+  var out = [];
+  function has(p) { for (var k = 0; k < pages.length; k++) if (pages[k] === p) return true; return false; }
+  for (var i = 0; i < d.list.length; i++) {
+    var r = d.list[i];
+    if (r.level !== lv) continue;
+    var t = has(r.passagePage), p12 = has(r.step12Page), p3 = has(r.step3Page);
+    if (t || p12 || p3) out.push({ r: r, doTrans: t, doProb12: p12, doProb3: p3 });
+  }
+  return out;
+}
+
+/** 제출 행의 flowJson → 객체 (없으면 null) — hwuRowOut_ 결과(row.flow)도 받는다 */
+function hwuFlowOfRow_(row) {
+  if (row && row.flow && typeof row.flow === 'object') return row.flow;
+  var raw = ewNorm_(row && row.flowJson);
+  if (!raw) return null;
+  var o = hwuFlowParseJson_(raw, null);
+  return (o && typeof o === 'object') ? o : null;
+}
+
+function hwuFlowLabelType_(t) {
+  return t === 'trans' ? '해석' : (t === 'prob' ? '문제' : '해석+문제');
+}
+
+/** 학생에게 내려도 되는 행 사본 — aiDetailJson(전문해석 원문/정답 포함)을 뺀다 */
+function hwuPubRow_(row) {
+  if (!row || typeof row !== 'object') return row;
+  var o = {};
+  for (var k in row) if (Object.prototype.hasOwnProperty.call(row, k)) o[k] = row[k];
+  if (o.aiDetail) o.aiDetail = null;
+  return o;
+}
+
+/* ── Gemini 호출 (hwuGeminiBatch_ 재사용 · flash-lite 1차 → 상위 모델 폴백) ── */
+function hwuFlowGemini_(parts) {
+  var models = [HWU.AI_MODEL_FAST].concat(hwuEscModels_());
+  var items = [{ models: models, parts: parts, advanceOnError: true, markDown: hwuEscMarkDown_ }];
+  var rs = hwuGeminiBatch_(items);
+  return (rs && rs[0]) || { ok: false, json: null, error: 'AI 연결에 실패했습니다.', status: 0, model: '' };
+}
+
+/* ── 해석 쓰기 ───────────────────────────────────────────────────── */
+
+function hwuFlowTransPrompt_(r, mode, photoN) {
+  var lines = [];
+  for (var i = 0; i < r.sentences.length; i++) lines.push((i + 1) + '. ' + r.sentences[i].text);
+  var two = (mode === 'two');
+  return '너는 한국 영어 학원의 「수능 독해 FLOW」 해석 쓰기 숙제 검수 도우미다. 학생이 노트에 쓴 한국어 해석 사진(들)을 읽고, 아래 공식 모범 해석과 문장별로 대조해 JSON으로만 답한다.\n'
+    + '[지문] 수능 독해 FLOW ' + r.level + ' · UNIT ' + (r.unitNo < 10 ? '0' + r.unitNo : r.unitNo) + ' ' + r.unitName + ' · READING ' + (r.readingNo < 10 ? '0' + r.readingNo : r.readingNo) + ' ' + r.title + ' · 지문 쪽 p.' + r.passagePage + '\n'
+    + '[제출 방식] ' + (two ? '2단계 — ① 1차 해석(모르는 단어 자리는 빈칸 ( ), ____ 등으로 비움) → ② 단어 찾기(영단어 + 한글 뜻) → ③ 2차 완성 해석' : '1단계 — 처음부터 완성 해석만 씀(빈칸 없음)') + '\n'
+    + '[공식 모범 해석 — 문장 1~' + r.sentences.length + '번. 이 문장들의 문구·단어를 응답의 hint·note 에 절대 옮겨 적지 마라]\n' + lines.join('\n') + '\n'
+    + '[사진 ' + photoN + '장] 순서는 1차 해석 → 단어 찾기 → 2차 해석(또는 완성 해석). 모든 사진의 글씨를 읽어라.\n'
+    + '[판정 규칙]\n'
+    + '1) 문장 번호 1~' + r.sentences.length + ' 마다 항목을 만든다. 번호는 학생이 노트에 직접 적은 번호나 내용 순서로 판단한다.\n'
+    + '2) first = 1차 해석(1단계면 완성 해석)에서 학생이 쓴 한국어를 있는 그대로. 없으면 "". second = 2차 완성 해석(1단계면 first와 같은 값).\n'
+    + '3) blank = 1차 해석에 빈칸(( ), (  ), ____, ___ 등)이 있는지 true/false.\n'
+    + '4) verdict — 2단계면 second(2차 해석) 기준, 1단계면 완성 해석 기준:\n'
+    + '   "ok" = 공식 모범 해석과 핵심 의미가 같음(표현이 달라도 뜻이 같으면 ok)\n'
+    + '   "awkward" = 대체로 맞지만 핵심 표현·문법·시제가 어색하거나 일부 빠짐\n'
+    + '   "off" = 핵심 의미가 다르거나 반대·엉뚱함\n'
+    + '   "missing" = 그 문장의 해석이 사진에 없음\n'
+    + '   "blank_pending" = 2단계에서 1차에 빈칸이 있었는데 2차 해석이 없거나 2차에도 빈칸이 남음\n'
+    + '5) missing = 통째로 없는 문장 번호 배열. blankNoSecond = 1차 빈칸인데 2차 해석이 없거나 불완전한 문장 번호 배열.\n'
+    + '6) hint = 학생이 다시 볼 점을 짧은 한국어(20자 이내)로. 공식 모범 해석의 문구·단어를 그대로 인용하지 마라. 예: "핵심 표현·시제 다시 확인", "주어·동사 관계 확인", "부정 표현 빠짐", "문장 끝까지 해석". 문장 번호는 넣지 마라. verdict 가 ok·missing 이면 "".\n'
+    + '7) words = 학생이 단어 찾기에 적은 목록 [{"word":"animal","meaning":"동물"}]. 사진에 없으면 [].\n'
+    + '8) wordIssues = 찾은 단어 중 문맥상 뜻이 틀리거나 철자가 틀린 것 [{"word":"animal","issue":"뜻 다시 확인"}]. 정확한 뜻을 알려 주지 마라. 없으면 [].\n'
+    + '9) readable = 사진 글씨를 대부분 읽을 수 있으면 true. 대부분 못 읽으면 false.\n'
+    + '10) note = 선생님용 짧은 메모(선택).\n'
+    + '반드시 아래 JSON 형식으로만 답하라(다른 말 금지):\n'
+    + '{"readable":true,"sentences":[{"no":1,"first":"...","second":"...","blank":false,"verdict":"ok","hint":""}],"words":[],"wordIssues":[],"missing":[],"blankSentences":[],"blankNoSecond":[],"note":""}';
+}
+
+function hwuFlowTransAI_(r, photos, mode) {
+  var parts = [{ text: hwuFlowTransPrompt_(r, mode, photos.length) }];
+  for (var i = 0; i < photos.length; i++) parts.push({ inline_data: { mime_type: photos[i].mime || 'image/jpeg', data: photos[i].b64 } });
+  var resp = hwuFlowGemini_(parts);
+  if (!resp || !resp.ok || !resp.json || typeof resp.json !== 'object') {
+    return { ok: false, err: (resp && resp.error) || 'ai_fail', status: (resp && resp.status) || 0, model: (resp && resp.model) || '' };
+  }
+  if (resp.json.readable === false) return { ok: false, err: 'unreadable', status: resp.status || 0, model: resp.model || '' };
+  return { ok: true, json: resp.json, model: resp.model || '', status: resp.status || 0 };
+}
+
+/** 힌트에 공식 모범 해석 문구가 새어 나오지 않게 — 4글자 이상 또는 공식 낱말(2글자+) 포함이면 버린다 */
+function hwuFlowHintSafe_(hint, official) {
+  var h = hwuFlowTxt_(hint).replace(/^[\-·•\s]+/, '').slice(0, 30);
+  if (!h) return '';
+  var hs = h.replace(/\s+/g, '');
+  var os = String(official || '').replace(/\s+/g, '');
+  for (var i = 0; i + 4 <= hs.length; i++) if (os.indexOf(hs.substr(i, 4)) >= 0) return '';
+  var toks = String(official || '').split(/\s+/);
+  for (var t = 0; t < toks.length; t++) {
+    var tk = toks[t].replace(/[^\uAC00-\uD7A3A-Za-z0-9]/g, '');
+    if (tk.length >= 3 && hs.indexOf(tk) >= 0) return '';
+  }
+  return h;
+}
+
+function hwuFlowTransProcess_(r, j, mode) {
+  var N = r.sentences.length;
+  var two = (mode === 'two');
+  var byNo = {};
+  var arr = (j && j.sentences) || [];
+  for (var i = 0; i < arr.length; i++) {
+    var x = arr[i] || {};
+    var no = parseInt(x.no, 10);
+    if (no >= 1 && no <= N && !byNo[no]) byNo[no] = x;
+  }
+  var reBlank = /(\(\s*\)|\[\s*\]|_{2,}|▢|□|\(\s*[?？]\s*\)|\{\s*\})/;
+  var detail = [], issues = [], missing = [], blankS = [], blankNoSecond = [];
+  var read = 0;
+  for (var n = 1; n <= N; n++) {
+    var x2 = byNo[n] || {};
+    var first = hwuFlowTxt_(x2.first);
+    var second = hwuFlowTxt_(x2.second);
+    if (!two) second = '';
+    var main = two ? second : (first || second);
+    var official = r.sentences[n - 1].text;
+    var isBlank = reBlank.test(first) || x2.blank === true;
+    var miss = !first && !second;
+    var bNoSecond = two && isBlank && (!second || reBlank.test(second));
+    var v = String(x2.verdict == null ? '' : x2.verdict).toLowerCase().replace(/\s+/g, '_');
+    var verdict;
+    if (miss) verdict = 'missing';
+    else if (bNoSecond) verdict = 'blank_pending';
+    else if (v === 'awkward' || v === 'off') verdict = v;
+    else verdict = 'ok';
+    if (first || second) read++;
+    var hint = '';
+    var line = '';
+    if (miss) { missing.push(n); line = n + '번 문장 빠짐'; }
+    if (isBlank) blankS.push(n);
+    if (bNoSecond) blankNoSecond.push(n);
+    if (verdict !== 'ok') {
+      var def = verdict === 'off' ? '핵심 의미 다시 확인' : (verdict === 'awkward' ? '핵심 표현·시제 다시 확인' : '');
+      hint = (verdict === 'awkward' || verdict === 'off') ? hwuFlowHintSafe_(x2.hint, official) : '';
+      if (!hint && def) hint = def;
+      if (verdict === 'blank_pending') line = n + '번 문장 1차 빈칸 — 2차 해석 다시 쓰기';
+      else if (verdict === 'off') line = n + '번 문장 ' + (hint || '핵심 의미 다시 확인');
+      else if (verdict === 'awkward') line = n + '번 문장 ' + (hint || '핵심 표현·시제 다시 확인');
+      issues.push({ no: n, verdict: verdict, hint: hint, line: line });
+    }
+    detail.push({ no: n, v: verdict, first: first, second: second, blank: !!isBlank, hint: hint, official: official });
+  }
+  /* 단어 찾기 — 뜻·철자 이슈는 사실 문구로만 정리(정답 뜻 노출 금지) */
+  var wi = (j && Object.prototype.toString.call(j.wordIssues) === '[object Array]') ? j.wordIssues : [];
+  var wordIssues = [];
+  for (var w = 0; w < wi.length; w++) {
+    var ww = hwuFlowTxt_(wi[w] && wi[w].word).slice(0, 40);
+    if (!ww) continue;
+    var raw = hwuFlowTxt_(wi[w] && wi[w].issue);
+    var issue = /철자|spell|오타/i.test(raw) ? '철자 다시 확인' : '뜻 다시 확인';
+    wordIssues.push({ word: ww, issue: issue, line: "찾은 단어 '" + ww + "' " + issue });
+  }
+  var words = [];
+  var wl = (j && Object.prototype.toString.call(j.words) === '[object Array]') ? j.words : [];
+  for (var w2 = 0; w2 < wl.length && w2 < 60; w2++) {
+    var xw = wl[w2] || {};
+    words.push({ word: hwuFlowTxt_(xw.word).slice(0, 40), meaning: hwuFlowTxt_(xw.meaning).slice(0, 60) });
+  }
+  var pub = { mode: mode, total: N, read: read, rate: N ? Math.round(read * 100 / N) : 0,
+    missing: missing, blankSentences: blankS, blankNoSecond: blankNoSecond,
+    /* 빠진 문장·2차 미작성 빈칸은 missing/blankNoSecond 배열로 따로 알린다 — hints 는 어색/벗어남 문장만 */
+    hints: issues.filter(function (x) { return x.verdict === 'awkward' || x.verdict === 'off'; })
+      .map(function (x) { return { no: x.no, verdict: x.verdict, line: x.line }; }),
+    wordIssues: wordIssues.map(function (x) { return { word: x.word, issue: x.issue, line: x.line }; }) };
+  var dt = { total: N, read: read, rate: pub.rate, missing: missing, blankSentences: blankS, blankNoSecond: blankNoSecond,
+    issues: issues, words: words, wordIssues: wordIssues, sentences: detail,
+    note: hwuFlowTxt_(j && j.note).slice(0, 120) };
+  return { ok: true, detail: dt, pub: pub, issues: issues };
+}
+
+/* ── 문제 풀이 (STEP1·2 + STEP3) ─────────────────────────────────── */
+
+function hwuFlowProbItems_(r, doP12, doP3) {
+  var items = [];
+  if (doP12) {
+    for (var i = 0; i < r.step1.length; i++) items.push({ id: 'S1-' + r.step1[i].no, label: r.step1[i].label, kind: 'choice', ans: r.step1[i].ans });
+    for (var i2 = 0; i2 < r.step2.length; i2++) items.push({ id: 'S2-' + r.step2[i2].no, label: r.step2[i2].label, kind: 'choice', ans: r.step2[i2].ans });
+  }
+  if (doP3) {
+    var g1 = r.step3.g1 || [], g2 = r.step3.g2 || [];
+    for (var a = 0; a < g1.length; a++) items.push({ id: g1[a].id || ('S3-1' + g1[a].label), label: 'STEP3-①(' + g1[a].label + ')', kind: 'word', ans: g1[a].ans });
+    for (var b = 0; b < g2.length; b++) items.push({ id: g2[b].id || ('S3-2' + g2[b].label), label: 'STEP3-②(' + g2[b].label + ')', kind: 'word', ans: g2[b].ans });
+    if (r.step3.g3) items.push({ id: 'S3-3', label: 'STEP3-③', kind: 'short', ans: r.step3.g3 });
+  }
+  return items;
+}
+
+function hwuFlowProbPrompt_(r, items, photoN) {
+  var lines = [];
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i];
+    var k = it.kind === 'choice' ? '객관식 — ①~⑤ 보기 번호' : (it.kind === 'word' ? '보기 단어(동그라미 또는 손글씨)' : '우리말 단답(손글씨)');
+    lines.push('- ' + it.label + ' : ' + k);
+  }
+  return '너는 한국 영어 학원의 「수능 독해 FLOW」 문제 숙제 사진 판독 도우미다. 채점은 하지 않는다 — 정답은 너에게 주어지지 않았고, 묻지도 말고 추측하지도 마라.\n'
+    + '[지문] 수능 독해 FLOW ' + r.level + ' · UNIT ' + (r.unitNo < 10 ? '0' + r.unitNo : r.unitNo) + ' ' + r.unitName + ' · READING ' + (r.readingNo < 10 ? '0' + r.readingNo : r.readingNo) + ' ' + r.title + '\n'
+    + '[사진 ' + photoN + '장] 학생이 푼 문제 페이지(STEP1·2 p.' + r.step12Page + ' · STEP3 p.' + r.step3Page + ') 사진이다. 사진 순서는 정해져 있지 않다.\n'
+    + '[읽을 항목 — 사진에서 학생이 쓴/표시한 답만 그대로 전사]\n' + lines.join('\n') + '\n'
+    + '[규칙]\n'
+    + '1) 객관식(STEP1·2): 보기 번호 ①~⑤ 에 동그라미·체크를 한 번호를 value 에 적어라(예: "③"). 보기 글자를 감싼 타원이면 그 보기 번호. 동그라미·체크가 없으면 value="" .\n'
+    + '2) STEP3 ①·②: (a)·(b)·(c) 자리에 학생이 동그라미한 단어 또는 손으로 쓴 단어를 있는 그대로 베껴 적어라(영어 · 대소문자 그대로). 보기에 인쇄된 글자를 베껴라 — 고치거나 다른 단어로 바꾸지 마라.\n'
+    + '3) STEP3 ③: 빈칸에 손으로 쓴 우리말을 있는 그대로 베껴 적어라.\n'
+    + '4) 사진에 그 항목이 없거나 아예 표시·작성이 없으면 value="" , unclear=false. 사진에 없는데 지어내지 마라. 모든 항목의 id 를 items 에 남겨라.\n'
+    + '5) 글씨·동그라미가 겹쳐 어느 것이 최종 답인지 확정하기 어려우면 unclear=true, value="", reason="이유" 로 하라.\n'
+    + '6) 선생님이 그려 둔 빨간 동그라미·X표시는 무시하고 학생이 연필·검정 펜으로 표시한 답만 읽어라.\n'
+    + '7) readable = 사진 대부분을 읽을 수 있으면 true.\n'
+    + '반드시 아래 JSON 형식으로만 답하라(다른 말 금지):\n'
+    + '{"readable":true,"items":[{"id":"S1-1","value":"③","unclear":false,"reason":""}],"note":""}';
+}
+
+function hwuFlowProbAI_(r, photos, items) {
+  var parts = [{ text: hwuFlowProbPrompt_(r, items, photos.length) }];
+  for (var i = 0; i < photos.length; i++) parts.push({ inline_data: { mime_type: photos[i].mime || 'image/jpeg', data: photos[i].b64 } });
+  var resp = hwuFlowGemini_(parts);
+  if (!resp || !resp.ok || !resp.json || typeof resp.json !== 'object') {
+    return { ok: false, err: (resp && resp.error) || 'ai_fail', status: (resp && resp.status) || 0, model: (resp && resp.model) || '' };
+  }
+  if (resp.json.readable === false) return { ok: false, err: 'unreadable', status: resp.status || 0, model: resp.model || '' };
+  return { ok: true, json: resp.json, model: resp.model || '', status: resp.status || 0 };
+}
+
+function hwuFlowChoiceCanon_(v) {
+  var s = String(v == null ? '' : ewNorm_(v)).replace(/\s+/g, '');
+  var map = { '1': '①', '2': '②', '3': '③', '4': '④', '5': '⑤',
+    '➀': '①', '➁': '②', '➂': '③', '➃': '④', '➄': '⑤',
+    '➊': '①', '➋': '②', '➌': '③', '➍': '④', '➎': '⑤',
+    '❶': '①', '❷': '②', '❸': '③', '❹': '④', '❺': '⑤' };
+  var out = '';
+  for (var i = 0; i < s.length; i++) {
+    var ch = s.charAt(i);
+    if ('①②③④⑤'.indexOf(ch) >= 0) out += ch;
+    else if (map[ch]) out += map[ch];
+  }
+  return out;
+}
+
+function hwuFlowWordCanon_(v) {
+  return String(v == null ? '' : ewNorm_(v)).toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function hwuFlowWordEq_(a, b) {
+  var x = hwuFlowWordCanon_(a), y = hwuFlowWordCanon_(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  /* 보기 단어에서 흔한 관사·품사 표기 차이 정도만 허용 */
+  var strip = function (s) { return s.replace(/^(a|an|the|to)/, ''); };
+  return strip(x) === strip(y) && strip(x).length >= 3;
+}
+
+function hwuFlowExpandBrackets_(s) {
+  var res = [];
+  function rec(cur) {
+    /* [동의어] — 바로 앞 낱말을 [ ] 안 내용으로 바꾼 변형 또는 앞 낱말만 남긴 변형 */
+    var m = /\[([^\]]*)\]\.?/.exec(cur);
+    if (m) {
+      var before = cur.slice(0, m.index), after = cur.slice(m.index + m[0].length);
+      rec(before + after);
+      var wm = /([\uAC00-\uD7A3A-Za-z]+)$/.exec(before);
+      if (wm) rec(before.slice(0, before.length - wm[1].length) + m[1] + after);
+      else rec(before + m[1] + after);
+      return;
+    }
+    var m2 = /\(([^)]*)\)/.exec(cur);
+    if (m2) {
+      rec(cur.slice(0, m2.index) + m2[1] + cur.slice(m2.index + m2[0].length));
+      rec(cur.slice(0, m2.index) + cur.slice(m2.index + m2[0].length));
+      return;
+    }
+    res.push(cur);
+  }
+  rec(String(s == null ? '' : s));
+  return res;
+}
+
+function hwuFlowKoCanon_(s) {
+  return String(s == null ? '' : s).toLowerCase().replace(/[\s.,;:!?~'"“”‘’()\[\]…·-]/g, '');
+}
+
+/** STEP3 ③ 우리말 단답 — 규칙으로 맞으면 true · 다른 것 같으면 false · 애매하면 null(AI 판정) */
+function hwuFlowShortRule_(student, official) {
+  var st = hwuFlowKoCanon_(student);
+  if (!st) return false;
+  var offs = String(official || '').split(/\s*,\s*/);
+  if (offs.length > 1) return null;   /* 빈칸이 여러 개인 답 — AI 판정 */
+  var terms = hwuFlowExpandBrackets_(official);
+  var any = false, hit = 0;
+  for (var i = 0; i < terms.length; i++) {
+    var t = hwuFlowKoCanon_(terms[i]);
+    if (!t) continue;
+    any = true;
+    if (st === t) return true;
+    if (t.length >= 2 && st.indexOf(t) >= 0) return true;
+    if (st.length >= 2 && t.indexOf(st) >= 0) hit++;
+  }
+  if (!any) return null;
+  if (hit > 0) return null;   /* 학생 답이 더 짧게 — AI 판정 */
+  return false;
+}
+
+function hwuFlowShortJudge_(r, item, student) {
+  var prompt = '다음은 수능 독해 FLOW 지문 "' + r.title + '" 의 STEP3 ③ 요지 완성하기 빈칸에 대한 학생 답이다.\n'
+    + '공식 인정 답(대괄호 [ ] 안은 동의어 허용, 괄호 ( ) 안은 있어도 없어도 됨 · 쉼표로 나뉜 것은 빈칸이 여러 개): ' + item.ans + '\n'
+    + '학생 답(손글씨 판독): ' + student + '\n'
+    + '의미가 같으면 accept=true (동의어·유사 표현 허용 · 조사 차이 허용). 문맥상 다른 뜻이거나 빠진 빈칸이 있으면 accept=false.\n'
+    + '틀렸을 때 학생에게 보여 줄 짧은 방향 힌트(hint, 20자 이내)를 적어라 — 공식 답의 단어를 그대로 쓰지 마라 (예: "요지 표현 다시 확인"). 맞으면 hint="".\n'
+    + '반드시 JSON 만: {"accept":true,"hint":""}';
+  var resp = hwuFlowGemini_([{ text: prompt }]);
+  if (!resp || !resp.ok || !resp.json || typeof resp.json !== 'object') return { accept: false, hint: '', err: true };
+  var h = hwuFlowHintSafe_(resp.json.hint, item.ans);
+  return { accept: resp.json.accept === true, hint: h || '요지 표현 다시 확인', err: false };
+}
+
+function hwuFlowProbProcess_(r, items, j) {
+  var byId = {};
+  var arr = (j && j.items) || [];
+  for (var i = 0; i < arr.length; i++) {
+    var x = arr[i] || {};
+    var id = hwuFlowTxt_(x.id).toUpperCase();
+    if (id && !byId[id]) byId[id] = x;
+  }
+  var out = [], wrong = [], unclear = [];
+  var pendingShort = [];
+  for (var k = 0; k < items.length; k++) {
+    var it = items[k];
+    var xr = byId[it.id.toUpperCase()] || {};
+    var val = hwuFlowTxt_(xr.value).slice(0, 80);
+    var unc = (xr.unclear === true || String(xr.unclear).toLowerCase() === 'true');
+    var verdict = '?';
+    var hint = '';
+    if (!val) unc = true;
+    if (unc) { verdict = '?'; unclear.push(it.label); }
+    else if (it.kind === 'choice') {
+      var g = hwuFlowChoiceCanon_(val), a = hwuFlowChoiceCanon_(it.ans);
+      verdict = (g && a && g === a) ? 'O' : 'X';
+      if (verdict === 'X') wrong.push(it.label);
+    } else if (it.kind === 'word') {
+      verdict = hwuFlowWordEq_(val, it.ans) ? 'O' : 'X';
+      if (verdict === 'X') wrong.push(it.label);
+    } else {
+      var rule = hwuFlowShortRule_(val, it.ans);
+      if (rule === true) verdict = 'O';
+      else if (rule === false) { verdict = 'X'; hint = '요지 표현 다시 확인'; wrong.push(it.label); }
+      else { verdict = 'J'; pendingShort.push(k); }
+    }
+    out.push({ id: it.id, label: it.label, kind: it.kind, official: it.ans, student: val, verdict: verdict, hint: hint });
+  }
+  /* STEP3 ③ 의미 판정 (규칙으로 못 가린 것만 AI 1회) */
+  for (var p = 0; p < pendingShort.length; p++) {
+    var idx = pendingShort[p], o = out[idx];
+    var jg = hwuFlowShortJudge_(r, o, o.student);
+    if (jg.accept) { o.verdict = 'O'; }
+    else {
+      o.verdict = 'X'; o.hint = jg.hint || '요지 표현 다시 확인';
+      if (wrong.indexOf(o.label) < 0) wrong.push(o.label);
+    }
+  }
+  var detail = { items: out, wrong: wrong, unclear: unclear };
+  var pub = { total: items.length, wrongCount: wrong.length, wrong: wrong, unclear: unclear,
+    hints: out.filter(function (x) { return x.verdict === 'X' && x.hint; }).map(function (x) { return { label: x.label, line: x.label + ' ' + x.hint }; }) };
+  return { detail: detail, pub: pub, wrong: wrong, unclear: unclear };
+}
+
+/* ── FLOW 채점 코어 (hwuAutoGrade 에서 분기) ─────────────────────── */
+
+function hwuFlowGradeCore_(row, photos, gm) {
+  var res = { aiStatus: '', aiWrongNumbers: '', aiWrongCount: '', aiTotalCount: '', aiWrongRate: '', aiSolOk: '', aiSolNote: '', aiDetailJson: '' };
+  var fl = hwuFlowOfRow_(row) || {};
+  var data = hwuFlowReadData_();
+  var r = data.map[fl.readingId];
+  var ph = [];
+  for (var g = 0; g < (gm || []).length; g++) ph.push(String(gm[g]));
+  if (!r) {
+    res.aiStatus = 'error';
+    res.aiSolNote = HWU.AI_ERR_NOTE;
+    res.aiDetailJson = hwuDetailJson_({ v: HWU.AI_DETAIL_V, mode: 'flow', err: 'no_reading', readingId: fl.readingId || '', ph: ph });
+    return res;
+  }
+  var type = fl.type || 'prob';
+  var doTrans = (type === 'trans' || type === 'both') && fl.doTrans !== false;
+  var doP12 = (type === 'prob' || type === 'both') && !!fl.doProb12;
+  var doP3 = (type === 'prob' || type === 'both') && !!fl.doProb3;
+  var mode = fl.mode === 'two' ? 'two' : 'simple';
+  var transP = [], probP = [];
+  var tc = parseInt(fl.transCount, 10) || 0;
+  if (type === 'trans') { transP = photos.slice(); }
+  else if (type === 'prob') { probP = photos.slice(); }
+  else {
+    if (tc < 0) tc = 0;
+    if (tc > photos.length) tc = photos.length;
+    transP = photos.slice(0, tc);
+    probP = photos.slice(tc);
+  }
+  var detail = { v: HWU.AI_DETAIL_V, mode: 'flow', flowv: 1, readingId: r.id, level: r.level, unitNo: r.unitNo, unitName: r.unitName,
+    readingNo: r.readingNo, title: r.title, type: type, pages: fl.pages || [], transMode: mode, ph: ph, wrong: [], unclear: [] };
+  var pub = { level: r.level, readingId: r.id, unitNo: r.unitNo, unitName: r.unitName, readingNo: r.readingNo, title: r.title,
+    type: type, pages: fl.pages || [], transMode: mode, passagePage: r.passagePage, step12Page: r.step12Page, step3Page: r.step3Page };
+  var wrongLabels = [], unclearLabels = [];
+  var totalUnits = 0, wrongCount = 0, errs = [], models = [];
+  if (doTrans) {
+    if (!transP.length) errs.push('no_trans_photo');
+    else {
+      var ta = hwuFlowTransAI_(r, transP, mode);
+      if (ta.model) models.push(ta.model);
+      if (!ta.ok) { errs.push(ta.err || 'trans_ai_fail'); detail.trans = { err: ta.err || 'ai_fail', status: ta.status || 0 }; }
+      else {
+        var tp = hwuFlowTransProcess_(r, ta.json, mode);
+        detail.trans = tp.detail; pub.trans = tp.pub;
+        totalUnits += tp.pub.total; wrongCount += tp.issues.length;
+        for (var t1 = 0; t1 < tp.issues.length; t1++) wrongLabels.push('해석' + tp.issues[t1].no);
+      }
+    }
+  }
+  if (doP12 || doP3) {
+    var items = hwuFlowProbItems_(r, doP12, doP3);
+    if (!probP.length) errs.push('no_prob_photo');
+    else {
+      var pa = hwuFlowProbAI_(r, probP, items);
+      if (pa.model) models.push(pa.model);
+      if (!pa.ok) { errs.push(pa.err || 'prob_ai_fail'); detail.prob = { err: pa.err || 'ai_fail', status: pa.status || 0 }; }
+      else {
+        var pp = hwuFlowProbProcess_(r, items, pa.json);
+        detail.prob = pp.detail; pub.prob = pp.pub;
+        totalUnits += pp.pub.total; wrongCount += pp.wrong.length;
+        for (var w1 = 0; w1 < pp.wrong.length; w1++) if (wrongLabels.indexOf(pp.wrong[w1]) < 0) wrongLabels.push(pp.wrong[w1]);
+        for (var u1 = 0; u1 < pp.unclear.length; u1++) if (unclearLabels.indexOf(pp.unclear[u1]) < 0) unclearLabels.push(pp.unclear[u1]);
+      }
+    }
+  }
+  detail.wrong = wrongLabels;
+  detail.unclear = unclearLabels;
+  detail.flowPub = pub;
+  detail.model = models.join(' → ');
+  res.aiTotalCount = totalUnits;
+  res.aiWrongCount = wrongCount;
+  res.aiWrongNumbers = wrongLabels.join(', ');
+  res.aiWrongRate = hwuAiRate_(wrongCount, totalUnits);
+  res.aiSolOk = '';
+  res.aiSolNote = errs.length ? HWU.AI_ERR_NOTE : '';
+  res.aiStatus = errs.length ? 'error' : 'done';
+  if (errs.length) detail.err = errs.join(',');
+  res.aiDetailJson = hwuDetailJson_(detail);
+  return res;
+}
+
+/* ── 학생 화면용 FLOW 결과 요약 문구 (flowResult.hints 등에서) ───── */
+function hwuFlowSummaryLines_(flowPub) {
+  var out = [];
+  if (!flowPub) return out;
+  var t = flowPub.trans;
+  if (t) {
+    if (t.missing && t.missing.length) out.push('빠진 문장: ' + t.missing.join('번, ') + '번');
+    if (t.blankSentences && t.blankSentences.length && flowPub.transMode === 'two') {
+      out.push('1차 빈칸 문장: ' + t.blankSentences.join('번, ') + '번');
+    }
+    if (t.blankNoSecond && t.blankNoSecond.length) out.push('1차 빈칸인데 2차 해석이 없는 문장: ' + t.blankNoSecond.join('번, ') + '번');
+  }
+  return out;
 }
