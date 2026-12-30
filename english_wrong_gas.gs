@@ -11766,13 +11766,14 @@ function hwuFlowProbPrompt_(r, items, photoN) {
   for (var i = 0; i < items.length; i++) {
     var it = items[i];
     var k = it.kind === 'choice' ? '객관식 — ①~⑤ 보기 번호' : (it.kind === 'word' ? '보기 단어(동그라미 또는 손글씨)' : '우리말 단답(손글씨)');
-    lines.push('- ' + it.label + ' : ' + k);
+    lines.push('- [' + it.id + '] ' + it.label + ' : ' + k);
   }
   return '너는 한국 영어 학원의 「수능 독해 FLOW」 문제 숙제 사진 판독 도우미다. 채점은 하지 않는다 — 정답은 너에게 주어지지 않았고, 묻지도 말고 추측하지도 마라.\n'
     + '[지문] 수능 독해 FLOW ' + r.level + ' · UNIT ' + (r.unitNo < 10 ? '0' + r.unitNo : r.unitNo) + ' ' + r.unitName + ' · READING ' + (r.readingNo < 10 ? '0' + r.readingNo : r.readingNo) + ' ' + r.title + '\n'
     + '[사진 ' + photoN + '장] 학생이 푼 문제 페이지(STEP1·2 p.' + r.step12Page + ' · STEP3 p.' + r.step3Page + ') 사진이다. 사진 순서는 정해져 있지 않다.\n'
-    + '[읽을 항목 — 사진에서 학생이 쓴/표시한 답만 그대로 전사]\n' + lines.join('\n') + '\n'
+    + '[읽을 항목 — 사진에서 학생이 쓴/표시한 답만 그대로 전사 · 대괄호 [ ] 안이 항목 id 다]\n' + lines.join('\n') + '\n'
     + '[규칙]\n'
+    + '0) 응답의 id 는 반드시 대괄호 [ ] 안의 값(예: S1-1, S2-1, S3-1a, S3-3)을 그대로 써라. 라벨(STEP1-1 등)이 아니라 id 다.\n'
     + '1) 객관식(STEP1·2): 보기 번호 ①~⑤ 에 동그라미·체크를 한 번호를 value 에 적어라(예: "③"). 보기 글자를 감싼 타원이면 그 보기 번호. 동그라미·체크가 없으면 value="" .\n'
     + '2) STEP3 ①·②: (a)·(b)·(c) 자리에 학생이 동그라미한 단어 또는 손으로 쓴 단어를 있는 그대로 베껴 적어라(영어 · 대소문자 그대로). 보기에 인쇄된 글자를 베껴라 — 고치거나 다른 단어로 바꾸지 마라.\n'
     + '3) STEP3 ③: 빈칸에 손으로 쓴 우리말을 있는 그대로 베껴 적어라.\n'
@@ -11886,6 +11887,10 @@ function hwuFlowShortJudge_(r, item, student) {
   return { accept: resp.json.accept === true, hint: h || '요지 표현 다시 확인', err: false };
 }
 
+function hwuFlowIdKey_(v) {
+  return String(v == null ? '' : ewNorm_(v)).toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
 function hwuFlowProbProcess_(r, items, j) {
   var byId = {};
   var arr = (j && j.items) || [];
@@ -11894,11 +11899,33 @@ function hwuFlowProbProcess_(r, items, j) {
     var id = hwuFlowTxt_(x.id).toUpperCase();
     if (id && !byId[id]) byId[id] = x;
   }
+  /* AI 가 id 대신 라벨(STEP1-1 · STEP3-①(a) …)을 쓴 경우도 받는다 — 별칭키 등록 */
+  function aliasKeys_(it) {
+    var ks = [it.id, it.label, String(it.label || '').replace(/^STEP/, '')];
+    var g1 = /^S3-1([a-z])$/.exec(it.id || ''); if (g1) ks.push('STEP3-①(' + g1[1] + ')', 'STEP3 ①-' + g1[1], '①-' + g1[1], g1[1]);
+    var g2 = /^S3-2([a-z])$/.exec(it.id || ''); if (g2) ks.push('STEP3-②(' + g2[1] + ')', 'STEP3 ②-' + g2[1], '②-' + g2[1]);
+    if (it.id === 'S3-3') ks.push('STEP3 ③', '③', 'S3-③');
+    var c1 = /^S1-(\d+)$/.exec(it.id || ''); if (c1) ks.push('STEP1 ' + c1[1]);
+    var c2 = /^S2-(\d+)$/.exec(it.id || ''); if (c2) ks.push('STEP2 ' + c2[1]);
+    return ks;
+  }
+  var ali = {};
+  for (var a0 = 0; a0 < items.length; a0++) {
+    var ks = aliasKeys_(items[a0]);
+    for (var k0 = 0; k0 < ks.length; k0++) { var kk = hwuFlowIdKey_(ks[k0]); if (kk && !ali[kk]) ali[kk] = items[a0].id; }
+  }
   var out = [], wrong = [], unclear = [];
   var pendingShort = [];
   for (var k = 0; k < items.length; k++) {
     var it = items[k];
-    var xr = byId[it.id.toUpperCase()] || {};
+    var xr = byId[it.id.toUpperCase()] || byId[it.label.toUpperCase()] || {};
+    if (!xr || xr.value == null) {
+      var wantId = ali[hwuFlowIdKey_(it.id)];
+      for (var q0 = 0; q0 < arr.length; q0++) {
+        var xq = arr[q0] || {};
+        if (hwuFlowIdKey_(xq.id) === hwuFlowIdKey_(it.id) || (wantId && ali[hwuFlowIdKey_(xq.id)] === wantId)) { xr = xq; break; }
+      }
+    }
     var val = hwuFlowTxt_(xr.value).slice(0, 80);
     var unc = (xr.unclear === true || String(xr.unclear).toLowerCase() === 'true');
     var verdict = '?';
