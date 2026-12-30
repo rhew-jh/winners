@@ -12041,6 +12041,31 @@ function hwuFlowGradeCore_(row, photos, gm) {
   res.aiSolNote = errs.length ? HWU.AI_ERR_NOTE : '';
   res.aiStatus = errs.length ? 'error' : 'done';
   if (errs.length) detail.err = errs.join(',');
+  /* 알자 발송 비서가 그대로 쓸 수 있는 구조화 데이터 — studentFeedback(학생 본인용 힌트) · parentSummary(학부모용 요약)
+     둘 다 정답·모범 전문해석은 담지 않는다. */
+  var sfLines = hwuFlowSummaryLines_(pub);
+  if (pub.trans) {
+    for (var h1 = 0; h1 < (pub.trans.hints || []).length; h1++) sfLines.push(pub.trans.hints[h1].line);
+    for (var h2 = 0; h2 < (pub.trans.wordIssues || []).length; h2++) sfLines.push(pub.trans.wordIssues[h2].line);
+  }
+  if (pub.prob) for (var h3 = 0; h3 < (pub.prob.hints || []).length; h3++) sfLines.push(pub.prob.hints[h3].line);
+  pub.studentFeedback = {
+    lines: sfLines,
+    trans: pub.trans ? { read: pub.trans.read, total: pub.trans.total, rate: pub.trans.rate, missing: pub.trans.missing, blankNoSecond: pub.trans.blankNoSecond } : null,
+    prob: pub.prob ? { wrongCount: pub.prob.wrongCount, total: pub.prob.total, wrong: pub.prob.wrong } : null
+  };
+  var psType = type === 'trans' ? '해석 쓰기' : (type === 'prob' ? '문제 풀이' : '해석+문제');
+  var psPages = fl.pagesText || (r.passagePage + '~' + r.step3Page);
+  var psParts = ['수능독해 FLOW ' + r.level + ' ' + psType + ' (p.' + psPages + ') 제출 완료'];
+  if (pub.trans) psParts.push('해석 ' + pub.trans.read + '/' + pub.trans.total + '문장 (완료율 ' + pub.trans.rate + '%)');
+  if (pub.prob) psParts.push('문제 ' + (pub.prob.total - pub.prob.wrongCount - ((pub.prob.unclear || []).length)) + '/' + pub.prob.total + '개 정답');
+  psParts.push(res.aiStatus === 'done' ? 'AI 1차 채점 완료 · 선생님 최종 확인 예정' : '선생님 확인 예정');
+  pub.parentSummary = {
+    submitted: true, level: r.level, type: type, typeText: psType, pagesText: psPages, readingTitle: r.title,
+    trans: pub.trans ? { read: pub.trans.read, total: pub.trans.total, rate: pub.trans.rate } : null,
+    prob: pub.prob ? { correct: pub.prob.total - pub.prob.wrongCount - ((pub.prob.unclear || []).length), total: pub.prob.total } : null,
+    aiStatus: res.aiStatus, text: psParts.join(' · ')
+  };
   res.aiDetailJson = hwuDetailJson_(detail);
   return res;
 }
