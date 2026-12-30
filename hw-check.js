@@ -31,6 +31,10 @@
          base64 → Blob objectURL, img onerror → [다시 불러오기] + [원본 드라이브로 열기], 60초 시간초과 안내
        - AI '검토 필요 N문항' 배지는 이미 검수 끝난 카드(통과·보완필요)에서 숨김
        - 괄호 소문항 '23-(2)' · '7-1(3)' · '23(2)' 을 parseWrongNums 가 버리지 않고 토큰 하나로 유지·집계
+   · 2026-12-31 v39 — 수학 AI 1차 채점 교재불일치·풀이노트 표시(hwu-11.1, GAS 배포 v63)
+       - aiDetail.bookMismatchNote → 카드에 '📌 교재 불일치: …' 줄 + 머리 배지 '교재 불일치 · 선생님 확인'
+       - aiDetail.noteMemo(선생님 전용) → '📝 [풀이노트] 가독성 · 과정 오류' 줄 + 배지 '풀이노트 확인' (noteOnly)
+       - 상세 문구는 교사 PIN 응답의 aiDetail 에만 실린다 — 학생 화면은 그대로 일반 안내만 보인다
    · 인증: 원장 PIN(전체) · 황인태 선생님 PIN(황인태+원장 대상만) — 서버에서도 막는다.
    사용법:
      var ctl = WINNERS_HWCHECK.mount(containerEl, {
@@ -1691,6 +1695,10 @@
         var wnPill = el('span', 'hwc-pill wn', wc0 + '/' + tc0 + '문항 · ' + (wc0 > 0 ? ('틀린 번호 ' + (wnTxt ? (wnTxt + '번') : (wc0 + '문항'))) : '틀린 번호 없음'));
         wnPill.setAttribute('data-k', 'hwc-ai-wrongpill');
         aiHead.appendChild(wnPill);
+      } else if (r.aiDetail && r.aiDetail.bookMismatch) {
+        aiHead.appendChild(el('span', 'hwc-aipill err', '교재 불일치 · 선생님 확인'));
+      } else if (r.aiDetail && r.aiDetail.noteOnly) {
+        aiHead.appendChild(el('span', 'hwc-aipill nokey', '풀이노트 확인'));
       } else if (r.aiStatus === 'no_key') {
         aiHead.appendChild(el('span', 'hwc-aipill nokey', '답지 미등록 · 문항 채점은 선생님이 확인'));
       } else if (r.aiStatus === 'error') {
@@ -1717,6 +1725,17 @@
         var solLine = el('div', (r.aiSolOk === 'N' ? 'hwc-aisol' : 'hwc-ailine'), solTxt);
         solLine.setAttribute('data-k', 'hwc-ai-sol');
         aiBox.appendChild(solLine);
+      }
+      /* hwu-11.1 — 교재 불일치 · 풀이노트 선생님 전용 메모(aiDetail 은 교사 PIN 응답에만 실린다) */
+      if (r.aiDetail && r.aiDetail.bookMismatchNote) {
+        var bmL = el('div', 'hwc-aisol', '📌 ' + r.aiDetail.bookMismatchNote);
+        bmL.setAttribute('data-k', 'hwc-ai-bookmismatch');
+        aiBox.appendChild(bmL);
+      }
+      if (r.aiDetail && r.aiDetail.noteMemo) {
+        var nmL = el('div', 'hwc-ailine', '📝 ' + r.aiDetail.noteMemo);
+        nmL.setAttribute('data-k', 'hwc-ai-notememo');
+        aiBox.appendChild(nmL);
       }
       /* 선생님 수정 — 틀린 번호 · 전체 문항 수 → 오답률 자동 계산 */
       var aed = st.aiEdits[r.submitId] || {};

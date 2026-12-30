@@ -296,6 +296,14 @@
  *                        hwuAutoGrade 가 flowJson 행을 hwuFlowGradeCore_ 로 보내고 aiStatus/aiWrongNumbers/…/aiDetailJson 에 저장.
  *                      ⑤ 신규: hwuFlowIndex(공개 메타 목차) · hwuFlowGradeCore_ 등 flow* 함수 · /exec?fn=hwuHealth 의 hwu:'hwu-11', flowReadings
  *                      ⑥ AI_MAX_DETAIL 6000 → 12000 (해석 문장별 대조 상세 저장) · 학생 화면 결과 카드(flowResult: 정답·원문 없음)
+ * 2026-12-31 · 배포 hwu-11.1 — 수학 1차 채점 프롬프트에 교재·쪽 선확인(book_mismatch) + 풀이노트 판독 보강
+ *                      ① 판독 전에 사진의 인쇄 교재명(개념편/유형편 등)·부록(대단원 모의고사)·쪽 번호를 제출란과 대조 — bookMatch(ok|mismatch|note|unknown)
+ *                      ② bookMatch="mismatch"(다른 교재/부록) → results 비우고 채점 없음: aiStatus error · aiSolNote "교재 불일치: ..." ·
+ *                        aiDetailJson bookMismatch:true( classifier book_mismatch ) · bookMismatchNote · bookMismatchPhotos
+ *                      ③ bookMatch="note"(교재 지면 없이 손글씨 풀이노트뿐) → 문항 채점 대신 가독성·풀이 과정 오류만 확인:
+ *                        aiDetailJson noteOnly:true · noteMemo "[풀이노트] 가독성: … · 과정 오류: …"(선생님 전용) · noteStudent(학생용 일반 피드백만, 내부 기준 문구 제거) · aiSolNote = noteStudent
+ *                      ④ 본문 사진과 풀이노트 사진이 섞인 제출은 본문만 채점하고 noteMemo 를 함께 기록 · 풀이노트/불일치 사진은 2차 재판독 대상 제외
+ *                      ⑤ hwuFindGradeCache_ 는 bkchk 없는 옛 캐시·noteOnly 결과를 재사용하지 않는다(AI_DETAIL_V 37 유지)
  * 2026-12-26 · 배포 v5.19 — Azure 발음 기준 완화(하이브리드) + 문제그림 배치 인증 1회로 (EW.VERSION 변경 · 화면 english-wrong.html v5.19)
  *                      ① 단어 AccuracyScore 75 → 70 · 첫 음소를 뺀 나머지 음소 55 → 45 · 첫 음소는 55 유지(AZURE_PRON_PHON_FIRST_FAIL 신규)
  *                        — 실학생 24개 통과 6 → 9(suntan·sunglasses·scuba) · 틀린 소리 새 오통과 0 · 맞는 발음 오거절 1 → 0
@@ -10057,6 +10065,32 @@ function hwuKeyFor_(row) {
   return { book: book, pages: pages, questions: qs };
 }
 
+/* ── hwu-11.1 (2026-12-31) — 교재·쪽 선확인(book_mismatch) + 풀이노트 판독 규칙 ──
+   판독 전에 사진에 인쇄된 교재명(개념편/유형편 등)·부록·쪽 번호를 제출란과 먼저 대조한다.
+   · bookMatch="mismatch" → 명백히 다른 교재/부록 → results 를 비우고 book_mismatch 로 기록(억지 채점 금지)
+   · bookMatch="note"     → 교재 지면 없이 손글씨 풀이 노트뿐 → 문항 채점 대신 가독성·풀이 과정 오류만 확인
+   · bookMatch="ok" | "unknown" → 기존 판독 규칙 그대로 */
+function hwuBookCheckRules_(bookName, pageInfo, candLine) {
+  return '\n[교재·쪽 확인 — 판독 전에 먼저]\n'
+    + '0) 사진 상단·하단·모서리에 인쇄된 교재명(예: 개념편·유형편·개념원리·라이트쎈 등) · 부록 표시(예: 대단원 모의고사·권말부록) · 쪽 번호를 먼저 읽고 아래 제출란과 대조하라.\n'
+    + '   - 제출 교재: ' + bookName + ' · 제출 범위: ' + (pageInfo || '미입력') + (candLine ? ' · ' + candLine : '') + '\n'
+    + '   - bookMatch 값:\n'
+    + '     · "ok" — 사진의 교재가 제출 교재와 같다(같은 책 · 쪽 번호가 후보 쪽 중 하나이거나 본문 지면이 맞음). 이때만 평소처럼 문항을 판독한다.\n'
+    + '     · "mismatch" — 사진에 인쇄된 교재가 제출 교재와 명백히 다르다(예: 제출은 개념편인데 사진은 유형편 · 책 제목 자체가 다름) 또는 제출 범위에 없는 부록·대단원 모의고사 지면이다. 이때는 문항을 이 교재 번호로 억지로 바꿔 읽지 말고 results 를 [] 로 비워라. bookPage 에 사진에서 읽은 교재명·쪽(예: "유형편 13쪽"), bookNote 에 짧은 근거(예: "제출은 개념편")를 적어라.\n'
+    + '     · "note" — 인쇄된 교재 지면·쪽 번호가 전혀 없이 손글씨 풀이 노트(공책)만 찍힌 사진이다. 이때도 results 는 [] 로 비우고, 아래 [풀이노트 판독] 규칙으로만 답하라.\n'
+    + '     · "unknown" — 인쇄 부분이 잘리거나 흐려 어느 교재인지 알 수 없다. 이때는 기존 판독 규칙을 그대로 따른다.\n'
+    + '   - 제출 범위에 부록 쪽 번호가 포함돼 있고 사진의 쪽 번호가 후보 쪽에 있으면(예: 부록 모의고사 1~2쪽) mismatch 가 아니라 "ok" 다.\n'
+    + '   - 같은 교재인데 쪽 번호만 다르면 mismatch 로 하지 말고, photoPages 에 인쇄된 실제 쪽 번호를 적어라.\n'
+    + '   - 제출 교재명에 "개념편"이 있는데 사진에 "유형편"이 인쇄돼 있으면(또는 그 반대) 확실히 다른 책이므로 mismatch 다.\n'
+    + '   - 제목 표기가 조금 달라도(예: "개념+유형 라이트 중1-1 개념편 (22개정)" ↔ "개념편 13쪽") 같은 책이면 "ok" 로 판단하라.\n'
+    + '\n[풀이노트 판독 — bookMatch="note" 일 때만]\n'
+    + 'N1) 교재 문제·정답과 대조하지 않는다. 노트에 쓴 풀이만 보고 두 가지만 확인한다.\n'
+    + '   ① 글씨 가독성: 또렷하게 읽히는지, 줄·번호가 정돈돼 있는지 → noteLegibility 에 "좋음" / "보통" / "나쁨" 중 하나, noteLegibilityNote 에 짧은 근거(예: "또렷하고 줄이 정리됨").\n'
+    + '   ② 풀이 과정 오류: 적힌 식·부호·계산이 그 자체로 맞는지(등식 변형 · 부호 · 계산 실수) → noteErrors 에 "없음" 또는 구체적으로 짧게(예: "둘째 줄 부호: -3x 를 +3x 로 옮김", "3번째 줄 2×4=6 계산 틀림"). 판단이 어려우면 "확인 불가".\n'
+    + 'N2) noteStudent — 학생에게 보여 줄 한두 마디. "글씨 깔끔하네", "이 줄 부호 다시 봐", "계산 다시 확인해 봐" 같은 다정한 일반 피드백만 적는다. 칭찬할 점이 있으면 먼저 쓰고 고칠 점은 짧게. 문제가 교재와 맞는지 · 채점하지 않는다는 말 · 교재 지면이 없다는 말 · "확인 불가" 같은 내부 기준은 noteStudent 에 절대 쓰지 마라.\n'
+    + 'N3) noteLegibility·noteLegibilityNote·noteErrors 는 선생님만 보는 기록이고, bookMatch="note" 일 때만 채운다(다른 때는 빈 문자열 ""). bookMatch="note" 이면 글씨를 전혀 못 읽을 때만 readable=false 로 하고, 그 밖에는 readable=true · results=[] · note 필드로 답하라.\n';
+}
+
 /* ── v34 블라인드 판독 프롬프트 — 정답 값은 절대 넣지 않는다(객관식/주관식 유형만 알려 준다) ── */
 
 function hwuBlindPrompt_(row, key, photoNo, photoCount, qs, fixedPage, pgs, recheck) {
@@ -10077,12 +10111,16 @@ function hwuBlindPrompt_(row, key, photoNo, photoCount, qs, fixedPage, pgs, rech
     mapLine = '이 사진에 인쇄된 쪽 번호를 보고 ' + cand + '쪽 중 어느 쪽인지 먼저 정한 뒤, 각 결과의 page 에 그 쪽 번호를 적어라.';
   }
   var exPg = fixedPage || (order.length ? order[0] : 0);
+  var bmBook = (key && key.book) ? (key.book.name || key.book.bookId) : ewNorm_(row.bookOrNote);
+  var bmPages = fixedPage ? (fixedPage + '쪽') : ((pgs && pgs.length) ? (pgs.join(', ') + '쪽') : (order.join(', ') + '쪽'));
+  var bmRules = hwuBookCheckRules_(bmBook, ewNorm_(row.pageInfo), '이 사진의 후보 쪽: ' + bmPages);
   return '너는 한국 수학 학원의 숙제 사진 판독 도우미다. 채점(O/X 판정)은 하지 않는다 — 정답은 너에게 주어지지 않는다.\n'
     + '학생: ' + ewNorm_(row.studentName) + ' (' + ewNorm_(row.grade) + ') · 과목: ' + ewNorm_(row.subject) + '\n'
     + '교재: ' + (key.book.name || key.book.bookId) + ' · 범위: ' + ewNorm_(row.pageInfo) + '\n'
     + '첨부된 사진은 학생이 낸 숙제 사진 ' + photoCount + '장 중 ' + photoNo + '번째 사진이다.\n'
     + mapLine + '\n'
     + (recheck ? '\n[2차 정밀 재판독] 1차 판독에서 확인이 필요했던 문항만 다시 판독한다. 박스·동그라미 안에 적힌 글자를 있는 그대로 베껴 적어라 — 계산하거나 문제를 다시 풀지 마라. 박스 밖 풀이 줄의 식(예: x+3=±√2, -3±√2)은 답이 아니다. 오른쪽 여백·풀이 줄의 손글씨 계산 메모(예: -4 or -3)는 답안 동그라미가 아니므로 답안 동그라미와 구분하라.\n' : '')
+    + bmRules + '\n'
     + '\n[이 사진에서 판독할 문항 — 문항번호(유형)]\n' + listLines.join('\n') + '\n'
     + '\n[판독 규칙]\n'
     + '1) 너는 O/X 를 정하지 않는다. 정답·오답·mark 같은 필드는 만들지 마라. 학생이 실제로 표시한 값만 그대로 읽어 적는다.\n'
@@ -10108,7 +10146,7 @@ function hwuBlindPrompt_(row, key, photoNo, photoCount, qs, fixedPage, pgs, rech
     + '10) 글씨체: 글씨가 흐리거나 날려 읽기 어려운 문항이 있으면 handwritingOk=false, handwritingNote 에 "글씨를 알아보기 어려운 문항이 있습니다." 처럼 적어라. 아니면 true 와 "" .\n'
     + '11) 사진이 흐리거나 잘려 대부분 문항을 판독할 수 없으면 results 를 비워 두고 readable=false 로 하라.\n'
     + '\n반드시 아래 JSON 형식으로만 답하라(다른 말 금지 — 아래 예시의 번호·보기는 형식 예시일 뿐이다):\n'
-    + '{"readable": true, "photoPages": [{"photo": ' + photoNo + ', "page": ' + exPg + '}], "results": [{"no": 999, "page": ' + exPg + ', "circledOption": "②", "writtenValue": "3", "options": "", "answered": true, "unclear": false, "reason": ""}], "solutionOk": true, "solutionNote": "", "handwritingOk": true, "handwritingNote": ""}';
+    + '{"readable": true, "bookMatch": "ok", "bookPage": "개념편 13쪽", "bookNote": "", "photoPages": [{"photo": ' + photoNo + ', "page": ' + exPg + '}], "results": [{"no": 999, "page": ' + exPg + ', "circledOption": "②", "writtenValue": "3", "options": "", "answered": true, "unclear": false, "reason": ""}], "solutionOk": true, "solutionNote": "", "handwritingOk": true, "handwritingNote": "", "noteLegibility": "", "noteLegibilityNote": "", "noteErrors": "", "noteStudent": ""}';
 }
 
 /** 답지 미등록(no_key) — 사진 1장씩 풀이과정(식)·글씨체만 확인 */
@@ -10292,12 +10330,14 @@ function hwuBlindPromptQNo_(row, key, photoNo, photoCount, recheck, focusNos) {
       focusLine = '\n[2차 정밀 재판독] 1차 판독에서 확인이 필요했던 문항만 다시 판독한다. 박스·동그라미 안에 적힌 글자를 있는 그대로 베껴 적어라 — 계산하거나 문제를 다시 풀지 마라. 박스 밖 풀이 줄의 식은 답이 아니다.\n';
     }
   }
+  var bmRulesQ = hwuBookCheckRules_(bn, ewNorm_(row.pageInfo), '');
   return '너는 한국 수학 학원의 숙제 사진 판독 도우미다. 채점(O/X 판정)은 하지 않는다 — 정답은 너에게 주어지지 않는다.\n'
     + '학생: ' + ewNorm_(row.studentName) + ' (' + ewNorm_(row.grade) + ') · 과목: ' + ewNorm_(row.subject) + '\n'
     + '교재: ' + bn + ' · 학생이 적은 범위: ' + (ewNorm_(row.pageInfo) || '미입력') + '\n'
     + '첨부된 사진은 학생이 낸 숙제 사진 ' + photoCount + '장 중 ' + photoNo + '번째 사진이다.\n'
     + '이 교재는 문항 번호가 책 전체에서 이어지는 고유 번호다. 쪽 번호로 추측하지 말고, 사진에서 문제 옆에 인쇄된 문항 번호를 그대로 읽어 no 에 적어라(선행 0은 빼고 — 예: 0007 → 7 · 1-1·3-1 처럼 하이픈 하위 번호는 하이픈까지 그대로). 풀이 번호·보기 번호(①~⑤)·소문항 번호 (1), (2) 는 문항 번호가 아니므로 no 에 적지 마라.\n'
     + focusLine
+    + bmRulesQ + '\n'
     + '\n[판독 규칙]\n'
     + '1) 너는 O/X 를 정하지 않는다. 정답·오답·mark 같은 필드는 만들지 마라. 학생이 실제로 표시한 값만 그대로 읽어 적는다.\n'
     + '2) 객관식(보기 ①~⑤가 있는 문제): ①~⑤ 보기 번호에 동그라미(○)를 하거나 체크(✓)를 한 보기를 circledOption 에 적는다(예: "③"). 보기 옆이나 풀이에 함께 적은 숫자·값(예: "12", "a=12", "-4", "3")은 writtenValue 에 적는다. 동그라미·체크가 여러 개면 "②, ③" 처럼 적는다.\n'
@@ -10320,7 +10360,7 @@ function hwuBlindPromptQNo_(row, key, photoNo, photoCount, recheck, focusNos) {
     + '10) 글씨체: 글씨가 흐리거나 날려 읽기 어려운 문항이 있으면 handwritingOk=false, handwritingNote 에 "글씨를 알아보기 어려운 문항이 있습니다." 처럼 적어라. 아니면 true 와 "" .\n'
     + '11) 사진이 흐리거나 잘려 대부분 문항을 판독할 수 없으면 results 를 비워 두고 readable=false 로 하라.\n'
     + '\n반드시 아래 JSON 형식으로만 답하라(다른 말 금지 — 아래 예시의 번호·보기는 형식 예시일 뿐이다):\n'
-    + '{"readable": true, "results": [{"no": 15, "circledOption": "②", "writtenValue": "3", "options": "", "answered": true, "unclear": false, "reason": ""}], "solutionOk": true, "solutionNote": "", "handwritingOk": true, "handwritingNote": ""}';
+    + '{"readable": true, "bookMatch": "ok", "bookPage": "", "bookNote": "", "results": [{"no": 15, "circledOption": "②", "writtenValue": "3", "options": "", "answered": true, "unclear": false, "reason": ""}], "solutionOk": true, "solutionNote": "", "handwritingOk": true, "handwritingNote": "", "noteLegibility": "", "noteLegibilityNote": "", "noteErrors": "", "noteStudent": ""}';
 }
 
 /* ── v34 판독 응답 정리 · 코드 O/X 판정 ─────────────────────────── */
@@ -10330,6 +10370,8 @@ function hwuBlindPromptQNo_(row, key, photoNo, photoCount, recheck, focusNos) {
 function hwuReadPhoto_(resp, plan, key, byKey, byNo) {
   var out = { ok: false, readable: false, err: '', model: '', status: 0,
               solOk: null, solNote: '', handOk: null, handNote: '',
+              bookMatch: '', bookPage: '', bookNote: '',
+              noteLegibility: '', noteLegibilityNote: '', noteErrors: '', noteStudent: '',
               entries: {}, photoPage: plan.page || 0 };
   if (!resp || !resp.ok) { out.err = String((resp && resp.error) || 'ai_fail'); out.status = (resp && resp.status) || 0; out.model = (resp && resp.model) || ''; return out; }
   var jj = resp.json;
@@ -10343,6 +10385,17 @@ function hwuReadPhoto_(resp, plan, key, byKey, byNo) {
   out.solNote = ewNorm_(jj.solutionNote != null ? jj.solutionNote : jj.solNote);
   out.handNote = ewNorm_(jj.handwritingNote);
 
+  /* hwu-11.1 — 교재·쪽 선확인 결과(bookMatch) · 풀이노트 확인값. bookMatch 가 mismatch/note 면 문항 판독(results)은 버린다. */
+  var bmRaw = String(ewNorm_(jj.bookMatch)).toLowerCase();
+  out.bookMatch = (bmRaw === 'mismatch' || bmRaw === 'note' || bmRaw === 'ok' || bmRaw === 'unknown') ? bmRaw : '';
+  out.bookPage = String(ewNorm_(jj.bookPage)).slice(0, 60);
+  out.bookNote = String(ewNorm_(jj.bookNote)).slice(0, 80);
+  out.noteLegibility = String(ewNorm_(jj.noteLegibility)).slice(0, 20);
+  out.noteLegibilityNote = String(ewNorm_(jj.noteLegibilityNote)).slice(0, 80);
+  out.noteErrors = String(ewNorm_(jj.noteErrors)).slice(0, 160);
+  out.noteStudent = String(ewNorm_(jj.noteStudent)).slice(0, 120);
+  var bookStop = (out.bookMatch === 'mismatch' || out.bookMatch === 'note');
+
   /* 담당 쪽이 정해지지 않은 사진(매핑 불분명)은 모델이 알려준 photoPages 에서 이 사진의 쪽을 찾는다 */
   var photoPage = plan.page || 0;
   if (!photoPage && Object.prototype.toString.call(jj.photoPages) === '[object Array]') {
@@ -10355,7 +10408,7 @@ function hwuReadPhoto_(resp, plan, key, byKey, byNo) {
   }
   out.photoPage = photoPage;
 
-  var arr = Object.prototype.toString.call(jj.results) === '[object Array]' ? jj.results : [];
+  var arr = (!bookStop && Object.prototype.toString.call(jj.results) === '[object Array]') ? jj.results : [];
   for (var i = 0; i < arr.length; i++) {
     var x = arr[i] || {};
     var no = hwuQNo_(x.no);                       /* v36 — 판독 no 도 글자 라벨(유제1) 허용 */
@@ -10516,6 +10569,11 @@ function hwuEscPlan_(reads, plan, qs, allowMissing) {
   for (var a = 0; a < reads.length; a++) {
     var rd = reads[a], pl = plan[a], reasons = [], focus = [], seenF = {};
     var addF = function (q) { var k = q.page + '|' + q.no; if (!seenF[k]) { seenF[k] = 1; focus.push(q); } };
+    if (rd.ok && (rd.bookMatch === 'mismatch' || rd.bookMatch === 'note')) {
+      /* hwu-11.1 — 교재 불일치·풀이노트 사진은 문항 판독을 하지 않으므로(읽기 어려워도) 2차 재판독 대상에서 뺀다 */
+      out.push({ reasons: [], focus: [] });
+      continue;
+    }
     if (!rd.ok || !rd.readable) {
       reasons.push(!rd.ok ? 'fail' : 'unreadable');
       var exp0 = pl.qs || [];
@@ -10560,6 +10618,10 @@ function hwuEscPlanQNo_(reads, key) {
       var k = (qq.page || 0) + '|' + qq.no + '|' + (qq.answer || '');
       if (!seenF[k] && focus.length < 40) { seenF[k] = 1; focus.push(qq); }
     };
+    if (rd.ok && (rd.bookMatch === 'mismatch' || rd.bookMatch === 'note')) {   /* hwu-11.1 — 교재 불일치·풀이노트 사진은 재판독 제외 */
+      out.push({ reasons: [], focus: [] });
+      continue;
+    }
     if (!rd.ok || !rd.readable) {
       reasons.push(!rd.ok ? 'fail' : 'unreadable');
       out.push({ reasons: reasons, focus: focus });
@@ -10587,6 +10649,94 @@ function hwuEscPlanQNo_(reads, key) {
 }
 
 /* ── 판정 로직 (v34) ─────────────────────────────────────────────── */
+
+/* ── hwu-11.1 (2026-12-31) — 교재 불일치·풀이노트 결과 정리 도우미 ──────────── */
+
+/** reads 에서 bookMatch="mismatch" 인 사진 목록 */
+function hwuBookMismatchInfo_(reads) {
+  var list = [];
+  for (var i = 0; i < (reads || []).length; i++) {
+    var r = reads[i];
+    if (!r || !r.ok || r.bookMatch !== 'mismatch') continue;
+    list.push({ ph: i + 1, bookPage: String(r.bookPage || '').slice(0, 40), bookNote: String(r.bookNote || '').slice(0, 60) });
+  }
+  return list;
+}
+
+/** 교재 불일치 메모 — "교재 불일치: 사진은 유형편 13쪽 (제출은 개념편) — 제출: 개념+유형 라이트 중1-1 개념편 (22개정) 13쪽" */
+function hwuBookMismatchNote_(list, key, row) {
+  var parts = [];
+  for (var i = 0; i < (list || []).length; i++) {
+    var m = list[i];
+    var d = m.bookPage || '다른 교재';
+    if (m.bookNote) d += ' (' + m.bookNote + ')';
+    parts.push((list.length > 1 ? ('사진 ' + m.ph + ' ') : '') + d);
+  }
+  var sub = '';
+  if (key && key.book) sub = (key.book.name || key.book.bookId) + (key.pages && key.pages.length ? ' ' + key.pages.join(',') + '쪽' : '');
+  else sub = ewNorm_(row && row.bookOrNote);
+  return ('교재 불일치: 사진은 ' + parts.join(' / ') + (sub ? ' — 제출: ' + sub : '')).replace(/\s+/g, ' ').trim().slice(0, 180);
+}
+
+/** 교재 불일치 결과 — 채점하지 않고 선생님 확인용으로만 남긴다(classifier book_mismatch: aiDetailJson.bookMismatch=true). */
+function hwuBookMismatchOut_(res, key, qnoMode, total, ph, fastModel, list, tMs) {
+  var note = hwuBookMismatchNote_(list, key, null);
+  res.aiStatus = 'error';
+  res.aiWrongNumbers = ''; res.aiWrongCount = ''; res.aiTotalCount = ''; res.aiWrongRate = '';
+  res.aiSolOk = '';
+  res.aiSolNote = (note + ' · 제출한 교재와 달라 채점하지 않았습니다. 선생님이 확인해 드릴게요.').slice(0, 200);
+  res.aiDetailJson = hwuDetailJson_({ v: HWU.AI_DETAIL_V, mode: 'key', bkchk: 1, err: 'book_mismatch',
+    bookMismatch: true, bookMismatchNote: note, bookMismatchPhotos: list,
+    bookId: key && key.book ? key.book.bookId : '', bookName: key && key.book ? (key.book.name || '') : '',
+    pages: key && key.pages ? key.pages.join(',') : '', qno: qnoMode ? true : undefined,
+    total: total || 0, judged: 0, model: fastModel, tMs: tMs || null, ph: ph });
+  return res;
+}
+
+/** reads 에서 bookMatch="note"(풀이노트만) 사진의 확인값 목록 */
+function hwuNoteChecks_(reads) {
+  var out = [];
+  for (var i = 0; i < (reads || []).length; i++) {
+    var r = reads[i];
+    if (!r || !r.ok || r.bookMatch !== 'note') continue;
+    out.push({ ph: i + 1,
+      leg: String(r.noteLegibility || '').slice(0, 12),
+      legNote: String(r.noteLegibilityNote || '').slice(0, 60),
+      errs: String(r.noteErrors || '').slice(0, 120),
+      student: String(r.noteStudent || '').slice(0, 100) });
+  }
+  return out;
+}
+
+/** 선생님 전용 메모 — "[풀이노트] 가독성: 좋음 (또렷하고 줄이 정리됨) · 과정 오류: 없음" */
+function hwuNoteMemo_(list) {
+  var parts = [];
+  for (var i = 0; i < (list || []).length; i++) {
+    var n = list[i];
+    var line = '[풀이노트] 가독성: ' + (n.leg || '미확인') + (n.legNote ? ' (' + n.legNote + ')' : '')
+      + ' · 과정 오류: ' + (n.errs || '미확인');
+    parts.push(list.length > 1 ? ('사진 ' + n.ph + ' ' + line) : line);
+  }
+  return parts.join(' / ').replace(/\s+/g, ' ').trim().slice(0, 220);
+}
+
+/** 학생에게 나갈 수 있는 일반 피드백만 통과 — 교재 대조·채점 기준·내부 표현은 버린다 */
+function hwuNoteStudentSafe_(s) {
+  var t = String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+  if (!t) return '';
+  if (/교재|지면|대조|채점|풀이\s*노트|노트뿐|확인\s*불가|문제와\s*맞|정답|제출란/.test(t)) return '';
+  return t.slice(0, 120);
+}
+
+/** 학생에게 나갈 일반 피드백(교재 대조·채점 기준 언급 금지) */
+function hwuNoteStudent_(list) {
+  var parts = [];
+  for (var i = 0; i < (list || []).length; i++) {
+    var s = hwuNoteStudentSafe_(list[i].student);
+    if (s) parts.push(s);
+  }
+  return parts.join(' ').replace(/\s+/g, ' ').trim().slice(0, 140);
+}
 
 function hwuGradeCore_(row, photos, gm) {
   var res = { aiStatus: '', aiWrongNumbers: '', aiWrongCount: '', aiTotalCount: '', aiWrongRate: '',
@@ -10687,6 +10837,10 @@ function hwuGradeCore_(row, photos, gm) {
   var reads = [];
   for (var i2 = 0; i2 < photos.length; i2++) reads.push(hwuReadPhoto_(rr1[i2], plan[i2], key, byKey, byNo));
 
+  /* hwu-11.1 — 교재 불일치 선확인: 불일치 사진이 하나라도 있으면 억지로 채점하지 않고 선생님 확인용 결과로 */
+  var mis1 = hwuBookMismatchInfo_(reads);
+  if (mis1.length) return hwuBookMismatchOut_(res, key, qnoMode, qs.length, ph, fastModel, mis1, { p1: Date.now() - tStart });
+
   /* 판독값 합치기(사진 순서 우선) → 문항별 코드 판정 목록 */
   function collect(readsArr) {
     var merged = {}, srcPhoto = {};
@@ -10752,7 +10906,7 @@ function hwuGradeCore_(row, photos, gm) {
       var ix2 = escIdx[e3], rp2 = rr2[e3] || {};
       var rd2 = hwuReadPhoto_(rp2, plan[ix2], key, byKey, byNo);
       var noteEsc = escPlan[ix2].reasons.join('+');
-      if (rd2.ok && rd2.readable) {
+      if (rd2.ok && rd2.readable && rd2.bookMatch !== 'note' && rd2.bookMatch !== 'mismatch') {
         var base = reads[ix2];
         var usedEsc = !!(rp2.model && rp2.model !== fastModel);
         /* 2차 판독으로 이 사진의 판독값을 교체하되, 2차가 빠뜨린 문항은 1차 판독값을 남긴다.
@@ -10790,6 +10944,9 @@ function hwuGradeCore_(row, photos, gm) {
   }
 
   var tMs = { p1: tPass1 - tStart, p2: tPass2End ? (tPass2End - tPass1) : 0, judge: Date.now() - (tPass2End || tPass1) };
+  /* hwu-11.1 — 2차 재판독에서 교재 불일치가 드러난 경우도 채점하지 않는다 */
+  var mis2 = hwuBookMismatchInfo_(readsFinal);
+  if (mis2.length) return hwuBookMismatchOut_(res, key, qnoMode, qs.length, ph, fastModel, mis2, tMs);
   /* 최종 판정 — 합쳐진 판독값을 코드가 다시 대조 */
   var listF = collect(readsFinal);
   var judgedCount = 0, wrongList = [], unclearList = [], detailRes = [];
@@ -10807,6 +10964,7 @@ function hwuGradeCore_(row, photos, gm) {
   for (var m1 = 0; m1 < readsFinal.length; m1++) {
     var rm = readsFinal[m1];
     if (!rm || !rm.ok) continue;
+    if (rm.bookMatch === 'note' || rm.bookMatch === 'mismatch') continue;   /* hwu-11.1 — 풀이노트 사진은 풀이과정·글씨체 판정에서 뺸다(별도 기록) */
     if (rm.solOk === false) solB2 = false; else if (rm.solOk === true && solB2 !== false) solB2 = true;
     if (rm.handOk === false) handB2 = false; else if (rm.handOk === true && handB2 !== false) handB2 = true;
     if (rm.solNote && notes.indexOf(rm.solNote) < 0) notes.push(rm.solNote);
@@ -10818,6 +10976,38 @@ function hwuGradeCore_(row, photos, gm) {
   res.aiSolOk = solB2 === true ? 'Y' : (solB2 === false ? 'N' : '');
   res.aiSolNote = notesOut.join(' ').replace(/\s+/g, ' ').trim().slice(0, 200);
   var solNoteJoined = solB2 === false || solB2 === true ? res.aiSolNote : '';
+  var noteChecks = hwuNoteChecks_(readsFinal);
+  var noteMemo = noteChecks.length ? hwuNoteMemo_(noteChecks) : '';
+  var noteStudent = noteChecks.length ? hwuNoteStudent_(noteChecks) : '';
+  /* 본문 사진과 풀이노트가 섞인 제출 — 풀이 노트의 일반 피드백(학생용)을 풀이 메모 뒤에 붙인다 */
+  if (noteStudent && res.aiSolNote.indexOf(noteStudent) < 0) {
+    res.aiSolNote = ((res.aiSolNote ? res.aiSolNote + ' ' : '') + noteStudent).replace(/\s+/g, ' ').trim().slice(0, 200);
+    solNoteJoined = (solB2 === false || solB2 === true) ? res.aiSolNote : '';
+  }
+
+  /* hwu-11.1 — 풀이노트만 있는 사진뿐(교재 지면 없음): 문항 채점 대신 가독성·풀이 과정 오류만 확인해 기록 */
+  var nonNoteOk = 0;
+  for (var nn = 0; nn < readsFinal.length; nn++) {
+    var rn = readsFinal[nn];
+    if (rn && rn.ok && rn.bookMatch !== 'note' && rn.bookMatch !== 'mismatch') nonNoteOk++;
+  }
+  if (!judgedCount && noteChecks.length && !nonNoteOk) {
+    var stuNote = noteStudent;
+    if (!stuNote) {
+      var badLeg = false;
+      for (var nl = 0; nl < noteChecks.length; nl++) if (noteChecks[nl].leg === '나쁨') badLeg = true;
+      stuNote = badLeg ? '글씨를 조금만 더 또렷하게 써 줘!' : '글씨 잘 읽혀요! 오늘도 수고했어.';
+    }
+    res.aiStatus = 'done';
+    res.aiSolOk = '';
+    res.aiSolNote = stuNote;
+    res.aiDetailJson = hwuDetailJson_({ v: HWU.AI_DETAIL_V, mode: 'key', bkchk: 1, noteOnly: true,
+      noteMemo: noteMemo, noteStudent: stuNote, noteChecks: noteChecks,
+      bookId: key.book.bookId, bookName: key.book.name || '', pages: key.pages.join(','), qno: qnoMode ? true : undefined,
+      total: qs.length, judged: 0, model: fastModel, modelUsed: modelUsed, modelNames: modelNames,
+      escalatedPages: escalatedPages, esc: escDetail, tMs: tMs, ph: ph });
+    return res;
+  }
 
   if (!judgedCount) {
     res.aiStatus = 'error';
@@ -10826,7 +11016,7 @@ function hwuGradeCore_(row, photos, gm) {
     var why = (!anyReadable) ? '사진을 읽기 어려워요. '
       : (unclearList.length ? '판독이 애매한 문항이 있어요. ' : 'AI가 문항을 채점하지 못했어요. ');
     res.aiSolNote = why + HWU.AI_ERR_NOTE;
-    res.aiDetailJson = hwuDetailJson_({ v: HWU.AI_DETAIL_V, mode: 'key', err: 'no_marks', bookId: key.book.bookId,
+    res.aiDetailJson = hwuDetailJson_({ v: HWU.AI_DETAIL_V, mode: 'key', bkchk: 1, err: 'no_marks', bookId: key.book.bookId,
       bookName: key.book.name || '', pages: key.pages.join(','), total: qs.length, qno: qnoMode ? true : undefined,
       model: fastModel, modelUsed: modelUsed, modelNames: modelNames, escalatedPages: escalatedPages,
       esc: escDetail, tMs: tMs, solOk: solB2, solNote: solNoteJoined,
@@ -10839,11 +11029,13 @@ function hwuGradeCore_(row, photos, gm) {
   res.aiWrongCount = wNums.length;
   res.aiTotalCount = judgedCount;
   res.aiWrongRate = hwuAiRate_(wNums.length, judgedCount);
-  res.aiDetailJson = hwuDetailJson_({ v: HWU.AI_DETAIL_V, mode: 'key', model: fastModel,
+  res.aiDetailJson = hwuDetailJson_({ v: HWU.AI_DETAIL_V, mode: 'key', bkchk: 1, model: fastModel,
     modelUsed: modelUsed, modelNames: modelNames, escalatedPages: escalatedPages, esc: escDetail, tMs: tMs,
     bookId: key.book.bookId, bookName: key.book.name || '', pages: key.pages.join(','), qno: qnoMode ? true : undefined,
     total: qs.length, judged: judgedCount, wrong: wNums, unclear: hwuQNoList_(unclearList),
-    res: detailRes, solOk: solB2, solNote: solNoteJoined, handOk: handB2, handNote: notes.join(' ').slice(0, 100), ph: ph });
+    res: detailRes, solOk: solB2, solNote: solNoteJoined, handOk: handB2, handNote: notes.join(' ').slice(0, 100), ph: ph,
+    noteChecks: noteChecks.length ? noteChecks : undefined,
+    noteMemo: noteMemo || undefined, noteStudent: noteStudent || undefined });
   return res;
 }
 
@@ -10887,6 +11079,7 @@ function hwuFindGradeCache_(mySubmitId, curOut, md5s) {
       var d = null;
       try { d = JSON.parse(raw); } catch (e) { continue; }
       if (!d || d.mode !== 'key' || Number(d.v) < HWU.AI_DETAIL_V) continue;   /* v34 — v30~33(합산 판독) 캐시는 쓰지 않는다 */
+      if (!d.bkchk || d.noteOnly) continue;   /* hwu-11.1 — 교재·쪽 선확인 전 캐시·풀이노트 전용 결과는 재사용하지 않는다 */
       if (ewNorm_(d.bookId) !== bookId || ewNorm_(d.pages) !== pagesKey) continue;
       if (Object.prototype.toString.call(d.ph) !== '[object Array]') continue;
       if (d.ph.join('|') !== sig) continue;
