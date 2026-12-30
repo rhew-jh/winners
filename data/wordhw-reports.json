@@ -1,6 +1,6 @@
 {
  "schemaVersion": 1,
- "updatedAt": "2026-12-30T08:58:18+09:00",
+ "updatedAt": "2026-12-31T01:40:28+09:00",
  "reports": [
   {
    "date": "2026-12-22",
@@ -1579,6 +1579,390 @@
     "녹음 59개(A01~A59, 16,473~42,099B, EBML 1a45dfa3 Opus 48kHz mono, 0.83~2.22초(시트 dur와 일치), 평균 -27.8~-19.8dB(전체 -23.9dB)) 모두 정상 — 5바이트 빈 stub 없음·무음 없음. 미녹음 1단어: athletic shoes(사진에는 5회 작성, Day 5 30단어 중 29개 녹음)",
     "2026-12-30 00:23 HW-20261230-NZ6J 제출 — 시트 영어_숙제배정 36행(12-29 13:30:09 배정, due 12-29 Day 5·Day 6) doneAt 2026-12-30 00:23:52·doneRef Day 5:HW-20261230-NZ6J;Day 6:HW-20261230-NZ6J로 완료 처리됨. 감지 시점 in_sheet:false였으나 00:23:51 시트 영어_단어숙제 31행에 정상 등재됨",
     "누락·오타 기준 오답률 0%(0/60단어: 누락 0·오타 0)"
+   ],
+   "wrongRate": 0,
+   "wrongCount": 0,
+   "totalCount": 60,
+   "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
+  },
+  {
+   "date": "2026-12-30",
+   "student": "최현준",
+   "day": "Day 34",
+   "book": "Word Master 중등실력",
+   "submittedAt": "22:44",
+   "homeworkId": "HW-20261230-WS4Q",
+   "parentSms": {
+    "sent": false,
+    "note": "12/26부터 알자 발송은 최민정 님 비서 전담 — 발송 대기 (22:44 제출)"
+   },
+   "pronunciation": {
+    "status": "partial",
+    "passedCount": 29,
+    "total": 30,
+    "average": 88.7,
+    "lowest": [
+     {
+      "word": "solar collector",
+      "score": 52
+     },
+     {
+      "word": "crisis",
+      "score": 72
+     },
+     {
+      "word": "heat",
+      "score": 81
+     },
+     {
+      "word": "produce",
+      "score": 82
+     },
+     {
+      "word": "dam",
+      "score": 82
+     }
+    ]
+   },
+   "missing": [],
+   "lowCount": [
+    {
+     "word": "natural gas",
+     "count": 4
+    }
+   ],
+   "typos": [],
+   "notes": [
+    "원본 사진 5장(P01~P05) 육안 검수 — P01/P02는 90° 회전 상태(세로 사진), 회전 후 확대 판독. P02=Day 34 1~17번(power~natural gas), P03=Day 34 18~27번(abundant~authorized), P04=transmission tower 추가 5회(한글 뜻 없음), P05=transmission tower 추가 5회(뜻 '송전탑'), P01=Day 34 28~30번(be made up of·turn into·and so on)",
+    "P01 md5 a707ba17…·P02 c0128deb…·P03 77880b99…·P04 bc90e5d1…·P05 7ea6d69e… — 12/27(GBX4)·12/28(2Y44) 제출 사진과 해시 모두 다름(새 사진)",
+    "Day 34 30단어 모두 5회 이상 작성(총 159회). natural gas만 4회(naturalgas 1회 포함) — 1회 부족(lowCount). transmission tower는 P03 5회 + P04 5회 + P05 5회 = 15회(초과 작성, 감점 없음). 한국어 뜻 병기는 29단어 모두 있음 — natural gas는 면 끝이라 뜻 병기 없음",
+    "스펠링 오타 0건. 띄어쓰기 변형(오타 미산입): turn into 3·4번째 'turninto' 2회, natural gas 3번째 'naturalgas' 1회, abundant 1번째 'abun dant', radioactive 일부 'radio active'",
+    "AI 1차(photoAi): 5장 모두 ok(handwriting 90·90·90·85·90, problems 없음) — 다만 AI는 natural gas를 5회로 셌으나 육안 판독은 4회(오판), P03의 transmission tower 5회는 AI가 잡지 못함(P04·P05만 각 5회 인식)",
+    "발음(Azure): 29/30 통과, 불통과 1, 미판정 0 · 평균 88.7점(합 2,662/30) · 최저 solar collector 52·crisis 72·heat 81·produce 82·dam 82",
+    "불통과 1개: solar collector 52('첫 소리(s)가 잘 안 들렸어요', 정확도 52점)",
+    "녹음 30개(A01~A30): 10,444~66,755B, EBML 1a45dfa3 Opus 48kHz mono, 1.26~4.56초(시트 dur 순서와 일치), 평균 -21.5~-14.1dB — 모두 정상, 5바이트 빈 stub 없음·무음 없음, 30단어 전부 녹음(미녹음 0)",
+    "누락·오타 기준 오답률 0%(0/30단어: 누락 0·오타 0) · lowCount natural gas(4회) 별도"
+   ],
+   "wrongRate": 0,
+   "wrongCount": 0,
+   "totalCount": 30,
+   "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
+  },
+  {
+   "date": "2026-12-30",
+   "student": "황지수",
+   "day": "Day 21",
+   "book": "Word Master (현재사용)고등베이직",
+   "submittedAt": "23:14",
+   "homeworkId": "HW-20261230-64A5",
+   "parentSms": {
+    "sent": false,
+    "note": "12/26부터 알자 발송은 최민정 님 비서 전담 — 발송 대기 (23:14 제출 야간 건, 12/31 09:00 이후 발송 기준)"
+   },
+   "pronunciation": {
+    "status": "passed",
+    "passedCount": 40,
+    "total": 40,
+    "average": 90.0,
+    "lowest": [
+     {
+      "word": "bother",
+      "score": 71
+     },
+     {
+      "word": "strict",
+      "score": 73
+     },
+     {
+      "word": "formal",
+      "score": 74
+     },
+     {
+      "word": "pupil",
+      "score": 78
+     },
+     {
+      "word": "discipline",
+      "score": 81
+     }
+    ]
+   },
+   "missing": [],
+   "lowCount": [
+    {
+     "word": "pupil",
+     "count": 4
+    },
+    {
+     "word": "interact",
+     "count": 4
+    }
+   ],
+   "typos": [
+    {
+     "word": "inevitable",
+     "written": "inavitable",
+     "count": 4
+    }
+   ],
+   "notes": [
+    "원본 사진 1장(P01, 262,792B, 1200×1600, md5 89855617…) 육안 검수 — 3° 기울어져 있어 회전(deskew) 후 확대 판독. 12-29 ATTP 제출 사진(md5 b2c4e310…)과 해시 다름(새 사진)",
+    "교재·판본: Word Master (현재사용)고등베이직(VOCAB_WM_HIGH_BASIC_2023, 2023년 구버전 30 Day×40단어) Day 21 — 단어장 항목 40단어(instruct~voluntary)와 사진 목록이 완전 일치. (신)판본 VOCAB_WM_HIGH_BASIC Day 21(encounter·prestige·intelligent·dictate·scholarship 등)과는 다른 구버전 목록임을 확인",
+    "Day 21 40단어 모두 작성(총 198회) — 횟수 부족 2단어: pupil 4회, interact 4회(lowCount). 나머지 38단어 5회. 누락 0단어. 한국어 뜻 병기 40단어 모두 있음(formal 뜻은 공식적인·형식적인·정규적인 중 '형식적인'을 중복 표기)",
+    "스펠링 오타 1단어: inevitable 5회 중 2~5번째 4회를 'inavitable'(e 대신 a)로 씀 — 1번째만 정타. 띄어쓰기 변형(오타 미산입): get rid of 5번째 'getrid of' 1회",
+    "작성 순서는 단어장 1~40번 순서와 동일. AI 1차(photoAi): 1장 ok(handwriting 90, problems 없음), photoSummary 40/40·complete true이나 pupil·interact 4회와 inevitable 오타는 AI가 모두 5회·정타로 잘못 인식 → 육안 기준으로 산출",
+    "발음(Azure): 40/40 통과, 불통과 0, 미판정 0 · 평균 90.0점(합 3,599/40) · 최저 bother 71·strict 73·formal 74·pupil 78·discipline 81(assist 81 동점)",
+    "녹음 40개(A01~A40): 21,548~41,305B, EBML 1a45dfa3 Opus 48kHz mono, 1.26~3.36초(시트 dur 순서와 일치), 평균 -20.2~-14.0dB(전체 평균 -16.9dB) — 모두 정상, 5바이트 빈 stub 없음·무음 없음, 40단어 전부 녹음(미녹음 0)",
+    "23:14 야간 제출 건 — 알자 발송은 최민정 님 비서 전담, 12/31 오전 09:00 이후 발송 기준. 부족분(pupil·interact 4회)과 오타(inevitable) 있어 고정 보완 문구 \"지금 부족분은 다시 해서 학원에서 검사합니다.\" 해당",
+    "누락·오타 기준 오답률 2.5%(1/40단어: 오타 1) · lowCount pupil(4회)·interact(4회) 별도"
+   ],
+   "wrongRate": 2.5,
+   "wrongCount": 1,
+   "totalCount": 40,
+   "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
+  },
+  {
+   "date": "2026-12-30",
+   "student": "이유건",
+   "day": "Day 15",
+   "book": "Word Master (현재사용)고등베이직",
+   "submittedAt": "23:29",
+   "homeworkId": "HW-20261230-VR23",
+   "parentSms": {
+    "sent": false,
+    "note": "12/26부터 알자 발송은 최민정 님 비서 전담 — 발송 대기 (23:29 제출 야간 건, 12/31 09:00 이후 발송 기준)"
+   },
+   "pronunciation": {
+    "status": "passed",
+    "passedCount": 40,
+    "total": 40,
+    "average": 94.5,
+    "lowest": [
+     {
+      "word": "property",
+      "score": 80
+     },
+     {
+      "word": "regardless of",
+      "score": 82
+     },
+     {
+      "word": "diplomat",
+      "score": 86
+     },
+     {
+      "word": "ban",
+      "score": 86
+     },
+     {
+      "word": "region",
+      "score": 87
+     }
+    ]
+   },
+   "missing": [],
+   "lowCount": [],
+   "typos": [],
+   "notes": [
+    "원본 사진 3장(P01~P03, 1600×1200, 248,397·227,190·197,387B, md5 7d883912…·75390e0f…·06d14618…) 육안 검수 — 00:21 8WXN 제출 사진(md5 0c45592a…)과 해시 모두 다름(새 사진). P01=Day 15 1~15번(dominate~authority), P02=15~28번 중복 촬영(authority~privilege), P03=29~40번(dispute~industrialize)",
+    "교재·판본: Word Master (현재사용)고등베이직(VOCAB_WM_HIGH_BASIC_2023, 2023년 구버전 30 Day×40단어) Day 15 — 단어장 항목 40단어(dominate~industrialize: immigration·democracy·in charge of·regardless of·commodity 포함)와 사진 목록이 완전 일치. (신)판본 VOCAB_WM_HIGH_BASIC Day 15(immigrate·emigrate·poll·corrupt·fraud·loan·excess 포함)가 아님을 확인 — 전날 8WXN이 신판본 목록과 달라 누락 지적됐던 부분이 2023 현재사용 판본 목록으로 정확히 작성됨",
+    "Day 15 40단어 모두 작성, 단어당 5회(총 201회). in charge of만 5회+1회=6회(초과 작성, 감점 없음), 나머지 39단어 정확히 5회. 누락 0단어, 횟수 부족 0단어. 한국어 뜻 병기 40단어 모두 있음",
+    "스펠링 오타 0건. 띄어쓰기 변형 없음(in charge of·regardless of 모두 띄어 씀). 띄어쓰기 없이 쓴 단어 없음",
+    "작성 순서는 단어장 1~40번 순서와 동일. P01·P02는 authority(15번) 줄이 겹치게 찍혀 있고 같은 작성 내용(각 5회)임",
+    "AI 1차(photoAi): 3장 모두 ok(handwriting 95·90·92, problems 없음), photoSummary 40/40·complete true — 육안 판독과 일치(단 in charge of 6회는 AI counting과 일치)",
+    "발음(Azure): 40/40 통과, 불통과 0, 미판정 0 · 평균 94.5점(합 3,779/40) · 최저 property 80·regardless of 82·diplomat 86·ban 86·region 87",
+    "녹음 40개(A01~A40): 11,986~36,721B, EBML 1a45dfa3 Opus 48kHz mono, 1.08~3.30초(시트 dur 순서와 일치), 평균 -20.3~-12.8dB(전체 평균 -15.2dB) — 모두 정상, 5바이트 빈 stub 없음·무음 없음, 40단어 전부 녹음(미녹음 0)",
+    "23:29 야간 제출 건 — 알자 발송은 최민정 님 비서 전담, 12/31 오전 09:00 이후 발송 기준. 누락·오타·횟수 부족 없음 → 보완 문구 해당 없음",
+    "누락·오타 기준 오답률 0%(0/40단어) · lowCount 없음"
+   ],
+   "wrongRate": 0,
+   "wrongCount": 0,
+   "totalCount": 40,
+   "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
+  },
+  {
+   "date": "2026-12-30",
+   "student": "강아향",
+   "day": "Day 6",
+   "book": "Word Master 중등실력",
+   "submittedAt": "23:56",
+   "homeworkId": "HW-20261230-6PTM",
+   "parentSms": {
+    "sent": false,
+    "note": "12/26부터 알자 발송은 최민정 님 비서 전담 — 발송 대기 (23:55 제출 야간 건, 12/31 09:00 이후 발송 기준)"
+   },
+   "pronunciation": {
+    "status": "partial",
+    "passedCount": 28,
+    "total": 30,
+    "average": 91.0,
+    "lowest": [
+     {
+      "word": "stew",
+      "score": 60
+     },
+     {
+      "word": "pork",
+      "score": 78
+     },
+     {
+      "word": "salt",
+      "score": 78
+     },
+     {
+      "word": "cereal",
+      "score": 80
+     },
+     {
+      "word": "diet",
+      "score": 81
+     }
+    ]
+   },
+   "missing": [],
+   "lowCount": [],
+   "typos": [],
+   "notes": [
+    "원본 사진 2장(P01~P02, 1200×1600, 430,822·406,378B, md5 89291c99…·9b8e4496…) 육안 검수(밴드·단어별 확대 크롭) — 00:23 NZ6J 등 이전 제출 사진과 해시 모두 다름(새 사진). P01=Day 6 19~30번(honey~eat out), P02=Day 6 1~18번(butter~flour)",
+    "교재·판본: Word Master 중등실력(VOCAB_WM_MIDDLE_ADV) Day 6 — WINNERS_단어장항목 Day 6 30단어(butter~eat out, 151~180번)와 시트 words·사진 목록 모두 1:1 일치",
+    "Day 6 30단어 모두 5회씩 작성(총 150회), 누락 0단어·횟수 부족 0 — 한국어 뜻 병기 30단어 모두 있음. 띄어쓰기 변형 없음(side dish·set the table·eat out 모두 띄어 씀)",
+    "스펠링 오타 0건. bread는 1회 쓴 것을 줄 그어 취소하고 아래에 다시 써 유효 5회, rice는 앞의 2회를 갈겨 취소하고 아래·옆에 다시 써 유효 5회 — 정정 후 30단어 모두 5회 유효",
+    "AI 1차(photoAi): 2장 모두 ok(handwriting 88·86, problems 없음), photoSummary 30/30·complete true — 육안 판독과 일치(AI는 P01에서 후반 12단어, P02에서 전반 18단어만 인식)",
+    "발음(Azure): 28/30 통과, 불통과 2, 미판정 0 · 평균 91.0점(합 2,731/30) · 최저 stew 60·pork 78·salt 78·cereal 80·diet 81",
+    "불통과 2개: stew 60('첫 소리(s)가 잘 안 들렸어요' — A23 평균 -36.7dB로 다른 녹음(-25~-19dB)보다 작게 녹음됨, 발화 길이 0.93초 정상)·cereal 80('끝 소리(l)를 또렷하게 발음해 주세요')",
+    "녹음 30개(A01~A30, 17,740~40,287B, EBML 1a45dfa3 Opus 48kHz mono, 0.78~1.61초(시트 dur 순서와 일치), 평균 -36.7~-19.4dB(전체 평균 -22.9dB)) 모두 정상 — 5바이트 빈 stub 없음·무음 없음, 30단어 전부 녹음(미녹음 0)",
+    "2026-12-30 23:56 HW-20261230-6PTM 제출 — 시트 영어_숙제배정 45행(12-30 17:18:11 배정, due 12-30, Day 6) doneAt 2026-12-30 23:56:32·doneRef Day 6:HW-20261230-6PTM로 완료 처리됨. 감지 시점 in_sheet:false였으나 23:56:31 시트 영어_단어숙제 35행에 정상 등재됨(검수중 잠금 후 확인완료)",
+    "23:55 야간 제출 건 — 알자 발송은 최민정 님 비서 전담, 12/31 오전 09:00 이후 발송 기준. 누락·오타·횟수 부족 없음 → 보완 문구 해당 없음",
+    "누락·오타 기준 오답률 0%(0/30단어: 누락 0·오타 0) · lowCount 없음"
+   ],
+   "wrongRate": 0,
+   "wrongCount": 0,
+   "totalCount": 30,
+   "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
+  },
+  {
+   "date": "2026-12-31",
+   "student": "강건",
+   "day": "Day 8",
+   "book": "Word Master (현재사용)고등베이직",
+   "submittedAt": "00:30",
+   "homeworkId": "HW-20261231-DRS5",
+   "parentSms": {
+    "sent": false,
+    "note": "12/26부터 알자 발송은 최민정 님 비서 전담 — 발송 대기 (00:30 제출 야간 건, 12/31 09:00 이후 발송 기준)"
+   },
+   "pronunciation": {
+    "status": "passed",
+    "passedCount": 40,
+    "total": 40,
+    "average": 89.5,
+    "lowest": [
+     {
+      "word": "trend",
+      "score": 1
+     },
+     {
+      "word": "accurate",
+      "score": 71
+     },
+     {
+      "word": "opposite",
+      "score": 80
+     },
+     {
+      "word": "submit",
+      "score": 84
+     },
+     {
+      "word": "enable",
+      "score": 84
+     }
+    ]
+   },
+   "missing": [],
+   "lowCount": [],
+   "typos": [
+    {
+     "word": "satisfaction",
+     "written": "satisfacation",
+     "count": 5,
+     "note": "5회 모두 'satisfacation'(t 자리에 a, 'satis facation'처럼 띄어 씀) — 12-29 Y2Y5와 동일한 오타"
+    }
+   ],
+   "notes": [
+    "원본 사진 2장(P01 171,952B·P02 320,321B, 1200×1600, md5 0e4afbc9…·22b7d491…) 육안 검수(밴드·단어별 확대 크롭) — 12-29 Y2Y5 사진(md5 f6d5ae52…·781ba69e…)과 해시 모두 다름(새 사진). P01=Day 8 36~40번(private~rather than), P02=Day 8 1~35번(P02 좌 accurate~belong, P02 우 celebrate~journal)",
+    "교재·판본: Word Master (현재사용)고등베이직(VOCAB_WM_HIGH_BASIC_2023, 2023년 구버전 30 Day×40단어) Day 8 — 단어장 항목 40단어(accurate~rather than: infection·sentence·majority·dozens of·rather than 포함)와 사진 목록이 1:1 일치. (신)판본 VOCAB_WM_HIGH_BASIC Day 8(infect·audition·consist·defend·access 포함, sentence·majority·dozens of·rather than 없음)과 다른 구버전 목록임을 확인",
+    "Day 8 40단어 모두 5회씩 작성(총 200회), 누락 0단어·횟수 부족 0 — 한국어 뜻 병기 40단어 모두 있음",
+    "스펠링 오타 1건: satisfaction 5회 모두 'satisfacation'(s-a-t-i-s-f-a-c-a-t-i-o-n, t 자리에 a·'satis facation'처럼 띄어 씀) — 12-29 Y2Y5와 동일한 오타 그대로 재작성",
+    "띄어쓰기 변형(오타 미산입): household 5회 중 4회 'house hold'(5번째는 붙여 씀), demonstrate 일부 'demon strate'로 띄어 씀",
+    "작성 순서는 단어장 1~40번 순서와 동일(P02 좌 1~17 → P02 우 18~35 → P01 36~40). AI 1차(photoAi): 2장 모두 ok(handwriting 92·92, problems 없음), photoSummary 40/40·complete true — 육안과 일치하나 satisfaction 오타는 AI가 잡지 못해 육안 기준으로 산출",
+    "발음(Azure): 40/40 통과(ok true), 불통과 0, 미판정 0 · 평균 89.5점(합 3,582/40) · 최저 trend 1·accurate 71·opposite 80·submit 84·enable 84(journal 84 동점). trend 1점은 src 'gemini'(heard 'trend')로 Azure가 아닌 대체 채점 — 채점 이상치로 보이며 제외 시 평균 91.8점. A34 녹음은 21,262B·1.38초·-22.2dB 정상",
+    "녹음 40개(A01~A40): 14,252~31,917B, EBML 1a45dfa3 Opus 48kHz mono, 1.14~2.16초(시트 dur 1.3~2.3초와 순서 일치), 평균 -22.9~-12.9dB(전체 평균 -16.2dB) — 모두 정상, 5바이트 빈 stub 없음·무음 없음, 40단어 전부 녹음(미녹음 0)",
+    "2026-12-31 00:30 HW-20261231-DRS5 제출 — 시트 영어_숙제배정 47행(12-30 17:19:11 배정, due 12-30, Day 8) doneAt 2026-12-31 0:30:57·doneRef Day 8:HW-20261231-DRS5로 완료 처리됨. 12-29 Y2Y5에 이어 Day 8이 12-30 다시 배정돼 재제출된 건",
+    "00:30 야간 제출 건 — 알자 발송은 최민정 님 비서 전담, 12/31 오전 09:00 이후 발송 기준. 오타 satisfaction 1건 있어 고정 보완 문구 \"지금 부족분은 다시 해서 학원에서 검사합니다.\" 해당",
+    "누락·오타 기준 오답률 2.5%(1/40단어: 오타 1 satisfaction) · lowCount 없음"
+   ],
+   "wrongRate": 2.5,
+   "wrongCount": 1,
+   "totalCount": 40,
+   "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
+  },
+  {
+   "date": "2026-12-31",
+   "student": "김연우",
+   "day": "Day 25, Day 26",
+   "book": "Word Master 중등실력",
+   "submittedAt": "01:28",
+   "homeworkId": "HW-20261231-W5EY",
+   "parentSms": {
+    "sent": false,
+    "note": "12/26부터 알자 발송은 최민정 님 비서 전담 — 발송 대기 (01:28 제출 야간 건, 12/31 09:00 이후 발송 기준)"
+   },
+   "pronunciation": {
+    "status": "partial",
+    "passedCount": 30,
+    "total": 60,
+    "average": 68.0,
+    "lowest": [
+     {
+      "word": "stream",
+      "score": 0
+     },
+     {
+      "word": "river",
+      "score": 0
+     },
+     {
+      "word": "source",
+      "score": 0
+     },
+     {
+      "word": "snowy",
+      "score": 0
+     },
+     {
+      "word": "foggy",
+      "score": 0
+     }
+    ]
+   },
+   "missing": [],
+   "lowCount": [],
+   "typos": [],
+   "notes": [
+    "원본 사진 4장(P01~P04, 1200×1600, 250,758/224,241/245,637/193,296B, md5 0239cebd…/db3c6c4c…/0b6865df…/2273589b…) 육안 검수(밴드·줄별 확대 크롭) — 12/28 ZT74·12/29 UEQ9 제출 사진과 해시 모두 다름(새 사진). 사진 순서: P01=Day 25 전반(flood~river), P03=Day 25 후반(ocean~rainy 3회), P02=Day 26 중반(rainy 3회~condition 3회), P04=Day 26 후반(condition 3회~on the way)",
+    "교재·판본: Word Master 중등실력(VOCAB_WM_MIDDLE_ADV, 고등 BASIC 판본 구분 해당 없음) Day 25 30단어(flood~right away)·Day 26 30단어(clear~on the way(to)) — WINNERS_단어장항목 목록과 시트 words 60개 1:1 일치",
+    "Day 25 30단어(단어당 5회, 150회)·Day 26 30단어(150회+초과 3회) 전부 작성, 누락 0단어·횟수 부족 0단어·스펠링 오타 0. 초과 작성(감점 없음): rainy 6회(P03 3+P02 3), snowstorm 7회(앞줄 끝 2+5), condition 6회(P02 3+P04 3)",
+    "띄어쓰기 변형(오타 미산입): waterfall 2번째 'water fall', find out 3번째 'findout', on the way 5번째 'ontheway'. on the way(to)는 5회 모두 'on the way'로 씀((to) 생략 표기, 12/28·12/29 제출과 동일)",
+    "river 줄(P01 마지막 줄)은 촬영 흔들림으로 흐리게 찍혀 있으나 5회로 판독(AI 1차와 일치). 한국어 뜻 병기 60단어 모두 있음",
+    "AI 1차(photoAi): 4장 모두 ok(handwriting 88·85·86·82, problems 없음), photoSummary 60/60 확인·complete true·5회 미만 0 — AI도 snowstorm 7(P02 2+5)·rainy 3+3·condition 3+3 초과를 그대로 인식",
+    "발음(Azure): 30/60 통과, 불통과 30, 미판정 0 · 평균 68.0점(합 4,077/60) · 최저 stream 0·river 0·source 0·snowy 0·foggy 0 (12/29 UEQ9 29/60·평균 81.7 대비 하락)",
+    "대체 채점(gemini) 9개: 불통과 5개(stream 0 'sut-reum', river 0 'liberal', source 0 'so-syo', snowy 0 'sinewy', foggy 0 'forgo') + 통과 4개(waterfall 1·find out 1·cloudy 1·windy 1, heard 일치로 ok). 이 9개는 Azure가 아닌 대체 채점이라 0/1점으로 합산돼 평균을 끌어내림 — Azure 51개만 보면 평균 79.9점·통과 26/51",
+    "Azure 불통과 25개: valley 49·polar 51·flood 52·mild 55·breeze 58·gale 60·melt 62·condition 64·humid 64·desert 65·degree 67·landslide 68·natural 70·food chain 71·coast 72·forecast 72·moist 74·climate 77·cliff 79·rainfall 80·on the way(to) 80·volcano 85·explore 87·rainy 90·hurricane 93 — 주로 끝소리(d·t·f·z·l)·약한 소리 지적. 12/28·12/29에서 0점이던 gale은 60점으로 정상 채점(오답 아님)",
+    "녹음 60개(A01~A60): 12,568~36,457B, EBML 1a45dfa3 Opus 48kHz mono, 0.74~2.58초(시트 dur와 순서 일치), 평균 -27.0~-15.2dB(전체 -17.4dB) — 모두 정상, 5바이트 빈 stub 없음·무음 없음, 60단어 전부 녹음(미녹음 0). A01(flood)만 -27.0dB로 다소 작게 녹음(발음 52점)",
+    "2026-12-31 01:28 HW-20261231-W5EY 제출 — 시트 영어_숙제배정 44행(12-30 17:17:55 배정, due 12-30, Day 25·Day 26) doneAt 2026-12-31 1:28:45·doneRef Day 25:HW-20261231-W5EY;Day 26:HW-20261231-W5EY·doneBy 단어숙제로 완료 처리됨. 12-26 E4AS · 12-27 TA77 · 12-28 ZT74 · 12-29 UEQ9에 이어 Day 25·26 재제출",
+    "01:26 업로드(01:28 시트 등재) 야간 제출 건 — 알자 발송은 최민정 님 비서 전담, 12/31 오전 09:00 이후 발송 기준",
+    "누락·오타 기준 오답률 0%(0/60단어: 누락 0·오타 0, lowCount 없음)"
    ],
    "wrongRate": 0,
    "wrongCount": 0,
