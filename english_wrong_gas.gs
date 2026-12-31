@@ -11699,6 +11699,8 @@ function hwuNoHw(a) {
 
 /* ══════════════════════════════════════════════════════════════════
    hwu-11 (2026-12-30) — 수능 독해 FLOW 1·2·3 숙제 (해석 쓰기 / 문제 풀이 / 둘 다 한 번에)
+   hwu-11.2 (2026-12-31) — 해석 쓰기: 학생이 지문을 요약·의역해 문장 수가 모범 해석과 달라도 내용으로 대응,
+     괄호 ( … ) 부연 문장은 생략해도 빠짐으로 세지 않음(opt, total 제외) · 경량 모델이 readable=false/JSON 실패면 상위 모델로 한 번 더 판독
    ──────────────────────────────────────────────────────────────────
    · 데이터: 비공개 탭 「FLOW_해석정답」 (읽기 전용 — 전문해석 원문·STEP 정답 JSON). GAS 에서만 읽는다.
    · 해석 쓰기: 1단계(완성 해석) 또는 2단계(1차 빈칸 해석 → 단어 찾기 → 2차 완성 해석).
@@ -11799,11 +11801,27 @@ function hwuPubRow_(row) {
 }
 
 /* ── Gemini 호출 (hwuGeminiBatch_ 재사용 · flash-lite 1차 → 상위 모델 폴백) ── */
-function hwuFlowGemini_(parts) {
-  var models = [HWU.AI_MODEL_FAST].concat(hwuEscModels_());
-  var items = [{ models: models, parts: parts, advanceOnError: true, markDown: hwuEscMarkDown_ }];
+function hwuFlowGemini_(parts, models) {
+  var ms = (Object.prototype.toString.call(models) === '[object Array]' && models.length) ? models.slice() : [HWU.AI_MODEL_FAST].concat(hwuEscModels_());
+  var items = [{ models: ms, parts: parts, advanceOnError: true, markDown: hwuEscMarkDown_ }];
   var rs = hwuGeminiBatch_(items);
   return (rs && rs[0]) || { ok: false, json: null, error: 'AI 연결에 실패했습니다.', status: 0, model: '' };
+}
+
+/** hwu-11.2 — 경량 모델(flash-lite)이 판독 불가(readable=false)·JSON 실패를 내면 상위 모델(gemini-3.5-flash)로 한 번 더 읽는다.
+    손글씨 사진을 경량 모델이 못 읽었다고 바로 "다시 써서 올리라"로 반려하지 않게. */
+function hwuFlowGeminiRead_(parts) {
+  var resp = hwuFlowGemini_(parts);
+  var bad = !resp || !resp.ok || !resp.json || typeof resp.json !== 'object' || resp.json.readable === false;
+  if (!bad) return resp;
+  var esc = hwuEscModels_();
+  if (!esc.length) return resp;
+  var used = String((resp && resp.model) || '');
+  if (used && esc.indexOf(used) >= 0) return resp;   /* 이미 상위 모델이 답했다 */
+  var r2 = hwuFlowGemini_(parts, esc.slice());
+  if (r2 && r2.ok && r2.json && typeof r2.json === 'object' && r2.json.readable !== false) return r2;
+  if (r2 && r2.ok && r2.json && typeof r2.json === 'object') return r2;   /* 상위 모델도 readable=false → 그대로 */
+  return resp;   /* 상위 모델 호출 실패 → 1차 결과 유지 */
 }
 
 /* ── 해석 쓰기 ───────────────────────────────────────────────────── */
@@ -11818,20 +11836,23 @@ function hwuFlowTransPrompt_(r, mode, photoN) {
     + '[공식 모범 해석 — 문장 1~' + r.sentences.length + '번. 이 문장들의 문구·단어를 응답의 hint·note 에 절대 옮겨 적지 마라]\n' + lines.join('\n') + '\n'
     + '[사진 ' + photoN + '장] 순서는 1차 해석 → 단어 찾기 → 2차 해석(또는 완성 해석). 모든 사진의 글씨를 읽어라.\n'
     + '[판정 규칙]\n'
-    + '1) 문장 번호 1~' + r.sentences.length + ' 마다 항목을 만든다. 번호는 학생이 노트에 직접 적은 번호나 내용 순서로 판단한다.\n'
+    + '0) 사진은 손글씨다 — 띄어쓰기·맞춤법·조사가 조금 틀려도 뜻으로 읽어라. 학생은 모범 해석을 그대로 베끼지 않고 자기 말로 요약·의역할 수 있으며, 학생이 쓴 문장 수가 모범 해석(' + r.sentences.length + '문장)과 다를 수 있다. 학생이 노트에 적은 번호를 모범 번호와 1:1로 맞추려 하지 말고, 내용이 어느 모범 문장에 해당하는지로 대응시켜라.\n'
+    + '1) 모범 문장 1~' + r.sentences.length + ' 마다 항목을 만든다. 각 모범 문장의 핵심 의미가 학생 글(어느 문장이든)에 담겨 있으면 그 학생 문장을 first(와 second)에 적는다. 학생 한 문장이 모범 문장 두 개(예: 7번과 8번)의 내용을 함께 담고 있으면 그 두 항목에 같은 학생 문장을 적어도 된다. 그 모범 문장의 내용이 학생 글 어디에도 없을 때만 first="", second="" 로 두고 missing 에 넣는다.\n'
+    + '1-1) 괄호 ( … ) 로 묶인 부연 문장(모범 해석이 "(" 로 시작하거나, 앞 문장이 "(" 로 끝나고 이어 ")" 로 끝나는 문장)은 학생이 따로 쓰지 않았어도 빠진 것으로 보지 마라 — verdict "opt", first "", second "" 로 하라. (학생이 그 내용을 다른 문장에 함께 썼으면 그 문장을 적고 평소대로 판정.)\n'
     + '2) first = 1차 해석(1단계면 완성 해석)에서 학생이 쓴 한국어를 있는 그대로. 없으면 "". second = 2차 완성 해석(1단계면 first와 같은 값).\n'
     + '3) blank = 1차 해석에 빈칸(( ), (  ), ____, ___ 등)이 있는지 true/false.\n'
     + '4) verdict — 2단계면 second(2차 해석) 기준, 1단계면 완성 해석 기준:\n'
-    + '   "ok" = 공식 모범 해석과 핵심 의미가 같음(표현이 달라도 뜻이 같으면 ok)\n'
-    + '   "awkward" = 대체로 맞지만 핵심 표현·문법·시제가 어색하거나 일부 빠짐\n'
+    + '   "ok" = 모범 문장의 핵심 의미가 학생 글에 있음(표현이 달라도, 요약·의역이어도 뜻이 같으면 ok)\n'
+    + '   "awkward" = 있지만 핵심 표현·문법·시제가 어색하거나 일부 빠짐\n'
     + '   "off" = 핵심 의미가 다르거나 반대·엉뚱함\n'
-    + '   "missing" = 그 문장의 해석이 사진에 없음\n'
+    + '   "missing" = 그 모범 문장의 내용이 학생 글 어디에도 없음\n'
+    + '   "opt" = 괄호 부연 문장이라 학생이 쓰지 않아도 되는 것\n'
     + '   "blank_pending" = 2단계에서 1차에 빈칸이 있었는데 2차 해석이 없거나 2차에도 빈칸이 남음\n'
-    + '5) missing = 통째로 없는 문장 번호 배열. blankNoSecond = 1차 빈칸인데 2차 해석이 없거나 불완전한 문장 번호 배열.\n'
-    + '6) hint = 학생이 다시 볼 점을 짧은 한국어(20자 이내)로. 공식 모범 해석의 문구·단어를 그대로 인용하지 마라. 예: "핵심 표현·시제 다시 확인", "주어·동사 관계 확인", "부정 표현 빠짐", "문장 끝까지 해석". 문장 번호는 넣지 마라. verdict 가 ok·missing 이면 "".\n'
+    + '5) missing = 학생 글이 다루지 않은 모범 문장 번호 배열(괄호 부연 "opt" 문장은 넣지 마라). blankNoSecond = 1차 빈칸인데 2차 해석이 없거나 불완전한 문장 번호 배열.\n'
+    + '6) hint = 학생이 다시 볼 점을 짧은 한국어(20자 이내)로. 공식 모범 해석의 문구·단어를 그대로 인용하지 마라. 예: "핵심 표현·시제 다시 확인", "주어·동사 관계 확인", "부정 표현 빠짐", "문장 끝까지 해석". 문장 번호는 넣지 마라. verdict 가 ok·missing·opt 이면 "".\n'
     + '7) words = 학생이 단어 찾기에 적은 목록 [{"word":"animal","meaning":"동물"}]. 사진에 없으면 [].\n'
     + '8) wordIssues = 찾은 단어 중 문맥상 뜻이 틀리거나 철자가 틀린 것 [{"word":"animal","issue":"뜻 다시 확인"}]. 정확한 뜻을 알려 주지 마라. 없으면 [].\n'
-    + '9) readable = 사진 글씨를 대부분 읽을 수 있으면 true. 대부분 못 읽으면 false.\n'
+    + '9) readable = 사진 글씨를 대부분 읽을 수 있으면 true. 조금 흐리거나 기울어도 대부분 읽히면 true 이고, 정말 대부분 못 읽을 때만 false.\n'
     + '10) note = 선생님용 짧은 메모(선택).\n'
     + '반드시 아래 JSON 형식으로만 답하라(다른 말 금지):\n'
     + '{"readable":true,"sentences":[{"no":1,"first":"...","second":"...","blank":false,"verdict":"ok","hint":""}],"words":[],"wordIssues":[],"missing":[],"blankSentences":[],"blankNoSecond":[],"note":""}';
@@ -11840,12 +11861,25 @@ function hwuFlowTransPrompt_(r, mode, photoN) {
 function hwuFlowTransAI_(r, photos, mode) {
   var parts = [{ text: hwuFlowTransPrompt_(r, mode, photos.length) }];
   for (var i = 0; i < photos.length; i++) parts.push({ inline_data: { mime_type: photos[i].mime || 'image/jpeg', data: photos[i].b64 } });
-  var resp = hwuFlowGemini_(parts);
+  var resp = hwuFlowGeminiRead_(parts);
   if (!resp || !resp.ok || !resp.json || typeof resp.json !== 'object') {
     return { ok: false, err: (resp && resp.error) || 'ai_fail', status: (resp && resp.status) || 0, model: (resp && resp.model) || '' };
   }
   if (resp.json.readable === false) return { ok: false, err: 'unreadable', status: resp.status || 0, model: resp.model || '' };
   return { ok: true, json: resp.json, model: resp.model || '', status: resp.status || 0 };
+}
+
+/** 모범 해석 문장이 괄호 ( … ) 부연인지 — 통째로 '(' 로 시작하거나, 앞 문장이 '(' 로 끝나고 이어 ')' 로 끝나는 문장 */
+function hwuFlowOptSent_(r, n) {
+  var s = r.sentences[n - 1] || {};
+  var t = String(s.text == null ? '' : s.text).trim();
+  if (!t) return false;
+  if (t.charAt(0) === '(' || t.charAt(0) === '[') return true;
+  if ((t.charAt(t.length - 1) === ')' || t.charAt(t.length - 1) === ']') && n > 1) {
+    var p = String((r.sentences[n - 2] || {}).text || '').trim();
+    if (/[(\[]$/.test(p)) return true;
+  }
+  return false;
 }
 
 /** 힌트에 공식 모범 해석 문구가 새어 나오지 않게 — 4글자 이상 또는 공식 낱말(2글자+) 포함이면 버린다 */
@@ -11875,23 +11909,26 @@ function hwuFlowTransProcess_(r, j, mode) {
   }
   var reBlank = /(\(\s*\)|\[\s*\]|_{2,}|▢|□|\(\s*[?？]\s*\)|\{\s*\})/;
   var detail = [], issues = [], missing = [], blankS = [], blankNoSecond = [];
-  var read = 0;
+  var read = 0, total = 0;
   for (var n = 1; n <= N; n++) {
     var x2 = byNo[n] || {};
     var first = hwuFlowTxt_(x2.first);
     var second = hwuFlowTxt_(x2.second);
     if (!two) second = '';
-    var main = two ? second : (first || second);
     var official = r.sentences[n - 1].text;
     var isBlank = reBlank.test(first) || x2.blank === true;
     var miss = !first && !second;
+    var optSent = hwuFlowOptSent_(r, n);
     var bNoSecond = two && isBlank && (!second || reBlank.test(second));
     var v = String(x2.verdict == null ? '' : x2.verdict).toLowerCase().replace(/\s+/g, '_');
     var verdict;
-    if (miss) verdict = 'missing';
+    if (miss && optSent) verdict = 'opt';   /* hwu-11.2 — 괄호 부연 문장은 학생이 쓰지 않아도 빠짐·가산 제외 */
+    else if (miss) verdict = 'missing';
     else if (bNoSecond) verdict = 'blank_pending';
     else if (v === 'awkward' || v === 'off') verdict = v;
     else verdict = 'ok';
+    if (verdict === 'opt') { detail.push({ no: n, v: 'opt', first: '', second: '', blank: false, hint: '', official: official }); continue; }
+    total++;
     if (first || second) read++;
     var hint = '';
     var line = '';
@@ -11925,13 +11962,13 @@ function hwuFlowTransProcess_(r, j, mode) {
     var xw = wl[w2] || {};
     words.push({ word: hwuFlowTxt_(xw.word).slice(0, 40), meaning: hwuFlowTxt_(xw.meaning).slice(0, 60) });
   }
-  var pub = { mode: mode, total: N, read: read, rate: N ? Math.round(read * 100 / N) : 0,
+  var pub = { mode: mode, total: total, read: read, rate: total ? Math.round(read * 100 / total) : 0,
     missing: missing, blankSentences: blankS, blankNoSecond: blankNoSecond,
     /* 빠진 문장·2차 미작성 빈칸은 missing/blankNoSecond 배열로 따로 알린다 — hints 는 어색/벗어남 문장만 */
     hints: issues.filter(function (x) { return x.verdict === 'awkward' || x.verdict === 'off'; })
       .map(function (x) { return { no: x.no, verdict: x.verdict, line: x.line }; }),
     wordIssues: wordIssues.map(function (x) { return { word: x.word, issue: x.issue, line: x.line }; }) };
-  var dt = { total: N, read: read, rate: pub.rate, missing: missing, blankSentences: blankS, blankNoSecond: blankNoSecond,
+  var dt = { total: total, read: read, rate: pub.rate, missing: missing, blankSentences: blankS, blankNoSecond: blankNoSecond,
     issues: issues, words: words, wordIssues: wordIssues, sentences: detail,
     note: hwuFlowTxt_(j && j.note).slice(0, 120) };
   return { ok: true, detail: dt, pub: pub, issues: issues };
@@ -11981,7 +12018,7 @@ function hwuFlowProbPrompt_(r, items, photoN) {
 function hwuFlowProbAI_(r, photos, items) {
   var parts = [{ text: hwuFlowProbPrompt_(r, items, photos.length) }];
   for (var i = 0; i < photos.length; i++) parts.push({ inline_data: { mime_type: photos[i].mime || 'image/jpeg', data: photos[i].b64 } });
-  var resp = hwuFlowGemini_(parts);
+  var resp = hwuFlowGeminiRead_(parts);
   if (!resp || !resp.ok || !resp.json || typeof resp.json !== 'object') {
     return { ok: false, err: (resp && resp.error) || 'ai_fail', status: (resp && resp.status) || 0, model: (resp && resp.model) || '' };
   }

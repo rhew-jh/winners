@@ -247,16 +247,17 @@
       <div class="hw-week hide" id="hwWeek" data-k="hw-week"></div>
       <div class="hw-subjs">
         <button type="button" class="hw-subj" data-k="hw-subj-수학" id="hwSubjMath"><span class="ico">📐</span>수학<small>사진 제출</small></button>
-        <button type="button" class="hw-subj eng" data-k="hw-subj-영어" id="hwSubjEng"><span class="ico">🔤</span>영어<small>단어숙제</small></button>
+        <button type="button" class="hw-subj eng" data-k="hw-subj-영어" id="hwSubjEng"><span class="ico">🔤</span>영어<small>단어 · 해석(FLOW)</small></button>
         <button type="button" class="hw-subj clinic" data-k="hw-subj-클리닉" id="hwSubjClinic"><span class="ico">🌱</span>클리닉<small>사진 제출</small></button>
       </div>
 
-      <!-- 영어: 오늘 배정된 단어숙제 -->
+      <!-- 영어: 오늘 배정된 단어숙제 + 수능독해 FLOW 해석 -->
       <div class="hw-eng" id="hwEngCard" data-k="hw-eng-card">
-        <div class="t">🔤 영어 — 오늘의 단어숙제</div>
+        <div class="t">🔤 영어 — 단어숙제</div>
         <div id="hwEngBody" data-k="hw-eng-body"></div>
-        <a class="link" id="hwEngLink" data-k="hw-eng-link" href="english-wrong.html?mode=wordhw">영어 숙제하러 가기 →</a>
-        <div class="hw-note" style="font-size:12px;margin:6px 0 0">영어 화면에서 PIN 4자리를 한 번 더 누르면 돼요.</div>
+        <a class="link" id="hwEngLink" data-k="hw-eng-link" href="english-wrong.html?mode=wordhw">영어 단어숙제 하러 가기 →</a>
+        <button type="button" id="hwFlowQuick" data-k="hw-flow-quick" style="display:block;width:100%;margin-top:6px;min-height:44px;border-radius:12px;border:1.5px solid #174777;background:#fff;color:#12447e;font-weight:900;font-size:14.5px;cursor:pointer">📖 수능독해 FLOW 해석 올리기 →</button>
+        <div class="hw-note" style="font-size:12px;margin:6px 0 0">단어숙제: 영어 화면에서 PIN 4자리를 한 번 더 누르면 돼요.<br>수능독해 FLOW 해석은 위 ‘📖 수능독해 FLOW 해석 올리기’로!</div>
       </div>
 
       <!-- 오늘 낸 숙제 -->
@@ -276,10 +277,10 @@
         <div class="t">🔤 단어숙제</div>
         <div id="hwEngBody2" style="font-size:13.5px;color:#35506c;line-height:1.55"></div>
         <a class="link" id="hwEngLink2" href="english-wrong.html?mode=wordhw">영어 화면에서 단어숙제 하기 →</a>
-        <div class="hw-note" style="font-size:12px;margin:6px 0 0">영어 화면에서 PIN 4자리를 한 번 더 누르면 돼요.</div>
+        <div class="hw-note" style="font-size:12px;margin:6px 0 0">영어 단어 공책 사진만 올리는 곳이에요 — 한글 해석 사진은 아래 ‘FLOW 해석 올리기’로!</div>
       </div>
-      <button type="button" class="hw-btn" id="hwFlowOpen" data-k="hw-flow-open" style="margin-top:10px">📖 수능독해 FLOW 숙제 제출</button>
-      <div class="hw-note" style="font-size:12px">해석 쓰기 · 문제 풀이(STEP1·2 · STEP3) · 둘 다 한 번에</div>
+      <button type="button" class="hw-btn" id="hwFlowOpen" data-k="hw-flow-open" style="margin-top:10px">📖 수능독해 FLOW — 해석 올리기</button>
+      <div class="hw-note" style="font-size:12px">해석 노트 사진을 여기서 올려요 · 문제 풀이(STEP1·2 · STEP3) · 둘 다 한 번에</div>
     </div>
   </section>
 
@@ -1924,6 +1925,7 @@
     box.appendChild(d);
   }
   $('hwEngBack').onclick = function () { S.flowT = []; S.flowP = []; renderHome(); show('home'); };
+  $('hwFlowQuick').onclick = function () { if (S.flowBusy) return; openFlowForm(); };
   $('hwFlowOpen').onclick = function () { openFlowForm(); };
   $('hwFlowBack').onclick = function () { if (S.flowBusy) return; openEngPick(); };
   $('hwFlowPage').addEventListener('input', function () { flowMatchNow(); });

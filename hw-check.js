@@ -32,6 +32,7 @@
        - AI '검토 필요 N문항' 배지는 이미 검수 끝난 카드(통과·보완필요)에서 숨김
        - 괄호 소문항 '23-(2)' · '7-1(3)' · '23(2)' 을 parseWrongNums 가 버리지 않고 토큰 하나로 유지·집계
    · 2026-12-31 v39 — 수학 AI 1차 채점 교재불일치·풀이노트 표시(hwu-11.1, GAS 배포 v63)
+   · 2026-12-31 v40 — FLOW 해석 상세: 괄호 부연(opt) 문장 표시(hwu-11.2, GAS 배포 v65)
        - aiDetail.bookMismatchNote → 카드에 '📌 교재 불일치: …' 줄 + 머리 배지 '교재 불일치 · 선생님 확인'
        - aiDetail.noteMemo(선생님 전용) → '📝 [풀이노트] 가독성 · 과정 오류' 줄 + 배지 '풀이노트 확인' (noteOnly)
        - 상세 문구는 교사 PIN 응답의 aiDetail 에만 실린다 — 학생 화면은 그대로 일반 안내만 보인다
@@ -1589,8 +1590,8 @@
           det.appendChild(el('div', 'hwc-flowsub', '해석 쓰기 — 문장별 (공식 전문해석은 선생님 화면에만 보여요)'));
           var tb = el('div', 'hwc-flowtbl');
           d.trans.sentences.forEach(function (s) {
-            var st = s.v === 'ok' ? '확인' : (s.v === 'missing' ? '빠짐' : (s.v === 'blank_pending' ? '1차 빈칸(2차 없음)' : (s.v === 'off' ? '의미 벗어남' : '어색함')));
-            var row = el('div', 'hwc-flowrow' + (s.v === 'ok' ? ' ok' : (s.v === 'missing' ? ' miss' : ' warn')));
+            var st = s.v === 'ok' ? '확인' : (s.v === 'opt' ? '괄호 부연(선택)' : (s.v === 'missing' ? '빠짐' : (s.v === 'blank_pending' ? '1차 빈칸(2차 없음)' : (s.v === 'off' ? '의미 벗어남' : '어색함'))));
+            var row = el('div', 'hwc-flowrow' + ((s.v === 'ok' || s.v === 'opt') ? ' ok' : (s.v === 'missing' ? ' miss' : ' warn')));
             row.appendChild(el('div', 'hwc-flowlinehead', '#' + s.no + ' · ' + st + (s.blank ? ' · 빈칸' : '') + (s.hint ? ' · 힌트: ' + s.hint : '')));
             row.appendChild(el('div', 'hwc-flowtxt stu', '학생 1차: ' + (s.first || '—')));
             if (d.transMode === 'two') row.appendChild(el('div', 'hwc-flowtxt stu', '학생 2차: ' + (s.second || '—')));
