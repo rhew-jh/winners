@@ -471,6 +471,11 @@ body.ew-hwbody{background:#eef4fb}
 .hw-assign-banner{background:#eef5fc;border:1.5px solid #9bc2ea;border-radius:14px;padding:11px 12px;margin-top:10px}
 .hw-assign-banner .t{font-size:14.5px;font-weight:900;color:#12447e}
 .hw-assign-banner .s{font-size:12.5px;color:#3c5a78;margin-top:3px;line-height:1.5}
+/* hwu-11.3 — 수능 독해 FLOW 안내(해석 노트는 ‘해석 올리기’로) */
+.hw-flowbox{background:#eef6ff;border:2px solid #2f7dd1;border-radius:14px;padding:11px 12px;margin-top:10px}
+.hw-flowbox .t{font-size:14.5px;font-weight:900;color:#12447e;line-height:1.45}
+.hw-flowbox .s{font-size:12.5px;color:#3c5a78;line-height:1.55;margin-top:4px}
+.hw-flowbox .hw-btn{min-height:46px;font-size:14.5px;border-radius:12px;margin-top:9px}
 .hw-hwtag{font-size:11.5px;font-weight:900;border-radius:999px;padding:3px 8px;background:#eef5fc;color:#12447e}
 .hw-hwtag.word{background:#fff3e6;color:#9a4a06}
 .hw-hwtag.done{background:#e8f5ee;color:#0b6b46}
@@ -12350,6 +12355,37 @@ body.ew-hwbody{background:#eef4fb}
     });
   }
 
+  /* ── hwu-11.3 — 수능 독해 FLOW 해석 올리기 직행(hw.html FLOW 폼) ─────────── */
+  function stuIsFlowBook(bookId) {
+    var b = stuBookOf(bookId);
+    if (!b) return false;
+    return /flow/i.test(String(b.title || '')) || /flow/i.test(String(b.bookId || ''));
+  }
+  function stuFlowLevelOf(bookId) {
+    var b = stuBookOf(bookId);
+    if (!b) return 0;
+    var m = /level\s*([1-3])/i.exec(String(b.title || '')) || /flow[^0-9]*([1-3])/i.exec(String(b.title || '') + ' ' + String(b.bookId || ''));
+    return m ? parseInt(m[1], 10) : 0;
+  }
+  function stuFlowUrl(page, lv) {
+    var base = String((global.location && global.location.href) || '').split('#')[0].split('?')[0];
+    base = base.replace(/english-wrong\.html$/i, 'hw.html');
+    var qs = ['flow=1', 'type=trans', 'from=ew'];
+    if (STU.student && STU.student.id) qs.push('sid=' + encodeURIComponent(STU.student.id));
+    if (lv) qs.push('lv=' + lv);
+    if (page) qs.push('page=' + encodeURIComponent(page));
+    return base + '?' + qs.join('&');
+  }
+  function stuOpenFlow(page) {
+    if (!STU.student) { stuPaintLogin(); return; }
+    var lv = (STU.kind === 'book' && stuIsFlowBook(STU.bookId)) ? stuFlowLevelOf(STU.bookId) : 0;
+    if (page == null) page = (STU.kind === 'book' && stuIsFlowBook(STU.bookId)) ? (STU.page || '') : '';
+    try {
+      global.sessionStorage.setItem('hw_flow_prefill', JSON.stringify({ pin: STU.pin, sid: STU.student.id, lv: lv, page: page || '', type: 'trans' }));
+    } catch (e) { }
+    global.location.href = stuFlowUrl(page, lv);
+  }
+
   /* ── ② 활동 선택 ─────────────────────────────────────────────── */
   function stuPaintHome() {
     STU.step = 'home';
@@ -12395,6 +12431,19 @@ body.ew-hwbody{background:#eef4fb}
     c1.appendChild(bWord);
     c1.appendChild(el('div', 'hw-note', '오늘 외운 단어의 공책 사진을 찍고, 단어 발음을 녹음합니다.'));
     root.appendChild(c1);
+    /* hwu-11.3 — 수능 독해 FLOW 한글 해석 노트는 여기(활동 선택)에서 바로 ‘해석 올리기’로 */
+    var cFlow = el('div', 'hw-card');
+    cFlow.style.marginTop = '10px';
+    cFlow.setAttribute('data-k', 'stu-flow-card');
+    cFlow.appendChild(el('div', 'hw-h', '📖 수능독해 FLOW 해석 올리기'));
+    cFlow.appendChild(el('div', 'hw-sub', '한글 해석 노트(수능 독해 FLOW) 사진은 여기서 올려요. 문제지 사진 자동채점과 달리 해석을 문장별로 AI가 봐 줘요.'));
+    var bFlow = btn('hw-btn', '📖 해석 올리기 (FLOW)');
+    bFlow.setAttribute('data-k', 'stu-act-flow');
+    bFlow.style.marginTop = '10px';
+    bFlow.onclick = function () { stuOpenFlow(null); };
+    cFlow.appendChild(bFlow);
+    cFlow.appendChild(el('div', 'hw-note', '지문 쪽(예: p.172)의 해석 노트를 찍어 올려 주세요. 문제 쪽(예: p.173) 문제 풀이는 위 ‘📷 교재·내신 사진 자동채점’으로!'));
+    root.appendChild(cFlow);
     var c2 = el('div', 'hw-card');
     var bOut = btn('hw-btn ghost', '학생 바꾸기');
     bOut.setAttribute('data-k', 'stu-switch');
@@ -12800,9 +12849,33 @@ body.ew-hwbody{background:#eef4fb}
     host.innerHTML = '';
     host.appendChild(el('div', 'hw-h', '② 문제지 사진'));
     host.appendChild(el('div', 'hw-sub', '푼 문제지 한 쪽(또는 한 자료)을 밝게, 비스듬하지 않게 찍어 주세요. 글씨가 잘 보여야 AI 가 읽을 수 있어요.'));
+    /* hwu-11.3 — 수능 독해 FLOW 교재면 사진 업로드 칸 바로 위에 ‘해석 노트는 해석 올리기로’ 안내 + 바로가기 */
+    var flowBook = (STU.kind === 'book' && stuIsFlowBook(STU.bookId));
+    if (flowBook) {
+      var fbox = el('div', 'hw-flowbox');
+      fbox.setAttribute('data-k', 'stu-flow-notice');
+      fbox.appendChild(el('div', 't', '📝 한글 해석 노트를 올리시나요?'));
+      fbox.appendChild(el('div', 's', '여기는 ‘문제지 사진(푼 문제)’ 전용이에요. 해석 노트(지문 쪽 · 예: p.172)는 ‘📖 해석 올리기’로 올려 주세요! 문제 쪽(예: p.173)만 여기서 AI 채점해요.'));
+      var fbtn = btn('hw-btn', '📖 해석 올리기로 이동');
+      fbtn.setAttribute('data-k', 'stu-flow-go');
+      fbtn.onclick = function () { stuOpenFlow(STU.page || ''); };
+      fbox.appendChild(fbtn);
+      host.appendChild(fbox);
+    }
     /* v5.10 — 글씨를 알아볼 수 없어 거절되었으면 사진 입력을 비우고 [📷 다시 찍어 올리기] 를 크게 띄운다 */
     if (STU.rejectMsg) {
       host.appendChild(hwRetakePanel(STU.rejectMsg, 'stu', function (file) { stuPhotoAdd(file); }));
+      if (flowBook) {
+        var rbox = el('div', 'hw-flowbox');
+        rbox.setAttribute('data-k', 'stu-flow-reject-guide');
+        rbox.appendChild(el('div', 't', '혹시 한글 해석 노트 사진을 찍으셨나요?'));
+        rbox.appendChild(el('div', 's', '해석 노트(지문 쪽 · 예: p.172)는 ‘📖 해석 올리기’에서 문장별로 채점해요. 문제지 사진(문제 쪽 · 예: p.173)은 여기서 다시 찍어 주세요.'));
+        var rbtn = btn('hw-btn', '📖 해석 올리기로 이동');
+        rbtn.setAttribute('data-k', 'stu-flow-go-reject');
+        rbtn.onclick = function () { stuOpenFlow(STU.page || ''); };
+        rbox.appendChild(rbtn);
+        host.appendChild(rbox);
+      }
     }
     if (STU.photo) {
       var wrap = el('div', 'hw-photos');

@@ -290,6 +290,7 @@
       <button type="button" class="hw-back" id="hwFlowBack" data-k="hw-flow-back">← 영어 숙제 다시 고르기</button>
       <div class="hw-h" style="margin-top:4px">📖 수능독해 FLOW 숙제</div>
       <div class="hw-sub">레벨 · 유형 · 쪽수를 고르면 지문을 자동으로 찾아요.</div>
+      <div class="hw-note" id="hwFlowWho" data-k="hw-flow-who" style="margin:2px 0 2px;font-weight:900;color:#12447e"></div>
 
       <div class="hw-field">
         <span class="hw-lab">① 레벨</span>
@@ -505,6 +506,8 @@
     flowT: [], flowP: [], flowAdding: 0, flowMatch: null, flowBusy: false,
     step: 'login'
   };
+  /* hwu-11.3 — english-wrong.html ‘📖 해석 올리기’ 직행(FLOW 폼 바로 열기) 상태 */
+  var FLOW_BOOT = { on: false, lv: 0, page: '', type: 'trans', mode: '', sid: '', pin: '', fromEw: false };
 
   /* v30 — 문자열 해시(FNV-1a + 길이): 같은 사진 내용 판별(중복 첨부 방지) */
   function strHash(s) {
@@ -657,6 +660,10 @@
       S.home = r;
       renderHome();
       show('home');
+      if (FLOW_BOOT.on) {   /* hwu-11.3 — 직행으로 들어왔으면 곧바로 FLOW 폼(프리필)으로 */
+        FLOW_BOOT.on = false;
+        openFlowForm({ lv: FLOW_BOOT.lv, type: FLOW_BOOT.type, mode: FLOW_BOOT.mode, page: FLOW_BOOT.page });
+      }
     }).catch(function (e) {
       S.busy = false;
       sayLogin((e && e.message) || '들어가지 못했습니다. 다시 시도해 주세요.', true);
@@ -1652,6 +1659,7 @@
     S.flowMatch = null;
     if (!lv) { box.className = 'hw-note'; box.textContent = '먼저 ① 레벨을 골라 주세요.'; return; }
     if (!pg.length) { box.className = 'hw-note'; box.textContent = '쪽수를 넣으면 지문을 찾아 드려요. 예: 124~126'; return; }
+    if (!S.flowIdx) { box.className = 'hw-note'; box.textContent = 'FLOW 목차를 불러오는 중…'; return; }
     var lo = flowLevelObj(lv), cands = [];
     ((lo && lo.readings) || []).forEach(function (r) {
       var hasT = pg.indexOf(r.passagePage) >= 0, has12 = pg.indexOf(r.step12Page) >= 0, has3 = pg.indexOf(r.step3Page) >= 0;
@@ -1768,12 +1776,23 @@
     $('hwEngLink2').setAttribute('href', 'english-wrong.html?mode=wordhw');
     show('eng');
   }
-  function openFlowForm() {
+  function openFlowForm(pf) {
     if (S.flowBusy) return;
     S.flowLv = 0; S.flowType = ''; S.flowMode = 'simple';
     S.flowT = []; S.flowP = []; S.flowAdding = 0; S.flowMatch = null;
     $('hwFlowPage').value = '';
     sayFlow('');
+    /* hwu-11.3 — english-wrong.html 에서 넘어온 값(레벨·유형·쪽수)을 미리 채운다 */
+    if (pf) {
+      if (pf.lv >= 1 && pf.lv <= 3) S.flowLv = Number(pf.lv);
+      if (pf.type === 'trans' || pf.type === 'prob' || pf.type === 'both') S.flowType = pf.type;
+      if (pf.mode === 'two' || pf.mode === 'simple') S.flowMode = pf.mode;
+      if (pf.page) $('hwFlowPage').value = String(pf.page);
+    }
+    var who = $('hwFlowWho');
+    if (who) who.textContent = (S.student && S.student.name)
+      ? ('👤 ' + S.student.name + (S.student.grade ? ' · ' + S.student.grade : '') + ' 학생으로 제출해요')
+      : '';
     setFlowSubmitLabel();
     paintFlowChips(); paintFlowForm();
     show('flow');
@@ -1927,7 +1946,11 @@
   $('hwEngBack').onclick = function () { S.flowT = []; S.flowP = []; renderHome(); show('home'); };
   $('hwFlowQuick').onclick = function () { if (S.flowBusy) return; openFlowForm(); };
   $('hwFlowOpen').onclick = function () { openFlowForm(); };
-  $('hwFlowBack').onclick = function () { if (S.flowBusy) return; openEngPick(); };
+  $('hwFlowBack').onclick = function () {
+    if (S.flowBusy) return;
+    if (FLOW_BOOT.fromEw) { try { window.location.href = 'english-wrong.html?mode=student'; return; } catch (e) { } }
+    openEngPick();
+  };
   $('hwFlowPage').addEventListener('input', function () { flowMatchNow(); });
   $('hwFlowTransCam').onchange = function () { var fs = this.files; addFlowFiles(fs, 'T'); this.value = ''; };
   $('hwFlowTransFile').onchange = function () { var fs = this.files; addFlowFiles(fs, 'T'); this.value = ''; };
@@ -1935,8 +1958,70 @@
   $('hwFlowProbFile').onchange = function () { var fs = this.files; addFlowFiles(fs, 'P'); this.value = ''; };
   $('hwFlowSubmit').onclick = function () { doFlowSubmit(); };
 
+  /* ═════════ hwu-11.3 — english-wrong.html ‘📖 해석 올리기’ 직행 ═════════
+     hw.html?flow=1&type=trans&lv=2&page=173&sid=STTEST02&from=ew
+     · PIN 은 같은 탭의 sessionStorage('hw_flow_prefill') 로만 넘어온다(주소에 남기지 않는다).
+     · PIN 이 있으면 바로 로그인해 FLOW 폼을 열고, 없으면 PIN 로그인 뒤 자동으로 FLOW 폼을 연다. */
+  function hwQueryParam() {
+    var o = {};
+    try {
+      String(window.location.search || '').replace(/^\?/, '').split('&').forEach(function (kv) {
+        if (!kv) return;
+        var i = kv.indexOf('=');
+        var k = i < 0 ? kv : kv.slice(0, i), v = i < 0 ? '' : kv.slice(i + 1);
+        try { o[decodeURIComponent(k)] = decodeURIComponent(v.replace(/\+/g, ' ')); } catch (e) { o[k] = v; }
+      });
+    } catch (e) { }
+    return o;
+  }
+  function flowBoot() {
+    var q = hwQueryParam();
+    if (!(q.flow === '1' || q.flow === 'true')) return;
+    FLOW_BOOT.on = true;
+    FLOW_BOOT.fromEw = (q.from === 'ew');
+    FLOW_BOOT.sid = q.sid || '';
+    if (q.type === 'trans' || q.type === 'prob' || q.type === 'both') FLOW_BOOT.type = q.type;
+    if (q.mode === 'two' || q.mode === 'simple') FLOW_BOOT.mode = q.mode;
+    var lv = parseInt(q.lv || '', 10);
+    if (lv >= 1 && lv <= 3) FLOW_BOOT.lv = lv;
+    if (q.page) FLOW_BOOT.page = String(q.page).slice(0, 30);
+    if (q.pin && /^\d{4}$/.test(String(q.pin))) FLOW_BOOT.pin = String(q.pin);
+    try {
+      var raw = sessionStorage.getItem('hw_flow_prefill') || '';
+      if (raw) {
+        var pf = JSON.parse(raw) || {};
+        if (pf.pin && /^\d{4}$/.test(String(pf.pin))) FLOW_BOOT.pin = String(pf.pin);
+        if (pf.sid && !FLOW_BOOT.sid) FLOW_BOOT.sid = String(pf.sid);
+        if (!FLOW_BOOT.lv && pf.lv >= 1 && pf.lv <= 3) FLOW_BOOT.lv = Number(pf.lv);
+        if (!FLOW_BOOT.page && pf.page) FLOW_BOOT.page = String(pf.page).slice(0, 30);
+        if (pf.type === 'trans' || pf.type === 'prob' || pf.type === 'both') FLOW_BOOT.type = pf.type;
+        if (pf.mode === 'two' || pf.mode === 'simple') FLOW_BOOT.mode = pf.mode;
+      }
+    } catch (e) { }
+    if (FLOW_BOOT.fromEw) {
+      var bk = $('hwFlowBack');
+      if (bk) bk.textContent = '← 학생 화면으로 돌아가기';
+    }
+    if (FLOW_BOOT.pin) flowBootAuto();
+  }
+  function flowBootAuto() {
+    if (S.busy) return;
+    S.busy = true;
+    sayLogin('해석 올리기 화면을 여는 중…');
+    api('hwuStudents', { pin: FLOW_BOOT.pin }).then(function (r) {
+      S.busy = false;
+      var list = r.students || [], hit = null;
+      for (var i = 0; i < list.length; i++) if (String(list[i].id) === String(FLOW_BOOT.sid)) { hit = list[i]; break; }
+      if (!hit && list.length === 1 && !FLOW_BOOT.sid) hit = list[0];
+      if (!hit) { sayLogin(''); return; }   /* 학번이 안 맞으면 PIN 로그인 화면을 그대로 둔다 */
+      S.pin = FLOW_BOOT.pin;
+      enter(hit);
+    }).catch(function () { S.busy = false; sayLogin(''); });
+  }
+
   paintDots();
   show('login');
+  flowBoot();
 })();
 </script>
 </body>
