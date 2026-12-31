@@ -192,6 +192,11 @@
     color:#3c5872;background:#f1f4f9;border:1px solid #d5dfeb;white-space:nowrap}
   .hw-today .it .ai-unclear{font-size:12.5px;font-weight:800;color:#8a4b00;background:#fffaf0;border:1px dashed #f0c987;
     border-radius:8px;padding:5px 8px;margin-top:5px;line-height:1.5}
+  /* hwu-11.4 — 수학 학생 화면: 실시간 AI 채점 결과 대신 '카톡 안내' 카드 */
+  .hw-ai.hw-ai-kakao{background:#fffaf0;border-color:#f3d08a;text-align:center;padding:13px 12px 11px}
+  .hw-ai .ai-kakao-t{font-size:15.5px;font-weight:900;color:#8a3f00;line-height:1.5;word-break:keep-all}
+  .hw-today .it .ai-kakao-line{font-size:12.5px;font-weight:800;color:#8a3f00;background:#fffaf0;border:1px dashed #f0c987;
+    border-radius:8px;padding:5px 8px;margin-top:5px;line-height:1.5}
   .hw-in.bad{border-color:#e08585;background:#fff7f7}
 </style>
 </head>
@@ -459,7 +464,7 @@
     if (text != null) e.textContent = text;
     return e;
   }
-  function api(fn, arg, signal) {
+  function api(fn, arg, signal, keepalive) {
     var body = JSON.stringify({ bridge: 1, fn: fn, args: [arg || {}] });
     var opt = {
       method: 'POST',
@@ -467,6 +472,7 @@
       body: body, redirect: 'follow', cache: 'no-store'
     };
     if (signal) opt.signal = signal;
+    if (keepalive) opt.keepalive = true;   /* hwu-11.4 — 수학 백그라운드 1차 채점: 창을 닫아도 요청이 이어지게 */
     return fetch(EXEC, opt).then(function (r) {
       if (!r.ok) throw new Error('서버가 잠시 불안정해요 (' + r.status + ')');
       return r.text();
@@ -749,6 +755,9 @@
       subs.forEach(function (x) {
         var it = el('div', 'it');
         it.setAttribute('data-k', 'hw-today-item');
+        it.setAttribute('data-subject', x.subject || '');
+        /* hwu-11.4 — 수학 제출은 학생 화면에 AI 채점 결과(오답률·틀린 번호·판정 배지)를 보여 주지 않는다 */
+        var mathHide = hwMathHidden(x.subject) && !x.flow;
         var top = el('div', 'it-top');
         if (x.flow) {
           var fT = x.flow.type === 'trans' ? '해석 쓰기' : (x.flow.type === 'prob' ? '문제 풀이' : '해석+문제');
@@ -778,18 +787,25 @@
           sn.setAttribute('data-k', 'hw-today-sol-none');
           top.appendChild(sn);
         }
-        /* v28 — AI 1차 채점 오답률 배지 */
-        if (x.aiStatus === 'done' && x.aiWrongRate !== '' && x.aiWrongRate != null) {
+        /* v28 — AI 1차 채점 오답률 배지 (hwu-11.4 — 수학은 숨김) */
+        if (!mathHide && x.aiStatus === 'done' && x.aiWrongRate !== '' && x.aiWrongRate != null) {
           var awc = (x.aiWrongCount === '' || x.aiWrongCount == null) ? 0 : Number(x.aiWrongCount);
           var arb = el('span', 'ai-rate-badge' + (awc === 0 ? ' good' : ''), '오답률 ' + x.aiWrongRate + '%');
           arb.setAttribute('data-k', 'hw-today-ai-rate');
           top.appendChild(arb);
         }
-        var stx = el('span', 'st' + (x.reviewStatus === '통과' ? ' ok' : (x.reviewStatus === '보완필요' ? ' need' : '')),
-          x.reviewStatus === '통과' ? '검수완료' : (x.reviewStatus === '보완필요' ? (x.reviewResult || '보완필요') : '검수대기'));
-        top.appendChild(stx);
+        if (!mathHide) {
+          var stx = el('span', 'st' + (x.reviewStatus === '통과' ? ' ok' : (x.reviewStatus === '보완필요' ? ' need' : '')),
+            x.reviewStatus === '통과' ? '검수완료' : (x.reviewStatus === '보완필요' ? (x.reviewResult || '보완필요') : '검수대기'));
+          top.appendChild(stx);
+        }
         it.appendChild(top);
-        if (x.flow) {
+        if (mathHide) {
+          /* hwu-11.4 — 수학은 실시간 AI 결과 대신 카톡 안내 한 줄만 */
+          var kl = el('div', 'ai-kakao-line', '💬 ' + HW_KAKAO_MSG);
+          kl.setAttribute('data-k', 'hw-today-kakao');
+          it.appendChild(kl);
+        } else if (x.flow) {
           /* hwu-11 — FLOW 숙제 요약(정답·모범 해석 비노출: 방향 힌트만) */
           var fr = x.flowResult;
           if (fr && fr.trans) {
@@ -839,7 +855,7 @@
         }
         /* hwu-8 — 학생 화면에는 풀이과정 재제출 경고를 띄우지 않는다(초·중·고 전체).
            aiSolOk·aiSolNote 원본은 시트와 선생님 숙제 검사 화면에 그대로 남아 선생님이 판단한다. */
-        if (!x.flow && x.aiStatus !== 'no_key' && (x.aiSolOk === 'N' || x.aiSolNote)) {
+        if (!mathHide && !x.flow && x.aiStatus !== 'no_key' && (x.aiSolOk === 'N' || x.aiSolNote)) {
           var asn = el('div', 'ai-line', '제출 완료! 선생님 확인 후 결과를 알려 줄게요.');
           asn.setAttribute('data-k', 'hw-today-ai-sol');
           it.appendChild(asn);
@@ -1358,6 +1374,23 @@
   function stopAiTimer() {
     if (S.aiTimer) { try { clearInterval(S.aiTimer); } catch (e) { } S.aiTimer = null; }
   }
+  /* ── hwu-11.4 (2026-12-31) — 수학 학생 화면: 실시간 AI 채점 결과 숨김 · 카톡 안내 ──
+     지희 님 지시: "실시간으로 채점한 결과는 애들한테는 보이지 말고, 애들이 보는 화면에는 카톡으로 채점 결과 알려준다고".
+     · 적용: 학생 화면(hw.html)의 '수학' 제출만 — 영어(FLOW·단어숙제)·클리닉·선생님 검수 화면(hw-check.js)은 그대로.
+     · 백그라운드 hwuAutoGrade(1차 채점)는 지금처럼 그대로 불러 시트 W~AD · 선생님 숙제 검사 화면 기록을 유지한다. */
+  var HW_KAKAO_MSG = '채점 결과는 확인 후 카톡으로 알려줄게요 😊';
+  function hwMathHidden(subj) { return String(subj || '') === '수학'; }
+  function paintMathKakao() {
+    var box = $('hwAiBox');
+    box.innerHTML = '';
+    var d = el('div', 'hw-ai hw-ai-kakao');
+    d.setAttribute('data-k', 'hw-math-kakao');
+    var t = el('div', 'ai-kakao-t', '💬 ' + HW_KAKAO_MSG);
+    t.setAttribute('data-k', 'hw-math-kakao-msg');
+    d.appendChild(t);
+    d.appendChild(el('div', 'ai-foot', '제출한 사진은 선생님이 확인한 뒤 카톡으로 채점 결과를 보내 드려요.'));
+    box.appendChild(d);
+  }
   function paintAiLoading() {
     stopAiTimer();
     var box = $('hwAiBox');
@@ -1401,6 +1434,7 @@
     var stt = x.aiStatus || '';
     if (!stt) return;
     if (x.flow || x.flowResult) { paintFlowResult(x); return; }   /* hwu-11 — FLOW 전용 결과 카드 */
+    if (hwMathHidden(S.subject) || hwMathHidden(x.subject)) { paintMathKakao(); return; }   /* hwu-11.4 — 수학은 AI 결과 대신 카톡 안내 */
     var d = el('div', 'hw-ai');
     d.setAttribute('data-k', 'hw-ai-result');
     var solNote = x.aiSolNote || '';
@@ -1585,25 +1619,36 @@
         + (hasSolution === 'N' ? ' · 풀이과정 없음으로 표시' : '');
       $('hwDoneTarget').textContent = targetText(rt);
       S.ai = null;
-      paintAiLoading();
+      /* hwu-11.4 — 수학은 대기 스피너·실시간 AI 결과 없이 바로 카톡 안내 화면. 영어(FLOW)·클리닉은 기존 그대로 */
+      if (hwMathHidden(subj)) paintMathKakao(); else paintAiLoading();
       show('done');
-      /* v28 — 사진 업로드 완료 직후 AI 1차 채점(hwuAutoGrade)을 바로 부른다.
-         제출 자체는 이미 완료 — AI 호출이 실패해도 제출 화면은 그대로 둔다. v30 — 진행 시간·진행률·취소 */
-      var aiCtl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-      S.aiAbort = aiCtl;
-      api('hwuAutoGrade', { submitId: submitIdNow, studentId: studentIdNow, pin: pinNow }, aiCtl ? aiCtl.signal : undefined).then(function (res) {
-        stopAiTimer(); S.aiAbort = null;
-        S.ai = (res && res.row) || null;
-        if (S.step === 'done') paintAiResult();
-        refreshHomeSilent(studentIdNow, pinNow);
-      }).catch(function (err) {
-        stopAiTimer();
-        var wasAbort = err && err.name === 'AbortError';
-        S.aiAbort = null;
-        S.ai = wasAbort ? { aiStatus: 'cancel' } : { aiStatus: 'error', aiSolNote: '선생님이 직접 확인해 드려요.' };
-        if (S.step === 'done') paintAiResult();
-        refreshHomeSilent(studentIdNow, pinNow);
-      });
+      if (hwMathHidden(subj)) {
+        /* 수학: 1차 채점은 백그라운드로 그대로 돌린다(응답은 화면에 그리지 않음 · 시트 W~AD 기록 유지).
+           학생이 창을 닫거나 다른 숙제로 넘어가도 요청이 끊기지 않게 keepalive · 취소 버튼 없음(S.aiAbort 미설정). */
+        api('hwuAutoGrade', { submitId: submitIdNow, studentId: studentIdNow, pin: pinNow }, undefined, true).then(function () {
+          refreshHomeSilent(studentIdNow, pinNow);
+        }).catch(function () {
+          refreshHomeSilent(studentIdNow, pinNow);
+        });
+      } else {
+        /* v28 — 사진 업로드 완료 직후 AI 1차 채점(hwuAutoGrade)을 바로 부른다.
+           제출 자체는 이미 완료 — AI 호출이 실패해도 제출 화면은 그대로 둔다. v30 — 진행 시간·진행률·취소 */
+        var aiCtl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+        S.aiAbort = aiCtl;
+        api('hwuAutoGrade', { submitId: submitIdNow, studentId: studentIdNow, pin: pinNow }, aiCtl ? aiCtl.signal : undefined).then(function (res) {
+          stopAiTimer(); S.aiAbort = null;
+          S.ai = (res && res.row) || null;
+          if (S.step === 'done') paintAiResult();
+          refreshHomeSilent(studentIdNow, pinNow);
+        }).catch(function (err) {
+          stopAiTimer();
+          var wasAbort = err && err.name === 'AbortError';
+          S.aiAbort = null;
+          S.ai = wasAbort ? { aiStatus: 'cancel' } : { aiStatus: 'error', aiSolNote: '선생님이 직접 확인해 드려요.' };
+          if (S.step === 'done') paintAiResult();
+          refreshHomeSilent(studentIdNow, pinNow);
+        });
+      }
       /* 홈 데이터 새로고침(오늘 낸 숙제 반영) */
       refreshHomeSilent(studentIdNow, pinNow);
     }).catch(function (e) {
