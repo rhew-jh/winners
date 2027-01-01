@@ -1,6 +1,6 @@
 {
  "schemaVersion": 1,
- "updatedAt": "2026-12-31T09:55:22+09:00",
+ "updatedAt": "2027-01-01T07:00:00+09:00",
  "reports": [
   {
    "date": "2026-12-22",
@@ -1974,6 +1974,71 @@
    "wrongCount": 0,
    "totalCount": 60,
    "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
+  },
+  {
+   "date": "2026-12-31",
+   "student": "최현우",
+   "day": "Day 36",
+   "book": "Word Master 중등실력",
+   "submittedAt": "19:59",
+   "homeworkId": "HW-20261230-C6W4",
+   "parentSms": {
+    "sent": false,
+    "note": "2026-12-31 19:59 제출(야간) — 알자 발송은 최민정 님 비서 전담. 2027-01-01 09:00 이후 발송 기준으로 보관(발송 안 함)."
+   },
+   "pronunciation": {
+    "status": "partial",
+    "passedCount": 29,
+    "total": 30,
+    "average": 92.2,
+    "lowest": [
+     {
+      "word": "hall",
+      "score": 77
+     },
+     {
+      "word": "locker",
+      "score": 78
+     },
+     {
+      "word": "principal",
+      "score": 80
+     },
+     {
+      "word": "math",
+      "score": 86
+     },
+     {
+      "word": "marker",
+      "score": 86
+     }
+    ]
+   },
+   "missing": [],
+   "lowCount": [
+    {
+     "word": "schoolmate",
+     "count": 4
+    },
+    {
+     "word": "laboratory",
+     "count": 4
+    }
+   ],
+   "typos": [],
+   "wrongRate": 0,
+   "wrongCount": 0,
+   "totalCount": 30,
+   "wrongRateNote": "누락·오타 기준(사진 육안 검수)",
+   "notes": [
+    "원본 사진 2장(P01 279,733B·P02 314,448B, 1600×1200·1200×1600, md5 7c37213b…·ec2a17b6…) 육안 검수(회전 보정 후 행별 확대 크롭) — P01은 가로(회전) 저장 사진이라 AI 1차(photoAi)가 15단어 모두 enCount 0으로 오인, P02는 AI 연결 끊김 실패(photoSummary 15/30·complete false·photosUnchecked 1) → 육안으로 30단어 전부 재검수",
+    "교재·판본: Word Master 중등실력(VOCAB_WM_MIDDLE_ADV — 고등 BASIC 판본 구분 해당 없음) Day 36 30단어(classroom~take part in) — 시트 words 30개와 1:1 일치",
+    "P01(회전 보정)=classroom~subject 15단어, P02=project~take part in 15단어. 단어당 5회 기준: 28단어 5회 완료, schoolmate 4회·laboratory 4회 각 1회 부족(총 148/150회), 누락 0단어, 스펠링 오타 0",
+    "띄어쓰기 변형(오타 미산입): chalk board 2회 'chalkboard', bulletin board 1회 'bulletinboard'. 한국어 뜻 병기 30단어 모두 있음",
+    "발음(Azure): 29/30 통과, 불통과 1(bulletin board 94점 — '끝 소리(n)를 또렷하게 발음해 주세요'), 미판정 0 · 평균 92.2점(합 2,765/30) · 최저 hall 77·locker 78·principal 80·math 86·marker 86",
+    "녹음 30개(A01~A30): 11,958~22,682B, 모두 정상 크기(5바이트 빈 stub 없음). A01~A11은 12-30 22:40, A12~A30은 12-31 19:59 업로드 — 시트 제출 시각 2026-12-31 19:59:49와 일치",
+    "사진 P01·P02와 A01~A11은 12-30 22:37~22:40 업로드, 나머지 녹음 A12~A30을 12-31 19:59에 마무리해 제출 완료된 건. 2026-12-31 19:59 제출(23:00~09:00 야간)이라 알자 발송은 2027-01-01 09:00 이후 기준(발송은 최민정 님 비서 전담). 최현우 학생은 폰 압수 상태로 학생 안내도 엄마 폰(학부모 번호) 발송 대상"
+   ]
   }
  ]
 }
