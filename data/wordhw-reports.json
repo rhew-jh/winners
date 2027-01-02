@@ -1,6 +1,6 @@
 {
  "schemaVersion": 1,
- "updatedAt": "2027-01-02T17:13:24+09:00",
+ "updatedAt": "2027-01-02T22:21:03+09:00",
  "reports": [
   {
    "date": "2026-12-22",
@@ -2100,6 +2100,80 @@
    ],
    "wrongRate": 0,
    "wrongCount": 0,
+   "totalCount": 30,
+   "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
+  },
+  {
+   "date": "2027-01-02",
+   "student": "최현우",
+   "day": "Day 36",
+   "book": "Word Master 중등실력",
+   "submittedAt": "22:13",
+   "homeworkId": "HW-20270102-7GB5",
+   "parentSms": {
+    "sent": false,
+    "note": "2027-01-02 22:13 제출 — 알자 발송은 이번 검수에서 하지 않음(학원 PC 클로드 데스크탑 20분 유예 대기 후 메인 확인·대체 발송 판단). 최현우는 폰 압수 상태라 학생 본인 피드백(고칠 것 안내)도 엄마 폰(win1272)+권유리 선생님(win2051) 발송 대상. 사진 1장에 Day 36 앞 15단어만 작성·뒤 15단어 누락(오답률 50%) — 보완 필요."
+   },
+   "pronunciation": {
+    "status": "passed",
+    "passedCount": 30,
+    "total": 30,
+    "average": 91.7,
+    "lowest": [
+     {
+      "word": "hall",
+      "score": 76
+     },
+     {
+      "word": "classroom",
+      "score": 82
+     },
+     {
+      "word": "classmate",
+      "score": 84
+     },
+     {
+      "word": "club",
+      "score": 84
+     },
+     {
+      "word": "principal",
+      "score": 84
+     }
+    ]
+   },
+   "missing": [
+    "project",
+    "library",
+    "P.E.",
+    "hallway",
+    "principal",
+    "schoolmate",
+    "homeroom teacher",
+    "auditorium",
+    "cafeteria",
+    "assignment",
+    "laboratory",
+    "bulletin board",
+    "ask ~ a favor",
+    "get along with",
+    "take part in"
+   ],
+   "lowCount": [],
+   "typos": [],
+   "notes": [
+    "원본 사진 1장(P01 255,385B, 1200×1600, md5 04f3b209…) 확대 크롭 육안 검수 — 다른 제출(12/26 VJ6A·12/28 P9F6·12/30 C6W4)과 다른 새 사진. 폴더에 사진 1장(P01)·오디오 30개(A01~A30)뿐(시트 photos=1·audios=30 일치) → 촬영 범위가 Day 36 1~15번(classroom~subject)까지이며 16~30번(project~take part in)은 사진에 없음",
+    "교재·판본: Word Master 중등실력(VOCAB_WM_MIDDLE_ADV — 고등 BASIC 판본 구분 해당 없음) Day 36 30단어(classroom~take part in, 단어장 1051~1080번) — WINNERS_단어장항목 Day 36 30단어·시트 words 30개 1:1 일치, 항목 표기 오기 없음(ask ~ a favor 포함 정상). 영어_숙제배정 51행(2027-01-02 13:10:50 배정, due 2027-01-02, Day 36) 완료 처리(doneAt 2027-01-02 22:13:40, doneRef Day 36:HW-20270102-7GB5)",
+    "사진 판독: Day 36 1~15번(classroom·chalk·textbook·partner·homework·math·conversation·classmate·senior·locker·chalk board·marker·club·hall·subject) 15단어만 각 5회 작성(총 75회), 한국어 뜻 병기 15단어 모두 있음 — 누락 15단어(16~30번: project·library·P.E.·hallway·principal·schoolmate·homeroom teacher·auditorium·cafeteria·assignment·laboratory·bulletin board·ask ~ a favor·get along with·take part in) 전부 미작성. 횟수 부족 0(작성된 15단어 모두 5회), 스펠링 오타 0. chalk board는 5회 모두 'chalk board' 띄어 씀(단어장 표기와 동일, 오타 아님). 참고: hall 뜻을 '복도'로 적음(단어장 뜻 '강당, 부속 회관', hallway=복도)",
+    "AI 1차(photoAi): ok true·unreadable false·handwriting 82·problems 없음, 1~15번 enCount 5·koFound true, 16~30번 enCount 0·koFound false — AI가 놓친 부분 없이 누락 15단어를 그대로 감지(육안과 일치)",
+    "발음(Azure): 30/30 통과(ok true), 불통과 0, 미판정 0 · 평균 91.7점(합 2,750/30) · 최저 hall 76·classroom 82·classmate 84·club 84·principal 84(marker 85·math 85 동점)",
+    "녹음 30개(A01~A30): 11,714~22,890B, EBML 1a45dfa3 Opus 48kHz mono, 0.96~1.86초(시트 dur 순서와 일치), 평균 음압 -19.3~-14.5dB(전체 평균 -16.6dB) — 모두 정상, 5바이트 빈 stub 없음·무음 없음·미녹음 0",
+    "누락·오타 기준 오답률 50%(15/30단어: 누락 15·오타 0) — 사진 1장에 앞 15단어만 작성돼 뒤 15단어 재작성 필요. 부족분 있음 → 고정 보완 문구 \"지금 부족분은 다시 해서 학원에서 검사합니다.\" 대상",
+    "Day 36은 12/26 VJ6A·12/28 P9F6·12/30 C6W4에 이어 2027-01-02 다시 배정된 건(51행). 직전 C6W4(12/31 19:59 제출)는 30단어 완료(확인완료)였으나 이번 7GB5는 1장(앞 15단어)만 제출 — 재제출 1회 제한(2027-01-02 유지희 님 확정) 관련 표기는 메인 판단 필요",
+    "최현우는 폰 압수 상태라 학생 본인용 피드백(고칠 것 안내)도 엄마 폰(win1272)+권유리 선생님(win2051) 발송 대상(2026-12-31 유지희 님 확정 예외)"
+   ],
+   "wrongRate": 50,
+   "wrongCount": 15,
    "totalCount": 30,
    "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
   }
