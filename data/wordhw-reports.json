@@ -1,6 +1,6 @@
 {
  "schemaVersion": 1,
- "updatedAt": "2027-01-02T22:39:30+09:00",
+ "updatedAt": "2027-01-02T22:38:05+09:00",
  "reports": [
   {
    "date": "2026-12-22",
@@ -2178,6 +2178,65 @@
    "wrongRate": 50,
    "wrongCount": 15,
    "totalCount": 30,
+   "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
+  },
+  {
+   "date": "2027-01-02",
+   "student": "김연우",
+   "day": "Day 26, Day 27",
+   "book": "Word Master 중등실력",
+   "submittedAt": "22:27",
+   "homeworkId": "HW-20270102-QG7Z",
+   "parentSms": {
+    "sent": false,
+    "note": "2027-01-02 22:27 제출 — 알자 발송은 이번 검수에서 하지 않음(20분 유예 22:47 경과 및 메인 확인 후 진행). 김연우는 부족분 없음(60단어 5회 완주, 오타 0) — 고정 보완 문구 대상 아님."
+   },
+   "pronunciation": {
+    "status": "partial",
+    "passedCount": 32,
+    "total": 60,
+    "average": 82.7,
+    "lowest": [
+     {
+      "word": "buffalo",
+      "score": 44
+     },
+     {
+      "word": "calf",
+      "score": 48
+     },
+     {
+      "word": "gale",
+      "score": 49
+     },
+     {
+      "word": "barn",
+      "score": 50
+     },
+     {
+      "word": "condition",
+      "score": 53
+     }
+    ]
+   },
+   "missing": [],
+   "lowCount": [],
+   "typos": [],
+   "notes": [
+    "원본 사진 4장(P01~P04, 1200×1600, 188,052/256,680/200,936/235,611B, md5 708394b6…/20609cfd…/c46801b7…/cb3a516c…) 육안 검수(밴드·줄별 확대 크롭, P03은 초점 흐림으로 역디콘볼루션·대비 보정 후 판독) — 12/31 W5EY·12/28 ZT74·12/29 UEQ9 제출 사진과 해시 모두 다름(새 사진). 사진 순서: P02=Day 26 clear~melt 3회, P03=Day 26 melt 2회~Day 27 chicken 3회, P04=Day 27 chicken 2회~pasture, P01=Day 27 scarecrow~run away",
+    "교재·판본: Word Master 중등실력(VOCAB_WM_MIDDLE_ADV — 고등 BASIC 판본 구분 해당 없음) Day 26 30단어(clear~on the way(to), 단어장 751~780번)·Day 27 30단어(farm~run away, 781~810번) — WINNERS_단어장항목 60개와 시트 words 60개 1:1 일치, 항목 공백·오기 없음. 영어_숙제배정 55행(2027-01-02 13:12:44 배정, due 2027-01-02)·56행(due 2027-01-03) 모두 2027-01-02 22:27:54 완료 처리(doneRef Day 26:HW-20270102-QG7Z;Day 27:HW-20270102-QG7Z, doneBy 단어숙제)",
+    "사진 판독: Day 26 30단어 + Day 27 30단어 전부 각 5회 작성(총 300회), 누락 0단어·횟수 부족 0단어·스펠링 오타 0. 한국어 뜻 병기 60단어 모두 있음",
+    "AI 1차(photoAi)와 차이: photoAi가 P04 ranch를 4회로 세어 photoSummary insufficientCountWords [ranch 4/5]·complete false로 표시했으나, 육안 확인 결과 ranch는 P04 shed·ranch 줄에 3회 + 다음 줄 ranch·pasture 줄에 2회 = 도합 5회(정타) — AI 1차 과소 카운트가 맞고 실제 부족 아님. photoAi의 melt(P02 3·P03 5)·chicken(P03 3·P04 2) 분할 카운트도 육안과 달랐음(P03 melt는 2회, P02 3회와 합쳐 5회)",
+    "띄어쓰기 변형(오타 미산입): up to 5회 모두 'upto'로 붙여 씀, dry 2쌍은 'drydry'처럼 붙여 씀(총 5회), on the way(to)는 5회 모두 'on the way'((to) 생략, 12/28·12/29·12/31 제출과 동일)",
+    "P03 사진은 초점이 흐려(P02·P04 대비 선명도 낮음) 단어 수는 확대·역디콘볼루션으로 판독했고, P03 구간 단어(gale·forecast·condition·drought·climate·degree·temperature·humid·sticky·cowboy·horse·bull 등)의 글자 단위 철자 정밀 확인은 불확실(오타로 판단할 근거는 없음 — 판독불확실(확인안됨) 항목으로 별도 표기)",
+    "발음(Azure): 32/60 통과, 불통과 28, 미판정 0, 전부 azure 채점(대체 채점 없음) · 평균 82.7점(합 4,961/60) · Day 26 19/30·평균 84.5, Day 27 13/30·평균 80.8 · 최저 buffalo 44·calf 48·gale 49·barn 50·condition 53 (livestock 56·bull 56·goat 69·forecast 71·orchard 72·field 74·cattle 75·degree 78·rainfall 78·harvest 78 등)",
+    "불통과 28개: sunny 84·cloudy 92·windy 94·rainfall 78·snowstorm 90·gale 49·forecast 71·condition 53·climate 82·degree 78·on the way(to) 70·field 74·bull 56·chicken 87·goat 69·pig 80·buffalo 44·meadow 86·barn 50·harvest 78·calf 48·cattle 75·shepherd 82·farmhouse 85·orchard 72·pasture 92·scarecrow 81·livestock 56 — 주로 끝소리(d·t·f·l·n·m·s·g)·약한 소리 지적",
+    "녹음 60개(A01~A60): 6,789~31,903B(총 781,584B), EBML 1a45dfa3 Opus 48kHz mono, 0.54~2.10초(시트 dur 순서와 일치), 평균 음압 -21.5~-14.3dB — 모두 정상, 5바이트 빈 stub 없음·무음 없음·미녹음 0",
+    "누락·오타 기준 오답률 0%(0/60단어: 누락 0·오타 0, lowCount 없음) — 보완 필요 없음"
+   ],
+   "wrongRate": 0,
+   "wrongCount": 0,
+   "totalCount": 60,
    "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
   }
  ]
