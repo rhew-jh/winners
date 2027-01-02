@@ -1,6 +1,6 @@
 {
  "schemaVersion": 1,
- "updatedAt": "2027-01-02T22:51:56+09:00",
+ "updatedAt": "2027-01-03T01:18:00+09:00",
  "reports": [
   {
    "date": "2026-12-22",
@@ -2240,6 +2240,66 @@
    "wrongRate": 0,
    "wrongCount": 0,
    "totalCount": 60,
+   "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
+  },
+  {
+   "date": "2027-01-03",
+   "student": "강아향",
+   "day": "Day 6",
+   "book": "Word Master 중등실력",
+   "submittedAt": "01:10",
+   "homeworkId": "HW-20270103-54ER",
+   "parentSms": {
+    "sent": false,
+    "note": "2027-01-03 01:10 야간(23:00~09:00) 제출 — 야간 보류 시간대여서 알자 발송하지 않음. 09:00 이후 발송 대기"
+   },
+   "pronunciation": {
+    "status": "partial",
+    "passedCount": 27,
+    "total": 30,
+    "average": 87.1,
+    "lowest": [
+     {
+      "word": "stew",
+      "score": 24
+     },
+     {
+      "word": "salt",
+      "score": 56
+     },
+     {
+      "word": "cereal",
+      "score": 64
+     },
+     {
+      "word": "butter",
+      "score": 73
+     },
+     {
+      "word": "snack",
+      "score": 80
+     }
+    ]
+   },
+   "missing": [],
+   "lowCount": [],
+   "typos": [],
+   "notes": [
+    "원본 사진 2장(P01~P02, 1200×1600, 362,911·370,758B, md5 7b4471d3…·2b54625d…) 육안 검수(줄별 확대 크롭) — 12/30 6PTM·NZ6J 등 이전 제출 사진과 해시 모두 다름(새 사진). P01=Day 6 1~15번(butter~snack), P02=Day 6 16~30번(egg~eat out)",
+    "교재·판본: Word Master 중등실력(VOCAB_WM_MIDDLE_ADV — 고등 BASIC 판본 구분 해당 없음) Day 6 30단어(butter~eat out, WINNERS_단어장항목 151~180번) — 단어장 항목 30개와 시트 words 30개 1:1 일치, 항목 공백·오기 없음. 영어_숙제배정 50행(2027-01-02 13:08:40 배정, due 2027-01-02, Day 6)이 2027-01-03 01:10:18 완료 처리됨(doneRef Day 6:HW-20270103-54ER, doneBy 단어숙제)",
+    "Day 6 30단어 모두 5회씩 작성(총 150회), 누락 0단어·횟수 부족 0 — 한국어 뜻 병기 30단어 모두 있음. set the table은 P02 두 줄에 3회+2회로 나눠 써 합 5회. 띄어쓰기 변형 없음(side dish·set the table·eat out 모두 띄어 씀)",
+    "스펠링 오타 0건. butter 2번째만 t 두 글자의 가로획이 약해 'bueeer'처럼 보이나 butter로 판독(오타 아님). must ard·pow der·cere al·nood le처럼 글자 사이가 벌어진 것은 띄어쓰기 변형으로 보지 않음",
+    "AI 1차(photoAi): 2장 모두 ok(handwriting 92·90, 30단어 enCount 5·koFound true, problems 없음), photoSummary 30/30·complete true — 육안 판독과 일치",
+    "발음(Azure): 27/30 통과, 불통과 3, 미판정 0 · 평균 87.1점(합 2,612/30, 통과 27개 평균 91.4) · 최저 stew 24·salt 56·cereal 64·butter 73·snack 80(pickle 80 동점)",
+    "불통과 3개: salt 56('소리 l이 약해요')·stew 24('끝 소리(uw)가 약해요' — A23 평균 -29.5dB, 0.69초)·cereal 64('끝 소리(l)가 약해요')",
+    "녹음 30개(A01~A30, 13,312~62,758B, 총 738,733B, EBML 1a45dfa3 Opus 48kHz mono, 0.67~5.92초(시트 dur 순서와 일치), 평균 음압 -30.9~-18.5dB(전체 평균 -23.9dB)) 모두 정상 — 5바이트 빈 stub 없음·무음 없음, 30단어 전부 녹음(미녹음 0). egg(A16, 62,758B·5.92초)는 앞 1초 발화 뒤 무음 꼬리가 붙었을 뿐 발화 정상(Azure 87 통과)",
+    "2027-01-03 01:10 HW-20270103-54ER 제출 — 시트 영어_단어숙제 42행 신규 등재(검수중 잠금 후 확인완료). due 2027-01-02 배정 Day 6을 자정 넘겨 01:10에 제출",
+    "01:10 야간(23:00~09:00) 제출 건 — 야간 보류 시간대라 알자 발송 안 함(parentSms.sent false). 누락·오타·횟수 부족 없음 → 보완 문구 해당 없음",
+    "누락·오타 기준 오답률 0%(0/30단어: 누락 0·오타 0) · lowCount 없음"
+   ],
+   "wrongRate": 0,
+   "wrongCount": 0,
+   "totalCount": 30,
    "wrongRateNote": "누락·오타 기준(사진 육안 검수)"
   }
  ]
